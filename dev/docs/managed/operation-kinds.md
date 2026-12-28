@@ -368,6 +368,9 @@ describes the code behind it.
     reason. A member whose MongoDB service left PMM counts in neither, as no configure has a step for
     it; `ListStorageKeys` still names its host.
   - That PBM's configuration holds a key is `keys_in_pbm_config` of `ListStorageKeys`, for admins only.
+- **`clean_up_storage_keys`** makes `ConfigurePbm` record a configure of `pbm_verify`,
+  `pbm_storage_key` with `tidy` on each member that has a replaced key, and `refresh_backup_state`.
+  It is refused while the settings are not applied, as applying them removes the replaced key too.
 - **Which keys can be revoked** (`pbm_storage_key_notices.go`): `ListStorageKeys`, for admins, names
   each key that is or may be on hosts beyond its use, with its clusters and hosts.
   - `REVOKE` needs every cluster that got the key to be proven on another one: each data-bearing

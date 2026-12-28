@@ -185,6 +185,43 @@ func (o *ConfigurePbmDefault) readResponse(response runtime.ClientResponse, cons
 }
 
 /*
+ConfigurePbmBody ConfigurePbmRequest asks to apply a managed cluster's backup settings to the Percona Backup for MongoDB PMM installed.
+swagger:model ConfigurePbmBody
+*/
+type ConfigurePbmBody struct {
+	// Only remove what an earlier change of the storage key left.
+	CleanUpStorageKeys bool `json:"clean_up_storage_keys,omitempty"`
+}
+
+// Validate validates this configure pbm body
+func (o *ConfigurePbmBody) Validate(formats strfmt.Registry) error {
+	return nil
+}
+
+// ContextValidate validates this configure pbm body based on context it is used
+func (o *ConfigurePbmBody) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *ConfigurePbmBody) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *ConfigurePbmBody) UnmarshalBinary(b []byte) error {
+	var res ConfigurePbmBody
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
 ConfigurePbmDefaultBody configure pbm default body
 swagger:model ConfigurePbmDefaultBody
 */

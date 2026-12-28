@@ -84,7 +84,7 @@ func TestConfigurePbm(t *testing.T) {
 
 	params := &omservice.ConfigurePbmParams{
 		ClusterID: "00000000-0000-0000-0000-000000000000",
-		Body:      struct{}{},
+		Body:      omservice.ConfigurePbmBody{},
 		Context:   pmmapitests.Context,
 	}
 	_, err := omClient.Default.OMService.ConfigurePbm(params)

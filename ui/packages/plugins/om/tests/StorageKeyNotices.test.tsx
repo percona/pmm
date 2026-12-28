@@ -202,7 +202,7 @@ describe('ClusterStorageKeys', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('shows the key on each member', async () => {
+  it('shows the key on each member and offers a clean-up', async () => {
     answer = {
       members: [
         {
@@ -213,8 +213,12 @@ describe('ClusterStorageKeys', () => {
           host_key_file_ignored: true,
         },
       ],
+      can_clean_up: true,
     };
-    show(<ClusterStorageKeys clusterId="c-1" />);
+    const onCleanUp = vi.fn();
+    const { rerender } = show(
+      <ClusterStorageKeys clusterId="c-1" onCleanUp={onCleanUp} />
+    );
     expect(
       await screen.findByTestId('om-member-storage-keys')
     ).toHaveTextContent(
@@ -223,6 +227,15 @@ describe('ClusterStorageKeys', () => {
     expect(screen.getByTestId('om-host-key-file-ignored')).toHaveTextContent(
       "There is also a /etc/pbm-agent/storage.env on node-a. PMM's key is used, and AWS keys in that file are ignored."
     );
+    fireEvent.click(screen.getByRole('button', { name: /Clean up/ }));
+    expect(onCleanUp).toHaveBeenCalledOnce();
+    rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        <ClusterStorageKeys clusterId="c-1" />
+      </QueryClientProvider>
+    );
+    await screen.findByTestId('om-member-storage-keys');
+    expect(screen.queryByRole('button', { name: /Clean up/ })).toBeNull();
   });
 
   it("tells an admin that PBM's configuration holds a key and offers to apply the settings again", async () => {

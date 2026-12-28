@@ -1502,6 +1502,14 @@ const CONFIGURE_PLAN = {
   stale: false,
 };
 
+const ROTATED_MEMBER = {
+  member_id: 'm-1',
+  host: 'node-a',
+  state: 'MEMBER_STORAGE_KEY_STATE_IN_PLACE',
+  replaced_key_left: true,
+  host_key_file_ignored: false,
+};
+
 /** A configure the server opens on a cluster save, at the stage the test moves it to. */
 const serveConfigure = () => {
   const state = { stage: 'awaiting_confirmation' };
@@ -1802,6 +1810,27 @@ describe('BackupSettingsDialog for an admin, with a configure', () => {
     expect(
       calls.filter((call) => call.url.endsWith(':configurePbm'))
     ).toHaveLength(1);
+  });
+
+  it('starts a clean-up of replaced keys as a configure of its own', async () => {
+    fixture = { storage: OWN_S3 };
+    serveConfigure();
+    const configures = serve;
+    serve = (call) =>
+      call.url.includes('/storageKeys?')
+        ? json({ can_clean_up: true, members: [ROTATED_MEMBER] })
+        : (configures?.(call) ?? null);
+    renderDialog('operations', { state: 'applied', operation_id: '' });
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Clean up replaced keys' })
+    );
+    await screen.findByTestId('om-pbm-configure-diff');
+    expect(
+      calls
+        .filter((call) => call.url.endsWith(':configurePbm'))
+        .map((call) => call.body)
+    ).toEqual([{ clean_up_storage_keys: true }]);
   });
 
   it.each([

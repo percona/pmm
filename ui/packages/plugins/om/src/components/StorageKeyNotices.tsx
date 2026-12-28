@@ -193,14 +193,17 @@ const memberText = (member: OmMemberStorageKey): string =>
     .filter(Boolean)
     .join('; ') + '.';
 
-/** The storage keys on a managed cluster's members, for an admin. */
+/** The storage keys on a managed cluster's members, for an admin, with the clean-up of what an earlier change left. */
 export const ClusterStorageKeys = ({
   clusterId,
   onConfigure,
+  onCleanUp,
 }: {
   clusterId: string;
   /** Opens a configure that applies the settings again; none when it cannot start now. */
   onConfigure?: () => void;
+  /** Opens the clean-up; none when it cannot start now. */
+  onCleanUp?: () => void;
 }) => {
   const { isAdmin } = useAuth();
   const { data, error, refetch } = useStorageKeys({
@@ -266,6 +269,15 @@ export const ClusterStorageKeys = ({
             </Typography>
           ))}
         </Stack>
+      )}
+      {data?.can_clean_up && onCleanUp && (
+        <Button
+          size="small"
+          sx={{ alignSelf: 'flex-start' }}
+          onClick={onCleanUp}
+        >
+          Clean up replaced keys
+        </Button>
       )}
     </Stack>
   );

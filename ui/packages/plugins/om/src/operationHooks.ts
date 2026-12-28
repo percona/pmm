@@ -476,11 +476,20 @@ export function useTriggerUninstallPbm() {
 /** Start applying a managed cluster's backup settings to its backup agent, from `POST /v1/om/clusters/{id}:configurePbm`; returns the open configure if there is one. */
 export function useTriggerConfigurePbm() {
   const queryClient = useQueryClient();
-  return useMutation<OmConfigurePbmResponse, Error, string>({
-    mutationFn: (clusterId) =>
+  return useMutation<
+    OmConfigurePbmResponse,
+    Error,
+    { clusterId: string; cleanUpStorageKeys?: boolean }
+  >({
+    mutationFn: ({ clusterId, cleanUpStorageKeys }) =>
       request<OmConfigurePbmResponse>(
         `/clusters/${encodeURIComponent(clusterId)}:configurePbm`,
-        { method: 'POST', body: '{}' }
+        {
+          method: 'POST',
+          body: JSON.stringify(
+            cleanUpStorageKeys ? { clean_up_storage_keys: true } : {}
+          ),
+        }
       ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });

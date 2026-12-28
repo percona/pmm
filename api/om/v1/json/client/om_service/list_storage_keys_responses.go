@@ -426,6 +426,9 @@ type ListStorageKeysOKBody struct {
 
 	// Whether PBM's configuration in the asked cluster's database holds a storage key, read after PMM applied it last.
 	KeysInPbmConfig bool `json:"keys_in_pbm_config,omitempty"`
+
+	// Whether a clean-up can remove what an earlier change of the key left on the members.
+	CanCleanUp bool `json:"can_clean_up,omitempty"`
 }
 
 // Validate validates this list storage keys OK body

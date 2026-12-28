@@ -146,6 +146,8 @@ type keyCluster struct {
 	// effective is the key its settings give, and open says that a backup-agent operation is open on it.
 	effective string
 	open      bool
+	// canCleanUp says that a clean-up can remove what an earlier change of the key left.
+	canCleanUp bool
 	// kept is the release that left the key on the hosts, if any.
 	kept *models.OmOperation
 }
@@ -198,7 +200,30 @@ func (s *Service) readKeyCluster(ctx context.Context, store storageKeyStore, clu
 	if err != nil {
 		return nil, fmt.Errorf("failed to look for an open backup-agent operation: %w", err)
 	}
-	return cluster, nil
+	if !cluster.open && len(cluster.key.withReplacedKey()) > 0 {
+		cluster.canCleanUp, err = s.keySettled(q, cluster)
+	}
+	return cluster, err
+}
+
+// keySettled reports whether a clean-up is all that the storage key of a cluster needs, as its trigger requires.
+func (s *Service) keySettled(q *reform.Querier, cluster *keyCluster) (bool, error) {
+	unsettled, err := unsettledConfigs(q, cluster.row.ID, cluster.applied, nil)
+	if err != nil {
+		return false, err
+	}
+	locations, err := readBackupLocations(q)
+	if err != nil {
+		return false, err
+	}
+	version, _, err := pbmEffectiveVersion(q, s.settingsRegistry, cluster.row.ID, locations)
+	return err == nil && cluster.key.settled(cluster.applied, version, unsettled), err
+}
+
+// settled reports whether the members have the storage key of the settings with the version, as PMM applied them last, and
+// nothing may have changed that since.
+func (c clusterStorageKey) settled(applied *models.AcceptedBackupConfig, version string, unsettled []models.AcceptedBackupConfig) bool {
+	return c.want != "" && applied.Version == version && len(unsettled) == 0 && !c.changeUnfinished()
 }
 
 // memberKeyScans returns what the last scan found of a typed storage key on each member's host, by member id, where PMM has a
@@ -265,6 +290,17 @@ func keptKeyRelease(q *reform.Querier, clusterID string) (*models.OmOperation, e
 		return nil, nil //nolint:nilnil
 	}
 	return op, nil
+}
+
+// withReplacedKey returns the ids of the members that a configure reaches on whose hosts a replaced key may be left.
+func (c clusterStorageKey) withReplacedKey() []string {
+	var ids []string
+	for _, m := range c.members {
+		if m.replacedLeft && m.steppable() {
+			ids = append(ids, m.member.ID)
+		}
+	}
+	return ids
 }
 
 // concernOf returns the cluster with its hosts that keep the key from being revoked, or nil when none does.
@@ -389,6 +425,7 @@ func (s *Service) ListStorageKeys(ctx context.Context, req *omv1.ListStorageKeys
 	if err != nil {
 		return nil, err
 	}
+	resp.CanCleanUp = cluster.canCleanUp
 	resp.KeysInPbmConfig = s.keysInPbmConfig(ctx, cluster)
 	for _, m := range cluster.key.members {
 		if cluster.key.want == "" && len(cluster.key.records.all) == 0 && m.state != omv1.MemberStorageKeyState_MEMBER_STORAGE_KEY_STATE_OTHER_KEY {

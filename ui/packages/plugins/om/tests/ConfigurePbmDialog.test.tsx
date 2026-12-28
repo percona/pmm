@@ -276,7 +276,10 @@ describe('ConfigurePbmDialog', () => {
   it('starts a configure once when it is given none', () => {
     render(<StrictMode>{dialog()}</StrictMode>);
     expect(triggerMutate).toHaveBeenCalledTimes(1);
-    expect(triggerMutate).toHaveBeenCalledWith('cluster-1', expect.anything());
+    expect(triggerMutate).toHaveBeenCalledWith(
+      { clusterId: 'cluster-1', cleanUpStorageKeys: false },
+      expect.anything()
+    );
     expect(useOmOperation).toHaveBeenLastCalledWith('op-cfg', {
       pollAwaiting: true,
     });

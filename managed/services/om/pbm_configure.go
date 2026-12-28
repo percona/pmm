@@ -108,6 +108,8 @@ const (
 		"are not written to PBM's configuration."
 	pbmImpactKeysOnly = "PBM's configuration stays as it is. Each backup agent checks the storage as it starts, and PMM stops at the " +
 		"first member the storage refuses."
+	pbmImpactKeysCleanedUp = "PMM removes what an earlier change of the storage key left on the members, one at a time. pbm-agent restarts " +
+		"only on a member whose earlier key has to be used again. The backup settings and MongoDB stay as they are."
 	pbmImpactKeysRemoved = "PMM removes its storage keys from each member and restarts pbm-agent there, one member at a time."
 )
 
@@ -243,23 +245,23 @@ func pbmLatestStepSucceeded(q *reform.Querier, op *models.OmOperation, step stri
 }
 
 // ConfigurePbm records a checking operation that, once confirmed, applies a managed cluster's backup settings to the
-// backup agents PMM installed on it, or returns the open one; it is admin-only.
+// backup agents PMM installed on it, or only cleans up after a change of its storage key, or returns the open one.
 func (s *Service) ConfigurePbm(ctx context.Context, req *omv1.ConfigurePbmRequest) (*omv1.ConfigurePbmResponse, error) {
 	clusterID := req.GetClusterId()
 	if clusterID == "" {
 		return nil, status.Error(codes.InvalidArgument, "cluster_id is required")
 	}
-	operationID, _, err := s.triggerPbmConfigure(ctx, clusterID, nil)
+	operationID, _, err := s.triggerPbmConfigure(ctx, clusterID, nil, req.GetCleanUpStorageKeys())
 	if err != nil {
 		return nil, enactError(err)
 	}
 	return &omv1.ConfigurePbmResponse{OperationId: operationID}, nil
 }
 
-// triggerPbmConfigure seals a configure of the cluster, with the storage change it proposes when change is set, and
-// returns the operation and the cluster's settings as they stand; a change that changes nothing records none.
+// triggerPbmConfigure seals a configure of the cluster, with the storage change it proposes or as a clean-up of its storage keys,
+// and returns the operation and the settings as they stand; a change that changes nothing records none.
 func (s *Service) triggerPbmConfigure(
-	ctx context.Context, clusterID string, change *backupStorageChange,
+	ctx context.Context, clusterID string, change *backupStorageChange, cleanUp bool,
 ) (string, []models.OmEffectiveSetting, error) {
 	reuseOpen := change == nil
 	var existing string
@@ -268,7 +270,7 @@ func (s *Service) triggerPbmConfigure(
 		if err != nil {
 			return err
 		}
-		existing, err = refusePbmConfigure(tx, s.settingsRegistry, clusterID, reuseOpen)
+		existing, err = refusePbmConfigure(tx, s.settingsRegistry, clusterID, reuseOpen, cleanUp)
 		return err
 	})
 	if err != nil || existing != "" {
@@ -279,6 +281,17 @@ func (s *Service) triggerPbmConfigure(
 		return "", nil, err
 	}
 	reads := s.readPbmConfigure(ctx, clusterID)
+	if cleanUp {
+		reads.cleanUp = true
+		store, err := readStorageKeyStore(s.db.Querier)
+		if err != nil {
+			return "", nil, enactError(err)
+		}
+		reads.scans, err = s.memberKeyScans(ctx, store, clusterID)
+		if err != nil {
+			return "", nil, enactError(err)
+		}
+	}
 	var operationID string
 	var settings []models.OmEffectiveSetting
 	err = s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
@@ -286,7 +299,7 @@ func (s *Service) triggerPbmConfigure(
 		if err != nil {
 			return err
 		}
-		operationID, err = refusePbmConfigure(tx, s.settingsRegistry, clusterID, reuseOpen)
+		operationID, err = refusePbmConfigure(tx, s.settingsRegistry, clusterID, reuseOpen, cleanUp)
 		if err != nil || operationID != "" {
 			return err
 		}
@@ -330,8 +343,8 @@ func (s *Service) triggerPbmConfigure(
 }
 
 // refusePbmConfigure refuses a configure on a cluster whose backup agent is not PMM's, while backup is switched off,
-// or while another backup-agent operation or the backup lock is busy; with reuseOpen it returns the open configure.
-func refusePbmConfigure(tx *reform.TX, reg *models.OmSettingsRegistry, clusterID string, reuseOpen bool) (string, error) {
+// or while another backup-agent operation or the backup lock is busy; with reuseOpen it returns the open configure of the same sort.
+func refusePbmConfigure(tx *reform.TX, reg *models.OmSettingsRegistry, clusterID string, reuseOpen, cleanUp bool) (string, error) {
 	err := refusePbmConfigureGate(tx.Querier, reg, clusterID)
 	if err != nil {
 		return "", err
@@ -341,10 +354,20 @@ func refusePbmConfigure(tx *reform.TX, reg *models.OmSettingsRegistry, clusterID
 		kind = pbmConfigureKind
 	}
 	existing, err := openPbmOperation(tx, clusterID, kind)
-	if err != nil || existing != "" {
-		return existing, err
+	if err != nil {
+		return "", err
 	}
-	return "", refusePbmBusyCluster(tx, clusterID)
+	if existing == "" {
+		return "", refusePbmBusyCluster(tx, clusterID)
+	}
+	op, _, err := getOperation(tx.Querier, existing)
+	if err != nil {
+		return "", err
+	}
+	if pbmCleansUpKeys(pbmParamsOf(op)) != cleanUp {
+		return "", busyClusterError(clusterID, pbmConfigureKind+" operation", op.ID, op.Status)
+	}
+	return existing, nil
 }
 
 // refusePbmConfigureGate refuses a configure unless PMM owns the cluster's backup agent and backup is allowed.
@@ -1056,6 +1079,9 @@ func pbmLeafJSON(document map[string]any, key string) string {
 func pbmConfigureImpact(
 	accepted models.AcceptedBackup, unsettled []models.AcceptedBackupConfig, desired models.AcceptedBackupConfig, params pbmParams,
 ) []string {
+	if pbmCleansUpKeys(params) {
+		return []string{pbmImpactKeysCleanedUp}
+	}
 	var impact []string
 	if pbmLeaf(desired.Document, "storage.type") == storageTypeFilesystem {
 		impact = append(impact, pbmImpactFsCheck)

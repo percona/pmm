@@ -1117,6 +1117,7 @@ export interface OmMemberStorageKey {
 export interface OmListStorageKeysResponse {
   notices?: OmStorageKeyNotice[] | null;
   members?: OmMemberStorageKey[] | null;
+  can_clean_up?: boolean;
   keys_in_pbm_config?: boolean;
 }
 

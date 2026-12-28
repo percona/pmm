@@ -116,6 +116,10 @@ type pbmConfigureReads struct {
 	config        map[string]any
 	resync        bool
 	primaryMember string
+	// cleanUp says that the configure only removes what an earlier change of the storage key left, where scans, by member id, or
+	// PMM's records show it.
+	cleanUp bool
+	scans   map[string]hostStorageKey
 }
 
 // storageKeyResult is what a pbm_storage_key step did, the key in place after it and what became of the one before.
@@ -130,6 +134,11 @@ type storageKeyResult struct {
 // pbmPutsKey reports whether an operation puts a typed storage key on its members.
 func pbmPutsKey(params pbmParams) bool {
 	return params.Keys != nil && params.Keys.Action == storageKeyPut
+}
+
+// pbmCleansUpKeys reports whether an operation only removes what an earlier change of the storage key left on its members.
+func pbmCleansUpKeys(params pbmParams) bool {
+	return params.Keys != nil && params.Keys.Action == storageKeyTidy
 }
 
 // pbmAppliesConfig reports whether a configure writes PBM's configuration; a change of the key alone does not, as that makes
@@ -189,6 +198,9 @@ func planStorageKeys(
 	if err != nil {
 		return nil, err
 	}
+	if reads.cleanUp {
+		return planStorageKeyCleanUp(tx.Querier, params, rendered, applied, unsettled, reads)
+	}
 	plan := &pbmKeyPlan{Action: storageKeyPut, KeyRef: rendered.KeyRef, Scope: scope}
 	if rendered.KeyRef == "" {
 		placed, err := storageKeyMayBeOn(tx.Querier, params.ClusterID, params.Members)
@@ -219,14 +231,56 @@ func planStorageKeys(
 	if inS3 && (plan.Action == storageKeyPut || plan.Check) {
 		plan.StorageID = pbmStorageID(rendered.Document)
 	}
+	plan.Members = stepMembersPrimaryLast(params, reads.primaryMember)
+	return plan, nil
+}
+
+// stepMembersPrimaryLast returns the ids of the members whose host step runs, the primary last.
+func stepMembersPrimaryLast(params pbmParams, primaryMember string) []string {
+	var ids []string
 	for _, member := range params.Members {
-		if member.HostStep && member.MemberID != reads.primaryMember {
-			plan.Members = append(plan.Members, member.MemberID)
+		if member.HostStep && member.MemberID != primaryMember {
+			ids = append(ids, member.MemberID)
 		}
 	}
-	primary, ok := pbmMemberByID(params, reads.primaryMember)
+	primary, ok := pbmMemberByID(params, primaryMember)
 	if ok && primary.HostStep {
-		plan.Members = append(plan.Members, primary.MemberID)
+		ids = append(ids, primary.MemberID)
+	}
+	return ids
+}
+
+// planStorageKeyCleanUp returns the plan that removes a replaced storage key from the members that still have one, which needs the
+// key in use to be the one the applied settings name.
+func planStorageKeyCleanUp(
+	q *reform.Querier, params pbmParams, rendered pbmRendered, applied *models.AcceptedBackupConfig, unsettled []models.AcceptedBackupConfig,
+	reads pbmConfigureReads,
+) (*pbmKeyPlan, error) {
+	version, err := rendered.version()
+	if err != nil {
+		return nil, err
+	}
+	store, err := readStorageKeyStore(q)
+	if err != nil {
+		return nil, err
+	}
+	key, err := readClusterStorageKey(q, store, params.ClusterID, applied, reads.scans, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	if !key.settled(applied, version, unsettled) {
+		return nil, status.Error(codes.FailedPrecondition, "a replaced storage key can be removed only once the backup settings are applied; "+
+			"apply them, which removes it too")
+	}
+	left := key.withReplacedKey()
+	plan := &pbmKeyPlan{Action: storageKeyTidy, StorageID: pbmStorageID(rendered.Document), Check: true}
+	for _, memberID := range stepMembersPrimaryLast(params, reads.primaryMember) {
+		if slices.Contains(left, memberID) {
+			plan.Members = append(plan.Members, memberID)
+		}
+	}
+	if len(plan.Members) == 0 {
+		return nil, status.Error(codes.FailedPrecondition, "no member has a replaced storage key that PMM can remove")
 	}
 	return plan, nil
 }

@@ -141,6 +141,7 @@ export const BackupSettingsDialog = ({
   // The configure shown in place of the settings; a null id starts one.
   const [configuring, setConfiguring] = useState<{
     operationId: string | null;
+    cleanUpStorageKeys?: boolean;
   } | null>(null);
 
   if (configuring && canMutate) {
@@ -149,6 +150,7 @@ export const BackupSettingsDialog = ({
         clusterId={clusterId}
         clusterName={clusterName}
         operationId={configuring.operationId}
+        cleanUpStorageKeys={configuring.cleanUpStorageKeys}
         onClose={onClose}
         onCancelled={() => setConfiguring(null)}
       />
@@ -194,6 +196,9 @@ export const BackupSettingsDialog = ({
           canMutate={canMutate}
           onSaving={setSaving}
           onConfigure={(operationId) => setConfiguring({ operationId })}
+          onCleanUp={() =>
+            setConfiguring({ operationId: null, cleanUpStorageKeys: true })
+          }
           onClose={onClose}
         />
       </Dialog>
@@ -309,6 +314,7 @@ const AdminBackupSettings = ({
   canMutate,
   onSaving,
   onConfigure,
+  onCleanUp,
   onClose,
 }: {
   clusterId: string;
@@ -319,6 +325,8 @@ const AdminBackupSettings = ({
   /** Told whether a write is on its way, during which the dialog stays open. */
   onSaving: (saving: boolean) => void;
   onConfigure: (operationId: string | null) => void;
+  /** Starts the configure that only removes what an earlier change of the storage key left. */
+  onCleanUp: () => void;
   onClose: () => void;
 }) => {
   const updateSettings = useUpdateSettings();
@@ -668,6 +676,9 @@ const AdminBackupSettings = ({
               configure?.state === 'applied'
                 ? () => onConfigure(null)
                 : undefined
+            }
+            onCleanUp={
+              canMutate && pbmByOperations && !busy ? onCleanUp : undefined
             }
           />
           {saved === 'all' &&

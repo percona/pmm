@@ -39311,7 +39311,14 @@
             "required": true,
             "schema": {
               "description": "ConfigurePbmRequest asks to apply a managed cluster's backup settings to the Percona Backup for MongoDB PMM installed.",
-              "type": "object"
+              "type": "object",
+              "properties": {
+                "clean_up_storage_keys": {
+                  "description": "Only remove what an earlier change of the storage key left.",
+                  "type": "boolean",
+                  "x-order": 0
+                }
+              }
             }
           }
         ],
@@ -48952,6 +48959,11 @@
                   "description": "Whether PBM's configuration in the asked cluster's database holds a storage key, read after PMM applied it last.",
                   "type": "boolean",
                   "x-order": 2
+                },
+                "can_clean_up": {
+                  "description": "Whether a clean-up can remove what an earlier change of the key left on the members.",
+                  "type": "boolean",
+                  "x-order": 3
                 }
               }
             }

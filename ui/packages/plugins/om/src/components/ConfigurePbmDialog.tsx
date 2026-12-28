@@ -285,6 +285,7 @@ export const ConfigurePbmDialog = ({
   clusterId,
   clusterName,
   operationId: openId = null,
+  cleanUpStorageKeys = false,
   onClose,
   onCancelled = onClose,
 }: {
@@ -292,6 +293,8 @@ export const ConfigurePbmDialog = ({
   clusterName: string | null;
   /** The configure to show; none starts one. */
   operationId?: string | null;
+  /** Whether the configure it starts only removes what an earlier change of the storage key left. */
+  cleanUpStorageKeys?: boolean;
   onClose: () => void;
   /** Called once a configure that had not started is cancelled. */
   onCancelled?: () => void;
@@ -308,9 +311,10 @@ export const ConfigurePbmDialog = ({
       return;
     }
     triggered.current = true;
-    trigger.mutate(clusterId, {
-      onSuccess: (response) => setOperationId(response.operation_id),
-    });
+    trigger.mutate(
+      { clusterId, cleanUpStorageKeys },
+      { onSuccess: (response) => setOperationId(response.operation_id) }
+    );
     // The trigger fires at most once per open; the mutation object is stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clusterId, openId]);

@@ -444,3 +444,101 @@ func TestReconcileStorageKeys(t *testing.T) {
 		assert.Equal(t, inUse("present "+r.keyRef+" proven"), memberKeyItems(t, r.db, r.memberIDs[0]))
 	})
 }
+
+func TestCleanUpStorageKeys(t *testing.T) {
+	t.Parallel()
+	db := parallelTestDB(t)
+	f, reader, first := newKeyFixture(t, db)
+	keyRef := pbmParamsOf(first).Keys.KeyRef
+	cleanUp := func() (string, error) {
+		resp, err := f.svc.ConfigurePbm(callerContext(t), &omv1.ConfigurePbmRequest{ClusterId: f.clusterID, CleanUpStorageKeys: true})
+		return resp.GetOperationId(), err
+	}
+	keys := func() *omv1.ListStorageKeysResponse {
+		resp, err := f.svc.ListStorageKeys(t.Context(), &omv1.ListStorageKeysRequest{ClusterId: &f.clusterID})
+		require.NoError(t, err)
+		return resp
+	}
+	f.scan(reader, time.Now().Add(time.Minute), keyInPlace(keyRef))
+	_, err := cleanUp()
+	assertStatus(t, err, codes.FailedPrecondition, "no member has a replaced storage key that PMM can remove")
+	assert.False(t, keys().CanCleanUp)
+
+	left := keyInPlace(keyRef)
+	left[factPbmHostStorageKeyItems] = append(slices.Clone(left[factPbmHostStorageKeyItems].([]any)), storageKeyItemPrevious)
+	reader.facts[f.memberIDs[1]] = left
+	assert.True(t, keys().CanCleanUp)
+	putStorageKey(t, db, first, pbmParamsOf(first).Members[1], otherKeyRef)
+	assert.False(t, keys().CanCleanUp, "a change of the key did not finish")
+	putStorageKey(t, db, first, pbmParamsOf(first).Members[1], keyRef)
+	assert.True(t, keys().CanCleanUp)
+	var serviceID string
+	require.NoError(t, db.QueryRow("SELECT service_id FROM om_cluster_members WHERE id = $1", f.memberIDs[1]).Scan(&serviceID))
+	_, err = db.Exec("UPDATE om_cluster_members SET service_id = NULL WHERE id = $1", f.memberIDs[1])
+	require.NoError(t, err)
+	away := slices.IndexFunc(pbmParamsOf(first).Members, func(m pbmMember) bool { return m.MemberID == f.memberIDs[1] })
+	require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+		return storeStorageKeyItem(tx, first, f.clusterID, pbmParamsOf(first).Members[away], storageKeyItemPrevious,
+			storageKeyItem{spec: storageKeyItemSpec{Key: &placedStorageKey{KeyRef: otherKeyRef}}}, models.OmOwnedPlanned)
+	}))
+	assert.False(t, keys().CanCleanUp, "no step reaches the member")
+	_, err = db.Exec("DELETE FROM om_owned_items WHERE natural_key = $1", storageKeyItemPrevious)
+	require.NoError(t, err)
+	_, err = db.Exec("UPDATE om_cluster_members SET service_id = $1 WHERE id = $2", serviceID, f.memberIDs[1])
+	require.NoError(t, err)
+	assertConfigureState(t, f.readConfigureState(t), pbmConfigureApplied, "", "")
+	id, err := cleanUp()
+	require.NoError(t, err)
+	op, _, err := getOperation(db.Querier, id)
+	require.NoError(t, err)
+	params := pbmParamsOf(op)
+	assert.Equal(t, &pbmKeyPlan{Action: storageKeyTidy, StorageID: pbmParamsOf(first).Keys.StorageID, Check: true, Members: []string{f.memberIDs[1]}}, params.Keys)
+	plans := pbmConfigureSteps(op)
+	steps := make([]string, 0, len(plans))
+	for _, plan := range plans {
+		steps = append(steps, plan.Step)
+	}
+	assert.Equal(t, []string{pbmVerifyStep, pbmStorageKeyStep, pbmRefreshStep}, steps)
+	plan, err := f.svc.GetBackupConfigurePlan(t.Context(), &omv1.GetBackupConfigurePlanRequest{OperationId: id})
+	require.NoError(t, err)
+	for _, change := range plan.Changes {
+		assert.Equal(t, "unchanged", change.SecretState, change.Path)
+	}
+	assert.Equal(t, []string{pbmImpactKeysCleanedUp}, plan.Impact)
+	assert.False(t, keys().CanCleanUp, "one is open")
+	refuse := func() error {
+		return f.svc.refuseUnappliedSettings(t.Context(), f.clusterID, pbmMemberReads{}, "restored")
+	}
+	const notEnded = " cannot be restored: the removal of a replaced storage key has not ended; finish or abandon operation "
+	assertStatus(t, refuse(), codes.FailedPrecondition, "cluster "+f.clusterID+notEnded+id+" first")
+
+	again, err := cleanUp()
+	require.NoError(t, err)
+	assert.Equal(t, id, again)
+	busy := "cluster " + f.clusterID + " is busy with pbm.configure operation "
+	_, err = f.svc.ConfigurePbm(callerContext(t), &omv1.ConfigurePbmRequest{ClusterId: f.clusterID})
+	assertStatus(t, err, codes.FailedPrecondition, busy+id)
+	endOperation(t, db, op, models.OmOperationCancelled)
+	resp, err := f.svc.ConfigurePbm(callerContext(t), &omv1.ConfigurePbmRequest{ClusterId: f.clusterID})
+	require.NoError(t, err)
+	_, err = cleanUp()
+	assertStatus(t, err, codes.FailedPrecondition, busy+resp.OperationId)
+	endOperation(t, db, &models.OmOperation{ID: resp.OperationId}, models.OmOperationCancelled)
+
+	id, err = cleanUp()
+	require.NoError(t, err)
+	op, _, err = getOperation(db.Querier, id)
+	require.NoError(t, err)
+	require.NoError(t, f.confirm(t, op))
+	f.recordApplied(t, reader, op)
+	assert.Equal(t, keyRef, acceptedConfig(t, db, f.clusterID).KeyRef)
+	assertConfigureState(t, f.readConfigureState(t), pbmConfigureApplied, "", "")
+
+	applyBackupSettings(t, db, f.svc.settingsRegistry, models.ClusterSettingTarget(f.clusterID),
+		map[string]string{backupCredentialsKey: keysJSON("AKIANEWKEY", canarySecretAccessKey)})
+	reader.at[f.memberIDs[1]] = time.Now().Add(time.Hour)
+	assert.False(t, keys().CanCleanUp, "the settings are not applied")
+	_, err = cleanUp()
+	assertStatus(t, err, codes.FailedPrecondition,
+		"a replaced storage key can be removed only once the backup settings are applied; apply them, which removes it too")
+}

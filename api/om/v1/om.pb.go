@@ -6262,9 +6262,11 @@ func (x *UninstallPbmResponse) GetOperationId() string {
 type ConfigurePbmRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The managed replica-set cluster whose backup agents take its backup settings.
-	ClusterId     string `protobuf:"bytes,1,opt,name=cluster_id,json=clusterId,proto3" json:"cluster_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ClusterId string `protobuf:"bytes,1,opt,name=cluster_id,json=clusterId,proto3" json:"cluster_id,omitempty"`
+	// Only remove what an earlier change of the storage key left.
+	CleanUpStorageKeys bool `protobuf:"varint,2,opt,name=clean_up_storage_keys,json=cleanUpStorageKeys,proto3" json:"clean_up_storage_keys,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *ConfigurePbmRequest) Reset() {
@@ -6302,6 +6304,13 @@ func (x *ConfigurePbmRequest) GetClusterId() string {
 		return x.ClusterId
 	}
 	return ""
+}
+
+func (x *ConfigurePbmRequest) GetCleanUpStorageKeys() bool {
+	if x != nil {
+		return x.CleanUpStorageKeys
+	}
+	return false
 }
 
 // ConfigurePbmResponse acknowledges a checking configure operation.
@@ -11145,8 +11154,10 @@ type ListStorageKeysResponse struct {
 	Members []*MemberStorageKey `protobuf:"bytes,2,rep,name=members,proto3" json:"members,omitempty"`
 	// Whether PBM's configuration in the asked cluster's database holds a storage key, read after PMM applied it last.
 	KeysInPbmConfig bool `protobuf:"varint,3,opt,name=keys_in_pbm_config,json=keysInPbmConfig,proto3" json:"keys_in_pbm_config,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Whether a clean-up can remove what an earlier change of the key left on the members.
+	CanCleanUp    bool `protobuf:"varint,4,opt,name=can_clean_up,json=canCleanUp,proto3" json:"can_clean_up,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListStorageKeysResponse) Reset() {
@@ -11196,6 +11207,13 @@ func (x *ListStorageKeysResponse) GetMembers() []*MemberStorageKey {
 func (x *ListStorageKeysResponse) GetKeysInPbmConfig() bool {
 	if x != nil {
 		return x.KeysInPbmConfig
+	}
+	return false
+}
+
+func (x *ListStorageKeysResponse) GetCanCleanUp() bool {
+	if x != nil {
+		return x.CanCleanUp
 	}
 	return false
 }
@@ -17109,10 +17127,11 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\n" +
 	"cluster_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\tclusterId\"9\n" +
 	"\x14UninstallPbmResponse\x12!\n" +
-	"\foperation_id\x18\x01 \x01(\tR\voperationId\"=\n" +
+	"\foperation_id\x18\x01 \x01(\tR\voperationId\"p\n" +
 	"\x13ConfigurePbmRequest\x12&\n" +
 	"\n" +
-	"cluster_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\tclusterId\"9\n" +
+	"cluster_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\tclusterId\x121\n" +
+	"\x15clean_up_storage_keys\x18\x02 \x01(\bR\x12cleanUpStorageKeys\"9\n" +
 	"\x14ConfigurePbmResponse\x12!\n" +
 	"\foperation_id\x18\x01 \x01(\tR\voperationId\"\xfd\a\n" +
 	"\x06Backup\x12\x1b\n" +
@@ -17601,11 +17620,13 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"project_id\x18\x02 \x01(\tB\b\xfaB\x05r\x03\xb0\x01\x01H\x01R\tprojectId\x88\x01\x01\x12%\n" +
 	"\x0eonly_unmanaged\x18\x03 \x01(\bR\ronlyUnmanagedB\r\n" +
 	"\v_cluster_idB\r\n" +
-	"\v_project_id\"\xac\x01\n" +
+	"\v_project_id\"\xce\x01\n" +
 	"\x17ListStorageKeysResponse\x121\n" +
 	"\anotices\x18\x01 \x03(\v2\x17.om.v1.StorageKeyNoticeR\anotices\x121\n" +
 	"\amembers\x18\x02 \x03(\v2\x17.om.v1.MemberStorageKeyR\amembers\x12+\n" +
-	"\x12keys_in_pbm_config\x18\x03 \x01(\bR\x0fkeysInPbmConfig\"\x82\x03\n" +
+	"\x12keys_in_pbm_config\x18\x03 \x01(\bR\x0fkeysInPbmConfig\x12 \n" +
+	"\fcan_clean_up\x18\x04 \x01(\bR\n" +
+	"canCleanUp\"\x82\x03\n" +
 	"\x10StorageKeyNotice\x12\x17\n" +
 	"\akey_ref\x18\x01 \x01(\tR\x06keyRef\x12,\n" +
 	"\x05scope\x18\x02 \x01(\x0e2\x16.om.v1.OmSettingSourceR\x05scope\x12!\n" +

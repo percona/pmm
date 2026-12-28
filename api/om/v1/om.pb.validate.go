@@ -9121,6 +9121,8 @@ func (m *ConfigurePbmRequest) validate(all bool) error {
 		errors = append(errors, err)
 	}
 
+	// no validation rules for CleanUpStorageKeys
+
 	if len(errors) > 0 {
 		return ConfigurePbmRequestMultiError(errors)
 	}
@@ -18274,6 +18276,8 @@ func (m *ListStorageKeysResponse) validate(all bool) error {
 	}
 
 	// no validation rules for KeysInPbmConfig
+
+	// no validation rules for CanCleanUp
 
 	if len(errors) > 0 {
 		return ListStorageKeysResponseMultiError(errors)

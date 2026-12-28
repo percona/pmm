@@ -1191,6 +1191,8 @@ message UninstallPbmResponse {
 message ConfigurePbmRequest {
   // The managed replica-set cluster whose backup agents take its backup settings.
   string cluster_id = 1 [(validate.rules).string.min_len = 1];
+  // Only remove what an earlier change of the storage key left.
+  bool clean_up_storage_keys = 2;
 }
 
 // ConfigurePbmResponse acknowledges a checking configure operation.
@@ -2125,6 +2127,8 @@ message ListStorageKeysResponse {
   repeated MemberStorageKey members = 2;
   // Whether PBM's configuration in the asked cluster's database holds a storage key, read after PMM applied it last.
   bool keys_in_pbm_config = 3;
+  // Whether a clean-up can remove what an earlier change of the key left on the members.
+  bool can_clean_up = 4;
 }
 
 // StorageKeyNotice is a storage key that PMM placed on hosts and what is known of it since.
