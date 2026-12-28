@@ -45,14 +45,15 @@ import {
 import {
   BACKUP_ENABLED_KEY,
   BACKUP_STORAGE_KEY,
-  EMPTY_STORAGE_FORM,
   effectiveBackupEnabled,
   fieldOfServerError,
   findSetting,
   formFromStorage,
   isSettingSet,
   keysBound,
+  keysReach,
   keysTargetChanged,
+  newStorageForm,
   overlaySettings,
   scopeName,
   scopeWord,
@@ -347,12 +348,12 @@ const AdminBackupSettings = ({
   const stored = storageValue(storageSetting);
   const keysOpen = typedKeysOpen(settings);
   const pbmByOperations = backupOwner === BACKUP_OWNER_OPERATIONS;
+  const storedForm = formFromStorage(stored, { typedKeysOpen: keysOpen });
+  const baseline = ownStorage ? storedForm : newStorageForm(keysOpen);
 
   const [enabledDraft, setEnabledDraft] = useState<boolean | null>(null);
   const [overriding, setOverriding] = useState(false);
-  const [form, setForm] = useState<StorageForm>(() =>
-    ownStorage ? formFromStorage(stored) : EMPTY_STORAGE_FORM
-  );
+  const [form, setForm] = useState<StorageForm>(baseline);
   const [keys, setKeys] = useState<TypedKeys>(NO_KEYS);
   const [replacingKeys, setReplacingKeys] = useState(false);
   const [errors, setErrors] = useState<BackupFieldErrors>({});
@@ -362,7 +363,6 @@ const AdminBackupSettings = ({
   const editable =
     canMutate && pbmByOperations && (ownStorage || !storageSet || overriding);
   const keysHere = ownStorage && keysBound(settings);
-  const baseline = ownStorage ? formFromStorage(stored) : EMPTY_STORAGE_FORM;
   const storageDirty =
     editable &&
     (overriding ||
@@ -518,7 +518,7 @@ const AdminBackupSettings = ({
       {
         onSuccess: (write) => {
           afterStorageSaved(write);
-          setForm(EMPTY_STORAGE_FORM);
+          setForm(newStorageForm(keysOpen));
         },
       }
     );
@@ -526,7 +526,7 @@ const AdminBackupSettings = ({
 
   const onOverride = () => {
     changed();
-    setForm(formFromStorage(stored));
+    setForm(storedForm);
     setKeys(NO_KEYS);
     setOverriding(true);
   };
@@ -647,7 +647,7 @@ const AdminBackupSettings = ({
           )}
           {(editable || storageSet) && (
             <BackupStorageForm
-              form={editable ? form : formFromStorage(stored)}
+              form={editable ? form : storedForm}
               onChange={(next) => {
                 changed();
                 setForm(next);
@@ -665,6 +665,11 @@ const AdminBackupSettings = ({
               keysForOtherStorage={editable && keysForOtherStorage}
               onReplaceKeys={() => setReplacingKeys(true)}
               keysWillBeDeleted={keysWillBeDeleted}
+              sharedBy={
+                editable || !storageSet
+                  ? null
+                  : keysReach(storageSetting?.source)
+              }
             />
           )}
           <ClusterStorageKeys

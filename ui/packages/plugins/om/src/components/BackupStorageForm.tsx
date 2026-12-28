@@ -56,6 +56,14 @@ const TYPE_LABELS: Record<OmBackupStorageType, string> = {
 const HOST_KEYS_TEXT =
   "Keys on the hosts go in /etc/pbm-agent/storage.env on each data-bearing member, as AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, in a regular file (not a link) owned by root with mode 0600, in a directory (not a link) owned by root that only root can write. PMM's pbm-agent setup loads this file and never writes or removes it. Restart pbm-agent on each member after changing the file.";
 
+/** Where a typed key is kept, who can read it and what the hosts need for it. */
+const TYPED_KEYS_TEXT =
+  "PMM stores the key on each data-bearing member for pbm-agent, not in PBM's configuration, in MongoDB or in a backup. Administrators of these hosts and the system user that runs mongod can read it. Each of these members needs systemd 247 or newer. If one has an older systemd, choose keys on the hosts or an instance role.";
+
+/** How a typed key is limited, which only the storage provider can do. */
+const ONE_KEY_TEXT =
+  "Use one key for each cluster, and limit it at the storage provider to that cluster's path.";
+
 /** What a filesystem storage's path must be on the members. */
 const FILESYSTEM_PATH_TEXT =
   'One directory shared by every data-bearing member at this same path, such as an NFS mount. It must already exist on each member, and pbm-agent must run there as a user that can write it, with the same numeric uid and gid on every member so each can read and write what the others create (or let the storage server map all users to one). PMM checks this before it applies the settings, and never creates the directory.';
@@ -74,6 +82,7 @@ export const BackupStorageForm = ({
   keysForOtherStorage,
   onReplaceKeys,
   keysWillBeDeleted,
+  sharedBy,
 }: {
   form: StorageForm;
   onChange: (form: StorageForm) => void;
@@ -91,6 +100,8 @@ export const BackupStorageForm = ({
   onReplaceKeys: () => void;
   /** Saving deletes the keys stored for the storage being edited. */
   keysWillBeDeleted: boolean;
+  /** Whom a key typed at a wider scope than the cluster is for, or null for the cluster's own. */
+  sharedBy: string | null;
 }) => {
   const set = (patch: Partial<StorageForm>) => onChange({ ...form, ...patch });
   const s3 = form.type !== 'filesystem';
@@ -211,11 +222,6 @@ export const BackupStorageForm = ({
               })
             }
           >
-            <FormControlLabel
-              value="host"
-              control={<Radio size="small" />}
-              label="Keys on the hosts or an instance role"
-            />
             {(typedKeysOpen || form.credentialSource === 'pmm') && (
               <FormControlLabel
                 value="pmm"
@@ -224,9 +230,19 @@ export const BackupStorageForm = ({
                 disabled={disabled || !typedKeysOpen}
               />
             )}
+            <FormControlLabel
+              value="host"
+              control={<Radio size="small" />}
+              label="Keys on the hosts or an instance role"
+            />
           </RadioGroup>
           {errors.credential_source && !keysOff && (
             <FormHelperText>{errors.credential_source}</FormHelperText>
+          )}
+          {typed && typedKeysOpen && !errors.credential_source && (
+            <FormHelperText data-testid="om-backup-typed-keys">
+              {TYPED_KEYS_TEXT} {!sharedBy && ONE_KEY_TEXT}
+            </FormHelperText>
           )}
           {form.credentialSource === 'host' && !errors.credential_source && (
             <FormHelperText data-testid="om-backup-host-keys">
@@ -263,6 +279,20 @@ export const BackupStorageForm = ({
       {typed && keysForOtherStorage && (
         <Alert severity="info">
           The stored keys are for the saved storage: type keys for this one.
+        </Alert>
+      )}
+      {typed && keysSet && sharedBy && (
+        <Alert severity="warning" data-testid="om-backup-shared-key">
+          This key is typed for {sharedBy}, so it is on the hosts of every
+          cluster that uses it. Each of those hosts can read, change and delete
+          the backups of all of them. {ONE_KEY_TEXT}
+        </Alert>
+      )}
+      {typed && keyInputs && keysSet && (
+        <Alert severity="info" data-testid="om-backup-key-change">
+          PMM changes the key on one member at a time and restarts pbm-agent
+          there, never MongoDB. Keep the old key until PMM says that you can
+          revoke it.
         </Alert>
       )}
       {typed && keyInputs && (

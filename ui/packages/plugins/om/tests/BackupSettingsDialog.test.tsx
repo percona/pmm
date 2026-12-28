@@ -448,6 +448,72 @@ describe('BackupSettingsDialog for an admin', () => {
     expect(screen.queryByLabelText('Access key ID')).toBeNull();
   });
 
+  it('starts a new S3 storage with typed keys while they are offered', async () => {
+    fixture = { keysListed: true };
+    renderDialog();
+    await screen.findByText('Storage: not set');
+
+    expect(
+      screen
+        .getAllByRole('radio')
+        .map((radio) => [
+          radio.getAttribute('value'),
+          (radio as HTMLInputElement).checked,
+        ])
+    ).toEqual([
+      ['pmm', true],
+      ['host', false],
+    ]);
+    expect(saveButton()).toBeDisabled();
+    const text = screen.getByTestId('om-backup-typed-keys');
+    expect(text).toHaveTextContent('needs systemd 247 or newer');
+    expect(text).toHaveTextContent('Use one key for each cluster');
+    expect(screen.queryByTestId('om-backup-host-keys')).toBeNull();
+    expect(screen.queryByTestId('om-backup-key-change')).toBeNull();
+    fireEvent.click(
+      screen.getByLabelText('Keys on the hosts or an instance role')
+    );
+    expect(screen.getByTestId('om-backup-host-keys')).toBeInTheDocument();
+    expect(screen.queryByTestId('om-backup-typed-keys')).toBeNull();
+  });
+
+  it('leaves a stored storage on the keys of its hosts while typed keys are offered', async () => {
+    fixture = { keysListed: true, storage: OWN_S3 };
+    renderDialog();
+    expect(
+      await screen.findByLabelText('Keys on the hosts or an instance role')
+    ).toBeChecked();
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it.each([
+    ['OM_SETTING_SOURCE_PROJECT', 'the project'],
+    ['OM_SETTING_SOURCE_GLOBAL', 'all clusters'],
+  ] as const)(
+    'warns that a key typed at %s is on the hosts of every cluster that uses it',
+    async (source, reach) => {
+      fixture = {
+        keysListed: true,
+        keysAt: source,
+        storage: {
+          value: { ...S3_STORAGE, credential_source: 'pmm' },
+          source,
+        },
+      };
+      renderDialog();
+      const warning = await screen.findByTestId('om-backup-shared-key');
+      expect(warning).toHaveTextContent(`This key is typed for ${reach},`);
+      expect(warning).toHaveTextContent('Use one key for each cluster');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Override for this cluster' })
+      );
+      expect(screen.queryByTestId('om-backup-shared-key')).toBeNull();
+      expect(screen.getByTestId('om-backup-typed-keys')).toHaveTextContent(
+        'Use one key for each cluster'
+      );
+    }
+  );
+
   it("offers to apply the settings again for a key in PBM's configuration only once they are applied", async () => {
     fixture = { storage: OWN_S3 };
     serve = ({ url }) =>
@@ -711,6 +777,9 @@ describe('BackupSettingsDialog for an admin', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Replace keys' }));
     expect(screen.getByLabelText('Access key ID')).toHaveValue('');
     expect(screen.getByLabelText('Secret access key')).toHaveValue('');
+    expect(screen.getByTestId('om-backup-key-change')).toHaveTextContent(
+      'one member at a time and restarts pbm-agent there, never MongoDB. Keep the old key until PMM says that you can revoke it.'
+    );
 
     await waitFor(() =>
       expect(queryClient.getMutationCache().getAll()).toEqual([])
