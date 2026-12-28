@@ -2,8 +2,6 @@
 name: "QA Performance"
 
 on:
-  pull_request: # TEMPORARY, to test before the merge
-    paths: ['.github/workflows/qa-performance.yml']
   workflow_call:
     inputs:
       from_tag:
