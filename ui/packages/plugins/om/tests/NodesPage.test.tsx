@@ -837,6 +837,9 @@ describe('NodesPage', () => {
       // Whole and with its line breaks: a traceback folded onto one line is unreadable.
       expect(panel.getByTestId('scan-error').textContent).toBe(TRACEBACK);
       expect(
+        panel.getByRole('button', { name: 'Copy code' })
+      ).toBeInTheDocument();
+      expect(
         panel.getByText('Scans failing: Scan crashed')
       ).toBeInTheDocument();
       expect(

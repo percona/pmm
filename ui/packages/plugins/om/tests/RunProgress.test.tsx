@@ -475,6 +475,9 @@ describe('RunProgress', () => {
       expect(runError).toBe(error);
       // The output keeps its lines.
       expect(output).toBe(BIND.replace(' (task history 4242)', ''));
+      expect(screen.getAllByRole('button', { name: 'Copy code' })).toHaveLength(
+        2
+      );
     });
 
     it('shows a run error with no failed step as it is', () => {

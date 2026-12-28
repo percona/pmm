@@ -47,6 +47,7 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
 import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
 import CircularProgress from '@mui/material/CircularProgress';
+import { CodeBlock } from '@percona/peak-ui';
 import { useAuth } from '@pmm-extensions/api';
 import {
   BOOTSTRAP_RUN_COLOR,
@@ -76,7 +77,6 @@ import type { OmBootstrapStep, OmGetBootstrapRunResponse } from '../types';
 import { useOmBase } from '../useOmBase';
 import { AdminAction } from './AdminAction';
 import { useNow } from '../useNow';
-import { RAW_OUTPUT_SX } from './ScanFailureDetail';
 import { SecurityPosture } from './SecurityPosture';
 import { OmError } from './OmError';
 
@@ -587,9 +587,7 @@ const RunFailure = ({
             {replaced && (
               <Box>
                 <Typography variant="subtitle2">Run error</Typography>
-                <Box component="pre" sx={RAW_OUTPUT_SX}>
-                  {replaced}
-                </Box>
+                <CodeBlock content={replaced} wrap copyable />
               </Box>
             )}
             {failures.map((failure, index) => (
@@ -601,9 +599,7 @@ const RunFailure = ({
                   {failure.reason.taskHistoryId &&
                     `, task history ${failure.reason.taskHistoryId}`}
                 </Typography>
-                <Box component="pre" sx={RAW_OUTPUT_SX}>
-                  {failure.reason.detail}
-                </Box>
+                <CodeBlock content={failure.reason.detail} wrap copyable />
               </Box>
             ))}
           </Stack>

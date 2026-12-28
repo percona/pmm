@@ -28,7 +28,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { Table, type MRT_ColumnDef } from '@percona/percona-ui';
+import { Table, type MRT_ColumnDef } from '@percona/peak-ui';
 import { RunTime } from '@pmm-extensions/framework';
 import { bootstrapRunDisplayStatus, isHostRollingBack } from './api';
 import {

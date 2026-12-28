@@ -17,23 +17,12 @@
 
 import { Box, Link, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router-dom';
+import { CodeBlock } from '@percona/peak-ui';
 import { formatTimestamp } from '@pmm-extensions/framework';
 import { OM_ROUTE_AUTOMATIONS } from '../constants';
 import { formatCompactDuration } from '../format';
 import type { ScanFailure } from '../inventory';
 import { useOmBase } from '../useOmBase';
-
-/** Raw output a job printed, as an error shows it. */
-export const RAW_OUTPUT_SX = {
-  m: 0,
-  p: 1,
-  fontFamily: 'monospace',
-  fontSize: '0.8125rem',
-  whiteSpace: 'pre-wrap',
-  wordBreak: 'break-word',
-  bgcolor: 'action.hover',
-  borderRadius: 1,
-} as const;
 
 /**
  * A failing row's failure, in full: a node's detail panel, a service's drawer.
@@ -73,12 +62,13 @@ export const ScanFailureDetail = ({
           : ', 1 failed scan.'}
       </Typography>
       {failure.error ? (
-        <Box
-          component="pre"
-          data-testid="scan-error"
-          sx={{ ...RAW_OUTPUT_SX, mb: 1 }}
-        >
-          {failure.error}
+        <Box sx={{ mb: 1 }}>
+          <CodeBlock
+            data-testid="scan-error"
+            content={failure.error}
+            wrap
+            copyable
+          />
         </Box>
       ) : (
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
