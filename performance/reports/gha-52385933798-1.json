@@ -1,0 +1,160 @@
+{
+  "run_id": "gha-52385933798-1",
+  "date": "2026-12-28T22:37:14Z",
+  "scale": 50,
+  "server": {
+    "from": "3.12.0",
+    "to": "3.12.1-main-64acb8d25"
+  },
+  "client_version": "3.12.1-main-64acb8d25",
+  "status": "pass",
+  "deviation_threshold_pct": 10,
+  "summary": "all checks passed",
+  "checks": [
+    {
+      "name": "nodes_reporting",
+      "unit": "count",
+      "baseline": 50,
+      "after": 50,
+      "deviation_pct": null,
+      "ok": true
+    },
+    {
+      "name": "services_up",
+      "unit": "count",
+      "baseline": 50,
+      "after": 50,
+      "deviation_pct": null,
+      "ok": true
+    },
+    {
+      "name": "server_cpu_cores",
+      "unit": "cores",
+      "baseline": 0.44498868312757217,
+      "after": 0.47389609053497966,
+      "deviation_pct": 6.5,
+      "ok": true
+    },
+    {
+      "name": "server_memory_used_bytes",
+      "unit": "bytes",
+      "baseline": 2275988720.1975307,
+      "after": 2220285294.617284,
+      "deviation_pct": -2.4,
+      "ok": true
+    },
+    {
+      "name": "pmm_managed_rss_bytes",
+      "unit": "bytes",
+      "baseline": 165788836.34567901,
+      "after": 151530458.07407406,
+      "deviation_pct": -8.6,
+      "ok": true
+    },
+    {
+      "name": "victoriametrics_rss_bytes",
+      "unit": "bytes",
+      "baseline": 679818227.3580247,
+      "after": 689091975.9012346,
+      "deviation_pct": 1.4,
+      "ok": true
+    },
+    {
+      "name": "qan_api2_rss_bytes",
+      "unit": "bytes",
+      "baseline": 73838288.5925926,
+      "after": 73266972.44444445,
+      "deviation_pct": -0.8,
+      "ok": true
+    },
+    {
+      "name": "node_exporter_rss_bytes",
+      "unit": "bytes",
+      "baseline": 23287210.28740741,
+      "after": 23292666.563950617,
+      "deviation_pct": 0,
+      "ok": true
+    },
+    {
+      "name": "node_exporter_cpu_cores",
+      "unit": "cores",
+      "baseline": 0.002861131687242799,
+      "after": 0.002909855967078188,
+      "deviation_pct": 1.7,
+      "ok": true
+    },
+    {
+      "name": "mysqld_exporter_rss_bytes",
+      "unit": "bytes",
+      "baseline": 24103807.051851857,
+      "after": 24175686.79506172,
+      "deviation_pct": 0.3,
+      "ok": true
+    },
+    {
+      "name": "mysqld_exporter_cpu_cores",
+      "unit": "cores",
+      "baseline": 0.009573662551440336,
+      "after": 0.009564917695473253,
+      "deviation_pct": -0.1,
+      "ok": true
+    },
+    {
+      "name": "postgres_exporter_rss_bytes",
+      "unit": "bytes",
+      "baseline": 25075421.2345679,
+      "after": 25044129.81728395,
+      "deviation_pct": -0.1,
+      "ok": true
+    },
+    {
+      "name": "postgres_exporter_cpu_cores",
+      "unit": "cores",
+      "baseline": 0.01244619341563786,
+      "after": 0.012481995884773662,
+      "deviation_pct": 0.3,
+      "ok": true
+    },
+    {
+      "name": "mongodb_exporter_rss_bytes",
+      "unit": "bytes",
+      "baseline": 31154378.271604925,
+      "after": 31084897.97530864,
+      "deviation_pct": -0.2,
+      "ok": true
+    },
+    {
+      "name": "mongodb_exporter_cpu_cores",
+      "unit": "cores",
+      "baseline": 0.012338991769547324,
+      "after": 0.012505041152263374,
+      "deviation_pct": 1.3,
+      "ok": true
+    },
+    {
+      "name": "vmagent_rss_bytes",
+      "unit": "bytes",
+      "baseline": 229108066.98666668,
+      "after": 230815994.81679,
+      "deviation_pct": 0.7,
+      "ok": true
+    },
+    {
+      "name": "vmagent_cpu_cores",
+      "unit": "cores",
+      "baseline": 0.00698372427983539,
+      "after": 0.007061440329218106,
+      "deviation_pct": 1.1,
+      "ok": true
+    },
+    {
+      "name": "qan_services_reporting",
+      "unit": "count",
+      "baseline": 50,
+      "after": 50,
+      "deviation_pct": null,
+      "ok": true
+    }
+  ],
+  "snapshots": []
+}
