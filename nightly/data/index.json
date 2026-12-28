@@ -350023,6 +350023,17 @@
         "link": "https://github.com/percona/pmm/pull/6691",
         "by": "Investigator routine",
         "at": "2026-12-28T03:52:33Z"
+      },
+      {
+        "suites": [
+          "CLI Integration",
+          "Integrations"
+        ],
+        "verdict": "product bug",
+        "summary": "PSMDB Replica 8.x (CLI and OL9), PBM external replica set and sharded cluster: after a PBM logical restore one member's mongodb_exporter has no restore series (PMM-T2842, PMM-T2845, PMM-T2851) and on the replica sets logs Unauthorized (PMM-T2828, PMM-T2832, PMM-T2005 on one job); matches PMM-16118, whose fix percona/mongodb_exporter#1441 is still open. Diagnosed from the logs, not reproduced again.",
+        "link": "https://perconadev.atlassian.net/browse/PMM-16118",
+        "by": "Investigator routine",
+        "at": "2026-12-28T03:53:02Z"
       }
     ],
     "claims": [
@@ -350030,21 +350041,7 @@
         "by": "Investigator routine",
         "at": "2026-12-28T03:18:04Z",
         "suites": [
-          "CLI Integration"
-        ]
-      },
-      {
-        "by": "Investigator routine",
-        "at": "2026-12-28T03:18:04Z",
-        "suites": [
           "HA, OpenShift & GSSAPI"
-        ]
-      },
-      {
-        "by": "Investigator routine",
-        "at": "2026-12-28T03:18:04Z",
-        "suites": [
-          "Integrations"
         ]
       }
     ]
