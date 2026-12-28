@@ -278,22 +278,39 @@ export const spanText = (
 export const backupsText = (count: number): string =>
   count === 1 ? '1 backup' : `${count} backups`;
 
-/** When backups go, in words that keep the ones that only the next good backup lets go apart. */
-export const deletedInStepsText = (count: number, now: number): string => {
-  if (now >= count) {
-    return 'now';
-  }
-  return now === 0
-    ? 'after the next good backup'
-    : `${now} now, ${count - now} after the next good backup`;
+/** How many backups go when: `now` of `count` at once, except the `checked` ones of these, and the others after the next good backup. */
+export interface DeletionSteps {
+  count: number;
+  now: number;
+  /** Just checked for a restore, for which PMM keeps them for an hour. */
+  checked?: number;
+}
+
+/** When backups go, one text for each step, without a number when all go in one. */
+const deletionSteps = ({
+  count,
+  now,
+  checked = 0,
+}: DeletionSteps): string[] => {
+  const steps: [number, string][] = [
+    [now - checked, 'now'],
+    [
+      checked,
+      `in up to an hour, as ${checked === 1 ? 'it was' : 'they were'} just checked for a restore`,
+    ],
+    [count - now, 'after the next good backup'],
+  ];
+  return steps
+    .filter(([backups]) => backups > 0)
+    .map(([backups, when]) => (backups < count ? `${backups} ${when}` : when));
 };
 
+export const deletedInStepsText = (steps: DeletionSteps): string =>
+  deletionSteps(steps).join(steps.checked ? '; ' : ', ');
+
 /** What a confirmation deletes and when, in words. */
-export const deletionText = (count: number, now: number): string => {
-  const when = deletedInStepsText(count, now);
-  const mixed = now > 0 && now < count;
-  return `PMM deletes ${backupsText(count)} from the storage${mixed ? ':' : ''} ${when}.`;
-};
+export const deletionText = (steps: DeletionSteps): string =>
+  `PMM deletes ${backupsText(steps.count)} from the storage${deletionSteps(steps).length > 1 ? ':' : ''} ${deletedInStepsText(steps)}.`;
 
 /** How many backups of a policy PMM leaves to a person, in words. */
 export const unjudgedText = (count: number): string =>

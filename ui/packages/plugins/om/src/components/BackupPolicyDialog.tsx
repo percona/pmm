@@ -35,6 +35,7 @@ import {
 } from '@mui/material';
 import { ConfirmDeletionDialog } from './ConfirmDeletionDialog';
 import { OmError } from './OmError';
+import { PolicyScopeFields } from './PolicyScopeFields';
 import { OmApiError } from '../api';
 import {
   FREQUENCY_LABEL,
@@ -63,8 +64,18 @@ import {
   deletionText,
   spanText,
 } from '../backupSchedule';
+import {
+  scopeError,
+  scopeForm,
+  scopePlan,
+  type ScopeForm,
+} from '../policyScopes';
 import { writeErrorText } from '../settingsHooks';
-import type { OmBackupPolicy, OmBackupPolicyPreview } from '../types';
+import type {
+  OmBackupPolicy,
+  OmBackupPolicyPreview,
+  OmBackupPolicyScope,
+} from '../types';
 
 type RuleErrors = Partial<Record<RuleField, string>>;
 
@@ -281,47 +292,62 @@ const RuleFields = ({
 );
 
 /** Which backups a change deletes, now or after the next good one, for the admin who confirms it. */
-const PolicyDeletions = ({ preview }: { preview: OmBackupPolicyPreview }) => (
-  <Alert severity="warning" data-testid="om-policy-deletions">
-    <Typography variant="body2">
-      The changed rules keep less.{' '}
-      {deletionText(
-        preview.total_backups,
-        (preview.clusters ?? []).reduce(
-          (sum, cluster) => sum + (cluster.backups_now ?? 0),
-          0
-        )
-      )}{' '}
-      The newest good backup of a rule always stays. A deletion cannot be
-      undone.
-    </Typography>
-    {(preview.clusters ?? []).map((cluster) => (
-      <Typography key={cluster.cluster_id} variant="body2">
-        {[
-          `${cluster.cluster_name}: ${backupsText(cluster.backups)} (${deletedInStepsText(cluster.backups, cluster.backups_now ?? 0)})`,
-          spanText(cluster.oldest_at, cluster.newest_at),
-        ]
-          .filter(Boolean)
-          .join(' ')}
+const PolicyDeletions = ({ preview }: { preview: OmBackupPolicyPreview }) => {
+  const clusters = preview.clusters ?? [];
+  const total = (
+    count: (cluster: (typeof clusters)[number]) => number | undefined
+  ) => clusters.reduce((sum, cluster) => sum + (count(cluster) ?? 0), 0);
+  return (
+    <Alert severity="warning" data-testid="om-policy-deletions">
+      <Typography variant="body2">
+        The changed rules keep less.{' '}
+        {deletionText({
+          count: preview.total_backups,
+          now: total((cluster) => cluster.backups_now),
+          checked: total((cluster) => cluster.backups_checked),
+        })}{' '}
+        The newest good backup of a rule always stays. A deletion cannot be
+        undone.
       </Typography>
-    ))}
-  </Alert>
-);
+      {clusters.map((cluster) => (
+        <Typography key={cluster.cluster_id} variant="body2">
+          {[
+            `${cluster.cluster_name}: ${backupsText(cluster.backups)} (${deletedInStepsText({ count: cluster.backups, now: cluster.backups_now ?? 0, checked: cluster.backups_checked })})`,
+            spanText(cluster.oldest_at, cluster.newest_at),
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        </Typography>
+      ))}
+    </Alert>
+  );
+};
 
 /** gRPC's Aborted, which PMM answers when someone else changed the policy first. */
 const CODE_ABORTED = 10;
+const CODE_ALREADY_EXISTS = 6;
 
 /** The dialog that creates a backup policy, or changes the one given after it named the backups the change deletes. */
 export const BackupPolicyDialog = ({
   policy,
+  policies,
+  scopes,
   onClose,
 }: {
   /** The policy to change, as it was read; null creates one. */
   policy: OmBackupPolicy | null;
+  policies: OmBackupPolicy[];
+  /** What each scope set when the dialog opened. */
+  scopes: OmBackupPolicyScope[];
   onClose: () => void;
 }) => {
   const [form, setForm] = useState<PolicyForm>(() => policyForm(policy));
+  const [scopeChoice, setScopeChoice] = useState<ScopeForm>(() =>
+    scopeForm(policy, scopes)
+  );
+  const plan = scopePlan(policy, scopeChoice, scopes);
   const [errors, setErrors] = useState<PolicyFormErrors | null>(null);
+  const [scopesWrong, setScopesWrong] = useState('');
   const [deletions, setDeletions] = useState<OmBackupPolicyPreview | null>(
     null
   );
@@ -330,15 +356,27 @@ export const BackupPolicyDialog = ({
   const [changed, setChanged] = useState(false);
   const busy = preview.isPending || save.isPending;
   const failure = preview.error ?? save.error;
-  const outdated =
-    failure instanceof OmApiError && failure.code === CODE_ABORTED;
+  // Set once a save got no answer from PMM itself, so that the next refusal can come from that save.
+  const [maybeSaved, setMaybeSaved] = useState(false);
+  const code = failure instanceof OmApiError ? failure.code : undefined;
+  const outdated = code === CODE_ABORTED;
+  const savedBefore =
+    maybeSaved && (outdated || (!policy && code === CODE_ALREADY_EXISTS));
 
-  const change = (next: Partial<PolicyForm>) => {
-    setForm((before) => ({ ...before, ...next }));
-    setErrors(null);
+  const touch = () => {
     setChanged(true);
     preview.reset();
     save.reset();
+  };
+  const change = (next: Partial<PolicyForm>) => {
+    setForm((before) => ({ ...before, ...next }));
+    setErrors(null);
+    touch();
+  };
+  const changeScopes = (next: Partial<ScopeForm>) => {
+    setScopeChoice((before) => ({ ...before, ...next }));
+    setScopesWrong('');
+    touch();
   };
   const changeRule = (key: string, next: Partial<RuleForm>) =>
     change({
@@ -347,17 +385,28 @@ export const BackupPolicyDialog = ({
       ),
     });
 
+  const input = policyInput(form, plan.changes);
   const write = (confirmedDigest: string) =>
     save.mutate(
-      { policy, input: policyInput(form), confirmedDigest },
+      { policy, input, confirmedDigest },
       // A refusal may mean that other backups go by now, so they are asked for again.
-      { onSuccess: onClose, onError: () => setDeletions(null) }
+      {
+        onSuccess: onClose,
+        onError: (error) => {
+          setDeletions(null);
+          if (!(error instanceof OmApiError) || error.code === undefined) {
+            setMaybeSaved(true);
+          }
+        },
+      }
     );
 
   const onSave = () => {
     const found = validatePolicyForm(form);
+    const wrong = scopeError(scopeChoice, plan, scopes);
     setErrors(found);
-    if (found) {
+    setScopesWrong(wrong);
+    if (found || wrong) {
       return;
     }
     save.reset();
@@ -366,7 +415,7 @@ export const BackupPolicyDialog = ({
       return;
     }
     preview.mutate(
-      { policy, input: policyInput(form) },
+      { policy, input },
       {
         onSuccess: (answer) =>
           answer.total_backups > 0 ? setDeletions(answer) : write(''),
@@ -445,6 +494,15 @@ export const BackupPolicyDialog = ({
           >
             Add rule
           </Button>
+          <PolicyScopeFields
+            form={scopeChoice}
+            plan={plan}
+            error={scopesWrong}
+            disabled={busy}
+            policies={policies}
+            scopes={scopes}
+            onChange={changeScopes}
+          />
         </Stack>
       </DialogContent>
       <DialogContent
@@ -459,14 +517,21 @@ export const BackupPolicyDialog = ({
             placement="item"
             title="Could not save the backup policy"
             messages={
-              outdated
-                ? 'Someone changed the policy after you opened it, so your changes are not saved. Close this dialog, open the policy again and repeat them.'
-                : writeErrorText(
-                    failure,
-                    preview.error
-                      ? 'PMM did not answer, so nothing was saved. Try again.'
-                      : undefined
-                  )
+              savedBefore
+                ? 'PMM did not answer an earlier try, so that one may have been saved. Close this dialog and look at the policy in the list before you try again.'
+                : outdated
+                  ? [
+                      policy
+                        ? 'Someone changed the policy, or which clusters use it, after you opened it, so your changes are not saved. Close this dialog, open the policy again and repeat them.'
+                        : 'Someone changed which policy these clusters use after you opened this dialog, so the policy is not saved. Close the dialog and create the policy again.',
+                      `PMM says: ${failure.message}`,
+                    ]
+                  : writeErrorText(
+                      failure,
+                      preview.error && !maybeSaved
+                        ? 'PMM did not answer, so nothing was saved. Try again.'
+                        : undefined
+                    )
             }
           />
         )}

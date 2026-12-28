@@ -16,18 +16,59 @@
  */
 
 import { onlineManager } from '@tanstack/react-query';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BackupPoliciesPage } from '../src/BackupPoliciesPage';
 import { formatAbsoluteTime } from '@pmm-extensions/framework';
 import { exactTime } from '../src/format';
 import { asReadOnlyReader } from './auth';
-import { aPolicy, renderWithClient, resetServer, server } from './backupServer';
+import {
+  CLUSTER,
+  aPolicy,
+  aScope,
+  newClient,
+  renderWithClient,
+  resetServer,
+  server,
+} from './backupServer';
+
+const weekly = aPolicy({
+  policy_id: 'policy-2',
+  name: 'weekly',
+  clusters: [],
+});
+
+/** The project shop with the clusters orders, which uses the policy nightly, and carts. */
+const scopes = (global = '', carts = '') => [
+  aScope({ policy: global }),
+  aScope({ project_id: 'shop', name: 'shop' }),
+  aScope({
+    project_id: 'shop',
+    cluster_id: CLUSTER,
+    name: 'orders',
+    policy: 'policy-1',
+  }),
+  aScope({
+    project_id: 'shop',
+    cluster_id: 'cluster-2',
+    name: 'carts',
+    policy: carts,
+  }),
+];
 
 beforeEach(() => {
   resetServer();
-  server.answers['/backupPolicies'] = { policies: [aPolicy()] };
+  server.answers['/backupPolicies'] = {
+    policies: [aPolicy(), weekly],
+    scopes: scopes(),
+  };
 });
 afterEach(() => {
   onlineManager.setOnline(true);
@@ -61,10 +102,10 @@ describe('BackupPoliciesPage', () => {
   it('lists each policy with its rules and clusters', async () => {
     await open();
     expect(
-      screen.getByText(
+      screen.getAllByText(
         /Every day at 02:00 \(Europe\/Warsaw\), keeps the last 7 backups/
       )
-    ).toBeVisible();
+    ).toHaveLength(2);
     expect(screen.getByRole('cell', { name: 'orders' })).toBeVisible();
   });
 
@@ -90,6 +131,7 @@ describe('BackupPoliciesPage', () => {
     expect(server.writes).toEqual(['POST /backupPolicies']);
     expect(server.bodies[0]).toMatchObject({
       name: 'weekly',
+      scopes: [],
       rules: [{ rule_id: '', name: 'daily', keep_last: 4 }],
     });
   });
@@ -215,7 +257,7 @@ describe('BackupPoliciesPage', () => {
     click('Save');
     expect(
       await screen.findByText(
-        'Someone changed the policy after you opened it, so your changes are not saved. Close this dialog, open the policy again and repeat them.'
+        'Someone changed the policy, or which clusters use it, after you opened it, so your changes are not saved. Close this dialog, open the policy again and repeat them.'
       )
     ).toBeVisible();
   });
@@ -261,13 +303,18 @@ describe('BackupPoliciesPage', () => {
   it('does not delete a policy that a managed cluster uses', async () => {
     await open();
     click('Delete nightly');
-    expect(screen.getByText(/use the policy: orders\./)).toBeVisible();
+    expect(
+      screen.getByText(
+        'The policy is still in use: orders. Edit it and choose No clusters yet first.'
+      )
+    ).toBeVisible();
     expect(button('Delete policy')).toBeDisabled();
   });
 
   it('shows why PMM refuses to delete a policy without managed clusters', async () => {
     server.answers['/backupPolicies'] = {
       policies: [aPolicy({ clusters: [] })],
+      scopes: [aScope()],
     };
     server.failing[POLICY] = 'the policy is used by 1 cluster';
     await open();
@@ -283,5 +330,225 @@ describe('BackupPoliciesPage', () => {
     click('Delete policy');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(server.writes.at(-1)).toBe(`DELETE ${POLICY}`);
+  });
+
+  it('says who uses a policy that is the default', async () => {
+    server.answers['/backupPolicies'] = {
+      policies: [aPolicy(), weekly],
+      scopes: scopes('policy-1', 'none'),
+    };
+    asReadOnlyReader();
+    await open();
+    expect(screen.getByText('All clusters, orders')).toBeVisible();
+    expect(
+      screen.getByText('1 of 2 use it, the others have a choice of their own')
+    ).toBeVisible();
+  });
+});
+
+const plan = () => screen.getByTestId('om-policy-scope-plan');
+const choose = (name: string) =>
+  fireEvent.click(screen.getByRole('radio', { name }));
+const pick = (list: string, ...options: string[]) => {
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: list }));
+  options.forEach((name) =>
+    fireEvent.click(screen.getByRole('option', { name: new RegExp(name) }))
+  );
+};
+
+describe('the clusters that use a policy', () => {
+  it('creates a policy for all clusters in one write, naming what it replaces and what stays', async () => {
+    server.answers['/backupPolicies'] = {
+      policies: [aPolicy(), weekly],
+      scopes: scopes('policy-2', 'none'),
+    };
+    await open();
+    click('New policy');
+    fill('Policy name', 'hourly');
+    expect(
+      screen.getByRole('radio', { name: 'No clusters yet' })
+    ).toBeChecked();
+    choose('All clusters');
+    expect(screen.getByText(/also for the ones you add later/)).toBeVisible();
+    expect(plan()).toHaveTextContent(
+      'The default for all clusters is now: weekly. This policy takes its place.'
+    );
+    const own = screen.getByTestId('om-policy-own-choices');
+    expect(within(own).getByLabelText('orders: nightly')).not.toBeChecked();
+    fireEvent.click(within(own).getByLabelText('carts: No scheduled backups'));
+    expect(plan()).toHaveTextContent(
+      'Managed clusters that use the policy once you save: 1.'
+    );
+    click('Save');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(server.writes).toEqual(['POST /backupPolicies']);
+    expect(server.bodies[0]).toMatchObject({
+      scopes: [
+        { use: true, previous: 'policy-2' },
+        { cluster_id: 'cluster-2', use: false, previous: 'none' },
+      ],
+    });
+  });
+
+  it('shows the present choice and changes it with the preview and the save', async () => {
+    server.answers['/backupPolicies'] = {
+      policies: [aPolicy(), weekly],
+      scopes: scopes('policy-2'),
+    };
+    server.onWrite = () => ({ total_backups: 0, digest: '' });
+    await open();
+    click('Edit nightly');
+    expect(
+      screen.getByRole('radio', { name: 'Selected clusters' })
+    ).toBeChecked();
+    pick('Clusters', 'carts', 'orders');
+    expect(plan()).toHaveTextContent(
+      'Goes back to the policy weekly, which it inherits: orders.'
+    );
+    click('Save');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(server.writes).toEqual([PREVIEW, `PUT ${POLICY}`]);
+    const changes = [
+      { cluster_id: CLUSTER, use: false, previous: 'policy-1' },
+      { cluster_id: 'cluster-2', use: true, previous: '' },
+    ];
+    expect(server.bodies).toMatchObject([
+      { update: { scopes: changes } },
+      { scopes: changes },
+    ]);
+  });
+
+  it('needs a project or a cluster where these are chosen', async () => {
+    await open();
+    click('Edit weekly');
+    choose('Projects');
+    click('Save');
+    expect(screen.getByText('Choose at least one project.')).toBeVisible();
+    choose('Selected clusters');
+    click('Save');
+    expect(screen.getByText('Choose at least one cluster.')).toBeVisible();
+    expect(server.writes).toEqual([]);
+  });
+
+  it('keeps the choice that was read, so that PMM can refuse a stale one', async () => {
+    server.onWrite = () => ({ total_backups: 0, digest: '' });
+    const client = newClient();
+    renderWithClient(
+      <MemoryRouter>
+        <BackupPoliciesPage />
+      </MemoryRouter>,
+      client
+    );
+    await screen.findByText('nightly');
+    click('Edit weekly');
+    choose('All clusters');
+    server.answers['/backupPolicies'] = {
+      policies: [aPolicy(), weekly],
+      scopes: scopes('policy-1'),
+    };
+    await act(() => client.refetchQueries());
+    click('Save');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(server.bodies.at(-1)).toMatchObject({
+      scopes: [{ use: true, previous: '' }],
+    });
+  });
+
+  it('opens no new policy before the clusters are read', async () => {
+    let answer = (_: unknown) => {};
+    server.answers['/backupPolicies'] = new Promise((resolve) => {
+      answer = resolve;
+    });
+    renderWithClient(
+      <MemoryRouter>
+        <BackupPoliciesPage />
+      </MemoryRouter>
+    );
+    expect(button('New policy')).toBeDisabled();
+    answer({ policies: [], scopes: scopes() });
+    await waitFor(() => expect(button('New policy')).toBeEnabled());
+  });
+
+  it('opens no new policy after the read failed', async () => {
+    server.failing['/backupPolicies'] = 'the database is gone';
+    renderWithClient(
+      <MemoryRouter>
+        <BackupPoliciesPage />
+      </MemoryRouter>
+    );
+    expect(await screen.findByText('the database is gone')).toBeVisible();
+    expect(button('New policy')).toBeDisabled();
+  });
+
+  it('saves nothing for all clusters when PMM did not say what they use', async () => {
+    server.answers['/backupPolicies'] = { policies: [aPolicy()] };
+    await open();
+    click('New policy');
+    fill('Policy name', 'hourly');
+    choose('All clusters');
+    click('Save');
+    expect(
+      screen.getByText(/did not say which policy the clusters use now/)
+    ).toBeVisible();
+    expect(server.writes).toEqual([]);
+  });
+
+  it('takes no cluster off the choice during a save', async () => {
+    server.onWrite = () => new Promise(() => {});
+    await open();
+    click('Edit nightly');
+    const chip = () =>
+      within(screen.getByTestId('om-policy-scopes'))
+        .getByText('orders')
+        .closest('.MuiChip-root')!;
+    expect(chip()).not.toHaveClass('Mui-disabled');
+    click('Save');
+    await waitFor(() => expect(chip()).toHaveClass('Mui-disabled'));
+  });
+
+  it.each([
+    ['create', 'New policy', '/backupPolicies'],
+    ['change', 'Edit nightly', POLICY],
+  ])(
+    'says that an unanswered %s may have been saved',
+    async (_, opener, path) => {
+      server.onWrite = () => ({ total_backups: 0, digest: '' });
+      await open();
+      click(opener);
+      fill('Policy name', 'hourly');
+      server.failing[path] = 'no answer';
+      server.unanswered = [path];
+      click('Save');
+      expect(
+        await screen.findByText(/not known whether the change was saved/)
+      ).toBeVisible();
+      server.unanswered = [];
+      server.aborted = [path];
+      click('Save');
+      expect(
+        await screen.findByText(
+          'PMM did not answer an earlier try, so that one may have been saved. Close this dialog and look at the policy in the list before you try again.'
+        )
+      ).toBeVisible();
+      expect(screen.queryByText(/not saved/)).toBeNull();
+    }
+  );
+
+  it('says that a new policy is not saved after someone changed a choice', async () => {
+    server.aborted = ['/backupPolicies'];
+    await open();
+    click('New policy');
+    fill('Policy name', 'hourly');
+    server.failing['/backupPolicies'] =
+      'the backup policy of the global settings changed';
+    click('Save');
+    expect(
+      await screen.findByText(/so the policy is not saved\. Close the dialog/)
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        'PMM says: the backup policy of the global settings changed'
+      )
+    ).toBeVisible();
   });
 });

@@ -19,6 +19,7 @@ import type {
   OmBackupPolicy,
   OmBackupPolicyInput,
   OmBackupPolicyRule,
+  OmBackupPolicyScopeChange,
 } from './types';
 
 /** The value of `backup.policy` for a cluster without one. */
@@ -273,7 +274,11 @@ const ruleCron = ({ schedule, readSchedule }: RuleForm): string => {
 };
 
 /** What a policy write sends; the ids keep a changed rule the one its backups name. */
-export const policyInput = (form: PolicyForm): OmBackupPolicyInput => ({
+export const policyInput = (
+  form: PolicyForm,
+  scopes: OmBackupPolicyScopeChange[]
+): OmBackupPolicyInput => ({
+  scopes,
   name: form.name.trim(),
   description: form.description.trim(),
   enabled: form.enabled,

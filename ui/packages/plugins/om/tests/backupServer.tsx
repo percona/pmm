@@ -22,6 +22,7 @@ import { vi } from 'vitest';
 import type {
   OmBackup,
   OmBackupPolicy,
+  OmBackupPolicyScope,
   OmBackupSchedule,
   OmOperation,
   OmOperationStep,
@@ -129,6 +130,17 @@ export const aPolicy = (
       source: 'OM_SETTING_SOURCE_CLUSTER',
     },
   ],
+  ...overrides,
+});
+
+/** What one scope sets as its policy; without ids it is the global one. */
+export const aScope = (
+  overrides: Partial<OmBackupPolicyScope> = {}
+): OmBackupPolicyScope => ({
+  project_id: '',
+  cluster_id: '',
+  name: '',
+  policy: '',
   ...overrides,
 });
 

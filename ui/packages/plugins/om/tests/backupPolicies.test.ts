@@ -67,7 +67,8 @@ describe('what a rule keeps', () => {
 describe('the policy form', () => {
   it('sends an unchanged policy back as it was, with the ids of its rules', () => {
     const policy = aPolicy();
-    expect(policyInput(policyForm(policy))).toEqual({
+    expect(policyInput(policyForm(policy), [])).toEqual({
+      scopes: [],
       name: 'nightly',
       description: 'Every night',
       enabled: true,
@@ -91,10 +92,10 @@ describe('the policy form', () => {
     const form = policyForm(
       aPolicy({ rules: [{ ...rule, cron: '00 02 * * *' }] })
     );
-    expect(policyInput(form).rules[0].cron).toBe('00 02 * * *');
+    expect(policyInput(form, []).rules[0].cron).toBe('00 02 * * *');
     const [read] = form.rules;
     const changed = { ...read, schedule: { ...read.schedule, time: '03:00' } };
-    expect(policyInput({ ...form, rules: [changed] }).rules[0].cron).toBe(
+    expect(policyInput({ ...form, rules: [changed] }, []).rules[0].cron).toBe(
       '0 3 * * *'
     );
   });
@@ -102,7 +103,7 @@ describe('the policy form', () => {
   it('starts a new policy with a daily rule that has no id', () => {
     const form = policyForm(null);
     expect(form.rules).toHaveLength(1);
-    expect(policyInput(form).rules[0]).toMatchObject({
+    expect(policyInput(form, []).rules[0]).toMatchObject({
       rule_id: '',
       cron: '0 2 * * *',
       keep_last: 7,

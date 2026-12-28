@@ -31,6 +31,7 @@ import {
 } from './backupHooks';
 import { requestWrite } from './settingsHooks';
 import type {
+  OmBackupPoliciesResponse,
   OmBackupPolicy,
   OmBackupPolicyInput,
   OmBackupPolicyPreview,
@@ -40,25 +41,31 @@ import type {
 
 const POLICIES_KEY = ['om:backup-policies'];
 
+/** While PMM compares a cluster's backups with new rules, which mostly ends with its next pass. */
+const COMPARING_POLL_MS = 5000;
+
+const policiesQuery = {
+  queryKey: POLICIES_KEY,
+  refetchInterval: BACKUPS_POLL_MS,
+  queryFn: () => request<OmBackupPoliciesResponse>('/backupPolicies'),
+};
+
+const policiesOf = ({ policies }: OmBackupPoliciesResponse): OmBackupPolicy[] =>
+  policies ?? [];
+
 /** Every backup policy with its rules and the managed clusters it applies to, from `GET /v1/om/backupPolicies`. */
-export function useBackupPolicies() {
-  return useQuery<OmBackupPolicy[]>({
-    queryKey: POLICIES_KEY,
-    refetchInterval: BACKUPS_POLL_MS,
-    queryFn: async () => {
-      const { policies } = await request<{
-        policies?: OmBackupPolicy[] | null;
-      }>('/backupPolicies');
-      return policies ?? [];
-    },
-  });
-}
+export const useBackupPolicies = () =>
+  useQuery({ ...policiesQuery, select: policiesOf });
+
+/** The same, with what the global scope, each project and each managed cluster set. */
+export const useBackupPoliciesAndScopes = () => useQuery(policiesQuery);
 
 /** A managed cluster's policy and what it does there, from `GET /v1/om/clusters/{id}/backupSchedule`. */
 export function useBackupSchedule(clusterId: string) {
   return useQuery<OmBackupSchedule>({
     queryKey: [...SCHEDULE_KEY, clusterId],
-    refetchInterval: BACKUPS_POLL_MS,
+    refetchInterval: ({ state }) =>
+      state.data?.comparing ? COMPARING_POLL_MS : BACKUPS_POLL_MS,
     queryFn: () => request<OmBackupSchedule>(schedulePath(clusterId)),
   });
 }

@@ -35,11 +35,19 @@ import { BackupPolicyDialog } from './components/BackupPolicyDialog';
 import { OmError } from './components/OmError';
 import { OmHeader } from './components/OmHeader';
 import { retentionText, scheduleText } from './backupPolicies';
-import { useBackupPolicies, useDeleteBackupPolicy } from './backupPolicyHooks';
+import {
+  useBackupPoliciesAndScopes,
+  useDeleteBackupPolicy,
+} from './backupPolicyHooks';
 import { exactTime } from './format';
+import { isCluster, scopeId, usedByText } from './policyScopes';
 import { writeErrorText } from './settingsHooks';
 import { useTableUrlState } from './useTableUrlState';
-import type { OmBackupPolicy, OmBackupPolicyRule } from './types';
+import type {
+  OmBackupPolicy,
+  OmBackupPolicyRule,
+  OmBackupPolicyScope,
+} from './types';
 
 const RuleText = ({ rule }: { rule: OmBackupPolicyRule }) => {
   return (
@@ -53,27 +61,54 @@ const RuleText = ({ rule }: { rule: OmBackupPolicyRule }) => {
 };
 
 const clusterNames = (policy: OmBackupPolicy): string =>
-  (policy.clusters ?? []).map((cluster) => cluster.name).join(', ');
+  (policy.clusters ?? []).map((cluster) => cluster.name).join(' ');
+
+/** Which clusters use a policy, as they were chosen. */
+const UsedBy = ({
+  policy,
+  scopes,
+}: {
+  policy: OmBackupPolicy;
+  scopes: OmBackupPolicyScope[];
+}) => {
+  const users = policy.clusters?.length ?? 0;
+  const all = scopes.filter(isCluster).length;
+  const isDefault = scopes.some(
+    (scope) => !scopeId(scope) && scope.policy === policy.policy_id
+  );
+  return (
+    <Stack>
+      <span>{usedByText(policy, scopes) || '-'}</span>
+      {isDefault && users < all && (
+        <Typography variant="caption" color="text.secondary">
+          {`${users} of ${all} use it, the others have a choice of their own`}
+        </Typography>
+      )}
+    </Stack>
+  );
+};
 
 /** Asks before it deletes a policy, and shows why PMM refuses it while something still uses it. */
 const DeletePolicyDialog = ({
   policy,
+  scopes,
   onClose,
 }: {
   policy: OmBackupPolicy;
+  scopes: OmBackupPolicyScope[];
   onClose: () => void;
 }) => {
   const remove = useDeleteBackupPolicy();
-  const names = clusterNames(policy);
+  const users = usedByText(policy, scopes);
   return (
     <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle>Delete backup policy {policy.name}</DialogTitle>
       <DialogContent dividers>
         <Stack sx={{ gap: 1.5 }}>
           <Typography variant="body2">
-            {names
-              ? `These managed clusters use the policy: ${names}. Choose another policy for them first.`
-              : 'No managed cluster uses the policy. PMM still refuses the delete while a project, the global settings or a cluster that PMM does not manage names it.'}
+            {users
+              ? `The policy is still in use: ${users}. Edit it and choose No clusters yet first.`
+              : 'No managed cluster uses the policy. PMM still refuses the delete while a cluster that PMM does not manage names it.'}
           </Typography>
           <Typography variant="body2">
             The backups that its rules took stay until you delete them.
@@ -92,7 +127,7 @@ const DeletePolicyDialog = ({
         <Button
           variant="contained"
           color="error"
-          disabled={remove.isPending || names !== ''}
+          disabled={remove.isPending || users !== ''}
           onClick={() =>
             remove.mutate(policy.policy_id, { onSuccess: onClose })
           }
@@ -104,7 +139,9 @@ const DeletePolicyDialog = ({
   );
 };
 
-const COLUMNS: MRT_ColumnDef<OmBackupPolicy>[] = [
+const columnsOf = (
+  scopes: OmBackupPolicyScope[]
+): MRT_ColumnDef<OmBackupPolicy>[] => [
   {
     accessorKey: 'name',
     header: 'Policy',
@@ -155,25 +192,36 @@ const COLUMNS: MRT_ColumnDef<OmBackupPolicy>[] = [
     ),
   },
   {
-    accessorFn: clusterNames,
+    // The names of the clusters let the search find the policy of a cluster.
+    accessorFn: (policy) =>
+      `${usedByText(policy, scopes)} ${clusterNames(policy)}`,
     id: 'clusters',
     header: 'Clusters',
     size: 200,
     enableColumnFilter: false,
-    Cell: ({ row: { original } }) => clusterNames(original) || '-',
+    Cell: ({ row: { original } }) => (
+      <UsedBy policy={original} scopes={scopes} />
+    ),
   },
 ];
 
 /** The backup policies: every role reads them, an admin changes them. */
 export const BackupPoliciesPage = () => {
   const { canMutate } = useAuth();
-  const policies = useBackupPolicies();
+  const policies = useBackupPoliciesAndScopes();
   const tableState = useTableUrlState({ paramPrefix: 'policies' });
   const [editing, setEditing] = useState<{
     policy: OmBackupPolicy | null;
+    policies: OmBackupPolicy[];
+    scopes: OmBackupPolicyScope[];
   } | null>(null);
   const [deleting, setDeleting] = useState<OmBackupPolicy | null>(null);
-  const data = useMemo(() => policies.data ?? [], [policies.data]);
+  const data = useMemo(() => policies.data?.policies ?? [], [policies.data]);
+  const scopes = useMemo(() => policies.data?.scopes ?? [], [policies.data]);
+  const columns = useMemo(() => columnsOf(scopes), [scopes]);
+  // The dialog keeps what was read when it opened, so that PMM can refuse a change that is based on something old.
+  const edit = (policy: OmBackupPolicy | null) =>
+    setEditing({ policy, policies: data, scopes });
 
   return (
     <Box>
@@ -182,15 +230,17 @@ export const BackupPoliciesPage = () => {
         subtitle={
           <Typography variant="body2" color="text.secondary">
             When PMM backs up managed clusters and how long it keeps the
-            backups. Choose a cluster&apos;s policy in its backup schedule on
-            the Fleet page.
+            backups. Choose which clusters use a policy in the policy, or a
+            cluster&apos;s policy in its backup schedule on the Fleet page.
           </Typography>
         }
         actions={
           canMutate ? (
+            // The dialog needs to know what the clusters use now.
             <Button
               variant="contained"
-              onClick={() => setEditing({ policy: null })}
+              disabled={!policies.data}
+              onClick={() => edit(null)}
             >
               New policy
             </Button>
@@ -215,7 +265,7 @@ export const BackupPoliciesPage = () => {
               <Table<OmBackupPolicy>
                 {...tableState}
                 tableName="om-backup-policies"
-                columns={COLUMNS}
+                columns={columns}
                 data={data}
                 getRowId={(policy) => policy.policy_id}
                 noDataMessage="No backup policies"
@@ -227,7 +277,7 @@ export const BackupPoliciesPage = () => {
                     <Button
                       size="small"
                       aria-label={`Edit ${original.name}`}
-                      onClick={() => setEditing({ policy: original })}
+                      onClick={() => edit(original)}
                     >
                       Edit
                     </Button>
@@ -247,14 +297,12 @@ export const BackupPoliciesPage = () => {
         )}
       </Box>
       {editing && (
-        <BackupPolicyDialog
-          policy={editing.policy}
-          onClose={() => setEditing(null)}
-        />
+        <BackupPolicyDialog {...editing} onClose={() => setEditing(null)} />
       )}
       {deleting && (
         <DeletePolicyDialog
           policy={deleting}
+          scopes={scopes}
           onClose={() => setDeleting(null)}
         />
       )}

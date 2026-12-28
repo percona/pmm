@@ -282,6 +282,32 @@ describe('BackupScheduleDialog', () => {
     expect(server.bodies).toEqual([{ digest: 'abc' }]);
   });
 
+  it('gives no number while PMM still compares the backups', async () => {
+    server.answers[SCHEDULE_PATH] = aSchedule({
+      comparing: true,
+      unconfirmed_backups: 1,
+      unconfirmed_digest: 'abc',
+    });
+    await open();
+    expect(screen.getByTestId('om-schedule-comparing')).toHaveTextContent(
+      'PMM has not compared the backups of this cluster with the policy yet. It deletes none of them before'
+    );
+    expect(screen.queryByTestId('om-schedule-unconfirmed')).toBeNull();
+  });
+
+  it('says that a backup that was just checked for a restore stays for now', async () => {
+    server.answers[SCHEDULE_PATH] = aSchedule({
+      unconfirmed_backups: 2,
+      unconfirmed_digest: 'abc',
+      unconfirmed_now: 2,
+      unconfirmed_checked: 1,
+    });
+    await open();
+    expect(screen.getByTestId('om-schedule-unconfirmed')).toHaveTextContent(
+      '1 now; 1 in up to an hour, as it was just checked for a restore.'
+    );
+  });
+
   it('asks again when other backups wait by then', async () => {
     server.answers[SCHEDULE_PATH] = aSchedule({
       unconfirmed_backups: 3,
@@ -365,8 +391,20 @@ describe('the text of a deletion', () => {
       'PMM deletes 2 backups from the storage: 1 now, 1 after the next good backup.',
     ],
     [1, 0, 'PMM deletes 1 backup from the storage after the next good backup.'],
-  ])('tells %i backups, %i of them now', (count, now, text) => {
-    expect(deletionText(count, now)).toBe(text);
+    [
+      1,
+      1,
+      'PMM deletes 1 backup from the storage in up to an hour, as it was just checked for a restore.',
+      1,
+    ],
+    [
+      4,
+      3,
+      'PMM deletes 4 backups from the storage: 1 now; 2 in up to an hour, as they were just checked for a restore; 1 after the next good backup.',
+      2,
+    ],
+  ])('tells %i backups, %i of them now', (count, now, text, checked = 0) => {
+    expect(deletionText({ count, now, checked })).toBe(text);
   });
 });
 

@@ -1307,6 +1307,28 @@ export interface OmBackupPolicyInput {
   description: string;
   enabled: boolean;
   rules: OmBackupPolicyRuleInput[];
+  /** The scopes that begin or stop using the policy; the others stay as they are. */
+  scopes: OmBackupPolicyScopeChange[];
+}
+
+/** What one scope itself sets as its policy: the global one without an id, a project, or a managed cluster with its project. */
+export interface OmBackupPolicyScope {
+  project_id: string;
+  cluster_id: string;
+  name: string;
+  /** A policy's id, `none` for no scheduled backups, or empty when the scope inherits. */
+  policy: string;
+}
+
+export interface OmBackupPoliciesResponse {
+  policies?: OmBackupPolicy[] | null;
+  scopes?: OmBackupPolicyScope[] | null;
+}
+
+/** Makes one scope use the policy that is written, or inherit again; PMM refuses it when the scope's policy is not `previous` by now. */
+export interface OmBackupPolicyScopeChange extends OmSettingScope {
+  use: boolean;
+  previous: string;
 }
 
 /** The backups a policy change deletes, now or after the next good one, from `POST /v1/om/backupPolicies/{id}:previewUpdate`. */
@@ -1318,6 +1340,8 @@ export interface OmBackupPolicyPreview {
         backups: number;
         /** How many of them go now; the others go after the next good one. */
         backups_now?: number;
+        /** How many of these stay for up to an hour, as they were just checked for a restore. */
+        backups_checked?: number;
         oldest_at?: string | null;
         newest_at?: string | null;
       }[]
@@ -1403,6 +1427,10 @@ export interface OmBackupSchedule {
   unconfirmed_digest?: string;
   /** How many of them go once confirmed; the others go after the next good one. */
   unconfirmed_now?: number;
+  /** How many of these stay for up to an hour, as they were just checked for a restore. */
+  unconfirmed_checked?: number;
+  /** Whether PMM still compares the backups with new rules, so that the unconfirmed ones can change. */
+  comparing?: boolean;
   /** When the oldest and the newest of them started. */
   unconfirmed_oldest_at?: string | null;
   unconfirmed_newest_at?: string | null;

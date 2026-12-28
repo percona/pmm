@@ -72,6 +72,7 @@ import {
   spanText,
   undeletableText,
   unjudgedText,
+  type DeletionSteps,
 } from '../backupSchedule';
 import {
   BACKUP_POLICY_KEY,
@@ -195,6 +196,14 @@ const ScheduledRuleView = ({
   );
 };
 
+const unconfirmedSteps = (
+  schedule: Partial<OmBackupSchedule>
+): DeletionSteps => ({
+  count: schedule.unconfirmed_backups ?? 0,
+  now: schedule.unconfirmed_now ?? 0,
+  checked: schedule.unconfirmed_checked,
+});
+
 /** The old backups that wait until an admin says that the policy may delete them. */
 const UnconfirmedBackups = ({
   clusterId,
@@ -208,14 +217,23 @@ const UnconfirmedBackups = ({
   const confirm = useConfirmBackupDeletions();
   // What the reader agrees to is the set shown then, and PMM refuses it once another one waits.
   const [asked, setAsked] = useState<OmBackupSchedule | null>(null);
-  const count = schedule.unconfirmed_backups ?? 0;
-  const askedCount = asked?.unconfirmed_backups ?? 0;
+  // The number is not right before PMM compared all backups with the rules.
+  const count = schedule.comparing ? 0 : (schedule.unconfirmed_backups ?? 0);
+  const askedSteps = unconfirmedSteps(asked ?? {});
+  const askedCount = askedSteps.count;
   const span = spanText(
     asked?.unconfirmed_oldest_at,
     asked?.unconfirmed_newest_at
   );
   return (
     <>
+      {schedule.comparing && (
+        <Alert severity="info" data-testid="om-schedule-comparing">
+          PMM has not compared the backups of this cluster with the policy yet.
+          It deletes none of them before, and then shows here which ones wait
+          for an admin.
+        </Alert>
+      )}
       {count > 0 && (
         <Alert
           severity="info"
@@ -234,7 +252,7 @@ const UnconfirmedBackups = ({
             ) : undefined
           }
         >
-          {`PMM deletes ${backupsText(count)} only once an admin allows it: ${deletedInStepsText(count, schedule.unconfirmed_now ?? 0)}. The list of backups marks ${count === 1 ? 'it' : 'them'}.`}
+          {`PMM deletes ${backupsText(count)} only once an admin allows it: ${deletedInStepsText(unconfirmedSteps(schedule))}. The list of backups marks ${count === 1 ? 'it' : 'them'}.`}
         </Alert>
       )}
       {asked && (
@@ -255,7 +273,7 @@ const UnconfirmedBackups = ({
             data-testid="om-schedule-confirm-deletion"
           >
             {[
-              deletionText(askedCount, asked.unconfirmed_now ?? 0),
+              deletionText(askedSteps),
               span && `${askedCount === 1 ? 'It is' : 'They are'} ${span}.`,
               'The newest good backup always stays. A deletion cannot be undone.',
             ]
@@ -385,14 +403,14 @@ const ScheduleHistory = ({
       {
         accessorKey: 'due_at',
         header: `Due (${localTimeZone()})`,
-        size: 220,
+        size: 170,
         Cell: ({ row: { original } }) => formatAbsoluteTime(original.due_at),
       },
-      { accessorKey: 'rule_name', header: 'Rule', size: 120 },
+      { accessorKey: 'rule_name', header: 'Rule', size: 100 },
       {
         accessorKey: 'state',
         header: 'Result',
-        size: 150,
+        size: 140,
         Cell: ({ row: { original } }) => {
           const { label, color } = scheduledBackupChip(original);
           return (
@@ -403,7 +421,7 @@ const ScheduleHistory = ({
       {
         accessorKey: 'detail',
         header: 'Reason',
-        size: 320,
+        size: 180,
         Cell: ({ row: { original } }) =>
           scheduledBackupReason(original, !!onShowOperation) || '-',
       },
@@ -412,7 +430,7 @@ const ScheduleHistory = ({
             {
               accessorKey: 'operation_id',
               header: 'Operation',
-              size: 110,
+              size: 100,
               Cell: ({
                 row: { original },
               }: {
