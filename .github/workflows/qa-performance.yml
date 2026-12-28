@@ -25,7 +25,7 @@ on:
         description: 'perconalab/pmm-server and pmm-client tag to upgrade to, e.g. 3-dev-latest or 3.13.0-rc'
         default: '3-dev-latest'
       clients:
-        description: 'PMM clients to connect; the client VM holds about 75'
+        description: 'Number of PMM clients, up to about 75'
         default: '50'
 
 permissions:
