@@ -323,6 +323,21 @@ describes the code behind it.
   and never takes the scope's current key instead (`key_ref_missing`). A key that a
   configuration PMM sent to PBM ever held is refused, also after PBM was uninstalled, as it
   stays in the cluster's database.
+- **Where a typed key is** (`pbm_storage_key_items.go`): `om_owned_items` of the purpose
+  `pbm_storage_key` name, per member, the id of the key found in place, the keys of the steps sent
+  since (`pending`), the key pbm-agent was last proven to run with (`proven_ref`), and in the item
+  `previous` the keys a host may still keep beside it. They are written before a step is sent.
+  - A result counts only when it is complete and names a key PMM sent; anything else leaves the
+    items as they were planned. A step writes them only while it is the newest attempt and in
+    flight under the epoch it was read with (`inLiveStep`).
+  - A step that failed with a new key in place moves the keys it followed into `previous`. The item
+    closes once a key is stored or removed, or the replaced one is back.
+  - Only a step on the host closes an item, for that host in every cluster. A release, the
+    uninstall of the cluster and an abandoned operation leave them open, and a member that moved to
+    another node keeps the items of the former one. While one is open the cluster cannot be
+    uninstalled before PBM is.
+  - The step is told the proven key (`expected_ref`), which is what it may put back, only when that
+    key was proven for the same storage.
 - **The shared-directory check** (`pbm_fs_check`) proves the backup agents of the sealed
   members, hidden and delayed ones included and arbiters never, see one directory and can
   each write in what the others create there: the directory the settings set, which the

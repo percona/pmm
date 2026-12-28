@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/lib/pq"
 	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/managed/models"
@@ -211,12 +212,12 @@ func removePbmItems(tx *reform.TX, op *models.OmOperation, clusterID, memberID s
 	return nil
 }
 
-// livePbmItems counts the cluster's backup-agent items that are planned or present.
-func livePbmItems(q *reform.Querier, clusterID string) (int, error) {
+// livePbmItems counts the cluster's items of the purposes that are planned or present.
+func livePbmItems(q *reform.Querier, clusterID string, purposes ...string) (int, error) {
 	var count int
 	err := q.QueryRow(
-		"SELECT count(*) FROM om_owned_items WHERE cluster_id = $1 AND purpose = $2 AND state <> $3",
-		clusterID, pbmItemPurpose, models.OmOwnedRemoved).Scan(&count)
+		"SELECT count(*) FROM om_owned_items WHERE cluster_id = $1 AND purpose = ANY($2) AND state <> $3",
+		clusterID, pq.Array(purposes), models.OmOwnedRemoved).Scan(&count)
 	if err != nil {
 		return 0, fmt.Errorf("failed to count the backup agent's items: %w", err)
 	}

@@ -270,7 +270,7 @@ func refuseInstalledPbm(tx *reform.TX, clusterID string) error {
 	if clusterStatus != models.OmClusterManaged {
 		return nil
 	}
-	live, err := livePbmItems(tx.Querier, clusterID)
+	live, err := livePbmItems(tx.Querier, clusterID, pbmHostItemPurposes...)
 	if err != nil {
 		return status.Error(codes.Internal, err.Error())
 	}

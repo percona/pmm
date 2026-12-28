@@ -102,7 +102,7 @@ func buildPbmSummary(
 		return nil, pbmMemberReads{}, fmt.Errorf("failed to read the cluster backup observation of '%s': %w", clusterID, err)
 	}
 
-	live, err := livePbmItems(q, clusterID)
+	live, err := livePbmItems(q, clusterID, pbmItemPurpose)
 	if err != nil {
 		return nil, pbmMemberReads{}, err
 	}

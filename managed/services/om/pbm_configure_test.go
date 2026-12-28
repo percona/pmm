@@ -1324,6 +1324,14 @@ func TestGetBackupConfigurePlanAfterAnAbandonedApply(t *testing.T) {
 	require.Contains(t, changes, "storage.type")
 }
 
+func TestConfigNotAppliedAfterAChangeOfTheKeyAlone(t *testing.T) {
+	ref := pbmStepRef{Reason: pbmReasonConfigNotApplied}
+	assert.Equal(t, "PBM's configuration on the cluster is not the one PMM applied, and a change of the storage key alone does not write it; "+
+		"abandon this operation, then configure PBM again", pbmReasonDetail(ref, pbmConfigureKind, pbmParams{Keys: &pbmKeyPlan{Check: true}}))
+	assert.Equal(t, "PBM's configuration on the cluster does not match what PMM applied",
+		pbmReasonDetail(ref, pbmConfigureKind, pbmParams{Keys: &pbmKeyPlan{}}))
+}
+
 func TestPbmConfigChangesWithTheAppliedConfigurationUnknown(t *testing.T) {
 	config := func(s3 map[string]any, secrets map[string]string) models.AcceptedBackupConfig {
 		return models.AcceptedBackupConfig{

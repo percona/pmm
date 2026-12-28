@@ -425,7 +425,7 @@ func sealPbmAgents(
 	if err != nil {
 		return params, err
 	}
-	withItems, err := pbmItemMembers(tx.Querier, cluster.ID)
+	withItems, err := pbmItemMembers(tx.Querier, cluster.ID, pbmItemPurpose)
 	if err != nil {
 		return params, err
 	}

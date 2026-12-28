@@ -473,13 +473,16 @@ func pbmFailureOf(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) pb
 	backupDetail := backupReasonDetail(step, ref)
 	detail := cmp.Or(backupDetail, pbmReasonDetail(ref, op.Kind, params))
 	if step == pbmStorageKeyStep {
-		done, err := storageKeyMembersDone(q, op.ID)
+		if params.Keys == nil {
+			return cause
+		}
+		use, err := readStorageKeyUse(q, params)
 		if err != nil {
-			l.WithField("operation_id", op.ID).WithError(err).Warn("failed to read how far the change of the storage key got")
+			l.WithField("operation_id", op.ID).WithError(err).Warn("failed to read which storage key the members use")
 			return cause
 		}
 		member, _ := pbmMemberByID(params, targetID)
-		detail = storageKeyFailure(ref, op.Kind, params, member.Host, done)
+		detail = storageKeyFailure(ref, op.Kind, params, member.Host, use)
 	}
 	if step == backupObserveStep {
 		detail = backupObserveDetail(ref.Reason, detail)
@@ -728,7 +731,7 @@ func (e *pbmStepExecutor) Run(ctx context.Context, plan StepPlan, idempotencyKey
 		if !ok || params.Keys == nil {
 			return "", nil, fmt.Errorf("%s %s: no sealed storage key plan for member %s", e.op.Kind, e.op.ID, plan.TargetID)
 		}
-		return e.runStorageKeyStep(ctx, idempotencyKey, step.Epoch, params, member, ref)
+		return e.runStorageKeyStep(ctx, step, params, member, ref)
 	case pbmVerifyStep:
 		return e.runVerifyStep(ctx, idempotencyKey, step.Epoch, params, ref)
 	case pbmFsCheckStep:
@@ -951,7 +954,12 @@ func (e *pbmStepExecutor) runMemberStep(
 		}
 		err = e.inTransaction(ctx, func(tx *reform.TX) error {
 			if !install {
-				return removePbmItems(tx, e.op, params.ClusterID, member.MemberID, false)
+				err := removePbmItems(tx, e.op, params.ClusterID, member.MemberID, false)
+				if err != nil {
+					return err
+				}
+				// The step removes every file a typed storage key may be in.
+				return closeStorageKeyItems(tx, e.op, params.ClusterID, member.NodeID, "")
 			}
 			err := markPbmItemsPresent(tx, params, pbmMemberItems(member.MemberID))
 			if err != nil || finished == nil {

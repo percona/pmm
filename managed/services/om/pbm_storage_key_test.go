@@ -16,6 +16,7 @@
 package om
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -59,20 +60,26 @@ func newKeyRun(t *testing.T, db *reform.DB, check bool) configureRun {
 		Action: storageKeyPut, KeyRef: run.rendered.KeyRef, Scope: models.OmSettingSourceCluster,
 		StorageID: pbmStorageID(run.rendered.Document), Check: check, Members: []string{run.memberIDs[1], run.memberIDs[0]},
 	}
-	if check {
-		plan.ExpectedRef = otherKeyRef
-	}
 	run.setKeyPlan(t, db, plan)
+	if check {
+		for _, member := range pbmParamsOf(run.op).Members {
+			putStorageKey(t, db, run.op, member, otherKeyRef)
+		}
+	}
 	return run
 }
 
 // putParams are the parameters of the run's put on a member.
 func (r configureRun) putParams() extensionsPbmHostStepParams {
 	keys := pbmParamsOf(r.op).Keys
-	return extensionsPbmHostStepParams{
-		OS: "ubuntu", Action: "put", KeyRef: keys.KeyRef, StorageID: keys.StorageID, ExpectedRef: keys.ExpectedRef,
-		OperationID: r.op.ID, Check: keys.Check, SettledCommands: []string{},
+	params := extensionsPbmHostStepParams{
+		OS: "ubuntu", Action: "put", KeyRef: keys.KeyRef, StorageID: keys.StorageID, OperationID: r.op.ID, Check: keys.Check,
+		SettledCommands: []string{},
 	}
+	if keys.Check {
+		params.ExpectedRef = otherKeyRef
+	}
+	return params
 }
 
 // putSecret is the typed key as a put carries it.
@@ -197,7 +204,8 @@ func TestPbmStorageKeyStep(t *testing.T) {
 		t.Parallel()
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
-		run.setKeyPlan(t, db, &pbmKeyPlan{Action: storageKeyRemove, ExpectedRef: otherKeyRef, Members: run.memberIDs})
+		putStorageKey(t, db, run.op, pbmParamsOf(run.op).Members[0], otherKeyRef)
+		run.setKeyPlan(t, db, &pbmKeyPlan{Action: storageKeyRemove, Members: run.memberIDs})
 		plan := run.runPlan(0, pbmStorageKeyStep)
 		key := run.step(t, db, plan, nil)
 		run.backup.On("dispatchHostStep", mock.Anything, run.hostStep(key+"/0", 0, "pbm_storage_key", extensionsPbmHostStepParams{
@@ -212,6 +220,7 @@ func TestPbmStorageKeyStep(t *testing.T) {
 		result, _, err := run.executor.Run(t.Context(), plan, key)
 		require.NoError(t, err)
 		assert.Equal(t, StepResultOk, result)
+		assert.Empty(t, memberKeyItems(t, db, run.memberIDs[0]))
 	})
 
 	for name, tc := range map[string]struct {
@@ -432,6 +441,19 @@ func TestConfirmedStorageKey(t *testing.T) {
 			}
 		})
 	}
+	t.Run("waits for a change of the settings the key belongs to", func(t *testing.T) {
+		t.Parallel()
+		db := parallelTestDB(t)
+		run := newKeyRun(t, db, false)
+		require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+			require.NoError(t, models.LockOmSettingScope(tx.Querier, models.ClusterSettingTarget(run.clusterID)))
+			ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+			defer cancel()
+			_, _, err := run.executor.confirmedStorageKey(ctx, pbmParamsOf(run.op))
+			require.ErrorContains(t, err, "failed to lock the settings scope")
+			return nil
+		}))
+	})
 	assert.Equal(t, "the storage key confirmed for this change is no longer in PMM; abandon the change and configure again",
 		pbmReasonDetail(pbmStepRef{Reason: pbmReasonKeyRefMissing}, pbmConfigureKind, pbmParams{}))
 }
@@ -443,6 +465,11 @@ func (f configureFixture) applyConfigure(t *testing.T, reader *fakeFactReader, o
 	runHook(t, f.svc.db, pbmConfigureOnSucceeded, op)
 	_, err := f.svc.db.Exec("UPDATE om_operations SET status = 'succeeded', finished_at = now() WHERE id = $1", op.ID)
 	require.NoError(t, err)
+	if pbmPutsKey(pbmParamsOf(op)) {
+		for _, member := range pbmParamsOf(op).Members {
+			putStorageKey(t, f.svc.db, op, member, pbmParamsOf(op).Keys.KeyRef)
+		}
+	}
 	reader.facts[f.clusterID] = map[string]any{
 		factPbmClusterState: pbmStateRead, factPbmClusterConfig: pbmRendered{Document: pbmParamsOf(op).Configure.Desired.Document}.reduced(),
 	}
@@ -488,8 +515,7 @@ func TestPlanStorageKeys(t *testing.T) {
 		require.NotNil(t, keys)
 		assert.True(t, keys.Check)
 		assert.Equal(t, pbmParamsOf(first).Keys.StorageID, keys.StorageID)
-		assert.Equal(t, pbmParamsOf(first).Keys.KeyRef, keys.ExpectedRef)
-		assert.NotEqual(t, keys.ExpectedRef, keys.KeyRef)
+		assert.NotEqual(t, pbmParamsOf(first).Keys.KeyRef, keys.KeyRef)
 		assert.Equal(t, []string{pbmImpactKeysOnly, pbmImpactKeys}, impact(t, f, op))
 	})
 
@@ -574,7 +600,7 @@ func TestPlanStorageKeys(t *testing.T) {
 		params := pbmParamsOf(op)
 		want := &pbmKeyPlan{
 			Action: storageKeyRemove, StorageID: pbmParamsOf(first).Keys.StorageID, Check: true,
-			ExpectedRef: pbmParamsOf(first).Keys.KeyRef, Members: []string{params.Members[0].MemberID, params.Members[1].MemberID},
+			Members: []string{params.Members[0].MemberID, params.Members[1].MemberID},
 		}
 		assert.Equal(t, want, params.Keys)
 		assert.Equal(t, []string{pbmImpactKeysOnly, pbmImpactKeysRemoved}, impact(t, f, op))
@@ -584,6 +610,38 @@ func TestPlanStorageKeys(t *testing.T) {
 		op = f.configure(t, &omv1.UpdateBackupStorageRequest{Storage: hostStorageProto})
 		want.Check, want.StorageID = false, ""
 		assert.Equal(t, want, pbmParamsOf(op).Keys, "the storage's id is only for a check")
+		_, err = db.Exec("UPDATE om_operations SET status = 'cancelled', finished_at = now() WHERE id = $1", op.ID)
+		require.NoError(t, err)
+
+		require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+			for _, nodeID := range f.nodeIDs {
+				require.NoError(t, closeStorageKeyItems(tx, op, f.clusterID, nodeID, ""))
+			}
+			return nil
+		}))
+		assert.Nil(t, pbmParamsOf(f.configure(t, &omv1.UpdateBackupStorageRequest{Storage: hostStorageProto})).Keys, "no host has a key of PMM")
+	})
+
+	t.Run("removes the key without a check for the filesystem storage PBM still has", func(t *testing.T) {
+		t.Parallel()
+		db := parallelTestDB(t)
+		f, reader, first := newKeyFixture(t, db)
+		op := f.configure(t, &omv1.UpdateBackupStorageRequest{Storage: fsStorageProto})
+		f.applyConfigure(t, reader, op)
+		// A move to S3 that was abandoned after its first member.
+		moved := *first
+		moved.ID = op.ID
+		member := pbmParamsOf(op).Members[0]
+		putStorageKey(t, db, &moved, member, otherKeyRef)
+
+		resp, err := f.svc.ConfigurePbm(callerContext(t), &omv1.ConfigurePbmRequest{ClusterId: f.clusterID})
+		require.NoError(t, err)
+		op, _, err = getOperation(db.Querier, resp.OperationId)
+		require.NoError(t, err)
+		require.NotNil(t, pbmParamsOf(op).Keys)
+		assert.Equal(t, storageKeyRemove, pbmParamsOf(op).Keys.Action)
+		assert.False(t, pbmParamsOf(op).Keys.Check, "a check needs a storage that takes keys")
+		assert.Contains(t, planSteps(op), pbmConfigApplyStep)
 	})
 
 	t.Run("refuses to move a key PBM's configuration holds", func(t *testing.T) {
@@ -605,7 +663,6 @@ func TestPlanStorageKeys(t *testing.T) {
 
 		op := f.configure(t, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto, Credentials: otherCredentials("NEW")})
 		assert.False(t, pbmParamsOf(op).Keys.Check, "the apply takes the keys out of PBM's configuration")
-		assert.Empty(t, pbmParamsOf(op).Keys.ExpectedRef)
 		_, err = db.Exec("UPDATE om_operations SET status = 'cancelled', finished_at = now() WHERE id = $1", op.ID)
 		require.NoError(t, err)
 
@@ -685,25 +742,48 @@ func TestStorageKeyFailure(t *testing.T) {
 		assert.Equal(t, pbmTestHosts[member], *host)
 		return *text
 	}
+	members := pbmParamsOf(run.op).Members
 	replace := pbmParamsOf(run.op).Keys
+	// has records that a step settled the key on a member, or was lost with it when reason is empty.
+	has := func(member int, plan *pbmKeyPlan, result *storageKeyResult, reason string) {
+		t.Helper()
+		params := pbmParams{ClusterID: run.clusterID, Keys: plan}
+		require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+			_, err := planStorageKeyItems(tx, run.op, params, members[member])
+			require.NoError(t, err)
+			return settleStorageKeyItems(tx, run.op, params, members[member], result, reason, storageKeyDone(plan, result) && reason == "")
+		}))
+	}
 	first, remove := *replace, *replace
 	first.Check = false
 	remove.Action, remove.KeyRef = storageKeyRemove, ""
 
+	refused := &storageKeyResult{KeyRef: otherKeyRef, Previous: previousKeyRestored}
+	has(1, replace, refused, pbmReasonKeyRefused)
 	assert.Equal(t, "the storage refused the new key on node-b; all members still use the previous key",
 		detail(replace, 1, pbmReasonKeyRefused, previousKeyRestored))
-	assert.Equal(t, "the storage refused the new key on node-b", detail(&first, 1, pbmReasonKeyRefused, ""))
 	assert.Equal(t, "the storage refused the key or role node-b has of its own; node-b uses the previous key again",
 		detail(&remove, 1, pbmReasonKeyRefused, previousKeyRestored))
-	assert.Equal(t, "pbm-agent on node-b could not reach the storage; node-b has the previous key again, which the storage refuses too",
-		detail(replace, 1, pbmReasonStorageUnreachable, previousKeyRestoredRefused))
-	assert.Equal(t, "PMM could not put the previous storage key back on the member; resume to try again; "+
-		"pbm-agent on node-b has no proven storage key", detail(replace, 1, pbmReasonPutBackFailed, previousKeyNotRestored))
+	assert.Equal(t, "pbm-agent on node-b could not reach the storage; node-b has the previous key again, which the storage refuses too; "+
+		"do not revoke the old key yet", detail(replace, 1, pbmReasonStorageUnreachable, previousKeyRestoredRefused))
 
-	_, err := db.Exec("UPDATE om_operation_steps SET status = 'succeeded' WHERE target_id = $1", run.memberIDs[1])
-	require.NoError(t, err)
+	has(1, replace, &storageKeyResult{KeyRef: replace.KeyRef, Previous: previousKeyNotRestored}, pbmReasonPutBackFailed)
+	assert.Equal(t, "PMM could not put the previous storage key back on the member; resume to try again; "+
+		"pbm-agent on node-b has no proven storage key; do not revoke the old key yet",
+		detail(replace, 1, pbmReasonPutBackFailed, previousKeyNotRestored))
+	assert.Equal(t, "the storage refused the new key on node-a; node-a uses the previous key again; do not revoke the old key yet",
+		detail(replace, 0, pbmReasonKeyRefused, previousKeyRestored), "an operation before left node-b with either key")
+
+	has(1, replace, &storageKeyResult{Result: storageKeyStored, KeyRef: replace.KeyRef, Previous: previousKeyNone}, "")
 	assert.Equal(t, "the storage refused the new key on node-a; node-a uses the previous key again; "+
-		"1 of 2 members use the new key, so do not revoke the old key yet", detail(replace, 0, pbmReasonKeyRefused, previousKeyRestored))
+		"1 of 2 members use the new key; do not revoke the old key yet", detail(replace, 0, pbmReasonKeyRefused, previousKeyRestored))
+	_, err := db.Exec("UPDATE om_owned_items SET state = 'removed' WHERE purpose = $1", storageKeyItemPurpose)
+	require.NoError(t, err)
+	assert.Equal(t, "the storage refused the new key on node-b", detail(&first, 1, pbmReasonKeyRefused, ""))
+	has(1, &first, &storageKeyResult{Result: storageKeyStored, KeyRef: first.KeyRef, Previous: previousKeyNone}, "")
+	has(0, &first, &storageKeyResult{KeyRef: first.KeyRef, Previous: previousKeyNone}, pbmReasonKeyRefused)
+	assert.Equal(t, "the storage refused the new key on node-a; 1 of 2 members use the new key",
+		detail(&first, 0, pbmReasonKeyRefused, ""), "the members had no key of PMM's before")
 }
 
 func TestPbmSystemdRule(t *testing.T) {
@@ -799,11 +879,18 @@ func TestKeyChangeRunsMemberByMember(t *testing.T) {
 		drive(want)
 	}
 
+	const kept = "present " + otherKeyRef + " proven"
+	assert.Equal(t, inUse(kept), memberKeyItems(t, db, run.memberIDs[1]))
 	send(1, 1, "sub-1")
+	planned := inUse("planned " + otherKeyRef + " or " + run.rendered.KeyRef + " proven " + otherKeyRef)
+	planned[storageKeyItemPrevious] = "planned " + otherKeyRef
+	assert.Equal(t, planned, memberKeyItems(t, db, run.memberIDs[1]), "either key may be on the host until the step tells")
 	answer("sub-1", keyResult(t, hostStepObserveOk, "", stored), RunStepSucceeded)
+	assert.Equal(t, inUse("present "+run.rendered.KeyRef+" proven"), memberKeyItems(t, db, run.memberIDs[1]))
 	send(0, 1, "sub-2")
 	answer("sub-2", keyResult(t, hostStepObserveFailed, pbmReasonKeyRefused,
 		`{"kind":"pbm_storage_key","result":null,"key_ref":"`+otherKeyRef+`","previous":"restored"}`), RunStepFailed)
+	assert.Equal(t, inUse(kept), memberKeyItems(t, db, run.memberIDs[0]))
 
 	op, _, err := getOperation(db.Querier, run.op.ID)
 	require.NoError(t, err)

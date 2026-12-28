@@ -79,7 +79,7 @@ func (s *Service) InstallPbm(ctx context.Context, req *omv1.InstallPbmRequest) (
 		if err != nil {
 			return err
 		}
-		leftovers, err := pbmItemMembers(tx.Querier, clusterID)
+		leftovers, err := pbmItemMembers(tx.Querier, clusterID, pbmItemPurpose)
 		if err != nil {
 			return err
 		}
@@ -121,7 +121,7 @@ func (s *Service) UninstallPbm(ctx context.Context, req *omv1.UninstallPbmReques
 		if err != nil {
 			return err
 		}
-		live, err := livePbmItems(tx.Querier, clusterID)
+		live, err := livePbmItems(tx.Querier, clusterID, pbmHostItemPurposes...)
 		if err != nil {
 			return status.Error(codes.Internal, err.Error())
 		}
@@ -129,7 +129,7 @@ func (s *Service) UninstallPbm(ctx context.Context, req *omv1.UninstallPbmReques
 			return status.Errorf(codes.FailedPrecondition,
 				"PMM did not install Percona Backup for MongoDB on cluster %s, so it does not uninstall it", clusterID)
 		}
-		withItems, err := pbmItemMembers(tx.Querier, clusterID)
+		withItems, err := pbmItemMembers(tx.Querier, clusterID, pbmHostItemPurposes...)
 		if err != nil {
 			return err
 		}
@@ -262,7 +262,7 @@ func (s *Service) pbmTargets(ctx context.Context, clusterID string, itemsOnly bo
 	if err != nil {
 		return nil, err
 	}
-	withItems, err := pbmItemMembers(s.db.Querier, clusterID)
+	withItems, err := pbmItemMembers(s.db.Querier, clusterID, pbmHostItemPurposes...)
 	if err != nil {
 		return nil, err
 	}
@@ -361,11 +361,11 @@ func pbmCandidateMembers(q *reform.Querier, clusterID string) ([]*models.OmClust
 	return members, nil
 }
 
-// pbmItemMembers returns the members that carry live backup-agent items.
-func pbmItemMembers(q *reform.Querier, clusterID string) (map[string]bool, error) {
+// pbmItemMembers returns the members that carry live items of the given purposes.
+func pbmItemMembers(q *reform.Querier, clusterID string, purposes ...string) (map[string]bool, error) {
 	rows, err := q.Query(
-		"SELECT DISTINCT member_id FROM om_owned_items WHERE cluster_id = $1 AND purpose = $2 AND state <> $3 AND member_id IS NOT NULL",
-		clusterID, pbmItemPurpose, models.OmOwnedRemoved)
+		"SELECT DISTINCT member_id FROM om_owned_items WHERE cluster_id = $1 AND purpose = ANY($2) AND state <> $3 AND member_id IS NOT NULL",
+		clusterID, pq.Array(purposes), models.OmOwnedRemoved)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to read the backup agent's items: %s", err)
 	}
