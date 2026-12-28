@@ -100,6 +100,27 @@ const TextInput = <T extends FieldValues = FieldValues>({
             typeof transformed === 'string' || typeof transformed === 'number';
           fieldOnChange(isValue ? transformed : event);
         };
+        const storeBlurValue = (event: React.FocusEvent<HTMLInputElement>) => {
+          if (onBlur) {
+            const modifiedEvent = {
+              ...event,
+              target: {
+                ...event.target,
+                value: onBlur(event),
+              },
+            };
+            fieldOnChange(modifiedEvent);
+          }
+        };
+        const inputProps: InputBaseComponentProps = {
+          'data-testid': `text-input-${kebabize(name)}`,
+          onWheel: (e) => {
+            (e.target as HTMLElement).blur();
+          },
+          onBlur: storeBlurValue,
+          ...restFieldProps?.inputProps,
+        };
+        const storesOnBlur = !!onBlur && inputProps.onBlur === storeBlurValue;
 
         return (
           <TextField
@@ -109,8 +130,8 @@ const TextInput = <T extends FieldValues = FieldValues>({
             sx={{ mt: 3, ...textFieldPropsSx }}
             {...restFieldProps}
             onChange={storeValue}
-            // The htmlInput handler below calls the consumer's onBlur, and MUI would call both.
-            onBlur={onBlur ? undefined : field.onBlur}
+            // MUI calls this and the htmlInput onBlur, so onBlur is left out when storeBlurValue calls it.
+            onBlur={storesOnBlur ? undefined : (onBlur ?? field.onBlur)}
             slotProps={{
               ...slotProps,
               input: withStoreValue(
@@ -121,26 +142,7 @@ const TextInput = <T extends FieldValues = FieldValues>({
                 slotProps?.select ?? restFieldProps.SelectProps,
                 storeValue
               ) as SelectSlotProps,
-              htmlInput: withInputProps(slotProps?.htmlInput, {
-                'data-testid': `text-input-${kebabize(name)}`,
-                onWheel: (e) => {
-                  (e.target as HTMLElement).blur();
-                },
-                ...restFieldProps?.inputProps,
-                onBlur: (event: React.FocusEvent<HTMLInputElement>) => {
-                  if (onBlur) {
-                    const modifiedEvent = {
-                      ...event,
-                      target: {
-                        ...event.target,
-                        value: onBlur(event),
-                      },
-                    };
-                    fieldOnChange(modifiedEvent);
-                  }
-                  restFieldProps?.inputProps?.onBlur?.(event);
-                },
-              }),
+              htmlInput: withInputProps(slotProps?.htmlInput, inputProps),
             }}
             variant="outlined"
             required={isRequired}

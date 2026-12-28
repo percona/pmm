@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import {
   FormProvider,
   useForm,
@@ -301,18 +301,68 @@ describe('TextInput', () => {
     expect(storedValue()).toBe('abc');
   });
 
-  it('calls textFieldProps.onBlur and inputProps.onBlur once each and stores the transform', () => {
-    const onBlur = vi.fn(() => 'abc');
-    const onInputBlur = vi.fn();
-    render(
-      <Form textFieldProps={{ onBlur, inputProps: { onBlur: onInputBlur } }} />
-    );
+  it.each<[string, TextFieldProps['inputProps']]>([
+    ['given', { onBlur: vi.fn() }],
+    ['explicitly undefined', { onBlur: undefined }],
+  ])(
+    'calls textFieldProps.onBlur once without storing its result when inputProps.onBlur is %s',
+    (_, inputProps) => {
+      const onBlur = vi.fn(() => 'transformed');
+      render(<Form textFieldProps={{ onBlur, inputProps }} />);
 
-    fireEvent.blur(screen.getByTestId('text-input-host'));
+      type('abc');
+      fireEvent.blur(screen.getByTestId('text-input-host'));
 
-    expect(onBlur).toHaveBeenCalledTimes(1);
-    expect(onInputBlur).toHaveBeenCalledTimes(1);
-    expect(storedValue()).toBe('abc');
+      expect(onBlur).toHaveBeenCalledTimes(1);
+      if (inputProps?.onBlur) {
+        expect(inputProps.onBlur).toHaveBeenCalledTimes(1);
+      }
+      expect(storedValue()).toBe('abc');
+    }
+  );
+
+  it.each<[string, TextFieldProps | undefined, string]>([
+    ['validates on blur in onBlur mode', undefined, 'too short'],
+    [
+      'validates on blur in onBlur mode when only inputProps.onBlur is given',
+      { inputProps: { onBlur: () => {} } },
+      'too short',
+    ],
+    [
+      'does not validate on blur in onBlur mode when textFieldProps.onBlur is given',
+      { onBlur: () => 'ab' },
+      '',
+    ],
+  ])('%s', async (_, textFieldProps, message) => {
+    const ValidatedForm = () => {
+      const { control } = useForm({
+        mode: 'onBlur',
+        defaultValues: { host: '' },
+      });
+      const { errors } = useFormState({ control });
+      return (
+        <>
+          <TextInput
+            name="host"
+            control={control}
+            controllerProps={{
+              rules: { minLength: { value: 3, message: 'too short' } },
+            }}
+            textFieldProps={textFieldProps}
+          />
+          <span data-testid="error">{errors.host?.message}</span>
+        </>
+      );
+    };
+    render(<ValidatedForm />);
+
+    await act(async () => type('ab'));
+    expect(screen.getByTestId('error')).toBeEmptyDOMElement();
+
+    await act(async () => {
+      fireEvent.blur(screen.getByTestId('text-input-host'));
+    });
+    expect(screen.getByTestId('error').textContent).toBe(message);
   });
 
   it.each<[string, TextFieldProps | undefined, boolean]>([
@@ -430,6 +480,22 @@ describe('TextInput', () => {
 
       expect(onBlur).toHaveBeenCalledTimes(1);
       expect(onSlotBlur).toHaveBeenCalledTimes(1);
+      expect(storedValue()).toBe('abc');
+    });
+
+    it('calls its onBlur after inputProps.onBlur, which still replaces the transform', () => {
+      const calls: string[] = [];
+      const onBlur = vi.fn(() => 'transformed');
+      renderWithSlot(
+        { onBlur: () => calls.push('slot') },
+        { onBlur, inputProps: { onBlur: () => calls.push('inputProps') } }
+      );
+
+      type('abc');
+      fireEvent.blur(screen.getByTestId('text-input-host'));
+
+      expect(calls).toEqual(['inputProps', 'slot']);
+      expect(onBlur).toHaveBeenCalledTimes(1);
       expect(storedValue()).toBe('abc');
     });
 
