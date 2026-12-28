@@ -22,15 +22,43 @@ To create a policy:
 4. In **Keep**, choose **The last backups** to keep a number of backups, or **Backups for days** to keep them for a number of days.
 5. In **Start at most this late, in minutes**, set how long PMM tries to start a backup that can't start on time, for example because the cluster is busy. PMM skips the backup when that time passes, or earlier if the rule is due again.
 6. To take backups on more than one schedule, click **Add rule**. For example, one rule can keep 7 daily backups, and another one 4 weekly backups.
-7. Click **Save**.
+7. Under **Clusters that use this policy**, choose [which clusters PMM backs up by this policy](#choose-which-clusters-use-a-policy).
+8. Click **Save**.
 
 When the clocks change, PMM takes a backup whose time doesn't exist on that day right after the change, and one whose time comes twice only the first time. A rule that runs every hour goes on every hour.
 
 The policy takes no backups until a cluster uses it.
 
-## Choose the policy of a cluster
+## Choose which clusters use a policy
 
-To back up a cluster by a policy:
+You choose the clusters when you create a policy, and you can change the choice later:
+{.power-number}
+
+1. Go to **MongoDB > Operations > Backup policies** and click **Edit** next to the policy.
+2. Under **Clusters that use this policy**, choose one of these options:
+
+    | Option | Clusters that use the policy |
+    |--------|------------------------------|
+    | **No clusters yet** | None. |
+    | **All clusters** | Every managed cluster, including the ones you add later. |
+    | **Projects** | Every managed cluster of the projects you choose, including the ones you add later. |
+    | **Selected clusters** | Only the managed clusters you choose. |
+
+3. Check what the dialog says about the choice, then click **Save**. PMM saves the policy and the choice together.
+
+A cluster uses the policy that is set for the cluster itself. If none is set, it uses the policy of its project, and then the one for all clusters. This has the following effects:
+
+- Only one policy can be the one for all clusters, for a project, or for a cluster. If another policy has that place, yours replaces it, and the dialog names it.
+- With **All clusters** or **Projects**, a cluster or a project that has a choice of its own keeps it, also if the choice is **No scheduled backups**. The dialog lists them. To make them use this policy too, select them in the list.
+- A cluster that you take off a policy goes back to the policy of its project or to the one for all clusters. The dialog says which one that is. The backups that the first policy took stay until you delete them.
+
+PMM doesn't delete old backups of a cluster that begins to use the policy until you [allow the first deletion](#allow-the-first-deletion).
+
+If someone else changes the policy of one of these clusters or projects while you edit, PMM doesn't save your changes and asks you to repeat them.
+
+## Choose the policy of one cluster
+
+To choose the policy from the cluster:
 {.power-number}
 
 1. Go to **MongoDB > Operations > Fleet** and select the **Clusters** tab.
@@ -101,7 +129,9 @@ To allow the deletion:
 
 1. In the cluster's **Backup** column, click **Backups**. An icon in the **Warnings** column marks the backups that wait.
 2. Click **Backup schedule**, then **Allow deletion**.
-3. Check how many backups PMM deletes now, how many after the next good backup, and when the oldest and the newest of them were taken. Then click **Allow deletion of** with the number of backups. To delete nothing, click **Keep them**.
+3. Check how many backups PMM deletes now, how many it keeps for up to an hour because they were just checked for a restore, how many after the next good backup, and when the oldest and the newest of them were taken. Then click **Allow deletion of** with the number of backups. To delete nothing, click **Keep them**.
+
+After you choose a policy, PMM first compares the backups of the cluster with it. Until then, the dialog says so instead of showing a number.
 
 If you want to keep these backups, do nothing, or choose a policy that keeps more. PMM goes on deleting backups that become too old later.
 
@@ -111,7 +141,7 @@ A change of a policy applies to every cluster that uses it. If a rule keeps less
 
 If you remove a rule, PMM keeps its backups until you delete them.
 
-You can delete a policy only when nothing uses it. Projects, the global settings, and clusters that PMM doesn't manage can use a policy too. The backups that the policy took stay.
+You can delete a policy only when nothing uses it. To free it, edit the policy and choose **No clusters yet**. Clusters that PMM doesn't manage can use a policy too, and then PMM still refuses to delete it. The backups that the policy took stay.
 
 ## After a restore
 
