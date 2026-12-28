@@ -7,7 +7,6 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
   pull-requests: read
   statuses: write
 
@@ -20,14 +19,59 @@ jobs:
     name: Update statuses
     if: github.repository == 'percona/pmm'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout: .github/scripts
-
       - name: Set FB Tests status on open PRs
         env:
           GH_TOKEN: ${{ github.token }}
-        run: .github/scripts/fb-tests-gate.sh
+          FB_RUNS: repos/Percona-Lab/pmm-submodules/actions/workflows/pmm-qa-fb-checks.yml/runs?per_page=100
+          QUERY: |
+            query($endCursor: String) {
+              repository(owner: "percona", name: "pmm") {
+                pullRequests(states: OPEN, baseRefName: "main", first: 50, after: $endCursor) {
+                  pageInfo { hasNextPage endCursor }
+                  nodes {
+                    headRefOid
+                    files(first: 100) { totalCount nodes { path changeType } }
+                    commits(last: 30) { nodes { commit {
+                      oid
+                      parents { totalCount }
+                      status { context(name: "FB Tests") { state description } }
+                    } } }
+                  }
+                }
+              }
+            }
+          # A merge of main on top of a tested commit keeps its result: main requires up-to-date
+          # branches, so an exact match would need a new feature build after every merge.
+          FILTER: |
+            .data.repository.pullRequests.nodes[]
+            | [.commits.nodes[].commit] as $commits
+            | ($commits[-1].status.context // {}) as $current
+            | ([$commits[].parents.totalCount < 2] | rindex(true) // 0) as $last_change
+            | [$commits[$last_change:][].oid] as $tested
+            | (.files | .totalCount <= 100 and all(.nodes[];
+                .changeType != "RENAMED" and (.path | test("^(documentation|testing|\\.github)/")))) as $exempt
+            | (if $exempt then {state: "success", text: "No product code changed"}
+               else first($runs[] | select(.sha | IN($tested[])))
+                 // {state: "pending", text: "No FB Tests run for this commit, build it in pmm-submodules"}
+               end) as $new
+            | select($current.state != "SUCCESS")
+            | select([$current.state, $current.description] != [($new.state | ascii_upcase), $new.text])
+            | [.headRefOid, $new.state, $new.text, ($new.url // "https://github.com/Percona-Lab/pmm-submodules")]
+            | @tsv
+        run: |
+          set -euo pipefail
+          runs="$(gh api "${FB_RUNS}" --jq '[.workflow_runs[] | {
+            sha: (.display_title | ltrimstr("FB Tests ")),
+            url: .html_url,
+            text: "FB Tests \(.conclusion // "running")",
+            state: ({"success": "success", "null": "pending"}[.conclusion // "null"] // "failure")
+          }]')"
+          verdicts="$(gh api graphql --paginate -f query="${QUERY}" | jq -r --argjson runs "${runs}" "${FILTER}")"
+          while IFS=$'\t' read -r sha state text url; do
+            [[ -n "${sha}" ]] || continue
+            echo "${sha}: ${state} -- ${text}"
+            gh api --silent "repos/${GITHUB_REPOSITORY}/statuses/${sha}" -f context="FB Tests" \
+              -f state="${state}" -f description="${text}" -f target_url="${url}"
+          done <<<"${verdicts}"
