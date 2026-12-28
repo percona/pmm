@@ -99,6 +99,11 @@ func installOnSucceeded(tx *reform.TX, op *models.OmOperation) error {
 	if err != nil {
 		return err
 	}
+	// A resumed install's run may have left the sweep before these members existed to link.
+	err = models.ReopenOmBootstrapRun(tx.Querier, runID)
+	if err != nil {
+		return err
+	}
 	return models.InsertInstallMarker(tx, installRecordID(op.ID, "marker"), clusterID, op.ID, runID)
 }
 
@@ -165,6 +170,21 @@ func installRunID(q *reform.Querier, operationID string) (string, error) {
 		}
 	}
 	return ref.RunID, nil
+}
+
+// findInstallOperation returns the install operation that created an om_bootstrap run, or nil for a run without one.
+func findInstallOperation(q *reform.Querier, runID string) (*models.OmOperation, error) {
+	row, err := q.SelectOneFrom(models.OmOperationTable,
+		"WHERE kind = $1 AND id IN (SELECT operation_id FROM om_operation_steps WHERE phase = $2 AND step = $3 AND result->>'run_id' = $4)",
+		installKind, installBootstrapPhase, installBootstrapStep, runID)
+	if errors.Is(err, reform.ErrNoRows) {
+		//nolint:nilnil // absent operation: nil tells the caller the run has none
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to find the install operation of run %s: %w", runID, err)
+	}
+	return row.(*models.OmOperation), nil //nolint:forcetypeassert
 }
 
 // installOnTerminal tombstones the records an install created when it ends on a non-success terminal, so

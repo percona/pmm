@@ -16,14 +16,19 @@
 package om
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/managed/models"
 )
@@ -432,6 +437,274 @@ func TestCompleteSucceededRun(t *testing.T) {
 		assert.Contains(t, registered, "run-abc")
 	})
 
+	t.Run("leaves no service behind for a cluster uninstalled before its registration", func(t *testing.T) {
+		db := storeTestDB(t)
+		node00, _ := registerTestNode(t, db, "node00")
+		installedCluster(t, db, models.OmClusterRemoved, "run-abc")
+		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, &models.OmBootstrapSecret{
+			RunID:           "run-abc",
+			MongoDBUsername: "admin",
+			MongoDBPassword: "secret",
+			KeyFile:         "keyfile-content",
+		}))
+
+		stub := newSEPStub(t, http.StatusOK,
+			fmt.Sprintf(`{"items": [{"node_id": %q, "executor_host": "node00", "services": []}], "total": 1, "offset": 0, "limit": 200}`, node00))
+		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
+			WithProbeSource(stub.server.URL, "test-token")
+
+		svc.completeSucceededRun(asService(t.Context()), &extensionsBootstrapRun{
+			ID:             "run-abc",
+			Status:         bootstrapRunSucceeded,
+			ReplicaSetName: "rs-test",
+			Port:           27017,
+			Hosts:          []extensionsBootstrapHost{{Host: "node00"}},
+		})
+
+		services, err := models.FindServices(db.Querier, models.ServiceFilters{NodeID: node00})
+		require.NoError(t, err)
+		assert.Empty(t, services)
+		assert.Len(t, stub.calls, 1, "nothing was registered, so nothing needs a sync")
+
+		registered, err := models.FindRegisteredOmBootstrapRunIDs(db.Querier)
+		require.NoError(t, err)
+		assert.Contains(t, registered, "run-abc", "the run leaves the sweep")
+	})
+
+	// succeededRun returns a service whose inventory app lists a service on node00, and a succeeded run on that host.
+	succeededRun := func(t *testing.T, db *reform.DB, nodeID string) (*Service, *extensionsBootstrapRun) {
+		t.Helper()
+		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, &models.OmBootstrapSecret{
+			RunID:           "run-abc",
+			MongoDBUsername: "admin",
+			MongoDBPassword: "secret",
+			KeyFile:         "keyfile-content",
+		}))
+		stub := newSEPStub(t, http.StatusOK,
+			fmt.Sprintf(`{"items": [{"node_id": %q, "executor_host": "node00", "services": [{"service_id": "s1"}]}], "total": 1, "offset": 0, "limit": 200}`, nodeID))
+		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
+			WithProbeSource(stub.server.URL, "test-token")
+		return svc, &extensionsBootstrapRun{
+			ID:             "run-abc",
+			Status:         bootstrapRunSucceeded,
+			ReplicaSetName: "rs-test",
+			Port:           27017,
+			Hosts:          []extensionsBootstrapHost{{Host: "node00"}},
+		}
+	}
+
+	// installOperation inserts an operation that installs on node00 and created the run "run-abc".
+	installOperation := func(t *testing.T, db *reform.DB, opStatus models.OmOperationStatus, nodeID string) *models.OmOperation {
+		t.Helper()
+		params, err := json.Marshal(installParams{NodeIDs: []string{nodeID}, Hosts: map[string]string{nodeID: "node00"}, ReplicaSetName: "rs-test"})
+		require.NoError(t, err)
+		op := &models.OmOperation{
+			ID: uuid.New().String(), Kind: installKind, KindVersion: 1,
+			Status: opStatus, Trigger: models.OmTriggerUser, Principal: []byte(`{}`), Params: params, ErrorFields: []byte(`{}`),
+		}
+		require.NoError(t, db.Insert(op))
+		require.NoError(t, db.Insert(&models.OmOperationStep{
+			ID: uuid.New().String(), OperationID: op.ID, TargetKind: models.OmStepTargetRun,
+			TargetID: op.ID, Phase: installBootstrapPhase, Step: installBootstrapStep, Attempt: 1,
+			IdempotencyKey: uuid.New().String(), Epoch: 1, Status: models.OmStepUnknown, Result: []byte(`{"run_id":"run-abc"}`),
+		}))
+		return op
+	}
+
+	for opStatus, registers := range map[models.OmOperationStatus]bool{
+		models.OmOperationChecking:             false,
+		models.OmOperationVerifyPending:        false,
+		models.OmOperationAwaitingConfirmation: false,
+		models.OmOperationQueued:               false,
+		models.OmOperationRunning:              false,
+		models.OmOperationCancelling:           false,
+		models.OmOperationSucceeded:            true,
+		models.OmOperationFailed:               true,
+		models.OmOperationCancelled:            true,
+		models.OmOperationRolledBack:           true,
+		models.OmOperationAbandoned:            true,
+	} {
+		t.Run("handles the run of an install that is "+string(opStatus), func(t *testing.T) {
+			db := storeTestDB(t)
+			node00, _ := registerTestNode(t, db, "node00")
+			svc, run := succeededRun(t, db, node00)
+			installOperation(t, db, opStatus, node00)
+
+			svc.completeSucceededRun(asService(t.Context()), run)
+
+			services, err := models.FindServices(db.Querier, models.ServiceFilters{NodeID: node00})
+			require.NoError(t, err)
+			assert.Equal(t, registers, len(services) == 1)
+			registered, err := models.FindRegisteredOmBootstrapRunIDs(db.Querier)
+			require.NoError(t, err)
+			_, left := registered["run-abc"]
+			assert.Equal(t, registers, left, "a run leaves the sweep once its host is registered")
+		})
+	}
+
+	t.Run("links the member once a failed install is resumed and succeeds", func(t *testing.T) {
+		db := storeTestDB(t)
+		node00, _ := registerTestNode(t, db, "node00")
+		svc, run := succeededRun(t, db, node00)
+		op := installOperation(t, db, models.OmOperationFailed, node00)
+		svc.completeSucceededRun(asService(t.Context()), run)
+		registered, err := models.FindRegisteredOmBootstrapRunIDs(db.Querier)
+		require.NoError(t, err)
+		require.Contains(t, registered, "run-abc")
+
+		require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+			err := installOnEnterRunning(tx, op)
+			if err != nil {
+				return err
+			}
+			_, err = tx.Exec("UPDATE om_operations SET status = 'succeeded', finished_at = now() WHERE id = $1", op.ID)
+			if err != nil {
+				return err
+			}
+			return installOnSucceeded(tx, op)
+		}))
+		registered, err = models.FindRegisteredOmBootstrapRunIDs(db.Querier)
+		require.NoError(t, err)
+		require.NotContains(t, registered, "run-abc", "the success brings the run back into the sweep")
+		svc.completeSucceededRun(asService(t.Context()), run)
+
+		row, err := db.SelectOneFrom(models.OmClusterMemberTable, "WHERE cluster_id = $1", installRecordID(op.ID, "cluster"))
+		require.NoError(t, err)
+		member := row.(*models.OmClusterMember)
+		assert.Equal(t, &node00, member.NodeID)
+		assert.NotNil(t, member.ServiceID)
+	})
+
+	t.Run("keeps a run whose install moved on during the tick", func(t *testing.T) {
+		db := storeTestDB(t)
+		node00, _ := registerTestNode(t, db, "node00")
+		svc, _ := succeededRun(t, db, node00)
+		op := installOperation(t, db, models.OmOperationFailed, node00)
+		_, err := db.Exec("UPDATE om_operations SET status = 'succeeded' WHERE id = $1", op.ID)
+		require.NoError(t, err)
+
+		svc.markRunRegistered(t.Context(), "run-abc", op)
+		registered, err := models.FindRegisteredOmBootstrapRunIDs(db.Querier)
+		require.NoError(t, err)
+		assert.NotContains(t, registered, "run-abc")
+
+		op.ID = uuid.New().String()
+		svc.markRunRegistered(t.Context(), "run-abc", op)
+		registered, err = models.FindRegisteredOmBootstrapRunIDs(db.Querier)
+		require.NoError(t, err)
+		assert.NotContains(t, registered, "run-abc", "an operation that cannot be read keeps the run too")
+	})
+
+	t.Run("waits for a resumed install that is settling, then keeps its run", func(t *testing.T) {
+		db := storeTestDB(t)
+		node00, _ := registerTestNode(t, db, "node00")
+		svc, _ := succeededRun(t, db, node00)
+		op := installOperation(t, db, models.OmOperationFailed, node00)
+
+		marked := make(chan struct{})
+		require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+			_, err := tx.Exec("UPDATE om_operations SET status = 'succeeded' WHERE id = $1", op.ID)
+			if err != nil {
+				return err
+			}
+			go func() {
+				defer close(marked)
+				svc.markRunRegistered(t.Context(), "run-abc", op)
+			}()
+			assert.Eventually(t, func() bool {
+				var waiting int
+				err := db.QueryRow("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()").Scan(&waiting)
+				return err == nil && waiting == 1
+			}, 5*time.Second, 10*time.Millisecond, "the mark waits for the success transaction")
+			return models.ReopenOmBootstrapRun(tx.Querier, "run-abc")
+		}))
+		<-marked
+
+		registered, err := models.FindRegisteredOmBootstrapRunIDs(db.Querier)
+		require.NoError(t, err)
+		assert.NotContains(t, registered, "run-abc")
+	})
+
+	t.Run("keeps a run whose install succeeds while its hosts are looked up", func(t *testing.T) {
+		db := storeTestDB(t)
+		node00, _ := registerTestNode(t, db, "node00")
+		svc, run := succeededRun(t, db, node00)
+		op := installOperation(t, db, models.OmOperationFailed, node00)
+		stub := newSEPStub(t, http.StatusOK,
+			fmt.Sprintf(`{"items": [{"node_id": %q, "executor_host": "node00", "services": [{"service_id": "s1"}]}], "total": 1, "offset": 0, "limit": 200}`, node00))
+		resuming := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, err := db.Exec("UPDATE om_operations SET status = 'succeeded' WHERE id = $1", op.ID)
+			assert.NoError(t, err)
+			stub.server.Config.Handler.ServeHTTP(w, r)
+		}))
+		t.Cleanup(resuming.Close)
+		svc.WithProbeSource(resuming.URL, "test-token")
+
+		svc.completeSucceededRun(asService(t.Context()), run)
+
+		services, err := models.FindServices(db.Querier, models.ServiceFilters{NodeID: node00})
+		require.NoError(t, err)
+		assert.Len(t, services, 1)
+		registered, err := models.FindRegisteredOmBootstrapRunIDs(db.Querier)
+		require.NoError(t, err)
+		assert.NotContains(t, registered, "run-abc")
+	})
+
+	t.Run("starts the inventory refresh window when the operation ends", func(t *testing.T) {
+		db := storeTestDB(t)
+		node00, _ := registerTestNode(t, db, "node00")
+		svc, run := succeededRun(t, db, node00)
+		stub := newSEPStub(t, http.StatusOK,
+			fmt.Sprintf(`{"items": [{"node_id": %q, "executor_host": "node00", "services": []}], "total": 1, "offset": 0, "limit": 200}`, node00))
+		svc.WithProbeSource(stub.server.URL, "test-token")
+		run.FinishedAt = new(time.Now().Add(-time.Hour))
+		op := installOperation(t, db, models.OmOperationSucceeded, node00)
+		_, err := db.Exec("UPDATE om_operations SET finished_at = now() WHERE id = $1", op.ID)
+		require.NoError(t, err)
+
+		svc.completeSucceededRun(asService(t.Context()), run)
+
+		registered, err := models.FindRegisteredOmBootstrapRunIDs(db.Querier)
+		require.NoError(t, err)
+		assert.NotContains(t, registered, "run-abc")
+	})
+
+	t.Run("stops revisiting a run whose service another live member holds", func(t *testing.T) {
+		db := storeTestDB(t)
+		node00, _ := registerTestNode(t, db, "node00")
+		svc, run := succeededRun(t, db, node00)
+		otherID, _ := installedCluster(t, db, models.OmClusterManaged, "run-other")
+		require.NoError(t, svc.registerBootstrapHost(t.Context(), otherID, node00, "node00", "rs-test", 27017, "", "", "admin", "secret"))
+		_, member := installedCluster(t, db, models.OmClusterManaged, "run-abc")
+
+		svc.completeSucceededRun(asService(t.Context()), run)
+
+		require.NoError(t, db.Reload(member))
+		assert.Nil(t, member.ServiceID)
+		registered, err := models.FindRegisteredOmBootstrapRunIDs(db.Querier)
+		require.NoError(t, err)
+		assert.Contains(t, registered, "run-abc")
+	})
+
+	for _, table := range []string{"om_operation_steps", "om_owned_items"} {
+		t.Run("leaves the run for the next tick when it cannot read "+table, func(t *testing.T) {
+			db := storeTestDB(t)
+			node00, _ := registerTestNode(t, db, "node00")
+			svc, run := succeededRun(t, db, node00)
+			_, err := db.Exec("ALTER TABLE " + table + " RENAME TO " + table + "_hidden")
+			require.NoError(t, err)
+
+			svc.completeSucceededRun(asService(t.Context()), run)
+
+			services, err := models.FindServices(db.Querier, models.ServiceFilters{NodeID: node00})
+			require.NoError(t, err)
+			assert.Empty(t, services)
+			registered, err := models.FindRegisteredOmBootstrapRunIDs(db.Querier)
+			require.NoError(t, err)
+			assert.NotContains(t, registered, "run-abc")
+		})
+	}
+
 	t.Run("leaves a run whose host the inventory app has not seen for the next tick", func(t *testing.T) {
 		db := storeTestDB(t)
 		node00, _ := registerTestNode(t, db, "node00")
@@ -572,4 +845,19 @@ func TestAdvanceRunningRunRollbackReason(t *testing.T) {
 			`{"status": "rolled_back", "error": "install_package failed on node00 after 2 attempts; every host was rolled back"}`,
 			stub.calls[0].body)
 	})
+}
+
+func TestFindInstallOperation(t *testing.T) {
+	db := storeTestDB(t)
+
+	op, err := findInstallOperation(db.Querier, "run-abc")
+	require.NoError(t, err)
+	assert.Nil(t, op)
+
+	_, err = db.Exec("ALTER TABLE om_operation_steps RENAME TO om_operation_steps_hidden")
+	require.NoError(t, err)
+	_, err = findInstallOperation(db.Querier, "run-abc")
+	var pqErr *pq.Error
+	require.ErrorAs(t, err, &pqErr)
+	assert.Equal(t, "failed to find the install operation of run run-abc: "+pqErr.Error(), err.Error())
 }

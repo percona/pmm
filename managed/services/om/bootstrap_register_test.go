@@ -19,7 +19,9 @@ import (
 	"context"
 	"math"
 	"testing"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -48,12 +50,38 @@ func registerTestNode(t *testing.T, db *reform.DB, nodeName string) (string, str
 	return node.NodeID, pmmAgent.AgentID
 }
 
-// registerHost calls registerBootstrapHost with the fixed test replica set and credentials, returning
-// only the error for the subtests that assert the inventory side effects rather than the linkage refs.
+// registerHost calls registerBootstrapHost for a run without a managed cluster, with the test replica
+// set and credentials.
 func registerHost(t *testing.T, svc *Service, nodeID, host string, port uint32, environment, cluster string) error {
 	t.Helper()
-	_, err := svc.registerBootstrapHost(t.Context(), nodeID, host, "rs-test", port, environment, cluster, "admin", "secret")
-	return err
+	return svc.registerBootstrapHost(t.Context(), "", nodeID, host, "rs-test", port, environment, cluster, "admin", "secret")
+}
+
+// installedCluster inserts a cluster one bootstrap run installed on node00, with its unlinked member.
+func installedCluster(t *testing.T, db *reform.DB, clusterStatus models.OmClusterStatus, runID string) (string, *models.OmClusterMember) {
+	t.Helper()
+	cluster := &models.OmCluster{
+		ID: uuid.New().String(), Name: "rs-test", Kind: models.OmClusterReplicaSet,
+		Origin: models.OmClusterInstalled, Status: clusterStatus, CreatedBy: "t",
+	}
+	if clusterStatus == models.OmClusterRemoved {
+		cluster.RemovedAt = new(time.Now())
+	}
+	require.NoError(t, db.Insert(cluster))
+	insertUninstallMarker(t, db, cluster.ID, runID)
+	if clusterStatus == models.OmClusterRemoved {
+		_, err := db.Exec("UPDATE om_owned_items SET state = 'removed' WHERE cluster_id = $1", cluster.ID)
+		require.NoError(t, err)
+	}
+	rs := &models.OmReplicaSet{ID: uuid.New().String(), ClusterID: cluster.ID, Name: "rs-test", Role: models.OmReplicaSetRolePlain}
+	require.NoError(t, db.Insert(rs))
+	member := &models.OmClusterMember{
+		ID: uuid.New().String(), ClusterID: cluster.ID, ReplicaSetRef: &rs.ID, Process: models.OmMemberMongod,
+		Host: "node00", RSMemberID: new(int32(0)), State: models.OmMemberAccepted,
+		AddedByOperation: lockOperation(t, db.Querier, cluster.ID),
+	}
+	require.NoError(t, db.Insert(member))
+	return cluster.ID, member
 }
 
 func TestRegisterBootstrapHost(t *testing.T) {
@@ -74,25 +102,56 @@ func TestRegisterBootstrapHost(t *testing.T) {
 		assert.Equal(t, uint16(27018), *services[0].Port)
 	})
 
-	t.Run("returns the node, service and exporter ids, and the same on a re-registration", func(t *testing.T) {
+	t.Run("links the member of the run's cluster, not a leftover one on the same host", func(t *testing.T) {
 		db := storeTestDB(t)
 		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
 		nodeID, _ := registerTestNode(t, db, "node00")
+		_, leftover := installedCluster(t, db, models.OmClusterManaged, "run-wiped")
+		clusterID, member := installedCluster(t, db, models.OmClusterManaged, "run-abc")
 
-		refs, err := svc.registerBootstrapHost(t.Context(), nodeID, "node00", "rs-test", 27017, "", "", "admin", "secret")
-		require.NoError(t, err)
+		register := func() error {
+			return svc.registerBootstrapHost(t.Context(), clusterID, nodeID, "node00", "rs-test", 27017, "", "", "admin", "secret")
+		}
+		require.NoError(t, register())
+
 		services, err := models.FindServices(db.Querier, models.ServiceFilters{NodeID: nodeID})
 		require.NoError(t, err)
 		require.Len(t, services, 1)
 		agents, err := models.FindAgents(db.Querier, models.AgentFilters{ServiceID: services[0].ServiceID, AgentType: new(models.MongoDBExporterType)})
 		require.NoError(t, err)
 		require.Len(t, agents, 1)
-		assert.Equal(t, registeredMongod{nodeID: nodeID, serviceID: services[0].ServiceID, exporterAgentID: agents[0].AgentID}, refs)
+		require.NoError(t, db.Reload(member))
+		assert.Equal(t, &nodeID, member.NodeID)
+		assert.Equal(t, &services[0].ServiceID, member.ServiceID)
+		assert.Equal(t, &agents[0].AgentID, member.ExporterAgentID)
+		require.NoError(t, db.Reload(leftover))
+		assert.Nil(t, leftover.NodeID)
+		assert.Nil(t, leftover.ServiceID)
 
-		again, err := svc.registerBootstrapHost(t.Context(), nodeID, "node00", "rs-test", 27017, "", "", "admin", "secret")
+		_, err = db.Exec("UPDATE om_cluster_members SET node_id = NULL, service_id = NULL, exporter_agent_id = NULL WHERE id = $1", member.ID)
 		require.NoError(t, err)
-		assert.Equal(t, refs, again, "the existing-service branch returns the same refs so a late member can still be linked")
+		require.NoError(t, register())
+		require.NoError(t, db.Reload(member))
+		assert.Equal(t, &services[0].ServiceID, member.ServiceID, "an already registered service is linked too")
 	})
+
+	for _, clusterStatus := range []models.OmClusterStatus{models.OmClusterRemoving, models.OmClusterRemoved} {
+		t.Run("registers nothing for a cluster that is "+string(clusterStatus), func(t *testing.T) {
+			db := storeTestDB(t)
+			updater := &fakeStateUpdater{}
+			svc := &Service{db: db, l: logrus.WithField("test", t.Name()), stateUpdater: updater}
+			nodeID, _ := registerTestNode(t, db, "node00")
+			clusterID, _ := installedCluster(t, db, clusterStatus, "run-abc")
+
+			err := svc.registerBootstrapHost(t.Context(), clusterID, nodeID, "node00", "rs-test", 27017, "", "", "admin", "secret")
+			require.ErrorIs(t, err, errInstalledClusterRemoved)
+
+			services, err := models.FindServices(db.Querier, models.ServiceFilters{NodeID: nodeID})
+			require.NoError(t, err)
+			assert.Empty(t, services)
+			assert.Empty(t, updater.requested)
+		})
+	}
 
 	t.Run("labels the service with the given environment and cluster", func(t *testing.T) {
 		db := storeTestDB(t)

@@ -31,7 +31,7 @@ type OmBootstrapRunConfig struct {
 	Environment string    `reform:"environment"`
 	Cluster     string    `reform:"cluster"`
 	CreatedAt   time.Time `reform:"created_at"`
-	// RegisteredAt is nil until every host of the run is registered in PMM's inventory.
+	// RegisteredAt is nil while PMM may still have a host of the run to register or a member to link.
 	RegisteredAt *time.Time `reform:"registered_at"`
 }
 

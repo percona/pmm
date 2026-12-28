@@ -55,8 +55,8 @@ func FindOmBootstrapRunConfigByRunID(q *reform.Querier, runID string) (*OmBootst
 	return config, nil
 }
 
-// MarkOmBootstrapRunRegistered records that PMM has registered every host of one bootstrap run.
-// It upserts because a run triggered without environment or cluster has no row yet.
+// MarkOmBootstrapRunRegistered records that PMM has no host of one bootstrap run left to register,
+// creating the row that a run triggered without environment or cluster lacks.
 func MarkOmBootstrapRunRegistered(q *reform.Querier, runID string) error {
 	if runID == "" {
 		return NewInvalidArgumentError("run_id shouldn't be empty")
@@ -79,7 +79,16 @@ func MarkOmBootstrapRunRegistered(q *reform.Querier, runID string) error {
 	return nil
 }
 
-// FindRegisteredOmBootstrapRunIDs returns the ID of every run PMM has finished registering.
+// ReopenOmBootstrapRun makes PMM register one bootstrap run's hosts again.
+func ReopenOmBootstrapRun(q *reform.Querier, runID string) error {
+	_, err := q.Exec("UPDATE om_bootstrap_run_configs SET registered_at = NULL WHERE run_id = $1", runID)
+	if err != nil {
+		return fmt.Errorf("failed to reopen OM bootstrap run %s: %w", runID, err)
+	}
+	return nil
+}
+
+// FindRegisteredOmBootstrapRunIDs returns the ID of every run PMM has no host left to register for.
 func FindRegisteredOmBootstrapRunIDs(q *reform.Querier) (map[string]struct{}, error) {
 	rows, err := q.SelectAllFrom(OmBootstrapRunConfigTable, "WHERE registered_at IS NOT NULL")
 	if err != nil {

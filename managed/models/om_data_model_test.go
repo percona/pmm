@@ -106,7 +106,7 @@ func TestOmAppendClusterState(t *testing.T) {
 	})
 }
 
-func TestLinkInstalledMemberByHost(t *testing.T) {
+func TestLinkInstalledMember(t *testing.T) {
 	db := omTestDB(t)
 	node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{NodeName: "node00"})
 	require.NoError(t, err)
@@ -132,7 +132,7 @@ func TestLinkInstalledMemberByHost(t *testing.T) {
 	}
 	require.NoError(t, db.Insert(member))
 
-	require.NoError(t, models.LinkInstalledMemberByHost(db.Querier, "node00", node.NodeID, service.ServiceID, exporter.AgentID))
+	require.NoError(t, models.LinkInstalledMember(db.Querier, clusterID, "node00", node.NodeID, service.ServiceID, exporter.AgentID))
 
 	require.NoError(t, db.Reload(member))
 	require.NotNil(t, member.NodeID)
@@ -143,11 +143,121 @@ func TestLinkInstalledMemberByHost(t *testing.T) {
 	assert.Equal(t, exporter.AgentID, *member.ExporterAgentID)
 
 	t.Run("leaves an already-linked member and an unknown host untouched", func(t *testing.T) {
-		require.NoError(t, models.LinkInstalledMemberByHost(db.Querier, "node00", node.NodeID, service.ServiceID, exporter.AgentID))
-		require.NoError(t, models.LinkInstalledMemberByHost(db.Querier, "no-such-host", node.NodeID, service.ServiceID, exporter.AgentID))
+		require.NoError(t, models.LinkInstalledMember(db.Querier, clusterID, "node00", node.NodeID, service.ServiceID, exporter.AgentID))
+		require.NoError(t, models.LinkInstalledMember(db.Querier, clusterID, "no-such-host", node.NodeID, service.ServiceID, exporter.AgentID))
 		require.NoError(t, db.Reload(member))
 		assert.Equal(t, node.NodeID, *member.NodeID)
 	})
+
+	t.Run("refuses a service another live member holds", func(t *testing.T) {
+		otherID := newCluster(t, db.Querier)
+		otherRef := newReplicaSet(t, db.Querier, otherID, "rs1-id")
+		other := &models.OmClusterMember{
+			ID: uuid.New().String(), ClusterID: otherID, ReplicaSetRef: &otherRef, Process: models.OmMemberMongod,
+			Host: "node00", RSMemberID: &rsMemberID, State: models.OmMemberAccepted, AddedByOperation: newOperation(t, db.Querier, &otherID),
+		}
+		require.NoError(t, db.Insert(other))
+
+		err := models.LinkInstalledMember(db.Querier, otherID, "node00", node.NodeID, service.ServiceID, exporter.AgentID)
+		require.ErrorIs(t, err, models.ErrOmServiceLinked)
+		require.NoError(t, db.Reload(other))
+		assert.Nil(t, other.NodeID)
+	})
+
+	t.Run("reports a failed update", func(t *testing.T) {
+		hideOmTable(t, db, "om_cluster_members")
+		err := models.LinkInstalledMember(db.Querier, clusterID, "node00", node.NodeID, service.ServiceID, exporter.AgentID)
+		assertUndefinedTable(t, err, "failed to link the member of cluster "+clusterID+" on host node00: ")
+	})
+}
+
+// hideOmTable renames a table so that every statement on it fails.
+func hideOmTable(t *testing.T, db *reform.DB, table string) {
+	t.Helper()
+	_, err := db.Exec("ALTER TABLE " + table + " RENAME TO " + table + "_hidden")
+	require.NoError(t, err)
+}
+
+func assertUndefinedTable(t *testing.T, err error, prefix string) {
+	t.Helper()
+	var pqErr *pq.Error
+	require.ErrorAs(t, err, &pqErr)
+	assert.Equal(t, "undefined_table", pqErr.Code.Name())
+	assert.Equal(t, prefix+pqErr.Error(), err.Error())
+}
+
+func TestFindOmClusterIDByInstallRun(t *testing.T) {
+	db := omTestDB(t)
+	clusterID := newCluster(t, db.Querier)
+	opID := newOperation(t, db.Querier, &clusterID)
+	require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+		return models.InsertInstallMarker(tx, uuid.New().String(), clusterID, opID, "run-123")
+	}))
+
+	found, err := models.FindOmClusterIDByInstallRun(db.Querier, "run-123")
+	require.NoError(t, err)
+	assert.Equal(t, clusterID, found)
+
+	_, err = models.FindOmClusterIDByInstallRun(db.Querier, "run-456")
+	require.ErrorIs(t, err, models.ErrNotFound)
+
+	_, err = db.Exec("UPDATE om_owned_items SET state = 'removed' WHERE cluster_id = $1", clusterID)
+	require.NoError(t, err)
+	found, err = models.FindOmClusterIDByInstallRun(db.Querier, "run-123")
+	require.NoError(t, err)
+	assert.Equal(t, clusterID, found, "an uninstalled cluster is found too")
+
+	hideOmTable(t, db, "om_owned_items")
+	_, err = models.FindOmClusterIDByInstallRun(db.Querier, "run-123")
+	assertUndefinedTable(t, err, "failed to find the cluster of install run run-123: ")
+}
+
+func TestReopenOmBootstrapRun(t *testing.T) {
+	db := omTestDB(t)
+	require.NoError(t, models.MarkOmBootstrapRunRegistered(db.Querier, "run-123"))
+	require.NoError(t, models.MarkOmBootstrapRunRegistered(db.Querier, "run-456"))
+
+	require.NoError(t, models.ReopenOmBootstrapRun(db.Querier, "run-123"))
+	registered, err := models.FindRegisteredOmBootstrapRunIDs(db.Querier)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]struct{}{"run-456": {}}, registered)
+
+	hideOmTable(t, db, "om_bootstrap_run_configs")
+	assertUndefinedTable(t, models.ReopenOmBootstrapRun(db.Querier, "run-123"), "failed to reopen OM bootstrap run run-123: ")
+}
+
+func TestLockOmClusterStatus(t *testing.T) {
+	db := omTestDB(t)
+	clusterID := newCluster(t, db.Querier)
+
+	err := db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+		clusterStatus, err := models.LockOmClusterStatus(tx, clusterID)
+		require.NoError(t, err)
+		assert.Equal(t, models.OmClusterInstalling, clusterStatus)
+
+		return db.InTransactionContext(t.Context(), nil, func(other *reform.TX) error {
+			_, err := other.Exec("SET LOCAL lock_timeout = '100ms'")
+			require.NoError(t, err)
+			_, err = other.Exec("UPDATE om_clusters SET status = 'removing' WHERE id = $1", clusterID)
+			return err
+		})
+	})
+	var pqErr *pq.Error
+	require.ErrorAs(t, err, &pqErr)
+	assert.Equal(t, "lock_not_available", pqErr.Code.Name(), "the uninstall waits for the holder")
+
+	err = db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+		_, err := models.LockOmClusterStatus(tx, uuid.New().String())
+		return err
+	})
+	require.ErrorIs(t, err, models.ErrNotFound)
+
+	hideOmTable(t, db, "om_clusters")
+	err = db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+		_, err := models.LockOmClusterStatus(tx, clusterID)
+		return err
+	})
+	assertUndefinedTable(t, err, "failed to lock cluster "+clusterID+": ")
 }
 
 func TestInsertInstallMarker(t *testing.T) {
