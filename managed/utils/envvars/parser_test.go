@@ -17,9 +17,12 @@ package envvars
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/sirupsen/logrus"
+	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -696,48 +699,31 @@ func TestNomadWithoutPublicAddress(t *testing.T) {
 	})
 }
 
-func TestRedactSecretEnvVar(t *testing.T) {
-	t.Parallel()
+func TestParseEnvVarsTracesNamesOnly(t *testing.T) { //nolint:paralleltest // changes the standard logger
+	logger := logrus.StandardLogger()
+	level := logger.GetLevel()
+	hook := &logrustest.Hook{}
+	hooks := logger.ReplaceHooks(logrus.LevelHooks{})
+	t.Cleanup(func() {
+		logger.SetLevel(level)
+		logger.ReplaceHooks(hooks)
+	})
+	logger.SetLevel(logrus.TraceLevel)
+	logger.AddHook(hook)
 
-	tests := []struct {
-		key      string
-		value    string
-		expected string
-	}{
-		{key: "PMM_CLICKHOUSE_DATASOURCE_PASSWORD", value: "s3cret", expected: "<redacted>"},
-		{key: "PMM_CLICKHOUSE_PASSWORD", value: "s3cret", expected: "<redacted>"},
-		{key: "PMM_POSTGRES_DBPASSWORD", value: "s3cret", expected: "<redacted>"},
-		{key: "GF_SECURITY_ADMIN_PASSWORD", value: "s3cret", expected: "<redacted>"},
-		{key: "AWS_SECRET_KEY", value: "s3cret", expected: "<redacted>"},
-		{key: "PMM_CLICKHOUSE_DATASOURCE_USER", value: "grafana", expected: "grafana"},
-		{key: "PMM_DATA_RETENTION", value: "72h", expected: "72h"},
-		{key: "PMM_VM_URL", value: "http://victoriametrics_pmm:vm-password@vmauth:8427/", expected: "http://<redacted>@vmauth:8427/"},
-		{key: "PMM_VM_URL", value: "http://vmauth:8427/", expected: "http://vmauth:8427/"},
-		{key: "VMAGENT_remoteWrite_url", value: "https://user:p%40ss@collector.example.com/api/v1/write", expected: "https://<redacted>@collector.example.com/api/v1/write"},
-		{key: "VMAGENT_remoteWrite_url", value: "https://collector.example.com/api/v1/write?tenant=a@b", expected: "https://collector.example.com/api/v1/write?tenant=a@b"},
-		{key: "PMM_VM_URL", value: "https://cdn.example.com/logo@2x.png", expected: "https://cdn.example.com/logo@2x.png"},
-		{key: "PMM_VM_URL", value: "http://user:secret@[::1", expected: "<redacted>"},
-		{key: "PMM_VM_URL", value: "user:secret@victoriametrics:8428", expected: "<redacted>@victoriametrics:8428"},
-		{key: "PMM_VM_URL", value: "user:secret@victoriametrics:8428/path", expected: "<redacted>@victoriametrics:8428/path"},
-		{key: "PMM_VM_URL", value: "victoriametrics:8428", expected: "victoriametrics:8428"},
-		{
-			key:      "VMAGENT_remoteWrite_url",
-			value:    "https://u1:s1@vm1.example.com/api/v1/write,https://u2:s2@vm2.example.com/api/v1/write",
-			expected: "https://<redacted>@vm1.example.com/api/v1/write,https://<redacted>@vm2.example.com/api/v1/write",
-		},
-		{
-			key:      "VMAGENT_remoteWrite_url",
-			value:    "https://vm1.example.com/api/v1/write,https://u2:s2@vm2.example.com/api/v1/write",
-			expected: "https://vm1.example.com/api/v1/write,https://<redacted>@vm2.example.com/api/v1/write",
-		},
-		{key: "PMM_PUBLIC_ADDRESS", value: "pmm.example.com", expected: "pmm.example.com"},
+	names := []string{"PMM_CLICKHOUSE_PASWORD", "PMM_TEST_VAR", "GF_DATABASE_PASWORD", "PMM_CLICKHOUSE_PASSWORD", "HTTP_PROXY"}
+	envs := make([]string, 0, len(names))
+	for _, name := range names {
+		envs = append(envs, name+"=made-up-value")
 	}
-	for _, tt := range tests {
-		t.Run(tt.key+"="+tt.value, func(t *testing.T) {
-			t.Parallel()
+	_, _, warns := ParseEnvVars(envs)
+	assert.NotContains(t, strings.Join(warns, "\n"), "made-up-value")
 
-			assert.Equal(t, tt.expected, redactSecretEnvVar(tt.key, tt.value))
-		})
+	entries := hook.AllEntries()
+	require.Len(t, entries, len(names))
+	for i, e := range entries {
+		assert.Contains(t, e.Message, names[i])
+		assert.NotContains(t, e.Message, "made-up-value")
 	}
 }
 

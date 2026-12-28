@@ -92,7 +92,8 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 		}
 
 		k, v := strings.ToUpper(p[0]), strings.ToLower(p[1])
-		logrus.Tracef("ParseEnvVars: k=%#q v=%#q", k, redactSecretEnvVar(k, v))
+		// The name only: a misspelled variable can hold a password.
+		logrus.Tracef("ParseEnvVars: k=%s", k)
 
 		var err error
 		switch k {
@@ -378,7 +379,7 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 				continue
 			}
 
-			// The name only: a misspelled variable can hold a password.
+			// The name only, as above.
 			warns = append(warns, "unknown environment variable "+p[0])
 		}
 	}
@@ -429,22 +430,6 @@ func parseOtelEnvVar(envSettings *models.ChangeSettingsParams, k, v string) erro
 	}
 	envSettings.Otel = &otel
 	return nil
-}
-
-// secretEnvVarMarkers name the environment variables whose values must never reach the logs.
-var secretEnvVarMarkers = []string{"PASSWORD", "SECRET", "TOKEN", "KEY"}
-
-// redactSecretEnvVar replaces the value of a credential-bearing environment variable.
-func redactSecretEnvVar(key, value string) string {
-	for _, marker := range secretEnvVarMarkers {
-		if strings.Contains(key, marker) {
-			return "<redacted>"
-		}
-	}
-
-	// A URL with userinfo (PMM_VM_URL, VMAGENT_remoteWrite_url): keep scheme and host, drop the
-	// credentials.
-	return models.RedactURLCredentials(value)
 }
 
 // Names of the vmagent remote-write variables PMM Server sets by default. An operator may inject
