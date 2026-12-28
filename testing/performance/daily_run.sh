@@ -108,14 +108,15 @@ EOF
 client_env "percona/pmm-client:$FROM_TAG"
 on "$client_ip" "bash /root/perf/clients/load.sh start $PERF_CLIENTS" </dev/null
 
-measure() { log "$1: $PERF_WARMUP_MIN min of load, then $PERF_WINDOW_MIN min measured"; sleep $(((PERF_WARMUP_MIN + PERF_WINDOW_MIN) * 60)); date +%s; }
+load() { log "$1: $PERF_WARMUP_MIN min of load, then $PERF_WINDOW_MIN min measured"; sleep $(((PERF_WARMUP_MIN + PERF_WINDOW_MIN) * 60)); }
 server_version() {
   printf 'user = "admin:%s"\n' "$PMM_SERVER_PASSWORD" \
     | curl -ksSf -m 20 --config - "https://$pmm_ip/v1/server/version" | jq -r '.version // empty'
 }
 
 FROM_VERSION=$(server_version)
-BASELINE_END=$(measure baseline | tee /dev/stderr | tail -1)
+load baseline
+BASELINE_END=$(date +%s)
 
 log "upgrading PMM Server and the clients to $TO_TAG"
 on "$pmm_ip" "bash /root/run_pmm_server.sh perconalab/pmm-server:$TO_TAG" </dev/null
@@ -124,7 +125,8 @@ for _ in $(seq 60); do TO_VERSION=$(server_version 2>/dev/null || true); [ -n "$
 [ -n "$TO_VERSION" ] || { echo "PMM Server did not come back after the upgrade" >&2; exit 1; }
 client_env "perconalab/pmm-client:$TO_TAG"
 on "$client_ip" 'bash /root/perf/clients/load.sh upgrade' </dev/null
-AFTER_END=$(measure after | tee /dev/stderr | tail -1)
+load after
+AFTER_END=$(date +%s)
 
 export FROM_VERSION TO_VERSION BASELINE_END AFTER_END
 bash "$HERE/report.sh" "https://$pmm_ip"
