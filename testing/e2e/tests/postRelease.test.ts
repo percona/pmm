@@ -24,8 +24,6 @@ pmmTest.beforeAll(async () => {
 pmmTest.beforeEach(async ({ context, page }) => {
   await page.unroute(apiEndpoints.server.updates);
   await context.unroute(apiEndpoints.server.updates);
-  await page.unroute(apiEndpoints.users.me);
-  await context.unroute(apiEndpoints.users.me);
 });
 
 pmmTest(
@@ -62,6 +60,18 @@ pmmTest(
     const releaseNotesUrl = (await updatesPage.getUpdateInfo()).latest?.release_notes_url ?? '';
 
     expect(releaseNotesUrl, 'The version service should report the release notes URL').not.toBe('');
+    // The dialog with the link shows only to a user who never snoozed an update, as the fixture's
+    // users/me mock reports, once the release is more than an hour old.
+    await page.route(apiEndpoints.server.updates, async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as { latest?: Record<string, unknown> };
+
+      await route.fulfill({
+        body: JSON.stringify({ ...body, latest: { ...body.latest, timestamp: new Date(0).toISOString() } }),
+        contentType: 'application/json',
+        response,
+      });
+    });
     await page.goto(updatesPage.homeUrl);
     await expect(updatesPage.buttons.releaseNotes).toHaveAttribute('href', releaseNotesUrl, {
       timeout: Timeouts.THIRTY_SECONDS,
