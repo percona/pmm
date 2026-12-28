@@ -12,6 +12,7 @@ Before you create the files, decide which credentials you need. For a credential
 
 - To set the password of the `admin` user, provide `admin-password` before the first start. Grafana sets it only when it creates its database.
 - If PMM Server uses an external database, for example in high availability (HA) mode, provide the four database passwords. With the built-in databases, don't provide them: PMM Server doesn't apply them to its built-in ClickHouse, so a password other than the default breaks Query Analytics (QAN).
+- If PMM Server uses an external ClickHouse, also provide `clickhouse-otel-writer-password` and `clickhouse-otel-reader-password`, the passwords of [the two users for logs](../../reference/third-party/clickhouse.md#prepare-the-otel-database-and-its-users). With the built-in ClickHouse, don't provide them: it accepts only their default passwords, so PMM Server doesn't start with others.
 - To set Grafana's secret key, provide `grafana-secret-key` on a new installation, or on an existing one only with the key that it already uses. Unless you set one earlier, that's Grafana's built-in default, `SW2YcwTIb9zpOOhoPsMm`. A different key makes existing data source and contact point secrets unreadable.
 - If `PMM_VM_URL` points to a VictoriaMetrics that requires a password, such as an external one, provide `vm-password`, and set `PMM_VM_URL` with the username but without the password, for example `http://vmuser@victoriametrics:8428/`. In HA mode, the `pmm-ha` chart builds `PMM_VM_URL` with the password from its Secret, so don't provide `vm-password` there.
 
@@ -25,6 +26,8 @@ PMM Server finds each credential by its file name, so name your files exactly as
 | `grafana-db-password` | Password of the PostgreSQL user of Grafana | `PMM_GRAFANA_DB_PASSWORD_FILE` | `GF_DATABASE_PASSWORD` |
 | `clickhouse-password` | Password of the ClickHouse user of PMM Server | `PMM_CLICKHOUSE_PASSWORD_FILE` | `PMM_CLICKHOUSE_PASSWORD` |
 | `clickhouse-datasource-password` | Password of the read-only ClickHouse user of the Query Analytics data source | `PMM_CLICKHOUSE_DATASOURCE_PASSWORD_FILE` | `PMM_CLICKHOUSE_DATASOURCE_PASSWORD` |
+| `clickhouse-otel-writer-password` | Password of the ClickHouse user that writes logs, only with an external ClickHouse | `PMM_CLICKHOUSE_OTEL_WRITER_PASSWORD_FILE` | `PMM_CLICKHOUSE_OTEL_WRITER_PASSWORD` |
+| `clickhouse-otel-reader-password` | Password of the ClickHouse user that reads logs, only with an external ClickHouse | `PMM_CLICKHOUSE_OTEL_READER_PASSWORD_FILE` | `PMM_CLICKHOUSE_OTEL_READER_PASSWORD` |
 | `vm-password` | Password of the VictoriaMetrics user of PMM Server, in HA mode or with an external VictoriaMetrics | `PMM_VM_PASSWORD_FILE` | The password in `PMM_VM_URL` |
 
 ## Provide the credential files

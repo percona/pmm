@@ -1,6 +1,6 @@
 # Use external ClickHouse with PMM
 
-Use an external ClickHouse instance when you want PMM to store Query Analytics data outside the `pmm-server` container, on a host or cluster you manage yourself.
+Use an external ClickHouse instance when you want PMM to store Query Analytics (QAN) data and logs outside the `pmm-server` container, on a host or cluster you manage yourself.
 
 This applies to standalone PMM deployments. If you're running PMM HA Cluster, PMM's Helm chart deploys and manages ClickHouse for you automatically, using the [PMM HA environment variables](../../install-pmm/install-HA-clustered.md#pre-configured-ha-variables) instead of the ones on this page.
 
@@ -26,6 +26,11 @@ To use ClickHouse as an external database instance, provide the following enviro
 | Variable | Value | Description |
 |----------|-------|--------------|
 | `PMM_CLICKHOUSE_DATABASE` | `database name` | Database name of the external ClickHouse database instance. |
+| `PMM_CLICKHOUSE_OTEL_DATABASE` | `database name` | Name of the [database for logs](#prepare-the-otel-database-and-its-users). The default is `otel`. It must differ from the QAN database. |
+| `PMM_CLICKHOUSE_OTEL_WRITER_PASSWORD` | `password` | Password of the `otel_writer` user, which writes logs. |
+| `PMM_CLICKHOUSE_OTEL_READER_PASSWORD` | `password` | Password of the `otel_reader` user, which reads logs. |
+
+To keep the passwords out of the container settings, [provide them in files](../../admin/security/credentials_as_files.md).
  
 #### Example
 
@@ -111,6 +116,9 @@ Before upgrading to PMM 3.9.1, check whether you need to create this user yourse
                         <ip>::/0</ip>
                     </networks>
                     <profile>readonly</profile>
+                    <grants>
+                        <query>GRANT SELECT ON pmm.*</query>
+                    </grants>
                 </grafana>
             </users>
             <profiles>
@@ -126,6 +134,8 @@ Before upgrading to PMM 3.9.1, check whether you need to create this user yourse
         </clickhouse>
         ```
 
+        Keep the `<grants>` list. Without it, ClickHouse gives the user every privilege, so the user can read all databases, including the one for logs. If you created this user from an earlier version of this example, add the list.
+
         `readonly = 1` prevents writes, DDL, and all setting changes. The only exception is `max_execution_time`: the Grafana ClickHouse plugin sets it on every query to enforce its query timeout. 
         
         Without `CHANGEABLE_IN_READONLY`, every query fails with *Cannot modify 'max_execution_time' setting in readonly mode`*. 
@@ -138,6 +148,44 @@ Before upgrading to PMM 3.9.1, check whether you need to create this user yourse
 
     PMM will not fall back to the privileged `PMM_CLICKHOUSE_USER` account. This prevents the fallback from reopening the vulnerability that this fix addresses.
     
+## Prepare the otel database and its users
+
+PMM Server stores logs in a separate ClickHouse database, `otel`, in preparation for log collection through OpenTelemetry (OTEL). PMM doesn't collect logs yet, but it already creates the database when it starts. QAN doesn't depend on this database.
+
+The built-in ClickHouse needs no preparation. On an external ClickHouse, prepare the database and its two users:
+{.power-number}
+
+1. Allow the user that you set in `PMM_CLICKHOUSE_USER` to create the `otel` database and its tables. If this user already has all privileges, skip this step:
+
+    ```sql
+    GRANT CREATE DATABASE, CREATE TABLE, ALTER TABLE, SHOW, SELECT, INSERT ON otel.* TO <username>;
+    ```
+
+    If this user must not create databases, leave out `CREATE DATABASE`, and create the database yourself with `CREATE DATABASE otel;`.
+
+    If the database is missing or a privilege isn't granted, PMM Server logs the error in `qan-api2.log` and tries again every minute. QAN keeps working.
+
+2. Create the user that writes logs and the user that reads them. Replace the passwords with [strong, randomly generated ones](#enhance-clickhouse-security-for-pmm):
+
+    ```sql
+    CREATE USER otel_writer IDENTIFIED WITH sha256_password BY 'your-writer-password'
+    SETTINGS max_memory_usage = 1073741824, max_execution_time = 60, max_partitions_per_insert_block = 400;
+
+    GRANT INSERT ON otel.logs TO otel_writer;
+
+    CREATE USER otel_reader IDENTIFIED WITH sha256_password BY 'your-reader-password'
+    SETTINGS readonly = 1, max_memory_usage = 1073741824, max_memory_usage_for_user = 1073741824,
+        max_execution_time = 60 CHANGEABLE_IN_READONLY, max_threads = 2, max_concurrent_queries_for_user = 8;
+
+    GRANT SELECT ON otel.logs TO otel_reader;
+    ```
+
+    Grant nothing else to these users. The limits keep log writes and searches from slowing down QAN. If you restrict the users by network, allow the PMM Server host.
+
+3. Set `PMM_CLICKHOUSE_OTEL_WRITER_PASSWORD` and `PMM_CLICKHOUSE_OTEL_READER_PASSWORD` to the passwords of these users. If you set `PMM_ENABLE_OTEL=true` without both passwords, PMM Server doesn't start.
+
+If several PMM Servers share one ClickHouse, give each server its own database for logs. Otherwise the servers mix their logs, and each one can delete the logs of the others. Set `PMM_CLICKHOUSE_OTEL_DATABASE` to a different name on each server, and repeat the `GRANT` statements for each database with that name instead of `otel`. All servers use the same `otel_writer` and `otel_reader` users, so create the users once and set the same two passwords on every server. The `otel_reader` user can then read the logs of all servers.
+
 ## Enhance ClickHouse security for PMM
 
 When configuring PMM to use an external ClickHouse instance, make sure to enforce robust security practices to protect sensitive data and prevent unauthorized access:
