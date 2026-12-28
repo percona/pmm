@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
-import pmmTest, { skipUnless } from '@fixtures/pmmTest';
+import pmmTest from '@fixtures/pmmTest';
+import { skipUnless } from '@helpers/skipUnless';
 import { expect } from '@playwright/test';
 import apiEndpoints from '@helpers/apiEndpoints';
 
