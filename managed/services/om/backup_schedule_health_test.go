@@ -48,6 +48,7 @@ func scheduleOf(t *testing.T, svc *Service, clusterID string) *omv1.GetBackupSch
 }
 
 func TestRestoreHoldsTheSchedules(t *testing.T) {
+	t.Parallel()
 	scheduled := func(t *testing.T) *restoreRunTest {
 		t.Helper()
 		r := newRestoreRun(t)
@@ -65,6 +66,7 @@ func TestRestoreHoldsTheSchedules(t *testing.T) {
 	}
 
 	t.Run("they stay on hold after it", func(t *testing.T) {
+		t.Parallel()
 		r := scheduled(t)
 		r.drive(t, models.OmOperationAwaitingConfirmation)
 		assert.Equal(t, scheduleActive, scheduleOf(t, r.svc, r.clusterID).GetState(), "a restore that waits holds nothing")
@@ -89,6 +91,7 @@ func TestRestoreHoldsTheSchedules(t *testing.T) {
 	})
 
 	t.Run("they go on after it when the person chose so", func(t *testing.T) {
+		t.Parallel()
 		r := scheduled(t)
 		r.resumeSchedules = new(true)
 		r.drive(t, models.OmOperationRunning)
@@ -105,6 +108,7 @@ func TestRestoreHoldsTheSchedules(t *testing.T) {
 	})
 
 	t.Run("they stay on hold when it fails", func(t *testing.T) {
+		t.Parallel()
 		r := scheduled(t)
 		r.resumeSchedules = new(true)
 		r.sim.script = []restoreRecord{{Status: "running", DataDropped: true}, {Status: "error", DataDropped: true}}
@@ -113,6 +117,7 @@ func TestRestoreHoldsTheSchedules(t *testing.T) {
 	})
 
 	t.Run("a cluster without a policy is not on hold after it", func(t *testing.T) {
+		t.Parallel()
 		r := newRestoreRun(t)
 		r.drive(t, models.OmOperationRunning)
 		assert.NotNil(t, scheduleOf(t, r.svc, r.clusterID).GetHeldSince())
@@ -121,12 +126,14 @@ func TestRestoreHoldsTheSchedules(t *testing.T) {
 	})
 
 	t.Run("a failed one leaves a cluster without a policy on hold until it is settled", func(t *testing.T) {
+		t.Parallel()
 		for name, tc := range map[string]struct{ dropped, policy, held bool }{
 			"abandoned with the data as it was": {},
 			"marked as repaired":                {dropped: true},
 			"marked as repaired with a policy":  {dropped: true, policy: true, held: true},
 		} {
 			t.Run(name, func(t *testing.T) {
+				t.Parallel()
 				r := newRestoreRun(t)
 				r.sim.script = []restoreRecord{{Status: "running"}, {Status: pbmRestoreError, DataDropped: tc.dropped}}
 				op := r.drive(t, models.OmOperationFailed)
@@ -155,6 +162,7 @@ func TestRestoreHoldsTheSchedules(t *testing.T) {
 	})
 
 	t.Run("a confirmation that queues chooses too", func(t *testing.T) {
+		t.Parallel()
 		r := scheduled(t)
 		op := r.drive(t, models.OmOperationAwaitingConfirmation)
 		other := insertPbmOp(t, r.db, r.pbmCluster, releaseKind, models.OmOperationRunning)
@@ -169,6 +177,7 @@ func TestRestoreHoldsTheSchedules(t *testing.T) {
 	})
 
 	t.Run("of two confirmations at once, the one that starts the restore chooses", func(t *testing.T) {
+		t.Parallel()
 		r := scheduled(t)
 		op := r.drive(t, models.OmOperationAwaitingConfirmation)
 		phrase := r.phrase(t)
@@ -183,7 +192,7 @@ func TestRestoreHoldsTheSchedules(t *testing.T) {
 			go func() { second <- confirm(true) }()
 			assert.Eventually(t, func() bool {
 				var waits bool
-				err := r.db.QueryRow("SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted)").Scan(&waits)
+				err := r.db.QueryRow("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock')").Scan(&waits)
 				return err == nil && waits
 			}, 10*time.Second, 10*time.Millisecond)
 		})}
@@ -193,6 +202,7 @@ func TestRestoreHoldsTheSchedules(t *testing.T) {
 	})
 
 	t.Run("a confirmation of another version chooses nothing", func(t *testing.T) {
+		t.Parallel()
 		r := scheduled(t)
 		op := r.drive(t, models.OmOperationAwaitingConfirmation)
 		_, err := r.svc.ConfirmOperation(t.Context(), &omv1.ConfirmOperationRequest{
@@ -218,6 +228,7 @@ func (h hookedChecks) CheckInputs(
 }
 
 func TestResumeSchedulesIsForARestore(t *testing.T) {
+	t.Parallel()
 	c := newClockTest(t)
 	op := insertPbmOp(t, c.svc.db, c.pbmCluster, pbmConfigureKind, models.OmOperationAwaitingConfirmation)
 	_, err := c.svc.db.Exec("UPDATE om_operations SET report_digest = 'd' WHERE id = $1", op.ID)
@@ -247,7 +258,9 @@ func (c *clockTest) resumeSchedules(t *testing.T) error {
 }
 
 func TestResumeBackupSchedules(t *testing.T) {
+	t.Parallel()
 	t.Run("a time that passed during the hold is not made up for", func(t *testing.T) {
+		t.Parallel()
 		c := newAssignedClockTest(t)
 		c.facts[factPbmClusterRunning] = map[string]any{"type": "backup", "name": testBackupName}
 		c.pass(t, time.Now())
@@ -272,6 +285,7 @@ func TestResumeBackupSchedules(t *testing.T) {
 	})
 
 	t.Run("a run that waited while the hold came just before its start is over", func(t *testing.T) {
+		t.Parallel()
 		c := newAssignedClockTest(t)
 		c.facts[factPbmClusterRunning] = map[string]any{"type": "backup", "name": testBackupName}
 		c.pass(t, time.Now())
@@ -282,6 +296,7 @@ func TestResumeBackupSchedules(t *testing.T) {
 	})
 
 	t.Run("no backup is deleted during a hold, and after it a person is asked first", func(t *testing.T) {
+		t.Parallel()
 		c := newCleanupTest(t)
 		newest, expired := c.taken(t, day, nil), c.taken(t, 2*day, nil)
 		c.hold(t, models.OmOperationSucceeded)
@@ -295,6 +310,7 @@ func TestResumeBackupSchedules(t *testing.T) {
 	})
 
 	t.Run("a pause goes before a hold and both show", func(t *testing.T) {
+		t.Parallel()
 		c := newAssignedClockTest(t)
 		op := c.hold(t, models.OmOperationSucceeded)
 		c.set(t, backupPausedKey, true)
@@ -306,6 +322,7 @@ func TestResumeBackupSchedules(t *testing.T) {
 	})
 
 	t.Run("what it is refused for", func(t *testing.T) {
+		t.Parallel()
 		c := newAssignedClockTest(t)
 		assertStatus(t, c.resumeSchedules(t), codes.FailedPrecondition, "the backup schedules of cluster "+c.clusterID+" are not on hold")
 
@@ -323,6 +340,7 @@ func TestResumeBackupSchedules(t *testing.T) {
 	})
 
 	t.Run("it is refused while a restore can still start or runs", func(t *testing.T) {
+		t.Parallel()
 		c := newAssignedClockTest(t)
 		op := c.hold(t, models.OmOperationQueued)
 		for _, status := range []models.OmOperationStatus{models.OmOperationQueued, models.OmOperationRunning} {
@@ -335,6 +353,7 @@ func TestResumeBackupSchedules(t *testing.T) {
 	})
 
 	t.Run("a cluster that PMM no longer manages has no hold", func(t *testing.T) {
+		t.Parallel()
 		c := newAssignedClockTest(t)
 		c.hold(t, models.OmOperationSucceeded)
 		require.NoError(t, c.svc.db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
@@ -347,6 +366,7 @@ func TestResumeBackupSchedules(t *testing.T) {
 }
 
 func TestScheduleProblems(t *testing.T) {
+	t.Parallel()
 	// ended records a scheduled backup of the rule that was due some time ago, whose operation has the status, if any.
 	ended := func(t *testing.T, c *clockTest, ago time.Duration, state models.OmBackupScheduleRunState, reason string, opStatus models.OmOperationStatus) string {
 		t.Helper()
@@ -389,6 +409,7 @@ func TestScheduleProblems(t *testing.T) {
 		"a schedule on hold":               {state: models.OmBackupRunSkipped, reason: backupRunScheduleHeld},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			c := newAssignedClockTest(t)
 			id := ended(t, c, 0, tc.state, tc.reason, tc.opStatus)
 			shown := problem(t, c)
@@ -405,6 +426,7 @@ func TestScheduleProblems(t *testing.T) {
 	}
 
 	t.Run("it stays while the next one is taken or was not wanted, and goes with a good one", func(t *testing.T) {
+		t.Parallel()
 		c := newAssignedClockTest(t)
 		id := ended(t, c, 3*day, models.OmBackupRunMissed, backupRunNotTried, "")
 		ended(t, c, 2*day, models.OmBackupRunSkipped, backupRunScheduleHeld, "")
@@ -415,6 +437,7 @@ func TestScheduleProblems(t *testing.T) {
 	})
 
 	t.Run("a backup that succeeded but is not good", func(t *testing.T) {
+		t.Parallel()
 		for name, tc := range map[string]struct {
 			change func(*testing.T, *models.OmBackup)
 			shown  bool
@@ -432,6 +455,7 @@ func TestScheduleProblems(t *testing.T) {
 			}},
 		} {
 			t.Run(name, func(t *testing.T) {
+				t.Parallel()
 				c := newAssignedClockTest(t)
 				id := ended(t, c, 0, models.OmBackupRunStarted, "", models.OmOperationSucceeded)
 				backup := c.taken(t, 100*time.Minute, func(backup *models.OmBackup) {
@@ -453,6 +477,7 @@ func TestScheduleProblems(t *testing.T) {
 	})
 
 	t.Run("a backup by hand for the rule settles it when it is good", func(t *testing.T) {
+		t.Parallel()
 		c := newAssignedClockTest(t)
 		ended(t, c, 0, models.OmBackupRunMissed, backupRunNotTried, "")
 		c.taken(t, 90*time.Minute, func(backup *models.OmBackup) {
@@ -470,6 +495,7 @@ func TestScheduleProblems(t *testing.T) {
 	})
 
 	t.Run("not for a rule that is off", func(t *testing.T) {
+		t.Parallel()
 		c := newAssignedClockTest(t)
 		ended(t, c, 0, models.OmBackupRunMissed, backupRunNotTried, "")
 		_, err := c.svc.db.Exec("UPDATE om_backup_policy_rules SET enabled = false")
@@ -506,6 +532,7 @@ func TestSecondLastDue(t *testing.T) {
 }
 
 func TestOverdueSchedule(t *testing.T) {
+	t.Parallel()
 	overdue := func(t *testing.T, c *clockTest) bool {
 		t.Helper()
 		clusters, err := clusterSchedules(c.svc.db.Querier, c.svc.settingsRegistry, c.clusterID)
@@ -540,6 +567,7 @@ func TestOverdueSchedule(t *testing.T) {
 }
 
 func TestSchedulesThatCannotRun(t *testing.T) {
+	t.Parallel()
 	summary := func(t *testing.T, svc *Service, clusterID string) *omv1.BackupScheduleSummary {
 		t.Helper()
 		resp, err := svc.ListClusterPbmSummaries(t.Context(), &omv1.ListClusterPbmSummariesRequest{})
@@ -554,6 +582,7 @@ func TestSchedulesThatCannotRun(t *testing.T) {
 	}
 
 	t.Run("every rule is off", func(t *testing.T) {
+		t.Parallel()
 		c := newAssignedClockTest(t)
 		_, err := c.svc.db.Exec("UPDATE om_backup_policy_rules SET enabled = false")
 		require.NoError(t, err)
@@ -565,6 +594,7 @@ func TestSchedulesThatCannotRun(t *testing.T) {
 	})
 
 	t.Run("a rule with a schedule that cannot be read is counted, and the others go on", func(t *testing.T) {
+		t.Parallel()
 		c := newAssignedClockTest(t)
 		assert.Zero(t, summary(t, c.svc, c.clusterID).GetUnreadableRules())
 		_, err := c.svc.db.Exec("INSERT INTO om_backup_policy_rules SELECT (jsonb_populate_record(r, jsonb_build_object(" +
@@ -588,6 +618,7 @@ func TestSchedulesThatCannotRun(t *testing.T) {
 		},
 	} {
 		t.Run(name+" concerns its cluster only", func(t *testing.T) {
+			t.Parallel()
 			c, reader := newClockClusters(t, 2)
 			ids := slices.Collect(maps.Keys(reader.facts))
 			bad, other := ids[0], ids[1]
@@ -611,6 +642,7 @@ func TestSchedulesThatCannotRun(t *testing.T) {
 	}
 
 	t.Run("the schedule shows when PBM cannot be read", func(t *testing.T) {
+		t.Parallel()
 		c, reader := newClockClusters(t, 1)
 		for id := range reader.facts {
 			reader.errs[id] = assert.AnError

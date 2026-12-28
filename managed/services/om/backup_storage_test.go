@@ -751,7 +751,8 @@ func startBlocked(t *testing.T, f func() error) <-chan error {
 }
 
 // TestSettingsWriteLocksTheClusterFirst has a release's locks, the cluster and then its settings, meet settings writes.
-func TestSettingsWriteLocksTheClusterFirst(t *testing.T) {
+func TestSettingsWriteLocksTheClusterFirst(t *testing.T) { //nolint:tparallel
+	t.Parallel()
 	svc := backupStorageService(t)
 	ctx := t.Context()
 	_, clusterID := projectCluster(t, svc.db)
@@ -777,6 +778,7 @@ func TestSettingsWriteLocksTheClusterFirst(t *testing.T) {
 }
 
 func TestSettingsWriteWaitsForTheProjectDelete(t *testing.T) {
+	t.Parallel()
 	svc := backupStorageService(t)
 	ctx := t.Context()
 	projectID := newProject(t, svc.db)
@@ -791,6 +793,7 @@ func TestSettingsWriteWaitsForTheProjectDelete(t *testing.T) {
 }
 
 func TestFirstSettingsWritesOfOneKeyWait(t *testing.T) {
+	t.Parallel()
 	svc := backupStorageService(t)
 	ctx := t.Context()
 

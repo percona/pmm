@@ -62,6 +62,7 @@ func scheduleSince(t *testing.T, svc *Service, ruleID string) time.Time {
 }
 
 func TestBackupPolicyLifecycle(t *testing.T) {
+	t.Parallel()
 	svc := backupStorageService(t)
 	ctx := t.Context()
 
@@ -154,7 +155,8 @@ func TestBackupPolicyLifecycle(t *testing.T) {
 	assert.Equal(t, "Production", newPolicy(t, svc, "Production").GetName(), "the name is free again")
 }
 
-func TestBackupPolicyScheduleSince(t *testing.T) {
+func TestBackupPolicyScheduleSince(t *testing.T) { //nolint:tparallel
+	t.Parallel()
 	svc := backupStorageService(t)
 
 	for name, tc := range map[string]struct {
@@ -197,7 +199,8 @@ func TestBackupPolicyScheduleSince(t *testing.T) {
 	}
 }
 
-func TestBackupPolicyRefusals(t *testing.T) {
+func TestBackupPolicyRefusals(t *testing.T) { //nolint:tparallel
+	t.Parallel()
 	svc := backupStorageService(t)
 	with := func(change func(rule *omv1.BackupPolicyRuleInput)) []*omv1.BackupPolicyRuleInput {
 		rule := dailyRule("daily")
@@ -238,6 +241,7 @@ func TestBackupPolicyRefusals(t *testing.T) {
 }
 
 func TestBackupPolicyClusters(t *testing.T) {
+	t.Parallel()
 	svc := backupStorageService(t)
 	ctx := t.Context()
 	projectID, inProject := projectCluster(t, svc.db)
@@ -287,6 +291,7 @@ func TestBackupPolicyClusters(t *testing.T) {
 }
 
 func TestBackupPolicySetting(t *testing.T) {
+	t.Parallel()
 	svc := backupStorageService(t)
 	ctx := t.Context()
 	_, clusterID := projectCluster(t, svc.db)
@@ -307,6 +312,7 @@ func TestBackupPolicySetting(t *testing.T) {
 }
 
 func TestDeleteBackupPolicyInUse(t *testing.T) {
+	t.Parallel()
 	svc := backupStorageService(t)
 	ctx := t.Context()
 	projectID, first := projectCluster(t, svc.db)
@@ -340,7 +346,8 @@ func TestDeleteBackupPolicyInUse(t *testing.T) {
 	assert.NoError(t, remove(), "a removed cluster does not keep a policy")
 }
 
-func TestDeleteBackupPolicyDuringAnAssignment(t *testing.T) {
+func TestDeleteBackupPolicyDuringAnAssignment(t *testing.T) { //nolint:tparallel
+	t.Parallel()
 	svc := backupStorageService(t)
 	ctx := t.Context()
 	_, clusterID := projectCluster(t, svc.db)
@@ -377,6 +384,7 @@ func TestDeleteBackupPolicyDuringAnAssignment(t *testing.T) {
 }
 
 func TestSettingCheckFailure(t *testing.T) {
+	t.Parallel()
 	svc := backupStorageService(t)
 	require.NoError(t, svc.settingsRegistry.Register(models.OmSettingDef{
 		Key: "test.checked", Scopes: []models.OmSettingScope{models.OmSettingGlobal},

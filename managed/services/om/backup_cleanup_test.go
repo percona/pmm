@@ -295,6 +295,7 @@ func (c *clockTest) failDelete(t *testing.T, op *models.OmOperation, age time.Du
 }
 
 func TestBackupClockDeletesOldBackups(t *testing.T) {
+	t.Parallel()
 	c := newCleanupTest(t)
 	newest := c.taken(t, day, nil)
 	second := c.taken(t, 2*day, nil)
@@ -319,6 +320,7 @@ func TestBackupClockDeletesOldBackups(t *testing.T) {
 }
 
 func TestBackupClockDeletesNothing(t *testing.T) {
+	t.Parallel()
 	policyChange := func(change func(*omv1.UpdateBackupPolicyRequest)) func(*testing.T, *clockTest, *models.OmBackup) {
 		return func(t *testing.T, c *clockTest, _ *models.OmBackup) {
 			t.Helper()
@@ -407,6 +409,7 @@ func TestBackupClockDeletesNothing(t *testing.T) {
 		},
 	} {
 		t.Run("while "+name, func(t *testing.T) {
+			t.Parallel()
 			c := newCleanupTest(t)
 			c.taken(t, day, nil)
 			change(t, c, c.taken(t, 2*day, nil))
@@ -416,6 +419,7 @@ func TestBackupClockDeletesNothing(t *testing.T) {
 	}
 
 	t.Run("but goes on past a delete from PMM that stalled", func(t *testing.T) {
+		t.Parallel()
 		c := newCleanupTest(t)
 		c.taken(t, day, nil)
 		c.taken(t, 2*day, nil)
@@ -428,6 +432,7 @@ func TestBackupClockDeletesNothing(t *testing.T) {
 	})
 
 	t.Run("and records the operation that stalled as what refuses it", func(t *testing.T) {
+		t.Parallel()
 		c := newCleanupTest(t)
 		c.taken(t, day, nil)
 		c.taken(t, 2*day, nil)
@@ -444,6 +449,7 @@ func TestBackupClockDeletesNothing(t *testing.T) {
 	})
 
 	t.Run("while the read is stale", func(t *testing.T) {
+		t.Parallel()
 		c := newCleanupTest(t)
 		c.taken(t, day, nil)
 		c.taken(t, 2*day, nil)
@@ -456,6 +462,7 @@ func TestBackupClockDeletesNothing(t *testing.T) {
 		"the schedules are paused": func(t *testing.T, c *clockTest) { t.Helper(); c.set(t, backupPausedKey, true) },
 	} {
 		t.Run("when "+name+" by the time the cluster is locked", func(t *testing.T) {
+			t.Parallel()
 			c := newCleanupTest(t)
 			c.taken(t, day, nil)
 			expired := c.taken(t, 2*day, nil)
@@ -480,6 +487,7 @@ func TestBackupClockDeletesNothing(t *testing.T) {
 }
 
 func TestBackupClockTriesADeleteAgain(t *testing.T) {
+	t.Parallel()
 	c := newCleanupTest(t)
 	c.taken(t, day, nil)
 	stuck := c.taken(t, 3*day, nil)
@@ -549,6 +557,7 @@ func (c *clockTest) status(t *testing.T, operationID string) models.OmOperationS
 }
 
 func TestBackupClockCountsAPersonsAbandon(t *testing.T) {
+	t.Parallel()
 	c := newCleanupTest(t)
 	c.taken(t, day, nil)
 	backup := c.taken(t, 2*day, nil)
@@ -605,6 +614,7 @@ func (c *clockTest) passes(t *testing.T, d time.Duration) {
 
 // TestWhenAPersonIsAsked follows a rule that keeps 7 days to its next good backup, with and without a confirmation before it.
 func TestWhenAPersonIsAsked(t *testing.T) {
+	t.Parallel()
 	const daily, weekly = "0 2 * * *", "0 2 * * 0"
 	unfit := func(backup *models.OmBackup) { backup.Warnings = encodeJSON([]string{backupWarningIncompatible}) }
 	for name, tc := range map[string]struct {
@@ -684,6 +694,7 @@ func TestWhenAPersonIsAsked(t *testing.T) {
 	} {
 		for _, confirms := range []bool{true, false} {
 			t.Run(fmt.Sprintf("%s, confirmed %t", name, confirms), func(t *testing.T) {
+				t.Parallel()
 				c := newCleanupTest(t)
 				_, err := c.svc.db.Exec("UPDATE om_backup_policy_rules SET cron = $1", cmp.Or(tc.cron, daily))
 				require.NoError(t, err)
@@ -732,6 +743,7 @@ func TestWhenAPersonIsAsked(t *testing.T) {
 }
 
 func TestBackupClockKeepsDays(t *testing.T) {
+	t.Parallel()
 	c := newCleanupTest(t)
 	_, err := c.svc.db.Exec("UPDATE om_backup_policy_rules SET keep_last = NULL, keep_days = 2")
 	require.NoError(t, err)
@@ -747,6 +759,7 @@ func TestBackupClockKeepsDays(t *testing.T) {
 }
 
 func TestBackupClockCleansTwoRules(t *testing.T) {
+	t.Parallel()
 	c := newClockTest(t)
 	resp, err := c.svc.CreateBackupPolicy(t.Context(), &omv1.CreateBackupPolicyRequest{Name: "two", Rules: []*omv1.BackupPolicyRuleInput{
 		{Name: "daily", Cron: cronAt(c.due), TimeZone: "UTC", KeepLast: new(int32(1))},
@@ -774,6 +787,7 @@ func TestBackupClockCleansTwoRules(t *testing.T) {
 }
 
 func TestBackupClockLogsALastingRefusalOnce(t *testing.T) {
+	t.Parallel()
 	c := newCleanupTest(t)
 	c.taken(t, day, nil)
 	c.taken(t, 2*day, nil)
@@ -793,6 +807,7 @@ func TestBackupClockLogsALastingRefusalOnce(t *testing.T) {
 }
 
 func TestGetBackupScheduleSaysWhyOldBackupsStay(t *testing.T) {
+	t.Parallel()
 	c := newCleanupTest(t)
 	c.taken(t, day, nil)
 	c.taken(t, 2*day, nil)
@@ -835,6 +850,7 @@ func TestGetBackupScheduleSaysWhyOldBackupsStay(t *testing.T) {
 }
 
 func TestCleanupStopEndsWithTheSchedule(t *testing.T) {
+	t.Parallel()
 	c := newCleanupTest(t)
 	require.NoError(t, models.SaveOmBackupCleanupStop(c.svc.db.Querier,
 		&models.OmBackupCleanupStop{ClusterID: c.clusterID, Detail: "busy", Since: time.Now().Add(-day)}))
@@ -846,6 +862,7 @@ func TestCleanupStopEndsWithTheSchedule(t *testing.T) {
 }
 
 func TestFirstCleanupIsConfirmed(t *testing.T) {
+	t.Parallel()
 	// kept is a cluster whose rule applies, was judged and has two backups too many, and one that the next lets go.
 	kept := func(t *testing.T) (*clockTest, []string) {
 		t.Helper()
@@ -896,6 +913,7 @@ func TestFirstCleanupIsConfirmed(t *testing.T) {
 		},
 	} {
 		t.Run("after "+name, func(t *testing.T) {
+			t.Parallel()
 			c, expired := kept(t)
 			change(t, c)
 			c.pass(t, time.Now().Add(3*time.Second))
@@ -930,6 +948,7 @@ func TestFirstCleanupIsConfirmed(t *testing.T) {
 	}
 
 	t.Run("a restart marks nothing, and what ages out later goes", func(t *testing.T) {
+		t.Parallel()
 		c, expired := marked(t)
 		older := c.taken(t, 2*time.Hour, nil)
 		c.taken(t, time.Hour, nil)
@@ -941,6 +960,7 @@ func TestFirstCleanupIsConfirmed(t *testing.T) {
 	})
 
 	t.Run("nothing is marked by a list that is not complete", func(t *testing.T) {
+		t.Parallel()
 		c, _ := kept(t)
 		c.judgeAgain(t)
 		c.facts[factPbmClusterBackupsTruncated] = true
@@ -950,6 +970,7 @@ func TestFirstCleanupIsConfirmed(t *testing.T) {
 	})
 
 	t.Run("the confirmation names the exact backups", func(t *testing.T) {
+		t.Parallel()
 		c, expired := marked(t)
 		digest := c.schedule(t).GetUnconfirmedDigest()
 		_, err := c.svc.db.Exec("UPDATE om_backups SET cleanup_unconfirmed = name <> $1 AND cleanup_unconfirmed", expired[0])
@@ -960,6 +981,7 @@ func TestFirstCleanupIsConfirmed(t *testing.T) {
 	})
 
 	t.Run("one that the rule keeps again waits no longer", func(t *testing.T) {
+		t.Parallel()
 		c, expired := marked(t)
 		c.keepLast(t, 2)
 		c.pass(t, time.Now())
@@ -967,6 +989,7 @@ func TestFirstCleanupIsConfirmed(t *testing.T) {
 	})
 
 	t.Run("one that a delete may have left half does not stand in for a good one", func(t *testing.T) {
+		t.Parallel()
 		c := newCleanupTest(t)
 		c.keepLast(t, 2)
 		oldest := c.taken(t, 4*day, nil)
@@ -978,6 +1001,7 @@ func TestFirstCleanupIsConfirmed(t *testing.T) {
 	})
 
 	t.Run("one that cannot be judged is not asked about until it can", func(t *testing.T) {
+		t.Parallel()
 		c, expired := kept(t)
 		c.judgeAgain(t)
 		c.changeBackups(t, "pbm_status = 'error'", "true")
@@ -1008,6 +1032,7 @@ func TestFirstCleanupIsConfirmed(t *testing.T) {
 	})
 
 	t.Run("one is not shown as impossible to judge before PBM is read again", func(t *testing.T) {
+		t.Parallel()
 		c, _ := marked(t)
 		c.changeBackups(t, "last_seen_at = now() - interval '1 hour'", "true")
 		schedule := c.schedule(t)
@@ -1016,6 +1041,7 @@ func TestFirstCleanupIsConfirmed(t *testing.T) {
 	})
 
 	t.Run("one waits on while a newer one is only gone for now", func(t *testing.T) {
+		t.Parallel()
 		c, expired := marked(t)
 		newer := c.taken(t, time.Hour, nil)
 		c.changeBackups(t, "pbm_status = 'error'", "name = $1", newer.Name)
@@ -1025,6 +1051,7 @@ func TestFirstCleanupIsConfirmed(t *testing.T) {
 	})
 
 	t.Run("one that is gone or whose rule does not apply is not shown", func(t *testing.T) {
+		t.Parallel()
 		c, expired := marked(t)
 		c.changeBackups(t, "status = 'missing'", "name = $1", expired[0])
 		assert.Equal(t, int32(2), c.schedule(t).GetUnconfirmedBackups())
@@ -1060,6 +1087,7 @@ func TestFirstCleanupIsConfirmed(t *testing.T) {
 		},
 	} {
 		t.Run("what the next good one lets go is asked about when "+name, func(t *testing.T) {
+			t.Parallel()
 			c, expired := kept(t)
 			tc.change(t, c)
 			c.judgeAgain(t)
@@ -1088,6 +1116,7 @@ func TestFirstCleanupIsConfirmed(t *testing.T) {
 		"a backup that is ahead": {keep: func(c *clockTest) { c.taken(t, -time.Hour, nil) }, taken: 1, asked: 2},
 	} {
 		t.Run("a daily rule asks only about what goes next with "+name, func(t *testing.T) {
+			t.Parallel()
 			c := newCleanupTest(t)
 			for n := range tc.taken {
 				c.taken(t, time.Duration(n)*day+12*time.Hour, nil)
@@ -1103,6 +1132,7 @@ func TestFirstCleanupIsConfirmed(t *testing.T) {
 
 // TestBackupsAreJudgedAgain has the first choice made again by the change itself, whatever the clocks say.
 func TestBackupsAreJudgedAgain(t *testing.T) {
+	t.Parallel()
 	newTest := func(t *testing.T) *clockTest {
 		t.Helper()
 		c := newCleanupTest(t)
@@ -1119,6 +1149,7 @@ func TestBackupsAreJudgedAgain(t *testing.T) {
 	}
 
 	t.Run("a configure that succeeds", func(t *testing.T) {
+		t.Parallel()
 		c := newTest(t)
 		kind, _ := c.svc.operationRegistry.Kind(pbmConfigureKind)
 		op := insertPbmOp(t, c.svc.db, c.pbmCluster, pbmConfigureKind, models.OmOperationRunning)
@@ -1127,12 +1158,14 @@ func TestBackupsAreJudgedAgain(t *testing.T) {
 	})
 
 	t.Run("a change of the schedule", func(t *testing.T) {
+		t.Parallel()
 		c := newTest(t)
 		c.reschedule(t)
 		assert.Nil(t, judgedAt(t, c))
 	})
 
 	t.Run("not another change of the policy", func(t *testing.T) {
+		t.Parallel()
 		c := newTest(t)
 		rule := ruleInput(c.policy.GetRules()[0])
 		rule.Name = "nightly"
@@ -1145,6 +1178,7 @@ func TestBackupsAreJudgedAgain(t *testing.T) {
 }
 
 func TestRefuseKeptBackup(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		change func(*testing.T, *clockTest)
 		kept   bool
@@ -1165,6 +1199,7 @@ func TestRefuseKeptBackup(t *testing.T) {
 		}, kept: true},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			c := newCleanupTest(t)
 			c.taken(t, day, nil)
 			expired := c.taken(t, 2*day, nil)
@@ -1183,7 +1218,8 @@ func TestRefuseKeptBackup(t *testing.T) {
 	}
 }
 
-func TestStillToDeleteHoldsTheRule(t *testing.T) {
+func TestStillToDeleteHoldsTheRule(t *testing.T) { //nolint:tparallel
+	t.Parallel()
 	c := newCleanupTest(t)
 	c.taken(t, day, nil)
 	expired := c.taken(t, 2*day, nil)
@@ -1216,6 +1252,7 @@ func TestStillToDeleteHoldsTheRule(t *testing.T) {
 }
 
 func TestBackupClockEndsAFailedDeleteNobodyNeeds(t *testing.T) {
+	t.Parallel()
 	c := newCleanupTest(t)
 	c.taken(t, day, nil)
 	c.taken(t, 2*day, nil)
@@ -1261,7 +1298,9 @@ func newCleanupClusters(t *testing.T, n int) (*clockTest, *fakeFactReader) {
 }
 
 func TestBackupClockCleansManyClusters(t *testing.T) {
+	t.Parallel()
 	t.Run("at most five deletes begin at once", func(t *testing.T) {
+		t.Parallel()
 		c, _ := newCleanupClusters(t, backupCleanupsPerPass+1)
 		c.pass(t, time.Now())
 		assert.Len(t, c.deletes(t), 5)
@@ -1270,6 +1309,7 @@ func TestBackupClockCleansManyClusters(t *testing.T) {
 	})
 
 	t.Run("one cluster without answers does not hold up the others", func(t *testing.T) {
+		t.Parallel()
 		c, reader := newCleanupClusters(t, 3)
 		var first string
 		asked := 0
@@ -1292,6 +1332,7 @@ func TestBackupClockCleansManyClusters(t *testing.T) {
 	})
 
 	t.Run("it stops when it no longer leads", func(t *testing.T) {
+		t.Parallel()
 		c, reader := newCleanupClusters(t, 2)
 		leads := true
 		c.svc.pbmFactReader = hookedReader{reader, func(context.Context, string) error {
@@ -1337,6 +1378,7 @@ func TestKeepsLess(t *testing.T) {
 }
 
 func TestPreviewBackupPolicyUpdate(t *testing.T) {
+	t.Parallel()
 	newTest := func(t *testing.T) (*clockTest, *omv1.UpdateBackupPolicyRequest) {
 		t.Helper()
 		c := newCleanupTest(t)
@@ -1356,6 +1398,7 @@ func TestPreviewBackupPolicyUpdate(t *testing.T) {
 	}
 
 	t.Run("it counts what only the new rules delete, and changes nothing", func(t *testing.T) {
+		t.Parallel()
 		c, update := newTest(t)
 		before, err := c.svc.GetBackupPolicy(t.Context(), &omv1.GetBackupPolicyRequest{PolicyId: c.policy.GetPolicyId()})
 		require.NoError(t, err)
@@ -1374,6 +1417,7 @@ func TestPreviewBackupPolicyUpdate(t *testing.T) {
 	})
 
 	t.Run("the change needs the same backups", func(t *testing.T) {
+		t.Parallel()
 		c, update := newTest(t)
 		_, err := c.svc.UpdateBackupPolicy(t.Context(), update)
 		assertStatus(t, err, codes.FailedPrecondition, "this change deletes 3 backups, now or after the next good one, and not the ones confirmed; preview it again")
@@ -1396,6 +1440,7 @@ func TestPreviewBackupPolicyUpdate(t *testing.T) {
 		"does not see":                          "status = 'missing'",
 	} {
 		t.Run("with a backup that PMM "+name+", the cluster asks instead of the change", func(t *testing.T) {
+			t.Parallel()
 			c, update := newTest(t)
 			_, err := c.svc.db.Exec("UPDATE om_backups SET " + change + " WHERE name = (SELECT min(name) FROM om_backups)")
 			require.NoError(t, err)
@@ -1415,6 +1460,7 @@ func TestPreviewBackupPolicyUpdate(t *testing.T) {
 	}
 
 	t.Run("one that keeps as much as before asks nobody", func(t *testing.T) {
+		t.Parallel()
 		c, update := newTest(t)
 		_, err := c.svc.db.Exec("UPDATE om_backups SET status = 'missing' WHERE name = (SELECT min(name) FROM om_backups)")
 		require.NoError(t, err)
@@ -1427,6 +1473,7 @@ func TestPreviewBackupPolicyUpdate(t *testing.T) {
 	})
 
 	t.Run("with an old newest good backup, it names what goes after the next one", func(t *testing.T) {
+		t.Parallel()
 		c := newCleanupTest(t)
 		c.keepDays(t, 90)
 		for _, age := range []int{60, 70, 80, 100, 155} {
@@ -1451,6 +1498,7 @@ func TestPreviewBackupPolicyUpdate(t *testing.T) {
 	})
 
 	t.Run("one whose manifest was not read counts as good", func(t *testing.T) {
+		t.Parallel()
 		c, update := newTest(t)
 		_, err := c.svc.db.Exec("DELETE FROM om_backup_manifests WHERE backup_id = (SELECT id FROM om_backups ORDER BY started_at DESC LIMIT 1)")
 		require.NoError(t, err)
@@ -1458,6 +1506,7 @@ func TestPreviewBackupPolicyUpdate(t *testing.T) {
 	})
 
 	t.Run("what waits for a confirmation is not named", func(t *testing.T) {
+		t.Parallel()
 		c, update := newTest(t)
 		_, err := c.svc.db.Exec("UPDATE om_backups SET cleanup_unconfirmed = true WHERE name = (SELECT min(name) FROM om_backups)")
 		require.NoError(t, err)
@@ -1465,6 +1514,7 @@ func TestPreviewBackupPolicyUpdate(t *testing.T) {
 	})
 
 	t.Run("one that keeps more asks nobody after an old good backup", func(t *testing.T) {
+		t.Parallel()
 		c := newCleanupTest(t)
 		c.keepDays(t, 7)
 		for _, age := range []int{60, 61, 62} {
@@ -1479,12 +1529,14 @@ func TestPreviewBackupPolicyUpdate(t *testing.T) {
 	})
 
 	t.Run("a paused cluster is asked at the end of the pause", func(t *testing.T) {
+		t.Parallel()
 		c, update := newTest(t)
 		c.set(t, backupPausedKey, true)
 		assert.Zero(t, preview(t, c, update).GetTotalBackups())
 	})
 
 	t.Run("a cluster with another policy does not", func(t *testing.T) {
+		t.Parallel()
 		c, update := newTest(t)
 		c.set(t, backupPolicyKey, backupPolicyNone)
 		resp := preview(t, c, update)
@@ -1493,6 +1545,7 @@ func TestPreviewBackupPolicyUpdate(t *testing.T) {
 	})
 
 	t.Run("a policy that is switched on asks later", func(t *testing.T) {
+		t.Parallel()
 		c, update := newTest(t)
 		_, err := c.svc.db.Exec("WITH off AS (DELETE FROM om_backup_schedules) UPDATE om_backup_policies SET enabled = false")
 		require.NoError(t, err)
@@ -1501,6 +1554,7 @@ func TestPreviewBackupPolicyUpdate(t *testing.T) {
 	})
 
 	t.Run("a rule that goes deletes nothing", func(t *testing.T) {
+		t.Parallel()
 		c, update := newTest(t)
 		update.Rules[0].RuleId = ""
 		assert.Zero(t, preview(t, c, update).GetTotalBackups())
@@ -1520,6 +1574,7 @@ func TestPreviewBackupPolicyUpdate(t *testing.T) {
 		},
 	} {
 		t.Run("it refuses "+name+" as the change does", func(t *testing.T) {
+			t.Parallel()
 			c, update := newTest(t)
 			tc.change(update)
 			_, err := c.svc.PreviewBackupPolicyUpdate(t.Context(), &omv1.PreviewBackupPolicyUpdateRequest{Update: update})

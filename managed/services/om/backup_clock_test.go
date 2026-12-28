@@ -242,6 +242,7 @@ const (
 )
 
 func TestBackupClockStartsALateBackupOnce(t *testing.T) {
+	t.Parallel()
 	c := newAssignedClockTest(t)
 	c.pass(t, time.Now())
 	run := c.onlyRun(t, runStarted)
@@ -264,6 +265,7 @@ func TestBackupClockStartsALateBackupOnce(t *testing.T) {
 
 // TestBackupClockCountsFromTheSwitch switches a schedule on in each way there is, two hours after its rule was due.
 func TestBackupClockCountsFromTheSwitch(t *testing.T) {
+	t.Parallel()
 	policyUpdate := func(c *clockTest, enabled, ruleEnabled bool) *omv1.UpdateBackupPolicyRequest {
 		rule := ruleInput(c.policy.GetRules()[0])
 		rule.Enabled = &ruleEnabled
@@ -358,6 +360,7 @@ func TestBackupClockCountsFromTheSwitch(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			c := newAssignedClockTest(t)
 			tc.off(t, c)
 			schedules, err := models.ListOmBackupSchedules(c.svc.db.Querier)
@@ -384,6 +387,7 @@ func TestBackupClockCountsFromTheSwitch(t *testing.T) {
 	}
 
 	t.Run("a cluster that joins a project counts from the next pass", func(t *testing.T) {
+		t.Parallel()
 		c := newClockTest(t)
 		projectID := newProject(t, c.svc.db)
 		require.NoError(t, setSetting(t.Context(), c.svc, &projectID, nil, backupPolicyKey, c.policy.GetPolicyId()))
@@ -398,6 +402,7 @@ func TestBackupClockCountsFromTheSwitch(t *testing.T) {
 	})
 
 	t.Run("a changed schedule counts from the change, and the same settings again change nothing", func(t *testing.T) {
+		t.Parallel()
 		c := newAssignedClockTest(t)
 		c.set(t, backupPolicyKey, c.policy.GetPolicyId())
 		c.set(t, backupPausedKey, false)
@@ -416,7 +421,9 @@ func TestBackupClockCountsFromTheSwitch(t *testing.T) {
 }
 
 func TestBackupClockWaits(t *testing.T) {
+	t.Parallel()
 	t.Run("a busy cluster is told, then skipped with the reason", func(t *testing.T) {
+		t.Parallel()
 		c := newAssignedClockTest(t)
 		busy := insertPbmOp(t, c.svc.db, c.pbmCluster, pbmConfigureKind, models.OmOperationFailed)
 		c.pass(t, time.Now())
@@ -435,6 +442,7 @@ func TestBackupClockWaits(t *testing.T) {
 	})
 
 	t.Run("it starts once the cluster is ready", func(t *testing.T) {
+		t.Parallel()
 		c := newAssignedClockTest(t)
 		c.facts[factPbmClusterRunning] = map[string]any{"type": "backup", "name": testBackupName}
 		c.pass(t, time.Now())
@@ -447,6 +455,7 @@ func TestBackupClockWaits(t *testing.T) {
 	})
 
 	t.Run("one that waited while the schedule was switched off is over", func(t *testing.T) {
+		t.Parallel()
 		c := newAssignedClockTest(t)
 		c.facts[factPbmClusterRunning] = map[string]any{"type": "backup", "name": testBackupName}
 		c.pass(t, time.Now())
@@ -460,6 +469,7 @@ func TestBackupClockWaits(t *testing.T) {
 	})
 
 	t.Run("one that waits is over with a pause", func(t *testing.T) {
+		t.Parallel()
 		c := newAssignedClockTest(t)
 		c.facts[factPbmClusterRunning] = map[string]any{"type": "backup", "name": testBackupName}
 		c.pass(t, time.Now())
@@ -480,6 +490,7 @@ func TestBackupClockWaits(t *testing.T) {
 	})
 
 	t.Run("one whose rule got other due times just before the start is over", func(t *testing.T) {
+		t.Parallel()
 		c := newAssignedClockTest(t)
 		c.facts[factPbmClusterRunning] = map[string]any{"type": "backup", "name": testBackupName}
 		c.pass(t, time.Now())
@@ -525,6 +536,7 @@ func TestBackupClockWaits(t *testing.T) {
 		},
 	} {
 		t.Run("not while there is "+name, func(t *testing.T) {
+			t.Parallel()
 			c := newAssignedClockTest(t)
 			tc.change(t, c)
 			c.pass(t, time.Now())
@@ -536,6 +548,7 @@ func TestBackupClockWaits(t *testing.T) {
 	}
 
 	t.Run("a start limit that passes while PMM Extensions answers ends the run", func(t *testing.T) {
+		t.Parallel()
 		c := newAssignedClockTest(t)
 		at := time.Now()
 		clock := newBackupClock(c.svc)
@@ -552,6 +565,7 @@ func TestBackupClockWaits(t *testing.T) {
 	})
 
 	t.Run("a due time that PMM never tried is missed", func(t *testing.T) {
+		t.Parallel()
 		c := newAssignedClockTest(t)
 		c.pass(t, c.due.Add(4*time.Hour))
 		run := c.onlyRun(t, runMissed)
@@ -573,6 +587,7 @@ func (c *clockTest) reschedule(t *testing.T) {
 }
 
 func TestBackupClockWithoutAnswers(t *testing.T) {
+	t.Parallel()
 	reasons := func(t *testing.T, c *clockTest) []string {
 		t.Helper()
 		waiting, err := models.ListWaitingOmBackupRuns(c.svc.db.Querier)
@@ -586,6 +601,7 @@ func TestBackupClockWithoutAnswers(t *testing.T) {
 	const unavailable = "unavailable: PMM Extensions did not answer"
 
 	t.Run("it asks for one cluster at a time, another one each pass", func(t *testing.T) {
+		t.Parallel()
 		c, reader := newClockClusters(t, 3)
 		var asked []string
 		c.svc.pbmFactReader = hookedReader{reader, func(_ context.Context, key string) error {
@@ -614,6 +630,7 @@ func TestBackupClockWithoutAnswers(t *testing.T) {
 	})
 
 	t.Run("it stops when the answers take too long", func(t *testing.T) {
+		t.Parallel()
 		c, reader := newClockClusters(t, 2)
 		asked := 0
 		c.svc.pbmFactReader = hookedReader{reader, func(ctx context.Context, _ string) error {
@@ -629,6 +646,7 @@ func TestBackupClockWithoutAnswers(t *testing.T) {
 	})
 
 	t.Run("a cluster that is refused slowly does not hold up another one", func(t *testing.T) {
+		t.Parallel()
 		c, reader := newClockClusters(t, 2)
 		for _, facts := range reader.facts {
 			facts[factPbmClusterState], facts[factPbmClusterReadAt] = pbmStateRead, time.Now().UTC().Format(time.RFC3339Nano)
@@ -655,6 +673,7 @@ func TestBackupClockWithoutAnswers(t *testing.T) {
 	})
 
 	t.Run("it stops when it no longer leads", func(t *testing.T) {
+		t.Parallel()
 		c, reader := newClockClusters(t, 2)
 		leads := true
 		c.svc.pbmFactReader = hookedReader{reader, func(context.Context, string) error {
@@ -669,6 +688,7 @@ func TestBackupClockWithoutAnswers(t *testing.T) {
 }
 
 func TestRunBackupKeepsTheStatusOfARead(t *testing.T) {
+	t.Parallel()
 	f, _ := readyFixture(t, parallelTestDB(t))
 	reader := f.svc.pbmFactReader
 	for failing := 1; ; failing++ {
@@ -691,6 +711,7 @@ func TestRunBackupKeepsTheStatusOfARead(t *testing.T) {
 }
 
 func TestBackupClockEndsFailedBackups(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		kind, step string
 		notRead    func(c *clockTest)
@@ -709,6 +730,7 @@ func TestBackupClockEndsFailedBackups(t *testing.T) {
 		},
 	} {
 		t.Run("waits until PBM was seen idle after "+name, func(t *testing.T) {
+			t.Parallel()
 			c := newAssignedClockTest(t)
 			failed := c.failed(t, tc.kind)
 			c.reached(t, failed.ID, tc.step)
@@ -733,6 +755,7 @@ func TestBackupClockEndsFailedBackups(t *testing.T) {
 	}
 
 	t.Run("not while the lock of a restore from PMM that died is there, and says what to do", func(t *testing.T) {
+		t.Parallel()
 		c := newAssignedClockTest(t)
 		insertRestoreRow(t, c.svc.db, c.pbmCluster, models.OmRestoreLost, restoreProgress{})
 		c.facts[factPbmClusterRunning] = map[string]any{"type": "restore", "name": testBackupName, "stalled": true}
@@ -743,6 +766,7 @@ func TestBackupClockEndsFailedBackups(t *testing.T) {
 	})
 
 	t.Run("a delete that stalled, once it may have reached PBM", func(t *testing.T) {
+		t.Parallel()
 		c := newAssignedClockTest(t)
 		failed := c.failed(t, backupDeleteKind)
 		c.facts[factPbmClusterRunning] = map[string]any{"type": "delete", "stalled": true}
@@ -762,6 +786,7 @@ func TestBackupClockEndsFailedBackups(t *testing.T) {
 
 	for _, kind := range []string{backupRunKind, backupDeleteKind} {
 		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
 			c := newAssignedClockTest(t)
 			failed := c.failed(t, kind)
 			require.NoError(t, c.svc.db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
@@ -790,6 +815,7 @@ func TestBackupClockEndsFailedBackups(t *testing.T) {
 }
 
 func TestBackupClockTriesAgain(t *testing.T) {
+	t.Parallel()
 	failedStart := func(t *testing.T) (*clockTest, string) {
 		t.Helper()
 		c := newAssignedClockTest(t)
@@ -800,6 +826,7 @@ func TestBackupClockTriesAgain(t *testing.T) {
 	}
 
 	t.Run("half an hour after an operation that failed before the backup began", func(t *testing.T) {
+		t.Parallel()
 		c, id := failedStart(t)
 		c.pass(t, time.Now().Add(29*time.Minute))
 		assert.Equal(t, id, c.onlyRun(t, runStarted).GetOperationId())
@@ -830,6 +857,7 @@ func TestBackupClockTriesAgain(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			c, id := failedStart(t)
 			change(t, c, id)
 			c.pass(t, time.Now().Add(31*time.Minute))
@@ -841,6 +869,7 @@ func TestBackupClockTriesAgain(t *testing.T) {
 
 // TestBackupClockGivesWayToAPerson has a person decide on the failed operation of a run that waits for its next try.
 func TestBackupClockGivesWayToAPerson(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		status models.OmOperationStatus
 		began  bool
@@ -853,6 +882,7 @@ func TestBackupClockGivesWayToAPerson(t *testing.T) {
 		"abandoned it":                                {status: models.OmOperationAbandoned},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			c := newAssignedClockTest(t)
 			c.pass(t, time.Now())
 			id := c.onlyRun(t, runStarted).GetOperationId()
@@ -914,7 +944,9 @@ func (c *clockTest) byRule(t *testing.T) map[string]*omv1.ScheduledBackup {
 }
 
 func TestBackupClockOrder(t *testing.T) {
+	t.Parallel()
 	t.Run("a failed attempt that another rule's backup ends is tried again after it", func(t *testing.T) {
+		t.Parallel()
 		c := newTwoRulesTest(t)
 		c.pass(t, time.Now())
 		weekly := c.byRule(t)["weekly"].GetOperationId()
@@ -938,6 +970,7 @@ func TestBackupClockOrder(t *testing.T) {
 	})
 
 	t.Run("a failed attempt that began its backup is not tried again after another rule's", func(t *testing.T) {
+		t.Parallel()
 		c := newTwoRulesTest(t)
 		c.pass(t, time.Now())
 		weekly := c.byRule(t)["weekly"].GetOperationId()
@@ -952,6 +985,7 @@ func TestBackupClockOrder(t *testing.T) {
 	})
 
 	t.Run("the rule that is due less often goes first and the other waits for it", func(t *testing.T) {
+		t.Parallel()
 		c := newTwoRulesTest(t)
 		c.pass(t, time.Now())
 		c.pass(t, time.Now())
@@ -963,6 +997,7 @@ func TestBackupClockOrder(t *testing.T) {
 	})
 
 	t.Run("at most five backups start at once", func(t *testing.T) {
+		t.Parallel()
 		c, _ := newClockClusters(t, backupStartsPerPass+1)
 		started := func() int {
 			n, err := c.svc.db.Count(models.OmBackupScheduleRunTable, "WHERE state = 'started'")
@@ -977,6 +1012,7 @@ func TestBackupClockOrder(t *testing.T) {
 }
 
 func TestBackupClockUnreadableRule(t *testing.T) {
+	t.Parallel()
 	c := newClockTest(t)
 	resp, err := c.svc.UpdateBackupPolicy(t.Context(), &omv1.UpdateBackupPolicyRequest{
 		PolicyId: c.policy.GetPolicyId(), Version: 1, Rules: []*omv1.BackupPolicyRuleInput{
@@ -1006,6 +1042,7 @@ func TestBackupClockUnreadableRule(t *testing.T) {
 }
 
 func TestGetBackupSchedule(t *testing.T) {
+	t.Parallel()
 	c := newClockTest(t)
 	state := func() omv1.BackupScheduleState {
 		resp, err := c.svc.GetBackupSchedule(t.Context(), &omv1.GetBackupScheduleRequest{ClusterId: c.clusterID})
@@ -1050,6 +1087,7 @@ func TestGetBackupSchedule(t *testing.T) {
 }
 
 func TestListScheduledBackupsPages(t *testing.T) {
+	t.Parallel()
 	c := newAssignedClockTest(t)
 	c.backdate(t)
 	c.pass(t, c.due.Add(-24*time.Hour).Add(5*time.Hour))
@@ -1112,6 +1150,7 @@ func TestBackupRunRefusal(t *testing.T) {
 }
 
 func TestBackupClockNamesNoOtherCluster(t *testing.T) {
+	t.Parallel()
 	c := newAssignedClockTest(t)
 	reads := 0
 	c.svc.pbmFactReader = hookedReader{c.svc.pbmFactReader, func(_ context.Context, subjectKey string) error {
@@ -1134,6 +1173,7 @@ func TestBackupClockNamesNoOtherCluster(t *testing.T) {
 
 // TestBackupSchedulesOfTwoWriters has an assignment wait for the schedules another writer holds, and see that one's change.
 func TestBackupSchedulesOfTwoWriters(t *testing.T) {
+	t.Parallel()
 	c := newClockTest(t)
 	var done <-chan error
 	require.NoError(t, c.svc.db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
@@ -1155,6 +1195,7 @@ func TestBackupSchedulesOfTwoWriters(t *testing.T) {
 }
 
 func TestRunBackupForARule(t *testing.T) {
+	t.Parallel()
 	c := newClockTest(t)
 	run := func(ruleID string) (string, error) {
 		req := &omv1.RunBackupRequest{ClusterId: c.clusterID}
@@ -1194,6 +1235,7 @@ func TestRunBackupForARule(t *testing.T) {
 }
 
 func TestScheduledBackupRecord(t *testing.T) {
+	t.Parallel()
 	c := newAssignedClockTest(t)
 	c.pass(t, time.Now())
 	id := c.onlyRun(t, runStarted).GetOperationId()
@@ -1216,6 +1258,7 @@ func TestScheduledBackupRecord(t *testing.T) {
 
 // TestBackupClockOnTwoLeaders has two PMM servers that both take themselves for the leader start the same backup.
 func TestBackupClockOnTwoLeaders(t *testing.T) {
+	t.Parallel()
 	c := newAssignedClockTest(t)
 	c.facts[factPbmClusterRunning] = map[string]any{"type": "backup", "name": testBackupName}
 	c.pass(t, time.Now())
@@ -1253,6 +1296,7 @@ func TestBackupClockOnTwoLeaders(t *testing.T) {
 }
 
 func TestBackupClockPrunes(t *testing.T) {
+	t.Parallel()
 	c := newAssignedClockTest(t)
 	c.backdate(t)
 	c.pass(t, c.due.Add(-24*time.Hour).Add(5*time.Hour))
@@ -1281,6 +1325,7 @@ func TestBackupClockPrunes(t *testing.T) {
 
 // TestAbandonBackupDeleteLocksTheClusterFirst has a person give up a delete while a new backup holds the cluster.
 func TestAbandonBackupDeleteLocksTheClusterFirst(t *testing.T) {
+	t.Parallel()
 	c := newClockTest(t)
 	failed := c.failed(t, backupDeleteKind)
 	var done <-chan error
@@ -1301,6 +1346,7 @@ func TestAbandonBackupDeleteLocksTheClusterFirst(t *testing.T) {
 
 // TestBackupScheduleCountsFromTheLock has an assignment wait for another writer, whose time is over by then.
 func TestBackupScheduleCountsFromTheLock(t *testing.T) {
+	t.Parallel()
 	c := newClockTest(t)
 	var done <-chan error
 	var released time.Time

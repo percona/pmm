@@ -480,6 +480,7 @@ func TestConfigureRefusesSharedLocation(t *testing.T) {
 	})
 
 	t.Run("in the summaries without the other cluster's name, from one read of the locations and the schedules", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		otherID := newOtherCluster(t, db, "orders", models.OmClusterManaged)

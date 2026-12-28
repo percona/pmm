@@ -202,6 +202,7 @@ func TestStartGateLockConflictQueues(t *testing.T) {
 }
 
 func TestQueueAfterConflictTellsWhetherItQueued(t *testing.T) {
+	t.Parallel()
 	db := parallelTestDB(t)
 	op := checkingOp(t, db.Querier, lockCluster(t, db.Querier))
 	outcome, err := queueAfterConflict(t.Context(), db, op.ID, models.OmOperationChecking, 1, nil)

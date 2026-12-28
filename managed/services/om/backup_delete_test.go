@@ -323,6 +323,7 @@ func TestBackupDeleteCheckStep(t *testing.T) {
 		"refuses once the newer backup lost its files":    {newer: &backupSnapshot{Status: "error", ErrorCode: "failed"}, reason: "newer_backup_gone"},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			const newer = "2026-12-10T13:47:28Z"
 			run, _ := newBackupDelete(t)
 			params := pbmParamsOf(run.op)
@@ -706,6 +707,7 @@ func TestBackupDeleteStep(t *testing.T) {
 	}
 
 	t.Run("sends nothing for the clock once the backup is kept", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		run.op.Trigger = models.OmTriggerPolicy
 		kind, ref := run.tick(t, backupDeleteStep, run.begin(t, backupDeleteStep))
@@ -908,6 +910,7 @@ func TestBackupDeleteVerifyStep(t *testing.T) {
 	})
 
 	t.Run("fails once PBM has listed the backup without running anything for five minutes", func(t *testing.T) {
+		t.Parallel()
 		run, _ := newBackupDelete(t)
 		run.attempt(t, backupDeleteStep, models.OmStepSucceeded, pbmStepRef{Sent: &backupSendRef{SentAt: time.Now(), Sends: 1}})
 		key := run.begin(t, backupDeleteVerifyStep)
