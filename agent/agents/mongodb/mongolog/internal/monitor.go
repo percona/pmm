@@ -51,8 +51,9 @@ type Monitor struct {
 	logger  *logrus.Entry
 
 	// state
-	m       sync.Mutex
-	running bool
+	m            sync.Mutex
+	running      bool
+	readerClosed bool
 }
 
 // Start starts monitor to collect and parse data.
@@ -224,13 +225,13 @@ func (m *Monitor) Stop() {
 	m.m.Lock()
 	defer m.m.Unlock()
 
-	if !m.running {
-		return
-	}
-
-	err := m.reader.Close()
-	if err != nil {
-		m.logger.Error(err)
+	// The reading goroutine may have returned and cleared running already, so the reader is closed independently of it.
+	if !m.readerClosed {
+		err := m.reader.Close()
+		if err != nil {
+			m.logger.Error(err)
+		}
+		m.readerClosed = true
 	}
 
 	m.running = false

@@ -432,3 +432,41 @@ func TestReadFileStopsWhileSending(t *testing.T) {
 		require.FailNow(t, "readFile kept sending a query after doneChan was closed")
 	}
 }
+
+func TestMonitorStopClosesReaderAfterReadFileReturns(t *testing.T) {
+	t.Parallel()
+
+	queryLine := `{"t":{"$date":"2026-12-16T10:00:01.000+00:00"},"s":"I","c":"COMMAND","id":51803,"ctx":"conn1",` +
+		`"msg":"Slow query","attr":{"type":"command","ns":"test.coll","command":{"find":"coll","$db":"test"},"remote":"10.0.0.1:40000","durationMillis":1}}`
+
+	path := filepath.Join(t.TempDir(), "mongod.log")
+	require.NoError(t, os.WriteFile(path, nil, 0o600))
+	l := logrus.WithField("test", t.Name())
+	reader, err := filereader.NewContinuousFileReader(path, l)
+	require.NoError(t, err)
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
+	require.NoError(t, err)
+	_, err = file.WriteString(queryLine + "\n" + queryLine + "\n")
+	require.NoError(t, err)
+	require.NoError(t, file.Close())
+
+	docsChan := make(chan proto.SystemProfile, 1)
+	doneChan := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(1)
+	monitor := NewMonitor(path, reader, l)
+	monitor.Start(t.Context(), docsChan, doneChan, &wg)
+	require.Eventually(t, func() bool { return len(docsChan) == 1 }, timeout, delay)
+
+	// The reading goroutine returns and marks the monitor stopped before Stop runs.
+	close(doneChan)
+	wg.Wait()
+	require.Eventually(t, func() bool {
+		monitor.m.Lock()
+		defer monitor.m.Unlock()
+		return !monitor.running
+	}, timeout, delay)
+
+	monitor.Stop()
+	assert.Nil(t, reader.Metrics(), "the log file is still open")
+}
