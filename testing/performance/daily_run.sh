@@ -17,8 +17,8 @@ Optional environment:
   FROM_TAG             percona/pmm-server and pmm-client tag to start on; default: 3 (last release)
   TO_TAG               perconalab/pmm-server and pmm-client tag to upgrade to; default: 3-dev-latest
   PERF_CLIENTS         pmm-client containers, each its own node; default: 50
-  PERF_WARMUP_MIN      minutes of load before each measurement; default: 30
-  PERF_WINDOW_MIN      minutes measured; default: 10
+  PERF_WARMUP_MIN      minutes of load before each measurement; default: 20
+  PERF_WINDOW_MIN      minutes measured; default: 20
   PERF_EXPIRES_HOURS   hours a failed run's PMM Server stays up; default: 12
   PERF_REPORT          report path; default: perf-report.json
 EOF
@@ -30,8 +30,8 @@ EOF
 FROM_TAG=${FROM_TAG:-3}
 TO_TAG=${TO_TAG:-3-dev-latest}
 PERF_CLIENTS=${PERF_CLIENTS:-50}
-PERF_WARMUP_MIN=${PERF_WARMUP_MIN:-30}
-PERF_WINDOW_MIN=${PERF_WINDOW_MIN:-10}
+PERF_WARMUP_MIN=${PERF_WARMUP_MIN:-20}
+PERF_WINDOW_MIN=${PERF_WINDOW_MIN:-20}
 PERF_REPORT=${PERF_REPORT:-perf-report.json}
 export PERF_RUN_ID PMM_SERVER_PASSWORD PERF_CLIENTS PERF_WINDOW_MIN PERF_REPORT
 export PERF_EXPIRES_HOURS=${PERF_EXPIRES_HOURS:-12}

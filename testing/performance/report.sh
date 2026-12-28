@@ -14,9 +14,10 @@ pmm() { # curl args...; the password goes on stdin, never argv
   printf 'user = "admin:%s"\n' "$PMM_SERVER_PASSWORD" \
     | curl -ksSf -m 120 --retry 3 --retry-all-errors --config - "$@"
 }
+# One sample every 15s: pmm-managed's memory swings by 25% within minutes, and sparse samples alias it.
 window() { # promql end -> [value, ...] of the window that ends there
   pmm -G "$url/prometheus/api/v1/query_range" --data-urlencode "query=$1" \
-    --data-urlencode "start=$(($2 - w))" --data-urlencode "end=$2" --data-urlencode step=60 \
+    --data-urlencode "start=$(($2 - w))" --data-urlencode "end=$2" --data-urlencode step=15 \
     | jq -c '[.data.result[0].values[]?[1] | tonumber]'
 }
 qan_services() { # end -> services with QAN data in the window that ends there
@@ -26,12 +27,13 @@ qan_services() { # end -> services with QAN data in the window that ends there
     | jq -c '[[.labels.service_name.name[]?.value | select(startswith("pc-"))] | length]'
 }
 
-# name|unit|gate|promql. "all" fails below one per client, "growth" fails above the threshold.
+# name|unit|gate|promql. "all" fails below one per client, "growth" fails above the threshold, or above its own.
+# pmm-managed gets 25%: between two windows on the same version its garbage collection alone moved it by 10%.
 CHECKS='nodes_reporting|count|all|count(count by (node_name) (rate(node_cpu_seconds_total{node_name=~"pc-.*",mode="idle"}[2m])))
 services_up|count|all|count(count by (service_name) ({__name__=~"mysql_up|pg_up|mongodb_up",service_name=~"pc-.*"} == 1))
 server_cpu_cores|cores|growth|sum(rate(node_cpu_seconds_total{node_name="pmm-server",mode!~"idle|iowait|steal"}[2m]))
 server_memory_used_bytes|bytes|growth|node_memory_MemTotal_bytes{node_name="pmm-server"} - node_memory_MemAvailable_bytes{node_name="pmm-server"}
-pmm_managed_rss_bytes|bytes|growth|sum(process_resident_memory_bytes{job="pmm-managed"})
+pmm_managed_rss_bytes|bytes|growth:25|sum(process_resident_memory_bytes{job="pmm-managed"})
 victoriametrics_rss_bytes|bytes|growth|sum(process_resident_memory_bytes{job="victoriametrics"})
 qan_api2_rss_bytes|bytes|growth|sum(process_resident_memory_bytes{job="qan-api2"})'
 # The average client: max per node, because every exporter is scraped by up to three jobs.
@@ -47,11 +49,11 @@ add() { # name unit gate baseline-values after-values
     --argjson clients "$PERF_CLIENTS" --argjson limit "$THRESHOLD_PCT" '
     def avg: if length == 0 then null else add / length end;
     ($b | avg) as $ba | ($a | avg) as $aa
-    | (if $g == "growth" and $ba != null and $aa != null and $ba > 0 then (($aa - $ba) / $ba * 1000 | round / 10) else null end) as $dev
+    | (if ($g | startswith("growth")) and $ba != null and $aa != null and $ba > 0 then (($aa - $ba) / $ba * 1000 | round / 10) else null end) as $dev
     | . + [{name:$n, unit:$u, baseline:$ba, after:$aa, deviation_pct:$dev,
         ok:(if $ba == null or $aa == null then false
             elif $g == "all" then (($b + $a) | min) >= $clients
-            else $dev != null and $dev <= $limit end)}]' <<<"$checks")
+            else $dev != null and $dev <= ($g | split(":")[1] // $limit | tonumber) end)}]' <<<"$checks")
 }
 while IFS='|' read -r name unit gate promql; do
   add "$name" "$unit" "$gate" "$(window "$promql" "$BASELINE_END")" "$(window "$promql" "$AFTER_END")"

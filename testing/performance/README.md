@@ -10,12 +10,13 @@ and upgrade the PMM client across them.
 
 1. PMM Server on the last release (8 vCPU, 16 GB) and one client VM with 50 `pmm-client`
    containers, each its own node with one MySQL, PostgreSQL or MongoDB service (`clients/`).
-2. 30 minutes of load, then a 10 minute baseline.
+2. 20 minutes of load, then a 20 minute baseline.
 3. The server and every client are upgraded to `3-dev-latest`.
-4. The same 30 + 10 minutes again, then `report.sh` compares the two windows.
+4. The same 20 + 20 minutes again, then `report.sh` compares the two windows.
 
 The run fails when a client, a service or its QAN data is missing in either window, or when
-a CPU or memory check grows by more than 10%. A passing run deletes everything. A failed
+a CPU or memory check grows by more than 10% (25% for `pmm-managed`, whose memory swings by
+itself). A passing run deletes everything. A failed
 check keeps PMM Server for up to 12 hours: log in as `admin` with the
 `PMM_PERF_SERVER_PASSWORD` repository secret. Any other failure deletes everything.
 
