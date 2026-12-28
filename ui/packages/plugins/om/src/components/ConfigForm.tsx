@@ -41,7 +41,7 @@ import {
   useResetOmInventoryConfig,
   useUpdateOmInventoryConfig,
 } from '../inventoryHooks';
-import { useAuth } from '@pmm-extensions/api';
+import { parseFieldErrors, useAuth } from '@pmm-extensions/api';
 import { ReadOnlyNotice } from '@pmm-extensions/framework';
 import type { OmInventorySetting } from '../types';
 import { OmError } from './OmError';
@@ -177,19 +177,6 @@ function isValid(setting: OmInventorySetting, draft: string): boolean {
   );
 }
 
-/** One entry of the app's 422 detail, which pmm-managed passes on as the message. */
-interface Refusal {
-  loc: unknown[];
-  msg: string;
-  type?: unknown;
-}
-
-const isRefusal = (entry: unknown): entry is Refusal =>
-  typeof entry === 'object' &&
-  entry !== null &&
-  Array.isArray((entry as Refusal).loc) &&
-  typeof (entry as Refusal).msg === 'string';
-
 /** A refusal's reason, with the setting keys it names spelled as their labels. */
 const refusalReason = (msg: string) =>
   msg
@@ -207,19 +194,18 @@ function refusals(message: string, labelOf: (key: string) => string): string[] {
   } catch {
     return [message];
   }
-  if (
-    !Array.isArray(detail) ||
-    detail.length === 0 ||
-    !detail.every(isRefusal)
-  ) {
+  const errors = parseFieldErrors({ detail });
+  // Every entry of a validation detail names its type.
+  if (errors.length === 0 || errors.some((error) => !error.type)) {
     return [message];
   }
   const fields = new Map<string, string[]>();
-  for (const { loc, msg, type } of detail) {
+  for (const { path, message: msg, type } of errors) {
     const reason = refusalReason(msg);
-    const key = loc[0] === 'body' ? loc[1] : undefined;
     const named = fields.get(reason) ?? [];
-    if (type !== 'cross_field' && typeof key === 'string') {
+    // The path starts with the setting's key, unless the refusal is about the URL (`path.key`).
+    const [key] = path.split('.');
+    if (type !== 'cross_field' && key && key !== 'path') {
       named.push(labelOf(key));
     }
     fields.set(reason, named);

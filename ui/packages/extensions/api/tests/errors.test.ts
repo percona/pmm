@@ -37,7 +37,11 @@ describe('parseFieldErrors', () => {
       },
     ]);
     expect(parseFieldErrors(error)).toEqual([
-      { path: 'limit', message: 'ensure this value is greater than 0' },
+      {
+        path: 'limit',
+        message: 'ensure this value is greater than 0',
+        type: 'greater_than',
+      },
     ]);
   });
 
@@ -46,7 +50,7 @@ describe('parseFieldErrors', () => {
       { loc: ['sleep'], msg: 'field required', type: 'missing' },
     ]);
     expect(parseFieldErrors(error)).toEqual([
-      { path: 'sleep', message: 'field required' },
+      { path: 'sleep', message: 'field required', type: 'missing' },
     ]);
   });
 
@@ -64,8 +68,8 @@ describe('parseFieldErrors', () => {
       },
     ]);
     expect(parseFieldErrors(error)).toEqual([
-      { path: 'source.host', message: 'invalid host' },
-      { path: 'items.0.name', message: 'too short' },
+      { path: 'source.host', message: 'invalid host', type: 'value_error' },
+      { path: 'items.0.name', message: 'too short', type: 'string_too_short' },
     ]);
   });
 
@@ -74,7 +78,7 @@ describe('parseFieldErrors', () => {
       { loc: ['body'], msg: 'value is not a valid dict', type: 'dict_type' },
     ]);
     expect(parseFieldErrors(error)).toEqual([
-      { path: '', message: 'value is not a valid dict' },
+      { path: '', message: 'value is not a valid dict', type: 'dict_type' },
     ]);
   });
 

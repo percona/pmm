@@ -278,6 +278,27 @@ describe('ConfigForm', () => {
     );
   });
 
+  it('names the setting for a refusal of a value inside it', () => {
+    useResetOmInventoryConfig.mockReturnValue({
+      ...idle,
+      isError: true,
+      error: new Error(
+        JSON.stringify([
+          {
+            loc: ['body', 'SCHEDULE__period', 'period'],
+            msg: 'Field required',
+            type: 'missing',
+          },
+        ])
+      ),
+    });
+    render(<ConfigForm group="general" />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Could not reset: Period: Field required'
+    );
+  });
+
   it('names no field for a refusal that is not about the body', () => {
     useResetOmInventoryConfig.mockReturnValue({
       ...idle,
