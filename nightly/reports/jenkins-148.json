@@ -4152,7 +4152,18 @@
       "duration_s": null
     }
   ],
-  "investigations": [],
+  "investigations": [
+    {
+      "suites": [
+        "Upgrade AMI"
+      ],
+      "verdict": "setup bug",
+      "summary": "All 5 AMI upgrades failed before any test ran: the job installs ansible.utils from Ansible Galaxy, which answered 503 (still down at 03:49 UTC), and nothing in the job uses Ansible any more; #4802 drops the install, not yet run in Jenkins, and no re-run is possible until Galaxy recovers or it merges.",
+      "link": "https://github.com/Percona-Lab/jenkins-pipelines/pull/4802",
+      "by": "Investigator routine",
+      "at": "2026-12-28T03:51:31Z"
+    }
+  ],
   "claims": [
     {
       "by": "Investigator routine",
@@ -4187,13 +4198,6 @@
       "at": "2026-12-28T03:18:04Z",
       "suites": [
         "Nightly Compatibility"
-      ]
-    },
-    {
-      "by": "Investigator routine",
-      "at": "2026-12-28T03:18:04Z",
-      "suites": [
-        "Upgrade AMI"
       ]
     }
   ]
