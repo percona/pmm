@@ -38,7 +38,7 @@ Each test suite has its own dependency manifest, lint config and runner. **Read 
 | [qa-integration/](qa-integration/) | `pmm-framework` (bash CLI) that provisions PMM Clients and monitored DBs on prebaked images on the `pmm-qa` Docker network | [pmm-framework/README.md](qa-integration/pmm_qa/pmm-framework/README.md) · [lib/config.sh](qa-integration/pmm_qa/pmm-framework/lib/config.sh) · [ARCHITECTURE.md](qa-integration/pmm_qa/pmm-framework/ARCHITECTURE.md) |
 | [psmdb_pbm_auth/](psmdb_pbm_auth/) | Bats suites for PSMDB backup/restore through PMM and each authentication method, run by `qa-psmdb-pbm-full.yml` after pmm-framework sets up PSMDB | [README.md](psmdb_pbm_auth/README.md) |
 | [package/](package/) | Ansible playbooks for OS-level pmm-client install + upgrade (deb/rpm/tarball, auth modes, custom path/port, GSSAPI) | [pmm3-client_integration.yml](package/pmm3-client_integration.yml) |
-| [performance/](performance/) | Load tests on Linode: the daily upgrade under load and the manual client batches | [README.md](performance/README.md) |
+| [performance/](performance/) | Load tests on Linode: the nightly upgrade under load and the manual client batches | [README.md](performance/README.md) |
 | [k8s/](k8s/) | BATS helm-chart smoke + functional tests against a local Kubernetes cluster | [helm-test.bats](k8s/helm-test.bats) |
 | [scripts/](scripts/) | Ad-hoc Python helpers for manual / CI debugging (not part of any suite), and the lint dispatcher | [agent_status.py](scripts/agent_status.py) · [check_upgrade.py](scripts/check_upgrade.py) · [lint/](scripts/lint/) |
 | [.agents/](.agents/) | Agent workflow prompts and MCP configuration for LLM-assisted test development | [README.md](.agents/README.md) · [workflows/](.agents/workflows/) |
@@ -91,7 +91,7 @@ All CI runs are GitHub Actions workflows under [.github/workflows/](../.github/w
 - `qa-helm-tests.yml` — the only k8s entry point.
 - `qa-lint.yml` — lint gate over `testing/` and the `qa-*` workflows (see [Linting](#linting) below).
 - `qa-nightly-test-suite.yml` — every GitHub Actions suite in one dispatch, for a release candidate or for the dev build (see [External orchestration](#external-orchestration) below).
-- `qa-perf-daily.yml` — upgrades PMM under load on Linode every night and compares CPU and memory; `qa-perf-server-up.yml` and `qa-perf-server-reap.yml` start one PMM Server for a manual load test and delete expired ones.
+- `qa-performance.yml` — upgrades PMM under load on Linode and compares CPU and memory, called by the nightly suite; `qa-perf-server-up.yml` and `qa-perf-server-reap.yml` start one PMM Server for a manual load test and delete expired ones.
 - `qa-pmm-version-getter.yml` — reusable version-discovery helper.
 - `qa-build-package-test-images.yml` — builds the `package_tests` client images and publishes them to GHCR (daily, on a push to `main` touching `testing/package/docker/**`, or by hand from any branch).
 - `qa-build-prebaked-images.yml` — builds the pmm-framework database images and publishes them to GHCR from `main` (nightly, on a push touching `images/**`, or by hand); PRs only build and check. A Dockerfile change reaches CI only after it merges. See [ARCHITECTURE.md](qa-integration/pmm_qa/pmm-framework/ARCHITECTURE.md).
@@ -101,7 +101,7 @@ To find the entry workflow for a suite, search `qa-runner-<suite>*.yml` in [.git
 
 ### External orchestration
 
-Only the performance run (`qa-perf-daily.yml`) is on a cron: `qa-nightly-test-suite.yml` carries every other suite that used to schedule itself, and the Jenkins nightly orchestrator (`pmm/v3/pmm3-nightly-orchestrator.groovy`, daily at 00:00) dispatches it against the dev build. A release candidate takes the same workflow with its `pmm_image_tag` set to the candidate's tag, e.g. `3.9.1-rc`.
+No test suite here is on a cron: `qa-nightly-test-suite.yml` carries every suite that used to schedule itself, and the Jenkins nightly orchestrator (`pmm/v3/pmm3-nightly-orchestrator.groovy`, daily at 00:00) dispatches it against the dev build. A release candidate takes the same workflow with its `pmm_image_tag` set to the candidate's tag, e.g. `3.9.1-rc`.
 
 Full Release-Candidate testing is **not** driven from this repo, and no longer has a pipeline of its own: [`pmm3-release-candidate.groovy`](https://github.com/Percona-Lab/jenkins-pipelines/blob/master/pmm/v3/pmm3-release-candidate.groovy) triggers the same nightly orchestrator, passing the candidate's server image, its AMI and its client tarballs. The orchestrator reads the `-rc` in the image tag and switches the package lanes to the `testing` repository and the candidate's own tarballs; every other lane is the one the nightly runs. `pmm3-rc-testing.groovy` was removed once it had nothing the orchestrator lacked.
 

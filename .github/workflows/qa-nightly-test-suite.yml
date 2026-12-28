@@ -265,3 +265,12 @@ jobs:
       pmm_qa_branch: ${{ inputs.pmm_qa_branch }}
       # Upgrades to 3-dev-latest for a nightly testing. To the newest -rc tag on RC testing
       nightly_tests: ${{ needs.resolve.outputs.repository == 'dev-latest' }}
+
+  performance_tests:
+    name: Performance
+    permissions:
+      contents: write # publishes its report to GitHub Pages
+    uses: ./.github/workflows/qa-performance.yml
+    secrets: inherit
+    with:
+      to_tag: ${{ inputs.pmm_image_tag }}

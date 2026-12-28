@@ -1,17 +1,18 @@
 # PMM performance / load tests
 
-Load tests for PMM on Linode. The daily run is automatic; the other scripts spin up many
+Load tests for PMM on Linode. The upgrade under load runs in the nightly; the other scripts spin up many
 PMM client VMs by hand for bigger or longer tests, register them against a PMM server,
 and upgrade the PMM client across them.
 
-## Daily run
+## Upgrade under load
 
-`daily_run.sh`, run every night by `qa-perf-daily.yml` beside the nightly:
+`upgrade_under_load.sh`, run by `qa-performance.yml`, a part of `qa-nightly-test-suite.yml`:
 
 1. PMM Server on the last release (8 vCPU, 16 GB) and one client VM with 50 `pmm-client`
    containers, each its own node with one MySQL, PostgreSQL or MongoDB service (`clients/`).
 2. 20 minutes of load, then a 20 minute baseline.
-3. The server and every client are upgraded to `3-dev-latest`.
+3. The server and every client are upgraded to the build under test: `3-dev-latest`, or the
+   release candidate.
 4. The same 20 + 20 minutes again, then `report.sh` compares the two windows.
 
 The run fails when a client, a service or its QAN data is missing in either window, or when
@@ -20,12 +21,10 @@ itself). A passing run deletes everything. A failed
 check keeps PMM Server for up to 12 hours: log in as `admin` with the
 `PMM_PERF_SERVER_PASSWORD` repository secret. Any other failure deletes everything.
 
-For a release candidate, start the workflow by hand with `to_tag` set to its tag.
-
-By hand:
+To run it alone, start the **QA Performance** workflow, or the script:
 
 ```bash
-PERF_RUN_ID=myrun-01 PMM_SERVER_PASSWORD=... ./daily_run.sh   # daily_run.sh --help lists the settings
+PERF_RUN_ID=myrun-01 PMM_SERVER_PASSWORD=... ./upgrade_under_load.sh   # upgrade_under_load.sh --help lists the settings
 ```
 
 ## Secrets — never commit them
@@ -103,7 +102,7 @@ instances leave with nothing attached.
 
 ## Reports (GitHub Pages)
 
-Each daily run publishes its report to the `gh-pages` branch under `performance/`, which GitHub Pages serves at
+Each upgrade under load publishes its report to the `gh-pages` branch under `performance/`, which GitHub Pages serves at
 https://percona.github.io/pmm/performance/ as a trend dashboard (per-scale indicator,
 deviation chart, runs table). The report schema lives in that branch's `README.md`.
 

@@ -7,7 +7,7 @@ set -Eeuo pipefail
 
 usage() {
   cat >&2 <<'EOF'
-Usage: daily_run.sh
+Usage: upgrade_under_load.sh
 
 Required environment:
   PERF_RUN_ID          batch id, 1-23 of [A-Za-z0-9_.-]

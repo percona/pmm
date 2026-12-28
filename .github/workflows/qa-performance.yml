@@ -1,9 +1,13 @@
 ---
-name: "QA Performance (daily)"
+name: "QA Performance"
 
 on:
-  schedule:
-    - cron: '30 0 * * *'
+  workflow_call:
+    inputs:
+      to_tag:
+        description: 'perconalab/pmm-server and pmm-client tag to upgrade to'
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       from_tag:
@@ -41,7 +45,7 @@ jobs:
           FROM_TAG: ${{ inputs.from_tag }}
           TO_TAG: ${{ inputs.to_tag }}
           PERF_CLIENTS: ${{ inputs.clients }}
-        run: testing/performance/daily_run.sh
+        run: testing/performance/upgrade_under_load.sh
 
       - name: Summarize the report
         if: ${{ !cancelled() && hashFiles('perf-report.json') != '' }}
@@ -58,7 +62,7 @@ jobs:
           name: perf-report
           path: perf-report.json
 
-      # A killed job gives daily_run.sh a few seconds, not enough to delete everything.
+      # A killed job gives upgrade_under_load.sh a few seconds, not enough to delete everything.
       - name: Tear down after a cancel or timeout
         if: ${{ cancelled() }}
         env:

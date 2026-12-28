@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Compare the load on PMM before and after an upgrade, from PMM's own metrics and QAN API, and write
-# the report that ../pages/performance publishes. Called by daily_run.sh, which sets the environment.
+# the report that ../pages/performance publishes. Called by upgrade_under_load.sh, which sets the environment.
 #   report.sh <pmm_url>
 set -Eeuo pipefail
 
