@@ -1,12 +1,12 @@
 # PMM performance / load tests
 
-Load tests for PMM on Linode. The upgrade under load runs in the nightly; the other scripts spin up many
-PMM client VMs by hand for bigger or longer tests, register them against a PMM server,
+Load tests for PMM on Linode. The upgrade under load runs in the nightly; the other
+scripts spin up many PMM client VMs by hand for bigger or longer tests, register them against a PMM server,
 and upgrade the PMM client across them.
 
 ## Upgrade under load
 
-`upgrade_under_load.sh`, run by `qa-performance.yml`, a part of `qa-nightly-test-suite.yml`:
+`qa-performance.yml`, a part of the nightly suite, runs the steps of `upgrade_under_load.sh`:
 
 1. PMM Server on the last release (8 vCPU, 16 GB) and one client VM with 50 `pmm-client`
    containers, each its own node with one MySQL, PostgreSQL or MongoDB service (`clients/`).
@@ -15,16 +15,18 @@ and upgrade the PMM client across them.
    release candidate.
 4. The same 20 + 20 minutes again, then `report.sh` compares the two windows.
 
-The run fails when a client, a service or its QAN data is missing in either window, or when
-a CPU or memory check grows by more than 10% (25% for `pmm-managed`, whose memory swings by
-itself). A passing run deletes everything. A failed
-check keeps PMM Server for up to 12 hours: log in as `admin` with the
-`PMM_PERF_SERVER_PASSWORD` repository secret. Any other failure deletes everything.
+It fails when a client, a service or its QAN data is missing in either window, or when a CPU
+or memory check grows by more than 10% (25% for `pmm-managed`, whose memory swings by itself).
+The VMs are always deleted. A failed run uploads `performance-evidence`: PMM Server's logs, and
+its own metrics as a [pmm-dump](https://docs.percona.com/pmm-dump-documentation/) file that you
+can import into any PMM Server.
 
-To run it alone, start the **QA Performance** workflow, or the script:
+To run it alone, start the **QA Performance** workflow, or call the steps yourself:
 
 ```bash
-PERF_RUN_ID=myrun-01 PMM_SERVER_PASSWORD=... ./upgrade_under_load.sh   # upgrade_under_load.sh --help lists the settings
+export PERF_RUN_ID=myrun-01 PERF_CLIENTS=10 PERF_WARMUP_MIN=5 PERF_WINDOW_MIN=5
+for step in server clients baseline upgrade after report; do ./upgrade_under_load.sh $step || break; done
+./upgrade_under_load.sh cleanup   # always: nothing else deletes the VMs before the next nightly
 ```
 
 ## Secrets — never commit them
@@ -43,11 +45,13 @@ Root password and SSH keys are read from the environment. Do not hardcode them:
 
 ## Start the PMM Server
 
-Run the **QA Performance server (up)** workflow (`qa-perf-server-up.yml`) with the run's
-`perf_run_id`. It runs `start_pmm_server.sh`, which starts PMM Server on a Linode from
-`stackscripts/pmm_server.sh` and opens only port 443, and prints the server's URL and the
-client command in the job summary. The admin password is the `PMM_PERF_SERVER_PASSWORD`
-repository secret; use the same value as `PMM_SERVER_PASSWORD` for the clients below.
+```bash
+export PMM_SERVER_PASSWORD=...       # 12+ characters, upper and lower case, a digit and a symbol
+export PERF_RUN_ID=myrun-01 PERF_EXPIRES_HOURS=72
+./start_pmm_server.sh percona/pmm-server:3   # from stackscripts/pmm_server.sh, only port 443 open
+```
+
+Use the same `PERF_RUN_ID` and `PMM_SERVER_PASSWORD` for the clients below.
 
 ## Provision a batch
 
@@ -56,7 +60,7 @@ export LINODE_ROOT_PASS=...          # not in git
 export PMM_PERF_SSH_PUBKEY="ssh-rsa AAAA... you@host"
 export PMM_SERVER_PASSWORD=...
 export PERF_RUN_ID=myrun-01           # optional; defaults to a UTC timestamp
-export PERF_EXPIRES_DAYS=3            # optional; when the reaper may delete the VMs
+export PERF_EXPIRES_DAYS=3            # optional; when the nightly may delete the VMs
 ./linode_stackScript_load_pmm3.sh <pmm_server_host> <client_version> <instances> <metrics_mode> <dbtype>
 #   dbtype: mysql | postgresql | mongodb
 ```
@@ -66,9 +70,8 @@ Each VM is labelled `sp_fb_<i>_<dbtype>_<metrics_mode>_<PERF_RUN_ID>` and tagged
 prints the `PERF_RUN_ID` and the inventory/teardown commands up front, and tears the
 batch down automatically if provisioning fails partway.
 
-The **QA Performance servers (reap expired)** workflow (`qa-perf-server-reap.yml`) runs hourly and
-deletes every `pmm-qa-perf` VM, server or client, past its `expires-` tag, and any
-`pmm-perf-*` firewall left with no VM. It is the backstop, not the teardown.
+The performance test of each nightly ends with `teardown_perf_linodes.sh --expired`, which deletes
+every `pmm-qa-perf` VM past its `expires-` tag. It is the backstop, not the teardown.
 
 ## Inventory + upgrade (one batch)
 

@@ -21,7 +21,7 @@ Optional environment:
   LINODE_TYPE          default: g6-standard-2
   PERF_RUN_ID          batch id, tagged pmm-qa-perf-run:<id> and put in the
                        label so batches don't collide; default: UTC timestamp
-  PERF_EXPIRES_DAYS    days before the reaper workflow deletes the VMs; default: 3
+  PERF_EXPIRES_DAYS    days before the nightly cleanup deletes the VMs; default: 3
 EOF
   exit 2
 }
@@ -68,7 +68,7 @@ echo "teardown:   PMM_PERF_TAG=pmm-qa-perf-run:${PERF_RUN_ID} ./teardown_perf_li
 # batch down on any error. ERR covers a failed
 # command; the signal traps cover a CI cancel/timeout (SIGTERM/SIGINT), which does
 # NOT fire ERR. Best-effort: a hard SIGKILL still can't be trapped, so the
-# expires-<epoch> tag and the reap workflow are the real backstop.
+# expires-<epoch> tag and the nightly cleanup are the real backstop.
 cleanup_on_fail() {
   echo "provisioning interrupted -- tearing down batch pmm-qa-perf-run:${PERF_RUN_ID}" >&2
   PMM_PERF_TAG="pmm-qa-perf-run:${PERF_RUN_ID}" bash "$(dirname "$0")/teardown_perf_linodes.sh" || true

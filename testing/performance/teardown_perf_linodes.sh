@@ -5,12 +5,15 @@
 # account-wide). See README.md for usage.
 set -Eeuo pipefail
 
-DRY=0
-case "$#" in
-  0) ;;
-  1) [ "$1" = "--dry-run" ] || { echo "usage: $0 [--dry-run]" >&2; exit 2; }; DRY=1 ;;
-  *) echo "usage: $0 [--dry-run]" >&2; exit 2 ;;
-esac
+DRY=0 before=null
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --dry-run) DRY=1 ;;
+    --expired) before=$(date +%s) ;; # only VMs past their expires-<epoch> tag
+    *) echo "usage: $0 [--dry-run] [--expired]" >&2; exit 2 ;;
+  esac
+  shift
+done
 
 TAG="${PMM_PERF_TAG:-pmm-qa-perf}"
 # Refuse any tag outside this harness's own scope, so PMM_PERF_TAG can never point
@@ -36,7 +39,10 @@ list_all() {
 
 # index() matches the tag as an exact array element, so pmm-qa-perf can't also
 # catch pmm-qa-perf-run:<id>.
-rows="$(list_all | jq -r --arg tag "$TAG" 'select(.tags | index($tag)) | [.id, .label] | @tsv')"
+rows="$(list_all | jq -r --arg tag "$TAG" --argjson before "$before" '
+  select(.tags | index($tag))
+  | select($before == null or any(.tags[] | select(startswith("expires-")) | ltrimstr("expires-") | tonumber; . < $before))
+  | [.id, .label] | @tsv')"
 
 n=0 fail=0
 while IFS=$'\t' read -r id label; do

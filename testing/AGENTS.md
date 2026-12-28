@@ -91,7 +91,7 @@ All CI runs are GitHub Actions workflows under [.github/workflows/](../.github/w
 - `qa-helm-tests.yml` — the only k8s entry point.
 - `qa-lint.yml` — lint gate over `testing/` and the `qa-*` workflows (see [Linting](#linting) below).
 - `qa-nightly-test-suite.yml` — every GitHub Actions suite in one dispatch, for a release candidate or for the dev build (see [External orchestration](#external-orchestration) below).
-- `qa-performance.yml` — upgrades PMM under load on Linode and compares CPU and memory, called by the nightly suite; `qa-perf-server-up.yml` and `qa-perf-server-reap.yml` start one PMM Server for a manual load test and delete expired ones.
+- `qa-performance.yml` — upgrades PMM under load on Linode and compares CPU and memory, called by the nightly suite.
 - `qa-pmm-version-getter.yml` — reusable version-discovery helper.
 - `qa-build-package-test-images.yml` — builds the `package_tests` client images and publishes them to GHCR (daily, on a push to `main` touching `testing/package/docker/**`, or by hand from any branch).
 - `qa-build-prebaked-images.yml` — builds the pmm-framework database images and publishes them to GHCR from `main` (nightly, on a push touching `images/**`, or by hand); PRs only build and check. A Dockerfile change reaches CI only after it merges. See [ARCHITECTURE.md](qa-integration/pmm_qa/pmm-framework/ARCHITECTURE.md).

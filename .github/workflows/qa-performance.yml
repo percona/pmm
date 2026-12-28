@@ -4,10 +4,18 @@ name: "QA Performance"
 on:
   workflow_call:
     inputs:
-      to_tag:
-        description: 'perconalab/pmm-server and pmm-client tag to upgrade to'
-        required: true
+      from_tag:
         type: string
+        default: '3'
+      to_tag:
+        type: string
+        default: '3-dev-latest'
+      clients:
+        type: string
+        default: '50'
+    secrets:
+      LINODE_TOKEN:
+        required: true
   workflow_dispatch:
     inputs:
       from_tag:
@@ -24,12 +32,20 @@ permissions:
   contents: read
 
 jobs:
-  run:
+  upgrade:
     name: Upgrade under load
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 150
     env:
       PERF_RUN_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
+      PERF_DIR: perf-run
+      FROM_TAG: ${{ inputs.from_tag }}
+      TO_TAG: ${{ inputs.to_tag }}
+      PERF_CLIENTS: ${{ inputs.clients }}
+      LINODE_CLI_TOKEN: ${{ secrets.LINODE_TOKEN }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,40 +54,53 @@ jobs:
       - name: Install linode-cli
         run: pipx install linode-cli
 
-      - name: Run the test
-        env:
-          LINODE_CLI_TOKEN: ${{ secrets.LINODE_TOKEN }}
-          PMM_SERVER_PASSWORD: ${{ secrets.PMM_PERF_SERVER_PASSWORD }}
-          FROM_TAG: ${{ inputs.from_tag }}
-          TO_TAG: ${{ inputs.to_tag }}
-          PERF_CLIENTS: ${{ inputs.clients }}
-        run: testing/performance/upgrade_under_load.sh
+      - name: Start PMM Server on the last release
+        run: testing/performance/upgrade_under_load.sh server
 
-      - name: Summarize the report
-        if: ${{ !cancelled() && hashFiles('perf-report.json') != '' }}
-        run: |
-          jq -r '"### \(.status): \(.server.from) → \(.server.to), \(.scale) clients", "", .summary, "",
-            "| Check | Before | After | Change | |", "|---|---|---|---|---|",
-            (.checks[] | "| \(.name) | \(.baseline) | \(.after) \(.unit) | \(if .deviation_pct == null then "" else "\(.deviation_pct)%" end) | \(if .ok then "✓" else "✗" end) |")
-          ' perf-report.json >>"$GITHUB_STEP_SUMMARY"
+      - name: Connect the clients
+        run: testing/performance/upgrade_under_load.sh clients
+
+      - name: Measure before the upgrade
+        run: testing/performance/upgrade_under_load.sh baseline
+
+      - name: Upgrade PMM Server and the clients
+        run: testing/performance/upgrade_under_load.sh upgrade
+
+      - name: Measure after the upgrade
+        run: testing/performance/upgrade_under_load.sh after
+
+      - name: Compare
+        run: testing/performance/upgrade_under_load.sh report
+
+      - name: Save PMM Server's logs and metrics
+        if: ${{ failure() }}
+        timeout-minutes: 15
+        run: testing/performance/upgrade_under_load.sh evidence
+
+      - name: Delete the VMs
+        if: ${{ always() }}
+        timeout-minutes: 5
+        run: testing/performance/upgrade_under_load.sh cleanup
 
       - name: Upload the report
-        if: ${{ !cancelled() && hashFiles('perf-report.json') != '' }}
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: perf-report
-          path: perf-report.json
+          name: performance-report
+          path: perf-run/perf-report.json
+          if-no-files-found: ignore
 
-      # A killed job gives upgrade_under_load.sh a few seconds, not enough to delete everything.
-      - name: Tear down after a cancel or timeout
-        if: ${{ cancelled() }}
-        env:
-          LINODE_CLI_TOKEN: ${{ secrets.LINODE_TOKEN }}
-        run: PMM_PERF_TAG="pmm-qa-perf-run:$PERF_RUN_ID" testing/performance/teardown_perf_linodes.sh
+      - name: Upload the logs and metrics
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: performance-evidence
+          path: perf-run/evidence
+          if-no-files-found: ignore
 
   publish:
     name: Publish the report
-    needs: run
+    needs: upgrade
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -82,12 +111,13 @@ jobs:
         with:
           persist-credentials: false
 
+      # There is no report when the test stopped before the comparison.
       - name: Download the report
         id: report
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: perf-report
+          name: performance-report
 
       - name: Publish to GitHub Pages
         if: ${{ steps.report.outcome == 'success' }}

@@ -271,6 +271,7 @@ jobs:
     permissions:
       contents: write # publishes its report to GitHub Pages
     uses: ./.github/workflows/qa-performance.yml
-    secrets: inherit
+    secrets:
+      LINODE_TOKEN: ${{ secrets.LINODE_TOKEN }}
     with:
       to_tag: ${{ inputs.pmm_image_tag }}

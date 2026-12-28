@@ -14,7 +14,7 @@ Required environment:
 Optional environment:
   LINODE_TYPE          default: g6-dedicated-4
   LINODE_REGION        default: us-east
-  PERF_EXPIRES_HOURS   hours before the reaper workflow deletes the server; default: 72
+  PERF_EXPIRES_HOURS   hours before the nightly cleanup deletes the server; default: 72
   PMM_PERF_SSH_PUBKEY  SSH public key to authorize; port 22 stays closed without PERF_SSH_FROM
   PERF_SSH_FROM        IPv4 address allowed to reach port 22
 EOF
