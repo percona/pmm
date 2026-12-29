@@ -24,6 +24,8 @@ and upgrade the PMM client across them.
 The upgrade to the build under test decides the result; the one between two releases only gets a
 report. It fails when a client, a service or its QAN data is missing in either window, or when a CPU
 or memory check grows by more than 10% (25% for `pmm-managed`, whose memory swings by itself).
+For PMM's own processes the memory check takes the 10th percentile: what a process keeps after
+a garbage collection.
 The VMs are always deleted. A failed run uploads `performance-evidence`: PMM Server's logs, and
 its own metrics as a [pmm-dump](https://docs.percona.com/pmm-dump-documentation/) file that you
 can import into any PMM Server.
