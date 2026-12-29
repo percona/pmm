@@ -4163,6 +4163,17 @@
       "link": "https://perconadev.atlassian.net/browse/PMM-16118",
       "by": "Investigator routine",
       "at": "2026-12-29T04:45:39Z"
+    },
+    {
+      "suites": [
+        "Integrations",
+        "CLI Integration"
+      ],
+      "verdict": "setup bug",
+      "summary": "PSMDB Replica 7.x (OL9 GSSAPI) and 6.x (CLI) were cancelled at the 50-minute limit because the PMM Client tarball took 31 and 21 minutes to download from S3; #6699 drops a slow connection and is open. No re-run done.",
+      "link": "https://github.com/percona/pmm/pull/6699",
+      "by": "Investigator routine",
+      "at": "2026-12-29T04:46:11Z"
     }
   ],
   "claims": [
