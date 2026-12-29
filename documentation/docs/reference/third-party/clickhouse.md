@@ -176,7 +176,7 @@ The built-in ClickHouse needs no preparation. On an external ClickHouse, prepare
         CREATE DATABASE otel UUID '<uuid>' ENGINE = Replicated('/clickhouse/databases/{uuid}', '{shard}', '{replica}');
         ```
 
-    If you already use a database named `otel` for something else, set `PMM_CLICKHOUSE_OTEL_DATABASE` to a different name, and use that name in all statements on this page. In a PMM HA Cluster, PMM Server doesn't change a database that isn't its own: it logs an error in `qan-api2.log` and stores no logs.
+    If you already use a database named `otel` for something else, set `PMM_CLICKHOUSE_OTEL_DATABASE` to a different name, and use that name in all statements on this page. PMM Server never deletes data from a table `logs` that it didn't create, and reports the table as an error in the status. In a PMM HA Cluster, it also adds no tables to a database that isn't its own, and logs an error in `qan-api2.log`.
 
     If the database is missing or a privilege isn't granted, PMM Server logs the error in `qan-api2.log` and tries again every minute. QAN keeps working.
 
@@ -206,6 +206,7 @@ The built-in ClickHouse needs no preparation. On an external ClickHouse, prepare
     | Error | What to do |
     |-------|------------|
     | `the database otel or its table logs is missing` | Look for the cause in `qan-api2.log`, then repeat step 1. |
+    | `the table otel.logs in ClickHouse is not PMM's` | Set `PMM_CLICKHOUSE_OTEL_DATABASE` to the name of another database, then repeat steps 1 and 2 with that name. |
     | `otel_writer can't insert into otel.logs` | Repeat step 2, and check the password in step 3. |
     | `PMM can't read system.parts`, or another `system` table | Grant `SELECT` on this table, as in step 1. |
 

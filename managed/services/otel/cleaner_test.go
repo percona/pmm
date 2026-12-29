@@ -103,6 +103,9 @@ func (tc *testCleaner) expectHost(i int, usedPercent uint64, parts ...part) {
 		}
 		rows.AddRow("logs", p.id, "default", active, p.size*gb)
 	}
+	if i == 0 {
+		expectTable(tc.storage.hosts[0])
+	}
 	tc.storage.hosts[i].ExpectQuery(queryParts).WithArgs("otel").WillReturnRows(rows)
 	tc.storage.hosts[i].ExpectQuery(queryDisks).WithArgs("otel").WillReturnRows(row("default", (100-usedPercent)*gb, 100*gb))
 }
@@ -112,6 +115,7 @@ func (tc *testCleaner) expectToday() {
 }
 
 func (tc *testCleaner) expectDrop(id string) *sqlmock.ExpectedExec {
+	expectTable(tc.storage.hosts[0])
 	return tc.storage.hosts[0].ExpectExec("ALTER TABLE otel.logs DROP PARTITION ID '" + id + "' SETTINGS max_partition_size_to_drop = 0").
 		WillReturnResult(sqlmock.NewResult(0, 0))
 }
@@ -202,6 +206,32 @@ func TestCleanerNeverTouchesOtherTables(t *testing.T) {
 
 	assert.Zero(t, testutil.ToFloat64(tc.overCap))
 	assert.NotContains(t, dataTables, "otel_schema_migrations")
+}
+
+func TestCleanerLeavesAnotherTableAlone(t *testing.T) {
+	t.Parallel()
+
+	const notOurs = "the table otel.logs in ClickHouse is not PMM's: set PMM_CLICKHOUSE_OTEL_DATABASE to the name of another database"
+
+	tc := newTestCleaner(t, 1)
+	tc.expectStart(enabledRow, "", true)
+	tc.expectRead(errNoRight)
+	tc.storage.hosts[0].ExpectQuery(queryTable).WithArgs("otel").WillReturnRows(row(2, 0))
+	tc.expectState("", 42)
+	_, err := tc.pass(t.Context())
+	require.EqualError(t, err, notOurs)
+
+	// The name of PMM's ClickHouse can lead to another server with each connection.
+	tc = newTestCleaner(t, 1)
+	tc.expectStart(enabledRow, "", true)
+	tc.expectRead(errNoRight)
+	tc.expectHost(0, 10, part{id: "20260901", size: 1}, part{id: "20260902", size: 1})
+	tc.expectToday()
+	tc.storage.hosts[0].ExpectQuery(queryTable).WithArgs("otel").WillReturnRows(row(2, 0))
+	tc.expectState("", 10)
+	_, err = tc.pass(t.Context())
+	require.EqualError(t, err, "failed to drop partition 20260901 of otel.logs: "+notOurs)
+	assert.Zero(t, tc.dropped("retention"))
 }
 
 func TestCleanerDropsTheOthersAfterARefusedDrop(t *testing.T) {
@@ -304,6 +334,7 @@ func TestCleanerKeepsTheStateWithoutDisks(t *testing.T) {
 	tc := newTestCleaner(t, 1)
 	tc.expectStart(enabledRow, "disk", true)
 	tc.expectRead(errNoRight)
+	expectTable(tc.storage.hosts[0])
 	tc.storage.hosts[0].ExpectQuery(queryParts).WithArgs("otel").
 		WillReturnRows(sqlmock.NewRows([]string{"table", "id", "disk", "active", "size"}).AddRow("logs", "20261001", "default", 1, gb))
 	tc.storage.hosts[0].ExpectQuery(queryDisks).WithArgs("otel").

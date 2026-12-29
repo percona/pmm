@@ -233,6 +233,11 @@ func (c *Cleaner) setPauseReason(state *models.OtelState, reason string) {
 func (c *Cleaner) clean(ctx context.Context, settings *models.Settings, state *models.OtelState) (bool, error) {
 	paused := state.PauseReason == models.OtelPausedByDisk && settings.IsOtelDiskPauseEnabled()
 
+	err := c.storage.checkTable(ctx, c.storage.main)
+	if errors.Is(err, errAnotherTable) {
+		return paused, err
+	}
+
 	hosts, err := c.storage.stored(ctx)
 	if err != nil {
 		if !isRefused(err) {

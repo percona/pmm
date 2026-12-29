@@ -28,6 +28,7 @@ import (
 	"gopkg.in/reform.v1/dialects/postgresql"
 
 	"github.com/percona/pmm/managed/services/otel/oteltest"
+	"github.com/percona/pmm/qan-api2/migrations"
 )
 
 // contractStorage returns the storage of db with the reader as the user of the data source.
@@ -59,9 +60,7 @@ func TestContractStorage(t *testing.T) {
 		"SELECT now(), map('pmm.node_id', if(number < 3, 'big', 'small')), 'x' FROM numbers(4)")
 	s := contractStorage(t, db, nil)
 
-	exists, err := s.schemaExists(t.Context())
-	require.NoError(t, err)
-	assert.True(t, exists)
+	require.NoError(t, s.checkTable(t.Context(), s.main))
 
 	size, err := s.diskBytes(t.Context())
 	require.NoError(t, err)
@@ -106,12 +105,10 @@ func TestContractStorageRights(t *testing.T) {
 		t.Parallel()
 
 		s := contractStorage(t, db, asLimited)
-		exists, err := s.schemaExists(t.Context())
-		require.NoError(t, err)
-		assert.True(t, exists)
+		require.NoError(t, s.checkTable(t.Context(), s.main))
 		require.NoError(t, s.purge(t.Context()))
 
-		_, err = s.diskBytes(t.Context())
+		_, err := s.diskBytes(t.Context())
 		require.Error(t, err)
 		assert.Equal(t, "PMM can't read system.parts in ClickHouse", clickHouseError(err))
 		_, _, err = s.refusedInserts(t.Context())
@@ -234,4 +231,35 @@ func TestContractCleaner(t *testing.T) {
 	assert.Empty(t, strs(t, db, "SELECT Body FROM "+db.Database+".logs"))
 	assert.Empty(t, ids())
 	assert.Equal(t, []string{"1"}, strs(t, db, "SELECT toString(count()) FROM system.tables WHERE database = ? AND name = 'otel_schema_migrations'", db.Database))
+}
+
+// TestContractCleanerLeavesAnotherTableAlone uses a database of a user with a daily table named logs, as PMM's is.
+func TestContractCleanerLeavesAnotherTableAlone(t *testing.T) {
+	t.Parallel()
+
+	db := oteltest.NewContractDB(t)
+	name := "user_" + uuid.NewString()[:8]
+	db.Exec(t, "CREATE DATABASE "+name)
+	t.Cleanup(func() { db.Exec(t, "DROP DATABASE "+name+" SYNC") })
+	db.Exec(t, "CREATE TABLE "+name+".logs (ts DateTime, msg String) ENGINE = MergeTree PARTITION BY toDate(ts) ORDER BY ts")
+	for _, daysAgo := range []string{"0", "8", "40", "400"} {
+		db.Exec(t, "INSERT INTO "+name+".logs SELECT now() - INTERVAL "+daysAgo+" DAY, 'mine' FROM numbers(100)")
+	}
+	// qan-api2 migrates a database that is already there, too.
+	dsn, err := url.Parse(db.AdminDSN)
+	require.NoError(t, err)
+	dsn.Path = "/" + name
+	require.NoError(t, migrations.RunOtel(dsn.String(), map[string]any{"engine": migrations.GetEngine(false)}, false, ""))
+
+	s := contractStorage(t, db, func(p *StorageParams) { p.Database = name })
+	pg, pgMock := newMockDB(t)
+	c := NewCleaner(reform.NewDB(pg, postgresql.Dialect, reform.NewPrintfLogger(t.Logf)), s)
+	pgMock.ExpectQuery("SELECT settings FROM settings").WillReturnRows(row(enabledRow))
+	pgMock.ExpectQuery("SELECT pause_reason, disk_used_percent, evaluated_at FROM otel_state").WillReturnRows(row("", 0, testNow))
+	pgMock.ExpectExec(updateState).WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))
+
+	_, err = c.pass(t.Context())
+	require.ErrorIs(t, err, errAnotherTable)
+	require.ErrorIs(t, s.purge(t.Context()), errAnotherTable)
+	assert.Equal(t, []string{"400"}, strs(t, db, "SELECT toString(count()) FROM "+name+".logs"))
 }

@@ -40,6 +40,11 @@ const (
 	codeAuthenticationFailed = 516
 )
 
+var (
+	errNoTable      = errors.New("is missing in ClickHouse, see qan-api2.log")
+	errAnotherTable = errors.New("in ClickHouse is not PMM's: set PMM_CLICKHOUSE_OTEL_DATABASE to the name of another database")
+)
+
 // Storage is the otel database in ClickHouse.
 type Storage struct {
 	database   string
@@ -161,19 +166,39 @@ func queryHosts[T any](ctx context.Context, s *Storage, f func(ctx context.Conte
 	return res, nil
 }
 
-func execSQL(ctx context.Context, db *sql.DB, query string) error {
+// rowQuerier is a pool or one connection.
+type rowQuerier interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+type execer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+func execSQL(ctx context.Context, db execer, query string) error {
 	ctx, cancel := context.WithTimeout(ctx, clickHouseTimeout)
 	defer cancel()
 	_, err := db.ExecContext(ctx, query)
 	return err
 }
 
-func (s *Storage) schemaExists(ctx context.Context) (bool, error) {
+// checkTable returns an error unless the logs table is there and is PMM's. A database of a user can hold one with the
+// same name, which PMM must never change.
+func (s *Storage) checkTable(ctx context.Context, db rowQuerier) error {
 	ctx, cancel := context.WithTimeout(ctx, clickHouseTimeout)
 	defer cancel()
-	var n uint64
-	err := s.main.QueryRowContext(ctx, "SELECT count() FROM system.tables WHERE database = ? AND name = '"+logsTable+"'", s.database).Scan(&n)
-	return n > 0, err
+	var columns, own uint64
+	err := db.QueryRowContext(ctx, "SELECT count(), countIf(name = 'PmmNodeId') FROM system.columns WHERE database = ? AND table = '"+logsTable+"'",
+		s.database).Scan(&columns, &own)
+	switch {
+	case err != nil:
+		return err
+	case columns == 0:
+		return fmt.Errorf("the database %s or its table %s %w", s.database, logsTable, errNoTable)
+	case own == 0:
+		return fmt.Errorf("the table %s.%s %w", s.database, logsTable, errAnotherTable)
+	}
+	return nil
 }
 
 // diskBytes returns the size of the data on the host that stores the most.
@@ -263,7 +288,7 @@ func (s *Storage) probeDatasource(ctx context.Context) (bool, error) {
 // purge deletes all data. Unlike TRUNCATE, this doesn't wait for a replica that is down.
 func (s *Storage) purge(ctx context.Context) error {
 	for table := range dataTables {
-		err := execSQL(ctx, s.main, "ALTER TABLE "+s.database+"."+table+" DROP PARTITION ALL SETTINGS max_partition_size_to_drop = 0")
+		err := s.alterTable(ctx, table, "DROP PARTITION ALL SETTINGS max_partition_size_to_drop = 0")
 		if err != nil {
 			return err
 		}
@@ -381,7 +406,25 @@ func (s *Storage) today(ctx context.Context) (time.Time, error) {
 
 // dropPartition deletes a partition of any size, on all replicas of a cluster.
 func (s *Storage) dropPartition(ctx context.Context, p Partition) error {
-	return execSQL(ctx, s.main, "ALTER TABLE "+s.database+"."+p.Table+" DROP PARTITION ID '"+p.ID+"' SETTINGS max_partition_size_to_drop = 0")
+	return s.alterTable(ctx, p.Table, "DROP PARTITION ID '"+p.ID+"' SETTINGS max_partition_size_to_drop = 0")
+}
+
+// alterTable changes a data table if it is PMM's. It asks on the same connection, because the next one can lead to
+// another server.
+func (s *Storage) alterTable(ctx context.Context, table, command string) error {
+	connCtx, cancel := context.WithTimeout(ctx, clickHouseTimeout)
+	defer cancel()
+	conn, err := s.main.Conn(connCtx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close() //nolint:errcheck
+
+	err = s.checkTable(ctx, conn)
+	if err != nil {
+		return err
+	}
+	return execSQL(ctx, conn, "ALTER TABLE "+s.database+"."+table+" "+command)
 }
 
 // isRefused returns true if ClickHouse itself returned the error, so it is reachable.

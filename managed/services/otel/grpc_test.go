@@ -88,12 +88,18 @@ func row(columns ...driver.Value) *sqlmock.Rows {
 	return sqlmock.NewRows(names).AddRow(columns...)
 }
 
+// expectTable makes a host say that the logs table is PMM's.
+func expectTable(m sqlmock.Sqlmock) {
+	m.ExpectQuery(queryTable).WithArgs("otel").WillReturnRows(row(20, 1))
+}
+
 const (
-	queryTable = "SELECT count() FROM system.tables WHERE database = ? AND name = 'logs'"
+	queryTable = "SELECT count(), countIf(name = 'PmmNodeId') FROM system.columns WHERE database = ? AND table = 'logs'"
 	queryBytes = "SELECT sum(bytes_on_disk) FROM system.parts WHERE database = ? AND table IN ('logs') AND active"
 	queryLog   = "SELECT count(), argMax(exception, event_time), max(event_time) FROM system.query_log " +
 		"WHERE event_date >= yesterday() AND event_time > now() - INTERVAL 10 MINUTE AND user = ? AND query_kind = 'Insert' AND exception != ''"
 	queryProbe   = "INSERT INTO otel.logs (Body) SELECT '' WHERE 0"
+	queryPurge   = "ALTER TABLE otel.logs DROP PARTITION ALL SETTINGS max_partition_size_to_drop = 0"
 	querySenders = "SELECT PmmNodeId, count() FROM otel.logs WHERE TimestampTime > now() - INTERVAL 1 HOUR GROUP BY PmmNodeId ORDER BY count() DESC LIMIT 5"
 	queryRead    = "SELECT 1 FROM otel.logs WHERE 0"
 )
@@ -127,7 +133,7 @@ func newTestAPI(t *testing.T) *testAPI {
 	})
 
 	ch := ta.storage.hosts[0]
-	ta.table = func() { ch.ExpectQuery(queryTable).WithArgs("otel").WillReturnRows(row(1)) }
+	ta.table = func() { expectTable(ch) }
 	ta.bytes = func() { ch.ExpectQuery(queryBytes).WithArgs("otel").WillReturnRows(row(1024)) }
 	ta.probe = func() { ta.storage.writer.ExpectExec(queryProbe).WillReturnResult(sqlmock.NewResult(0, 0)) }
 	ta.log = func() { ch.ExpectQuery(queryLog).WithArgs("otel_writer").WillReturnRows(row(0, "", time.Time{})) }
@@ -263,8 +269,12 @@ func TestGetStatusReportsMissingSchema(t *testing.T) {
 		want   string
 	}{
 		"no table": {
-			func(e *sqlmock.ExpectedQuery) { e.WillReturnRows(row(0)) },
+			func(e *sqlmock.ExpectedQuery) { e.WillReturnRows(row(0, 0)) },
 			"the database otel or its table logs is missing in ClickHouse, see qan-api2.log",
+		},
+		"another table": {
+			func(e *sqlmock.ExpectedQuery) { e.WillReturnRows(row(2, 0)) },
+			"the table otel.logs in ClickHouse is not PMM's: set PMM_CLICKHOUSE_OTEL_DATABASE to the name of another database",
 		},
 		"no ClickHouse": {
 			func(e *sqlmock.ExpectedQuery) { e.WillReturnError(errors.New("connection refused")) },
@@ -365,16 +375,15 @@ func TestGetStatusUsesTheConfiguredDatabase(t *testing.T) {
 	t.Parallel()
 
 	ts := newTestStorage(t, "logs2", 1)
-	ts.hosts[0].ExpectQuery(queryTable).WithArgs("logs2").WillReturnRows(row(1))
+	ts.hosts[0].ExpectQuery(queryTable).WithArgs("logs2").WillReturnRows(row(20, 1))
 	ts.hosts[0].ExpectQuery(queryBytes).WithArgs("logs2").WillReturnRows(row(1))
 	ts.writer.ExpectExec("INSERT INTO logs2.logs (Body) SELECT '' WHERE 0").WillReturnResult(sqlmock.NewResult(0, 0))
 	ts.datasource.ExpectExec("SELECT 1 FROM logs2.logs WHERE 0").WillReturnResult(sqlmock.NewResult(0, 0))
+	ts.hosts[0].ExpectQuery(queryTable).WithArgs("logs2").WillReturnRows(row(20, 1))
 	ts.hosts[0].ExpectExec("ALTER TABLE logs2.logs DROP PARTITION ALL SETTINGS max_partition_size_to_drop = 0").WillReturnResult(sqlmock.NewResult(0, 0))
 
-	exists, err := ts.schemaExists(t.Context())
-	require.NoError(t, err)
-	assert.True(t, exists)
-	_, err = ts.diskBytes(t.Context())
+	require.NoError(t, ts.checkTable(t.Context(), ts.main))
+	_, err := ts.diskBytes(t.Context())
 	require.NoError(t, err)
 	require.NoError(t, ts.probeWriter(t.Context()))
 	_, err = ts.probeDatasource(t.Context())
@@ -427,15 +436,27 @@ func TestDiskBytesOfTheLargestNode(t *testing.T) {
 func TestPurgeDropsOnlyDataTables(t *testing.T) {
 	t.Parallel()
 
-	const query = "ALTER TABLE otel.logs DROP PARTITION ALL SETTINGS max_partition_size_to_drop = 0"
 	ta := newTestAPI(t)
-	ta.storage.hosts[0].ExpectExec(query).WillReturnResult(sqlmock.NewResult(0, 0))
+	expectTable(ta.storage.hosts[0])
+	ta.storage.hosts[0].ExpectExec(queryPurge).WillReturnResult(sqlmock.NewResult(0, 0))
 	res, err := ta.Purge(t.Context(), &otelv1.PurgeRequest{})
 	require.NoError(t, err)
 	assert.Equal(t, &otelv1.PurgeResponse{}, res)
 
-	ta.storage.hosts[0].ExpectExec(query).WillReturnError(errors.New("connection refused"))
+	expectTable(ta.storage.hosts[0])
+	ta.storage.hosts[0].ExpectExec(queryPurge).WillReturnError(errors.New("connection refused"))
 	res, err = ta.Purge(t.Context(), &otelv1.PurgeRequest{})
 	assert.Nil(t, res)
 	tests.AssertGRPCError(t, status.New(codes.Unavailable, "Failed to delete the logs: connection refused."), err)
+}
+
+func TestPurgeLeavesAnotherTableAlone(t *testing.T) {
+	t.Parallel()
+
+	ta := newTestAPI(t)
+	ta.storage.hosts[0].ExpectQuery(queryTable).WithArgs("otel").WillReturnRows(row(2, 0))
+	res, err := ta.Purge(t.Context(), &otelv1.PurgeRequest{})
+	assert.Nil(t, res)
+	tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, "Failed to delete the logs: the table otel.logs in ClickHouse is not PMM's: "+
+		"set PMM_CLICKHOUSE_OTEL_DATABASE to the name of another database."), err)
 }

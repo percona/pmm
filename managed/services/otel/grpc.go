@@ -17,6 +17,7 @@ package otel
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -112,15 +113,13 @@ func (a *API) addStorageStatus(ctx context.Context, res *otelv1.GetStatusRespons
 		}
 	}()
 
-	exists, err := a.storage.schemaExists(ctx)
-	switch {
-	case err != nil:
+	err := a.storage.checkTable(ctx, a.storage.main)
+	if err != nil {
+		if !errors.Is(err, errNoTable) && !errors.Is(err, errAnotherTable) {
+			err = fmt.Errorf("PMM can't reach ClickHouse: %w", err)
+		}
 		// The other queries would only wait for the same error.
-		problems = append(problems, "PMM can't reach ClickHouse: "+err.Error())
-		return
-	case !exists:
-		problems = append(problems, fmt.Sprintf("the database %s or its table %s is missing in ClickHouse, see qan-api2.log",
-			a.storage.database, logsTable))
+		problems = append(problems, err.Error())
 		return
 	}
 
@@ -198,11 +197,15 @@ func (a *API) queryTopSenders(ctx context.Context) ([]*otelv1.TopSender, error) 
 	return res, nil
 }
 
-// Purge deletes all stored logs.
+// Purge deletes all stored logs. It refuses to touch a table that isn't PMM's.
 func (a *API) Purge(ctx context.Context, _ *otelv1.PurgeRequest) (*otelv1.PurgeResponse, error) {
 	err := a.storage.purge(ctx)
 	if err != nil {
-		return nil, status.Errorf(codes.Unavailable, "Failed to delete the logs: %s.", err)
+		code := codes.Unavailable
+		if errors.Is(err, errAnotherTable) {
+			code = codes.FailedPrecondition
+		}
+		return nil, status.Errorf(code, "Failed to delete the logs: %s.", err)
 	}
 	a.l.Info("All stored logs are deleted.")
 	return &otelv1.PurgeResponse{}, nil

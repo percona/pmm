@@ -63,3 +63,5 @@ curl -X POST https://<pmm-server-address>/v1/otel:purge \
 ```
 
 Logs that are still in the queue of the collector are stored afterwards.
+
+If the table `logs` in the configured ClickHouse database isn't the one that PMM created, PMM deletes nothing. The response is an error with the HTTP status `400`.
