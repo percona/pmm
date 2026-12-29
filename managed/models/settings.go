@@ -80,6 +80,21 @@ type OtelSettings struct {
 	DiskPauseEnabled *bool `json:"disk_pause_enabled"`
 }
 
+// Reasons why PMM Server doesn't take OpenTelemetry data, as stored in OtelState.
+const (
+	OtelPausedByDisk       = "disk"
+	OtelPausedByDatasource = "datasource_reads_logs"
+)
+
+// OtelState is what the last check of the stored OpenTelemetry data found.
+type OtelState struct {
+	// PauseReason is empty while ingest goes on.
+	PauseReason     string
+	DiskUsedPercent uint32
+	// EvaluatedAt is nil until the first check.
+	EvaluatedAt *time.Time
+}
+
 // Settings contains PMM Server settings.
 type Settings struct {
 	PMMPublicAddress string `json:"pmm_public_address"`

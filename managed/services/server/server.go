@@ -72,6 +72,7 @@ type Server struct {
 	updater              *Updater
 	nomad                nomadService
 	omService            omService
+	otel                 otelService
 
 	l *logrus.Entry
 
@@ -105,6 +106,7 @@ type Params struct {
 	HAService            haService
 	Nomad                nomadService
 	OmService            omService
+	Otel                 otelService
 }
 
 // NewServer returns new server for Server service.
@@ -131,6 +133,7 @@ func NewServer(params *Params) (*Server, error) {
 		haService:            params.HAService,
 		nomad:                params.Nomad,
 		omService:            params.OmService,
+		otel:                 params.Otel,
 		l:                    logrus.WithField("component", "server"),
 		envSettings:          &models.ChangeSettingsParams{},
 	}
@@ -579,6 +582,12 @@ func (s *Server) validateChangeSettingsRequest(ctx context.Context, req *serverv
 	if err != nil {
 		return err
 	}
+	if req.Otel.GetCollectorEnabled() {
+		err = s.otel.EnableError()
+		if err != nil {
+			return status.Errorf(codes.FailedPrecondition, "OTEL can't be turned on: %s.", err)
+		}
+	}
 
 	if !canUpdateDurationSetting(metricsRes.GetHr().AsDuration(), s.envSettings.MetricsResolutions.HR) {
 		return status.Error(
@@ -960,6 +969,11 @@ func (s *Server) UpdateConfigurations(ctx context.Context) error {
 	err = s.supervisord.UpdateConfiguration(settings)
 	if err != nil {
 		return fmt.Errorf("failed to update supervisord configuration: %w", err)
+	}
+	// Not returned: start-up retries on every error, and OTEL must not hold it up. otel.Service tries again on its own.
+	err = s.otel.UpdateConfiguration(ctx, settings)
+	if err != nil {
+		s.l.Errorf("Failed to update the OpenTelemetry Collector: %s.", err)
 	}
 	// qan-api2 takes its retention from the supervisord configuration, and so does VictoriaMetrics
 	// when it runs inside PMM; an external VictoriaMetrics, as in HA, is configured outside PMM. So

@@ -88,6 +88,11 @@ func TestDownloadLogs(t *testing.T) {
 			continue
 		}
 
+		// Present only once the collector ran.
+		if file.Name == "otel-collector.log" {
+			continue
+		}
+
 		actual = append(actual, file.Name)
 	}
 

@@ -67,6 +67,10 @@ packages:
   github.com/percona/pmm/managed/services/management/grpc:
     interfaces:
       grafanaClient:
+  github.com/percona/pmm/managed/services/otel:
+    interfaces:
+      stateUpdater:
+      supervisordService:
   github.com/percona/pmm/managed/services/qan:
     interfaces:
       qanCollectorClient:
@@ -90,6 +94,7 @@ packages:
       vmAlertExternalRules:
       nomadService:
       omService:
+      otelService:
   github.com/percona/pmm/managed/services/versioncache:
     interfaces:
       Versioner:

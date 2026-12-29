@@ -105,6 +105,11 @@ func newTestServerWithHA(t *testing.T, db *reform.DB, haEnabled bool) (*Server, 
 	ha.On("IsLeader").Return(true)
 	ha.On("Params").Return(&models.HAParams{Enabled: haEnabled})
 
+	var otel mockOtelService
+	otel.Test(t)
+	otel.On("UpdateConfiguration", mock.Anything, mock.Anything).Return(nil)
+	otel.On("EnableError").Return(nil)
+
 	s, err := NewServer(&Params{
 		DB:                   db,
 		VMDB:                 &vmdb,
@@ -117,6 +122,7 @@ func newTestServerWithHA(t *testing.T, db *reform.DB, haEnabled bool) (*Server, 
 		TelemetryService:     &telemetry,
 		Nomad:                &nomad,
 		HAService:            &ha,
+		Otel:                 &otel,
 	})
 	require.NoError(t, err)
 
@@ -294,6 +300,18 @@ func TestServer(t *testing.T) {
 		}))
 		require.NoError(t, s.validateChangeSettingsRequest(ctx, &serverv1.ChangeSettingsRequest{
 			EnableAdvisor: new(true),
+		}))
+
+		turnOtelOn := &serverv1.ChangeSettingsRequest{Otel: &serverv1.ChangeOtelSettings{CollectorEnabled: new(true)}}
+		require.NoError(t, s.validateChangeSettingsRequest(ctx, turnOtelOn))
+
+		otel := newMockOtelService(t)
+		otel.On("EnableError").Return(errors.New("set the passwords")).Once()
+		s.otel = otel
+		tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, "OTEL can't be turned on: set the passwords."),
+			s.validateChangeSettingsRequest(ctx, turnOtelOn))
+		require.NoError(t, s.validateChangeSettingsRequest(ctx, &serverv1.ChangeSettingsRequest{
+			Otel: &serverv1.ChangeOtelSettings{CollectorEnabled: new(false)},
 		}))
 	})
 
@@ -964,6 +982,35 @@ func TestApplyOMSwitch(t *testing.T) {
 		s.applyOMSwitch(t.Context(), settings(true), settings(true))
 		s.applyOMSwitch(t.Context(), settings(false), settings(false))
 	})
+}
+
+func TestUpdateConfigurationsAppliesOtel(t *testing.T) {
+	t.Parallel()
+
+	for name, otelErr := range map[string]error{"applied": nil, "failed": errors.New("no supervisord")} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			sqlDB, sqlMock, err := sqlmock.New()
+			require.NoError(t, err)
+			t.Cleanup(func() {
+				require.NoError(t, sqlMock.ExpectationsWereMet())
+				sqlMock.ExpectClose()
+				require.NoError(t, sqlDB.Close())
+			})
+			sqlMock.ExpectQuery("SELECT settings FROM settings").
+				WillReturnRows(sqlmock.NewRows([]string{"settings"}).AddRow(`{"otel":{"collector_enabled":true,"logs_retention_days":3}}`))
+
+			s, _ := newTestServer(t, reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf)))
+			otel := newMockOtelService(t)
+			otel.On("UpdateConfiguration", mock.Anything, mock.MatchedBy(func(settings *models.Settings) bool {
+				return settings.IsOtelCollectorEnabled() && settings.Otel.LogsRetentionDays == 3
+			})).Return(otelErr).Once()
+			s.otel = otel
+
+			require.NoError(t, s.UpdateConfigurations(t.Context()))
+		})
+	}
 }
 
 func TestValidateEnableOm(t *testing.T) {

@@ -97,6 +97,7 @@ import (
 	"github.com/percona/pmm/managed/services/minio"
 	"github.com/percona/pmm/managed/services/nomad"
 	"github.com/percona/pmm/managed/services/om"
+	"github.com/percona/pmm/managed/services/otel"
 	"github.com/percona/pmm/managed/services/qan"
 	"github.com/percona/pmm/managed/services/realtimeanalytics"
 	"github.com/percona/pmm/managed/services/scheduler"
@@ -110,6 +111,7 @@ import (
 	"github.com/percona/pmm/managed/utils/clean"
 	"github.com/percona/pmm/managed/utils/distribution"
 	"github.com/percona/pmm/managed/utils/encryption"
+	"github.com/percona/pmm/managed/utils/env"
 	"github.com/percona/pmm/managed/utils/envvars"
 	"github.com/percona/pmm/managed/utils/interceptors"
 	platformClient "github.com/percona/pmm/managed/utils/platform"
@@ -145,6 +147,13 @@ const (
 
 	clickhouseMaxIdleConns = 5
 	clickhouseMaxOpenConns = 10
+
+	// Named in the supervisord program of the collector.
+	otelCollectorConfigPath = "/etc/otel-collector/config.yaml"
+	otelQueueDir            = "/srv/otelcol/server-queue"
+
+	otelWriterDefaultPassword = "otel_writer" //nolint:gosec
+	otelReaderDefaultPassword = "otel_reader" //nolint:gosec
 
 	distributionInfoFilePath = "/srv/pmm-distribution"
 	osInfoFilePath           = "/proc/version"
@@ -852,6 +861,10 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	clickhouseUsernameF := kingpin.Flag("clickhouse-username", "Clickhouse database user").Default("default").Envar("PMM_CLICKHOUSE_USER").String()
 	clickhousePasswordF := kingpin.Flag("clickhouse-password", "Clickhouse database user password; read from "+secrets.Dir+" when unset").
 		Envar("PMM_CLICKHOUSE_PASSWORD").String()
+	clickhouseOtelDatabaseF := kingpin.Flag("clickhouse-otel-name", "Clickhouse database name for OpenTelemetry data").
+		Default("otel").Envar("PMM_CLICKHOUSE_OTEL_DATABASE").String()
+	clickhouseOtelWriterUsernameF := kingpin.Flag("clickhouse-otel-writer-username", "Clickhouse user that stores OpenTelemetry data").
+		Default("otel_writer").Envar("PMM_CLICKHOUSE_OTEL_WRITER_USER").String()
 
 	// Nomad garbage collection flags
 	nomadGCIntervalF := kingpin.Flag("nomad-gc-interval", "Interval at which Nomad attempts to garbage collect terminal allocation directories.").
@@ -914,6 +927,10 @@ func main() { //nolint:gocognit,maintidx,cyclop
 
 	*postgresDBPasswordF = readCredential(l, *postgresDBPasswordF, secrets.PostgresPassword, "pmm-managed")
 	*clickhousePasswordF = readCredential(l, *clickhousePasswordF, secrets.ClickHousePassword, "clickhouse")
+	otelWriterPassword := readCredential(l, "", secrets.ClickHouseOtelWriterPassword, otelWriterDefaultPassword)
+	otelReaderPassword := readCredential(l, "", secrets.ClickHouseOtelReaderPassword, otelReaderDefaultPassword)
+	otelExternalDefaultPasswords := env.GetBool("PMM_DISABLE_BUILTIN_CLICKHOUSE") &&
+		(otelWriterPassword == otelWriterDefaultPassword || otelReaderPassword == otelReaderDefaultPassword)
 
 	cfg := config.NewService()
 	err := cfg.Load()
@@ -986,6 +1003,8 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		SSLCertPath: *postgresSSLCertPathF,
 		HANodeID:    *haNodeID,
 		HAPeers:     nodes,
+
+		OtelExternalDefaultPasswords: otelExternalDefaultPasswords,
 	}
 
 	sqlDB, err := models.OpenDB(setupParams)
@@ -1183,6 +1202,23 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	omService.WithStateUpdater(agentsStateUpdater)
 	prom.MustRegister(om.NewMetricsCollector(omService))
 
+	otelService := otel.New(otel.Params{
+		DB:           db,
+		Supervisord:  supervisord,
+		StateUpdater: agentsStateUpdater,
+		ConfigPath:   otelCollectorConfigPath,
+		ClickHouse: otel.ServerConfigParams{
+			ClickHouseAddr:    *clickhouseAddrF,
+			Database:          *clickhouseOtelDatabaseF,
+			Username:          *clickhouseOtelWriterUsernameF,
+			Password:          otelWriterPassword,
+			ReceiverEndpoint:  "127.0.0.1:4318",
+			TelemetryEndpoint: "127.0.0.1:4319",
+			QueueDir:          otelQueueDir,
+		},
+		ExternalDefaultPasswords: otelExternalDefaultPasswords,
+	})
+
 	serverParams := &server.Params{
 		DB:                   db,
 		VMDB:                 vmdb,
@@ -1200,6 +1236,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		Nomad:                nomad,
 		QANClient:            qanClient,
 		OmService:            omService,
+		Otel:                 otelService,
 	}
 
 	server, err := server.NewServer(serverParams)
@@ -1287,6 +1324,10 @@ func main() { //nolint:gocognit,maintidx,cyclop
 
 	wg.Go(func() {
 		externalExporterStatusSvc.Run(ctx)
+	})
+
+	wg.Go(func() {
+		otelService.Run(ctx)
 	})
 
 	haService.AddLeaderService(ha.NewContextService("checks", func(ctx context.Context) error {

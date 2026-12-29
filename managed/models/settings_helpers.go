@@ -324,6 +324,17 @@ func saveOtelSettingsCopy(q reform.DBTX, s OtelSettings) error {
 	return nil
 }
 
+// GetOtelState returns what the last check of the stored OpenTelemetry data found.
+func GetOtelState(q reform.DBTX) (*OtelState, error) {
+	var s OtelState
+	err := q.QueryRow("SELECT pause_reason, disk_used_percent, evaluated_at FROM otel_state").
+		Scan(&s.PauseReason, &s.DiskUsedPercent, &s.EvaluatedAt)
+	if err != nil {
+		return nil, fmt.Errorf("failed to select the OTEL state: %w", err)
+	}
+	return &s, nil
+}
+
 // ValidateSettings validates settings changes.
 func ValidateSettings(params *ChangeSettingsParams) error {
 	checkCases := []struct {

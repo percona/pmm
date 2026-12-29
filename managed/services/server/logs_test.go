@@ -188,6 +188,12 @@ func TestFiles(t *testing.T) {
 			continue
 		}
 
+		// Present only once the collector ran.
+		if f.Name == "otel-collector.log" {
+			require.NoError(t, f.Err, "name = %q", f.Name)
+			continue
+		}
+
 		if f.Name == "supervisorctl_status.log" {
 			require.EqualError(t, f.Err, "exit status 3")
 			// NOTE: this fails in supervisorctl v4+ if there are stopped services; it is not critical because the call succeeds

@@ -126,3 +126,11 @@ type omService interface {
 	TriggerTopologyCollection(ctx context.Context, req *omv1.TriggerTopologyCollectionRequest) (*omv1.TriggerTopologyCollectionResponse, error)
 	SyncInventoryEnabled(ctx context.Context)
 }
+
+// otelService is a subset of methods of otel.Service used by this package.
+// We use it instead of the real type for testing and to avoid a dependency cycle.
+type otelService interface {
+	UpdateConfiguration(ctx context.Context, settings *models.Settings) error
+	// EnableError returns why the OpenTelemetry Collector can't be turned on, or nil when it can.
+	EnableError() error
+}
