@@ -4,6 +4,15 @@ import { Timeouts } from '@helpers/timeouts';
 import { expectedFault, operationsInstallFaults } from '@testdata/operationsFaults';
 import { operationsInstallFormRefusals, operationsInstallShapes } from '@testdata/operationsInstalls';
 
+interface MongodStart {
+  attr: {
+    options: {
+      replication?: { replSetName?: string };
+      security?: { authorization?: string; keyFile?: string };
+    };
+  };
+}
+
 const replicaSetPrefix = `e2e-install-${Date.now()}`;
 
 pmmTest.beforeEach(async ({ grafanaHelper }) => {
@@ -360,6 +369,7 @@ for (const [shape, installShape] of Object.entries(operationsInstallShapes)) {
       `PMM-T00027 - Verify an install on empty nodes succeeds, PMM monitors every member on its port and Fleet shows each in its member state @operations | ${shape}`,
       async ({
         api,
+        cliHelper,
         mongoDbHelper,
         operationsApi,
         operationsAutomationsPage,
@@ -389,6 +399,53 @@ for (const [shape, installShape] of Object.entries(operationsInstallShapes)) {
           });
           await expect(operationsAutomationsPage.builders.installedSummary(replicaSetName)).toBeVisible();
         });
+
+        await pmmTest.step(
+          'Verify the page shows the one step that forms the replica set as succeeded for each member',
+          async () => {
+            await operationsAutomationsPage.builders.stepDetailsButton(replicaSetName).click();
+            await expect(
+              operationsAutomationsPage.builders.installStep(
+                replicaSetName,
+                operationsAutomationsPage.steps.formReplicaSet,
+                'Succeeded',
+              ),
+            ).toHaveCount(members);
+          },
+        );
+
+        await pmmTest.step(
+          'Verify each member has run with authorization on since its first start and refuses a request without a login',
+          async () => {
+            for (const container of await operationsHelper.containers(operationsInstallTargets)) {
+              // On Ubuntu the package itself also starts mongod, before the install writes its configuration.
+              const starts = cliHelper
+                .execSilent(
+                  `docker exec ${container} sh -c 'grep -h "Options set by command line" /var/log/mongo*/mongod.log'`,
+                )
+                .assertSuccess()
+                .getStdOutLines()
+                .map((line) => (JSON.parse(line) as MongodStart).attr.options)
+                .filter(({ replication }) => replication?.replSetName === replicaSetName);
+
+              expect(starts, `starts of mongod as a member on ${container}`).not.toHaveLength(0);
+
+              for (const { security } of starts) {
+                expect(security, `security options mongod started with on ${container}`).toEqual({
+                  authorization: 'enabled',
+                  keyFile: '/etc/mongod.key',
+                });
+              }
+
+              const refused = cliHelper.execSilent(
+                `docker exec ${container} mongosh "mongodb://127.0.0.1:${port}/admin" --quiet --eval 'db.adminCommand({ listDatabases: 1 })'`,
+              );
+
+              expect(refused.code, `${container} refuses a request without a login`).not.toEqual(0);
+              expect(refused.stderr).toContain('requires authentication');
+            }
+          },
+        );
 
         await pmmTest.step('Verify PMM monitors every member on the install port', async () => {
           await expect
