@@ -1,0 +1,73 @@
+name: json
+description: >-
+  Application logs with one JSON object per line. Reads the time from ts, time, timestamp or @timestamp, the severity from
+  level or severity, and the message from msg or message.
+min_agent_version: 3.14.0
+selectable: true
+operators:
+  - type: json_parser
+    if: 'body matches "^\\s*{"'
+    on_error: send_quiet
+
+  # The time: RFC 3339 text, or a number of seconds or milliseconds since 1970. 1e11 seconds is the year 5138.
+  - type: move
+    if: 'attributes.ts != nil and attributes.timestamp == nil'
+    from: attributes.ts
+    to: attributes.timestamp
+    on_error: send_quiet
+  - type: move
+    if: 'attributes.time != nil and attributes.timestamp == nil'
+    from: attributes.time
+    to: attributes.timestamp
+    on_error: send_quiet
+  - type: move
+    if: 'attributes["@timestamp"] != nil and attributes.timestamp == nil'
+    from: attributes["@timestamp"]
+    to: attributes.timestamp
+    on_error: send_quiet
+  - type: time_parser
+    if: 'type(attributes.timestamp) == "string"'
+    parse_from: attributes.timestamp
+    layout_type: gotime
+    layout: '2006-01-02T15:04:05Z07:00'
+    drop_field: true
+    on_error: send_quiet
+  - type: time_parser
+    if: 'type(attributes.timestamp) == "float" and attributes.timestamp < 1e11'
+    parse_from: attributes.timestamp
+    layout_type: epoch
+    layout: s.us
+    drop_field: true
+    on_error: send_quiet
+  - type: time_parser
+    if: 'type(attributes.timestamp) == "float" and attributes.timestamp >= 1e11'
+    parse_from: attributes.timestamp
+    layout_type: epoch
+    layout: ms
+    drop_field: true
+    on_error: send_quiet
+
+  - type: move
+    if: 'attributes.severity != nil and attributes.level == nil'
+    from: attributes.severity
+    to: attributes.level
+    on_error: send_quiet
+  - type: severity_parser
+    if: 'attributes.level != nil'
+    parse_from: attributes.level
+    mapping:
+      info2: notice
+      fatal: [critical, crit, panic, alert, emergency, emerg]
+    drop_field: true
+    on_error: send_quiet
+
+  - type: move
+    if: 'attributes.message != nil and attributes.msg == nil'
+    from: attributes.message
+    to: attributes.msg
+    on_error: send_quiet
+  - type: move
+    if: 'type(attributes.msg) == "string"'
+    from: attributes.msg
+    to: body
+    on_error: send_quiet

@@ -1,0 +1,14 @@
+{"ts":"2026-12-29T12:00:01.5Z","level":"error","msg":"boom","a":{"b":1}}
+{"time":"2026-12-29T12:00:01.123456789Z","level":"INFO","msg":"slog"}
+{"timestamp":"2026-12-29T12:00:01+02:00","severity":"WARNING","message":"careful","user":"bob"}
+{"@timestamp":"2026-12-29T12:00:01.000Z","level":"critical","message":"four keys for a time"}
+{"ts":1798545601.25,"level":"info","msg":"seconds with a fraction, as zap writes them"}
+{"time":1798545601,"level":"notice","msg":"seconds"}
+{"timestamp":1798545601250,"level":"debug","msg":"milliseconds"}
+{"level":"info","msg":"no time"}
+{"ts":"yesterday","level":"unheard-of","msg":"neither a time nor a level"}
+{"ts":"2026-12-29T12:00:01Z","level":"info","msg":{"nested":"message"}}
+{"event":"no known key"}
+{"ts":"2026-12-29T12:00:01Z","level":"info","msg":"cut off
+["a","list"]
+not json

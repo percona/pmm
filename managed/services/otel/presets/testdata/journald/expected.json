@@ -1,0 +1,109 @@
+[
+  {
+    "severity_number": 9,
+    "severity_text": "INFO",
+    "body": "pam_unix(sshd:session): session opened for user root(uid=0) by root(uid=0)",
+    "attributes": {
+      "SYSLOG_IDENTIFIER": "sshd",
+      "_PID": "23595",
+      "_SYSTEMD_UNIT": "ssh.service"
+    }
+  },
+  {
+    "severity_number": 17,
+    "severity_text": "ERROR",
+    "body": "Aborting",
+    "attributes": {
+      "SYSLOG_IDENTIFIER": "mysqld",
+      "_PID": "23595",
+      "_SYSTEMD_UNIT": "mysql.service"
+    }
+  },
+  {
+    "severity_number": 13,
+    "severity_text": "WARN",
+    "body": "[journal entry without a text message]",
+    "attributes": {
+      "SYSLOG_IDENTIFIER": "backup",
+      "_PID": "23595",
+      "_SYSTEMD_UNIT": "backup.service"
+    }
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "INFO",
+    "body": "[journal entry without a text message]",
+    "attributes": {
+      "SYSLOG_IDENTIFIER": "backup",
+      "_PID": "23595",
+      "_SYSTEMD_UNIT": "backup.service"
+    }
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "INFO",
+    "body": "[journal entry without a text message]",
+    "attributes": {
+      "SYSLOG_IDENTIFIER": "backup",
+      "_PID": "23595",
+      "_SYSTEMD_UNIT": "backup.service"
+    }
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "INFO",
+    "body": "",
+    "attributes": {
+      "SYSLOG_IDENTIFIER": "backup",
+      "_PID": "23595",
+      "_SYSTEMD_UNIT": "backup.service"
+    }
+  },
+  {
+    "severity_number": 10,
+    "severity_text": "INFO2",
+    "body": "device eth0 entered promiscuous mode",
+    "attributes": {
+      "SYSLOG_IDENTIFIER": "kernel"
+    }
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "no priority, no identifier",
+    "attributes": {
+      "_PID": "23595",
+      "_SYSTEMD_UNIT": "backup.service"
+    }
+  },
+  {
+    "severity_number": 21,
+    "severity_text": "FATAL",
+    "body": "emergency",
+    "attributes": {
+      "SYSLOG_IDENTIFIER": "backup",
+      "_PID": "23595",
+      "_SYSTEMD_UNIT": "backup.service"
+    }
+  },
+  {
+    "severity_number": 5,
+    "severity_text": "DEBUG",
+    "body": "debugging",
+    "attributes": {
+      "SYSLOG_IDENTIFIER": "backup",
+      "_PID": "23595",
+      "_SYSTEMD_UNIT": "backup.service"
+    }
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "two priorities",
+    "attributes": {
+      "SYSLOG_IDENTIFIER": "backup",
+      "_PID": "23595",
+      "_SYSTEMD_UNIT": "backup.service"
+    }
+  }
+]

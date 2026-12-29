@@ -16,6 +16,7 @@ package logoperators
 
 import (
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -23,6 +24,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.yaml.in/yaml/v3"
 )
 
 // releaseInWork names the testdata file that must equal the operator table. After a release, copy the file under the
@@ -256,6 +258,48 @@ func keyPaths(prefix string, keys map[string]key) []string {
 	for name, k := range keys {
 		res = append(res, prefix+"."+name)
 		res = append(res, keyPaths(prefix+"."+name, k.keys)...)
+	}
+	return res
+}
+
+// pmm-managed offers a built-in preset to every agent from its min_agent_version on, so the table of that version must
+// know its operators.
+func TestBuiltInPresetsMatchTheirRelease(t *testing.T) {
+	files, err := filepath.Glob("../../managed/services/otel/presets/builtin/*.yml")
+	require.NoError(t, err)
+	require.NotEmpty(t, files)
+
+	for _, file := range files {
+		t.Run(filepath.Base(file), func(t *testing.T) {
+			b, err := os.ReadFile(file)
+			require.NoError(t, err)
+			var preset struct {
+				MinAgentVersion string           `yaml:"min_agent_version"`
+				Operators       []map[string]any `yaml:"operators"`
+			}
+			require.NoError(t, yaml.Unmarshal(b, &preset))
+
+			b, err = os.ReadFile("testdata/" + preset.MinAgentVersion + ".txt")
+			require.NoError(t, err)
+			table := strings.Fields(string(b))
+			for _, op := range preset.Operators {
+				typ, _ := op["type"].(string)
+				assert.Contains(t, table, typ)
+				assert.Subset(t, table, usedKeys(typ, op, operatorTypes[typ].keys))
+			}
+		})
+	}
+}
+
+func usedKeys(prefix string, m map[string]any, known map[string]key) []string {
+	res := make([]string, 0, len(m))
+	for name, value := range m {
+		path := prefix + "." + name
+		res = append(res, path)
+		if known[name].kind == block {
+			nested, _ := value.(map[string]any)
+			res = append(res, usedKeys(path, nested, known[name].keys)...)
+		}
 	}
 	return res
 }

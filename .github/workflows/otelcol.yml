@@ -8,6 +8,8 @@ on:
     paths: &paths
       - ".github/workflows/otelcol.yml"
       - "build/otelcol/**"
+      - "managed/services/otel/**"
+      - "utils/logoperators/**"
       - "go.mod"
 
   pull_request:
@@ -50,6 +52,26 @@ jobs:
 
       - name: Check the components
         run: build/otelcol/check-components.sh _build/otelcol
+
+      # The module of the preset tests is not generated from the manifest, so an update has to change both.
+      - name: Check that the preset tests use the parsing library of the collector
+        run: |
+          stanza=github.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza
+          diff <(go list -C build/otelcol -m "${stanza}") <(go list -C build/otelcol/presettest -m "${stanza}")
+
+      - name: Test the log parser presets with real log lines
+        run: go test -C build/otelcol/presettest -count=1 ./...
+
+      - name: Test the log parser presets with the collector
+        shell: bash # with pipefail
+        run: |
+          PMM_OTEL_CONTRACT_BINARY="${PWD}/_build/otelcol" \
+            go test -count=1 -v -run '^TestContract' ./managed/services/otel/presets/ | tee "${RUNNER_TEMP}/contract.log"
+          if grep -e '--- SKIP' "${RUNNER_TEMP}/contract.log"; then
+            echo "::error::These tests must run with the real collector."
+            exit 1
+          fi
+          grep -q -e '--- PASS: TestContract' "${RUNNER_TEMP}/contract.log"
 
       - name: Run govulncheck
         run: |

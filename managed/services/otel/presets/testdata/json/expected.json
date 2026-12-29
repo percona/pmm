@@ -1,0 +1,99 @@
+[
+  {
+    "timestamp": "2026-12-29T12:00:01.5Z",
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "boom",
+    "attributes": {
+      "a": {
+        "b": 1
+      }
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01.123456789Z",
+    "severity_number": 9,
+    "severity_text": "INFO",
+    "body": "slog"
+  },
+  {
+    "timestamp": "2026-12-29T10:00:01Z",
+    "severity_number": 13,
+    "severity_text": "WARNING",
+    "body": "careful",
+    "attributes": {
+      "user": "bob"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 21,
+    "severity_text": "critical",
+    "body": "four keys for a time"
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01.25Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "seconds with a fraction, as zap writes them"
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 10,
+    "severity_text": "notice",
+    "body": "seconds"
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01.25Z",
+    "severity_number": 5,
+    "severity_text": "debug",
+    "body": "milliseconds"
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "no time"
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "unheard-of",
+    "body": "neither a time nor a level",
+    "attributes": {
+      "timestamp": "yesterday"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "{\"ts\":\"2026-12-29T12:00:01Z\",\"level\":\"info\",\"msg\":{\"nested\":\"message\"}}",
+    "attributes": {
+      "msg": {
+        "nested": "message"
+      }
+    }
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "{\"event\":\"no known key\"}",
+    "attributes": {
+      "event": "no known key"
+    }
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "{\"ts\":\"2026-12-29T12:00:01Z\",\"level\":\"info\",\"msg\":\"cut off"
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "[\"a\",\"list\"]"
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "not json"
+  }
+]
