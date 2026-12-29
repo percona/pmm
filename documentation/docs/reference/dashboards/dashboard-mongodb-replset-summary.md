@@ -12,6 +12,8 @@ A hexagon grid showing the current state of each replica set member. Each hexago
 
 Use this for an instant topology view of the entire replica set. Any red hexagon means a member is in an unexpected state and needs investigation before you check detailed metrics.
 
+Click a hexagon to open the member's [MongoDB Instance Summary](dashboard-mongodb-instance-summary.md) dashboard in a new tab.
+
 ## Overview
 
 ### Feature Compatibility Version
@@ -182,7 +184,7 @@ Shows the estimated fragmentation percentage for each collection, organized by d
 
 Fragmentation builds up when documents are deleted or moved, leaving gaps in storage blocks that MongoDB has not yet reclaimed. A value of 30% means roughly 30% of that collection's allocated space is wasted. 
 
-Use this table to identify collections worth compacting — run `compact` on the affected nodes during a maintenance window to reclaim disk space.
+Use this table to identify collections worth compacting — run `compact` on the affected nodes during a maintenance window to reclaim disk space. To copy a node name from this table or from the other **Collection Details** tables, hover over it, click the eye icon (**Inspect value**), then click **Copy to Clipboard**.
 
 ## Replication
 
@@ -224,11 +226,13 @@ Shows the replica set state of each member over the selected time range as a sta
 
 Use this to identify when role changes or state transitions occurred and whether they coincide with an incident.
 
+To open a member's dashboard, click its bar, then click **MongoDB Instance Summary** in the tooltip. If PMM can't match the member to a service in the selected time range, the tooltip offers **MongoDB ReplSet Summary** instead, and the member's row comes after the others. This happens when the member's `mongod` was down for the whole range, or when PMM doesn't monitor it. It also happens for an arbiter, because an arbiter holds no users and its exporter can't read the replica set's member list.
+
 ## Nodes Overview
 
 A table showing key host metrics for each node: uptime, load average, available memory, total RAM, virtual memory, disk space, and minimum available disk space. Click a node name to open the **Node Summary** dashboard for that node.
 
-Use this to check host health across all replica set members without opening each node's dashboard individually.
+Use this to check host health across all replica set members without opening each node's dashboard individually. To copy a node name, hover over it, click the eye icon (**Inspect value**), then click **Copy to Clipboard**.
 
 ## CPU Usage
 

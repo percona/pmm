@@ -59,7 +59,9 @@ Shows the current status of each individual PBM agent as a hexagon grid, with on
 
 Use this to pinpoint exactly which nodes have agent problems after the **Backup Agent Summary** flags an issue. Hover over a hexagon to see the hostname.
 
-Arbiter nodes always show **CHECK** here. This is expected, because the PBM agent can't run on arbiters.
+Click a hexagon to open the node's [MongoDB Instance Summary](dashboard-mongodb-instance-summary.md) dashboard in a new tab. If PMM can't match the agent to its node's own service in the selected time range, the hexagon opens [MongoDB ReplSet Summary](dashboard-mongodb-replset-summary.md) for the agent's replica set instead. This happens when the node was down for the whole range, when PMM doesn't monitor it, or when it runs PMM Client older than 3.1.
+
+Arbiter nodes always show **CHECK** here. This is expected, because the PBM agent can't run on arbiters. An arbiter's hexagon always opens **MongoDB ReplSet Summary**.
 
 ### Backup Agent Status Over Time
 
@@ -68,6 +70,8 @@ Shows each agent's status history over the selected time range as a color-coded 
 Use this to tell the difference between a one-off failure and a recurring problem. Repeated red bars on the same node point to an underlying issue rather than a transient blip. 
 
 You can also use the timeline to correlate failures with events like deployments, network changes, or maintenance windows, and to confirm that a previously failing agent has fully recovered.
+
+To open a node's dashboard, click its bar, then click **MongoDB Instance Summary** in the tooltip. If PMM can't match the agent to its node's own service in the selected time range, the tooltip offers **MongoDB ReplSet Summary** instead, and the node's row comes after the others.
 
 ### Failing Backup Agents
 
@@ -90,6 +94,8 @@ To see the exact reason for a failure, run `pbm status` on the affected node.
 - **N/A** if PMM doesn't monitor the node itself
 
 To look into a failing node, open its [MongoDB Instance Summary](dashboard-mongodb-instance-summary.md) dashboard from the **PMM service** column. If the column is empty, PMM can't match the agent to its node's own service. This happens when the node is down, when PMM doesn't monitor it, or when it runs PMM Client older than 3.1.
+
+To copy a host, service, node or replica set name from the table, hover over it, click the eye icon (**Inspect value**), then click **Copy to Clipboard**. Clicking a linked name still opens its dashboard.
 
 After you fix an agent, check that its row disappears from the table. When all your agents are back to **OK**, the table shows **No failing backup agents**.
 
