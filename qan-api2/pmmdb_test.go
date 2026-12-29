@@ -173,6 +173,42 @@ func TestFixPmmChangesNothingWhenANodeDoesNotAnswer(t *testing.T) {
 	assert.Empty(t, c.uuid, "nothing may be created while a node does not answer")
 }
 
+func TestCheckOwner(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		db         string
+		replicated bool
+		table      string
+		want       error
+	}{
+		"Replicated, no tables":                {"otel_owner_test_1", true, "", nil},
+		"Replicated, PMM's tables":             {"otel_owner_test_2", true, migrations.OtelMigrationsTable, nil},
+		"Replicated, only tables of the user":  {"otel_owner_test_3", true, "otel_logs", errNotPMMs},
+		"Atomic, no tables":                    {"otel_owner_test_4", false, "", errNotPMMs},
+		"Atomic, a table with the name of PMM": {"otel_owner_test_5", false, migrations.OtelMigrationsTable, errNotPMMs},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			node := testNode(t, tc.db)
+			queries := []string{"CREATE DATABASE " + tc.db}
+			if tc.replicated {
+				queries[0] += " ENGINE = Replicated('/clickhouse/databases/" + tc.db + "', 's1', 'r1')"
+			}
+			if tc.table != "" {
+				queries = append(queries, "CREATE TABLE "+tc.db+"."+tc.table+" (x UInt8) ENGINE = Memory")
+			}
+			for _, q := range queries {
+				_, err := node.db.ExecContext(t.Context(), q)
+				require.NoError(t, err, q)
+			}
+
+			require.ErrorIs(t, checkOwner(t.Context(), node.db, otelTestDB(tc.db)), tc.want)
+		})
+	}
+}
+
 // TestFixPmmKeepsADatabaseThatIsNotPMMs pairs a real database of the user with a mocked copy of PMM, whose lower UUID and
 // table would make it the one to keep.
 func TestFixPmmKeepsADatabaseThatIsNotPMMs(t *testing.T) {

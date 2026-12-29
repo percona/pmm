@@ -57,6 +57,7 @@ start-clickhouse:
 	@docker run -d \
 		--name $(TEST_CONTAINER_NAME) \
 		-v $(TEST_ACCESS_CONFIG):/etc/clickhouse-server/config.d/access.xml:ro \
+		-v $(CURDIR)/test_data/clickhouse-keeper.xml:/etc/clickhouse-server/config.d/keeper.xml:ro \
 		-v $(CLICKHOUSE_FILES)/users.d/otel.xml:/etc/clickhouse-server/users.d/otel.xml:ro \
 		-p 19000:9000 \
 		-p 18123:8123 \
