@@ -52,7 +52,7 @@ SPLIT_TIMELINES = [
 
 # Labels that identify one member in the status side, the lookup and the join, by member label.
 JOIN_KEYS = {
-    'host': 'environment, cluster, host',
+    'host': 'environment, cluster, host, replica_set',
     'member_idx': 'environment, cluster, rs_nm, member_idx',
 }
 
@@ -73,8 +73,8 @@ NAME_COLUMNS = [
 ]
 
 GLOBAL_REGEX = '/^([^|]+)\\|/'
-SERVICE_OVERRIDE_REGEX = '/^[^|]+\\|([^|].*)$/'
-REPLSET_OVERRIDE_REGEX = '/^[^|]+\\|\\|([^|]*)\\|(.+)$/'
+SERVICE_OVERRIDE_REGEX = '/^[^|]+\\|service\\|(.+)$/'
+REPLSET_OVERRIDE_REGEX = '/^[^|]+\\|replset\\|([^|]*)\\|(.+)$/'
 
 
 def load(name):
@@ -229,8 +229,8 @@ class TestEncodedGrids(unittest.TestCase):
                 p = panel(load(name), panel_id)
                 targets = targets_by_ref(p)
                 self.assertEqual(sorted(targets), ['A', 'B'])
-                self.assertEqual(targets['A']['legendFormat'], '{{%s}}|{{service_name}}' % key)
-                self.assertEqual(targets['B']['legendFormat'], '{{%s}}||{{cluster}}|{{%s}}' % (key, rs))
+                self.assertEqual(targets['A']['legendFormat'], '{{%s}}|service|{{service_name}}' % key)
+                self.assertEqual(targets['B']['legendFormat'], '{{%s}}|replset|{{cluster}}|{{%s}}' % (key, rs))
                 options = p['options']
                 self.assertEqual(options['globalRegexPattern'], GLOBAL_REGEX)
                 overrides = options['overrideConfig']['overrides']
@@ -246,19 +246,23 @@ class TestEncodedGrids(unittest.TestCase):
     def test_polystat_resolution(self):
         cases = {
             ('MongoDB_Backup_Details', 12): [
-                ('rs101:27017|rs101', 'rs101:27017',
+                ('rs101:27017|service|rs101', 'rs101:27017',
                  GRID_TO_INSTANCE_BY_CAPTURE.replace('${1}', 'rs101')),
-                ('rs101:27017|orders|east', 'rs101:27017',
+                ('rs101:27017|service|orders|east', 'rs101:27017',
                  GRID_TO_INSTANCE_BY_CAPTURE.replace('${1}', 'orders|east')),
-                ('rs103:27017||cl1|rs1', 'rs103:27017',
+                ('rs101:27017|service||cl1|rs1', 'rs101:27017',
+                 GRID_TO_INSTANCE_BY_CAPTURE.replace('${1}', '|cl1|rs1')),
+                ('rs103:27017|replset|cl1|rs1', 'rs103:27017',
                  GRID_TO_REPLSET_BY_CAPTURE.replace('${1}', 'cl1').replace('${2}', 'rs1')),
             ],
             ('MongoDB_Cluster_Summary', 1310): [
-                ('rs101:27017|rs101', 'rs101:27017',
+                ('rs101:27017|service|rs101', 'rs101:27017',
                  GRID_TO_INSTANCE_BY_CAPTURE.replace('${1}', 'rs101')),
-                ('rs101:27017|orders|east', 'rs101:27017',
+                ('rs101:27017|service|orders|east', 'rs101:27017',
                  GRID_TO_INSTANCE_BY_CAPTURE.replace('${1}', 'orders|east')),
-                ('rs101:27017||cl1|rs1', 'rs101:27017',
+                ('rs101:27017|service||cl1|rs1', 'rs101:27017',
+                 GRID_TO_INSTANCE_BY_CAPTURE.replace('${1}', '|cl1|rs1')),
+                ('rs101:27017|replset|cl1|rs1', 'rs101:27017',
                  GRID_TO_REPLSET_BY_CAPTURE.replace('${1}', 'cl1').replace('${2}', 'rs1')),
             ],
         }
@@ -346,6 +350,8 @@ class TestSplitJoin(unittest.TestCase):
                 for ref in 'AB':
                     lookup = t[ref]['expr'].split('topk by (', 1)[1]
                     self.assertRegex(lookup, r'max by \(environment, cluster, ')
+                    if key == 'host':
+                        self.assertIn('max by (environment, cluster, host, replica_set, service_name) (', lookup)
                     if key == 'member_idx':
                         self.assertIn('max by (environment, cluster, set, name, service_name) (', lookup)
                         self.assertIn('"rs_nm", "$1", "set", "(.+)"', lookup)

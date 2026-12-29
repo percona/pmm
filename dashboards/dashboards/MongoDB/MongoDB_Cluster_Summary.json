@@ -284,7 +284,7 @@
                                     "decimals": "2",
                                     "enabled": true,
                                     "label": "PMM service",
-                                    "metricName": "/^[^|]+\\|([^|].*)$/",
+                                    "metricName": "/^[^|]+\\|service\\|(.+)$/",
                                     "operatorName": "last",
                                     "order": 0,
                                     "prefix": "",
@@ -309,7 +309,7 @@
                                     "decimals": "2",
                                     "enabled": true,
                                     "label": "Replica set",
-                                    "metricName": "/^[^|]+\\|\\|([^|]*)\\|(.+)$/",
+                                    "metricName": "/^[^|]+\\|replset\\|([^|]*)\\|(.+)$/",
                                     "operatorName": "last",
                                     "order": 1,
                                     "prefix": "",
@@ -339,7 +339,7 @@
                             "expr": "(min by (environment, cluster, rs_nm, member_idx) (mongodb_rs_members_state{environment=~\"$environment\",cluster=~\"$cluster\",rs_nm!~\"$shard\"})) + on (environment, cluster, rs_nm, member_idx) group_left (service_name) (0 * topk by (environment, cluster, rs_nm, member_idx) (1, label_replace(label_replace(max by (environment, cluster, set, name, service_name) (tlast_over_time(mongodb_mongod_replset_my_name{environment=~\"$environment\", cluster=~\"$cluster\", set!~\"$shard\"}[$__range] @ end())), \"member_idx\", \"$1\", \"name\", \"(.+)\"), \"rs_nm\", \"$1\", \"set\", \"(.+)\")))",
                             "hide": false,
                             "instant": true,
-                            "legendFormat": "{{member_idx}}|{{service_name}}",
+                            "legendFormat": "{{member_idx}}|service|{{service_name}}",
                             "range": false,
                             "refId": "A"
                         },
@@ -349,7 +349,7 @@
                             "expr": "(min by (environment, cluster, rs_nm, member_idx) (mongodb_rs_members_state{environment=~\"$environment\",cluster=~\"$cluster\",rs_nm!~\"$shard\"})) unless on (environment, cluster, rs_nm, member_idx) topk by (environment, cluster, rs_nm, member_idx) (1, label_replace(label_replace(max by (environment, cluster, set, name, service_name) (tlast_over_time(mongodb_mongod_replset_my_name{environment=~\"$environment\", cluster=~\"$cluster\", set!~\"$shard\"}[$__range] @ end())), \"member_idx\", \"$1\", \"name\", \"(.+)\"), \"rs_nm\", \"$1\", \"set\", \"(.+)\"))",
                             "hide": false,
                             "instant": true,
-                            "legendFormat": "{{member_idx}}||{{cluster}}|{{rs_nm}}",
+                            "legendFormat": "{{member_idx}}|replset|{{cluster}}|{{rs_nm}}",
                             "range": false,
                             "refId": "B"
                         }
@@ -700,7 +700,7 @@
                                     "decimals": "2",
                                     "enabled": true,
                                     "label": "PMM service",
-                                    "metricName": "/^[^|]+\\|([^|].*)$/",
+                                    "metricName": "/^[^|]+\\|service\\|(.+)$/",
                                     "operatorName": "last",
                                     "order": 0,
                                     "prefix": "",
@@ -725,7 +725,7 @@
                                     "decimals": "2",
                                     "enabled": true,
                                     "label": "Replica set",
-                                    "metricName": "/^[^|]+\\|\\|([^|]*)\\|(.+)$/",
+                                    "metricName": "/^[^|]+\\|replset\\|([^|]*)\\|(.+)$/",
                                     "operatorName": "last",
                                     "order": 1,
                                     "prefix": "",
@@ -755,7 +755,7 @@
                             "editorMode": "code",
                             "expr": "(min by (environment, cluster, rs_nm, member_idx) (mongodb_rs_members_state{environment=~\"$environment\",cluster=~\"$cluster\",rs_nm=~\"$shard\"})) + on (environment, cluster, rs_nm, member_idx) group_left (service_name) (0 * topk by (environment, cluster, rs_nm, member_idx) (1, label_replace(label_replace(max by (environment, cluster, set, name, service_name) (tlast_over_time(mongodb_mongod_replset_my_name{environment=~\"$environment\", cluster=~\"$cluster\", set=~\"$shard\"}[$__range] @ end())), \"member_idx\", \"$1\", \"name\", \"(.+)\"), \"rs_nm\", \"$1\", \"set\", \"(.+)\")))",
                             "hide": false,
-                            "legendFormat": "{{member_idx}}|{{service_name}}",
+                            "legendFormat": "{{member_idx}}|service|{{service_name}}",
                             "range": true,
                             "refId": "A"
                         },
@@ -763,7 +763,7 @@
                             "editorMode": "code",
                             "expr": "(min by (environment, cluster, rs_nm, member_idx) (mongodb_rs_members_state{environment=~\"$environment\",cluster=~\"$cluster\",rs_nm=~\"$shard\"})) unless on (environment, cluster, rs_nm, member_idx) topk by (environment, cluster, rs_nm, member_idx) (1, label_replace(label_replace(max by (environment, cluster, set, name, service_name) (tlast_over_time(mongodb_mongod_replset_my_name{environment=~\"$environment\", cluster=~\"$cluster\", set=~\"$shard\"}[$__range] @ end())), \"member_idx\", \"$1\", \"name\", \"(.+)\"), \"rs_nm\", \"$1\", \"set\", \"(.+)\"))",
                             "hide": false,
-                            "legendFormat": "{{member_idx}}||{{cluster}}|{{rs_nm}}",
+                            "legendFormat": "{{member_idx}}|replset|{{cluster}}|{{rs_nm}}",
                             "range": true,
                             "refId": "B"
                         }
