@@ -477,7 +477,16 @@ export default class Dashboards extends BasePage {
 
     // Confirms that there are no remaining loading bars.
     await test.step('Wait for loading to finish', async () => {
-      await expectPanel(this.elements.loadingBar).toHaveCount(0);
+      await expect(async () => {
+        try {
+          await expect(this.elements.loadingBar).toHaveCount(0, { timeout: Timeouts.FIVE_SECONDS });
+        } catch (error) {
+          // A panel scrolled away while a variable refreshes stays in loading until it is back in view.
+          await this.elements.loadingBar.first().scrollIntoViewIfNeeded({ timeout: Timeouts.FIVE_SECONDS });
+
+          throw error;
+        }
+      }).toPass({ timeout: Timeouts.ONE_MINUTE });
     });
 
     if (this.page.url().includes('/pmm-qan/')) {
