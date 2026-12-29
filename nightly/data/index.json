@@ -354224,16 +354224,18 @@
         "link": "https://github.com/percona/pmm/pull/6699",
         "by": "Investigator routine",
         "at": "2026-12-29T04:46:11Z"
-      }
-    ],
-    "claims": [
+      },
       {
-        "by": "Investigator routine",
-        "at": "2026-12-29T03:25:06Z",
         "suites": [
           "Nightly"
-        ]
+        ],
+        "verdict": "product bug",
+        "summary": "HA: PMM-T1226 (two exporters with status UNKNOWN and an empty process_exec_path) and PMM-T2007 (8 of 9 PostgreSQL services on the home panel) match PMM-15716: pmm-managed lost a pg-db agent's status writes when PostgreSQL refused connections at 00:55:27. Diagnosed from the logs, not reproduced again.",
+        "link": "https://perconadev.atlassian.net/browse/PMM-15716",
+        "by": "Investigator routine",
+        "at": "2026-12-29T04:46:44Z"
       }
-    ]
+    ],
+    "claims": []
   }
 ]
