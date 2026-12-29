@@ -30,7 +30,7 @@ command -v jq >/dev/null || { echo "jq is required" >&2; exit 1; }
 list_all() {
   local page=1 got
   while :; do
-    got="$(linode-cli linodes list --json --page "$page" --page-size 500)"
+    got="$(linode-cli linodes list --json --page "$page" --page-size 500)" || return
     printf '%s' "$got" | jq -c '.[]'
     [ "$(printf '%s' "$got" | jq 'length')" -lt 500 ] && break
     page=$((page + 1))
