@@ -237,6 +237,39 @@ stub_prebaked_docker() {
   [[ $(cat "$output") == tarball ]]
 }
 
+@test "a slow S3 connection is dropped, and a slow link still gets its tarball" {
+  local link_speed=117760 floors=$BATS_TEST_TMPDIR/floors
+  # shellcheck disable=SC2329,SC2317
+  curl() {
+    local out floor
+    while (($#)); do
+      case $1 in
+        -o) out=$2 ;;
+        --speed-limit) floor=$2 ;;
+      esac
+      shift
+    done
+    printf '%s ' "$floor" >>"$floors"
+    ((link_speed >= floor)) || return 28
+    printf 'tarball\n' >"$out"
+  }
+  run fetch_client_tarball https://s3.us-east-2.amazonaws.com/pmm-build-cache/slow.tar.gz
+  [[ $status -eq 0 ]]
+  [[ $(cat "$output") == tarball ]]
+  [[ $(cat "$floors") == '1048576 51200 ' ]]
+
+  : >"$floors"
+  link_speed=10485760
+  run fetch_client_tarball https://s3.us-east-2.amazonaws.com/pmm-build-cache/fast.tar.gz
+  [[ $status -eq 0 ]]
+  [[ $(cat "$floors") == '1048576 ' ]]
+
+  : >"$floors"
+  run fetch_client_tarball https://downloads.percona.com/pmm-client.tar.gz
+  [[ $status -eq 0 ]]
+  [[ $(cat "$floors") == '51200 ' ]]
+}
+
 @test "retry_on stops on an unmatched error and reports short output whole" {
   # shellcheck disable=SC2329,SC2317
   sleep() { :; }

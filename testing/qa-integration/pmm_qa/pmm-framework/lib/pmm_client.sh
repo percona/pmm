@@ -14,7 +14,7 @@ readonly PMM_TRANSIENT_ERRORS='connection refused|connection reset|no such host|
 # Stdout: the path of the cached tarball
 fetch_client_tarball() {
   local url=$1 dir=${XDG_CACHE_HOME:-$HOME/.cache}/pmm-framework file temp lock
-  local -a since=()
+  local -a since=() request
   [[ $url == http* ]] || return 0
   file=$dir/pmm-client-$(printf '%s' "$url" | sha256sum | cut -c1-16).tar.gz
   must mkdir -p "$dir"
@@ -25,11 +25,13 @@ fetch_client_tarball() {
     since=(-z "$file")
   fi
   temp=$(mktemp "$file.XXXXXX") || die "Could not create a temp file in $dir."
-  # Abort a stall, not a slow host: downloads.percona.com can run at ~250 KB/s.
   # --retry alone skips a connection closed mid-body (exit 18), which S3 does.
-  if curl -fsSL --connect-timeout 30 --speed-limit 51200 --speed-time 120 --retry 3 --retry-all-errors \
-    "${since[@]}" -o "$temp" "$url" && [[ -s $temp ]]; then
-    must mv -f "$temp" "$file"
+  request=(-fsSL --connect-timeout 30 --retry 3 --retry-all-errors "${since[@]}" -o "$temp" "$url")
+  # One S3 connection can crawl at ~115 KB/s while a new one is fast, so S3 is first held to 1 MB/s.
+  # The last try aborts a stall, not a slow host: downloads.percona.com can run at ~250 KB/s.
+  if { [[ $url == https://*.amazonaws.com/* ]] && curl --speed-limit 1048576 --speed-time 30 "${request[@]}"; } ||
+    curl --speed-limit 51200 --speed-time 120 "${request[@]}"; then
+    [[ ! -s $temp ]] || must mv -f "$temp" "$file"
   fi
   rm -f "$temp"
   [[ -f $file ]] || die "Could not download PMM Client from $url."
