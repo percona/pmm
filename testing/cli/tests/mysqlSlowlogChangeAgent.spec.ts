@@ -26,13 +26,12 @@ test.afterAll(async ({}) => {
   await pmmCli.restartContainerWithPmmAgent(containerName, pmmAgentConfig, pmmAgentLog);
 
   await expect(async () => {
-    await (await cli.exec(`docker exec ${containerName} mysql -u root -p${mysqlPassword} -e "SELECT 1;"`)).assertSuccess();
+    await (await cli.exec(`docker exec ${containerName} mysql -u root -p${mysqlPassword} -e "SET GLOBAL slow_query_log=ON; SET GLOBAL long_query_time=0;"`)).assertSuccess();
     const status = await cli.exec(`docker exec ${containerName} pmm-admin status`);
     await status.assertSuccess();
     // A disconnected agent still exits 0 and prints "Connected : false".
     expect(status.stdout).toMatch(/Connected\s+:\s+true/);
   }).toPass({ intervals: [5_000], timeout: 120_000 });
-  await (await cli.exec(`docker exec ${containerName} mysql -u root -p${mysqlPassword} -e "SET GLOBAL slow_query_log=ON; SET GLOBAL long_query_time=0;"`)).assertSuccess();
 });
 
 test.describe('pmm-admin inventory change agent effects on mysqld_exporter and QAN slowlog agent', { tag: '@ps-slowlog-change-agent' }, () => {
