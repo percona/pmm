@@ -1013,6 +1013,8 @@ const (
 	StorageKeyStatus_STORAGE_KEY_STATUS_KEPT          StorageKeyStatus = 1
 	StorageKeyStatus_STORAGE_KEY_STATUS_DO_NOT_REVOKE StorageKeyStatus = 2
 	StorageKeyStatus_STORAGE_KEY_STATUS_REVOKE        StorageKeyStatus = 3
+	// PMM has nothing to compare the key by, and another key it has or that is on hosts may be the same one.
+	StorageKeyStatus_STORAGE_KEY_STATUS_CANNOT_TELL StorageKeyStatus = 4
 )
 
 // Enum value maps for StorageKeyStatus.
@@ -1022,12 +1024,14 @@ var (
 		1: "STORAGE_KEY_STATUS_KEPT",
 		2: "STORAGE_KEY_STATUS_DO_NOT_REVOKE",
 		3: "STORAGE_KEY_STATUS_REVOKE",
+		4: "STORAGE_KEY_STATUS_CANNOT_TELL",
 	}
 	StorageKeyStatus_value = map[string]int32{
 		"STORAGE_KEY_STATUS_UNSPECIFIED":   0,
 		"STORAGE_KEY_STATUS_KEPT":          1,
 		"STORAGE_KEY_STATUS_DO_NOT_REVOKE": 2,
 		"STORAGE_KEY_STATUS_REVOKE":        3,
+		"STORAGE_KEY_STATUS_CANNOT_TELL":   4,
 	}
 )
 
@@ -11245,7 +11249,9 @@ type StorageKeyNotice struct {
 	// Who said that the key is replaced at the storage provider, unset while nobody did.
 	AnsweredBy *string `protobuf:"bytes,7,opt,name=answered_by,json=answeredBy,proto3,oneof" json:"answered_by,omitempty"`
 	// When that was said.
-	AnsweredAt    *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=answered_at,json=answeredAt,proto3,oneof" json:"answered_at,omitempty"`
+	AnsweredAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=answered_at,json=answeredAt,proto3,oneof" json:"answered_at,omitempty"`
+	// Whether PMM or a host still has the same key under another id, for a key that PMM does not have any more under this one.
+	SameKeyInUse  bool `protobuf:"varint,9,opt,name=same_key_in_use,json=sameKeyInUse,proto3" json:"same_key_in_use,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -11334,6 +11340,13 @@ func (x *StorageKeyNotice) GetAnsweredAt() *timestamppb.Timestamp {
 		return x.AnsweredAt
 	}
 	return nil
+}
+
+func (x *StorageKeyNotice) GetSameKeyInUse() bool {
+	if x != nil {
+		return x.SameKeyInUse
+	}
+	return false
 }
 
 // StorageKeyCluster is a cluster with a storage key on its hosts.
@@ -17645,7 +17658,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\amembers\x18\x02 \x03(\v2\x17.om.v1.MemberStorageKeyR\amembers\x12+\n" +
 	"\x12keys_in_pbm_config\x18\x03 \x01(\bR\x0fkeysInPbmConfig\x12 \n" +
 	"\fcan_clean_up\x18\x04 \x01(\bR\n" +
-	"canCleanUp\"\x82\x03\n" +
+	"canCleanUp\"\xa9\x03\n" +
 	"\x10StorageKeyNotice\x12\x17\n" +
 	"\akey_ref\x18\x01 \x01(\tR\x06keyRef\x12,\n" +
 	"\x05scope\x18\x02 \x01(\x0e2\x16.om.v1.OmSettingSourceR\x05scope\x12!\n" +
@@ -17656,7 +17669,8 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\vanswered_by\x18\a \x01(\tH\x00R\n" +
 	"answeredBy\x88\x01\x01\x12@\n" +
 	"\vanswered_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampH\x01R\n" +
-	"answeredAt\x88\x01\x01B\x0e\n" +
+	"answeredAt\x88\x01\x01\x12%\n" +
+	"\x0fsame_key_in_use\x18\t \x01(\bR\fsameKeyInUseB\x0e\n" +
 	"\f_answered_byB\x0e\n" +
 	"\f_answered_at\"\xfd\x01\n" +
 	"\x11StorageKeyCluster\x12\x1d\n" +
@@ -18198,12 +18212,13 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"%RESTORE_COMPARISON_RESULT_UNSPECIFIED\x10\x00\x12%\n" +
 	"!RESTORE_COMPARISON_RESULT_DIFFERS\x10\x01\x12(\n" +
 	"$RESTORE_COMPARISON_RESULT_INCOMPLETE\x10\x02\x12.\n" +
-	"*RESTORE_COMPARISON_RESULT_MATCHES_COMPARED\x10\x03*\x98\x01\n" +
+	"*RESTORE_COMPARISON_RESULT_MATCHES_COMPARED\x10\x03*\xbc\x01\n" +
 	"\x10StorageKeyStatus\x12\"\n" +
 	"\x1eSTORAGE_KEY_STATUS_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17STORAGE_KEY_STATUS_KEPT\x10\x01\x12$\n" +
 	" STORAGE_KEY_STATUS_DO_NOT_REVOKE\x10\x02\x12\x1d\n" +
-	"\x19STORAGE_KEY_STATUS_REVOKE\x10\x03*\x87\x02\n" +
+	"\x19STORAGE_KEY_STATUS_REVOKE\x10\x03\x12\"\n" +
+	"\x1eSTORAGE_KEY_STATUS_CANNOT_TELL\x10\x04*\x87\x02\n" +
 	"\x15MemberStorageKeyState\x12(\n" +
 	"$MEMBER_STORAGE_KEY_STATE_UNSPECIFIED\x10\x00\x12%\n" +
 	"!MEMBER_STORAGE_KEY_STATE_IN_PLACE\x10\x01\x12&\n" +

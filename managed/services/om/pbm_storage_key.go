@@ -514,7 +514,11 @@ func (e *pbmStepExecutor) finishStorageKeyStep(
 	ref.KeyGone = kind == StepResultFailed && storageKeyGone(params.Keys, result, reason)
 	if done || kind == StepResultFailed {
 		err = e.inLiveStep(ctx, step, func(tx *reform.TX) error {
-			return settleStorageKeyItems(tx, e.op, params, member, result, reason, done || ref.KeyGone)
+			err := settleStorageKeyItems(tx, e.op, params, member, result, reason, done || ref.KeyGone)
+			if err != nil {
+				return err
+			}
+			return dropStorageKeyIDs(tx.Querier)
 		})
 		if err != nil {
 			return "", nil, fmt.Errorf("%s %s: %w", e.op.Kind, e.op.ID, err)

@@ -396,14 +396,23 @@ describes the code behind it.
   - `REVOKE` needs every cluster that got the key to be proven on another one: each data-bearing
     member stores the new key and runs with it, no replaced key is left and no record names the old
     one. A host PMM cannot tell keeps the key at `DO_NOT_REVOKE`, with since when.
+  - One key at the storage provider can have several ids, as each time it is typed PMM stores it under
+    a new one. When PMM first sends a key to a host it keeps the access key id alone, encrypted, in
+    `om_storage_key_ids` (`pbm_storage_key_ids.go`), so that it can compare the key after it deleted
+    it. A replaced key that PMM still has or that may be on a host under another id is
+    `DO_NOT_REVOKE`, with `same_key_in_use` and those clusters; it has no notice when each cluster
+    that got it is to use it under another id. Without an access key id to compare, the key is
+    `CANNOT_TELL` in place of `REVOKE` while another key may be the same one. The access key id is
+    treated as a credential: it is in no response, log or error. It is deleted once a person said that
+    the key is replaced and no record of a host names it.
   - `KEPT` is a key that a release left on purpose, with who confirmed that release. One that is a
     host's replaced key is `DO_NOT_REVOKE`.
   - A member whose scan cannot be read is not known; it does not fail the list. `only_unmanaged`
     reads no scan and judges managed clusters by PMM's records alone.
   - `ConfirmStorageKeyReplaced` records that a person replaced the key at the storage provider. It
     is refused for a key PMM still has, one a managed cluster has applied, and while a configure is
-    open on a managed cluster that got it. The records stay open, and a managed cluster can then be
-    uninstalled with them.
+    open on a managed cluster that got it, each under any id of the key, and counts for all its ids.
+    The records stay open, and a managed cluster can then be uninstalled with them.
 - **The shared-directory check** (`pbm_fs_check`) proves the backup agents of the sealed
   members, hidden and delayed ones included and arbiters never, see one directory and can
   each write in what the others create there: the directory the settings set, which the

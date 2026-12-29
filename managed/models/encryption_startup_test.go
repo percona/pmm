@@ -362,9 +362,8 @@ func TestDatabaseHasEncryptedDataWithoutSchema(t *testing.T) {
 	assert.False(t, hasEncrypted)
 }
 
-// TestDatabaseHasEncryptedDataInEveryTable covers the probe on a schema from
-// before om_bootstrap_secrets existed, and on one where that table holds the
-// only envelopes.
+// TestDatabaseHasEncryptedDataInEveryTable covers the probe on a schema without
+// om_bootstrap_secrets, and on ones where one table holds the only envelopes.
 func TestDatabaseHasEncryptedDataInEveryTable(t *testing.T) {
 	cipher, err := encryption.DefaultCipher()
 	require.NoError(t, err)
@@ -394,6 +393,15 @@ func TestDatabaseHasEncryptedDataInEveryTable(t *testing.T) {
 			KeyFile:         "key-file",
 		}))
 		hasEncrypted, err = models.DatabaseHasEncryptedData(t.Context(), sqlDB)
+		require.NoError(t, err)
+		assert.True(t, hasEncrypted)
+	})
+
+	t.Run("envelopes only in om_storage_key_ids", func(t *testing.T) {
+		sqlDB := testdb.Open(t, models.SkipFixtures, nil)
+		q := reform.NewDB(sqlDB, postgresql.Dialect, nil).Querier
+		require.NoError(t, q.Insert(&models.OmStorageKeyID{KeyRef: "0b8e3c52-7f0e-4a53-9f43-6a3f5d1c2b10", AccessKeyID: "id"}))
+		hasEncrypted, err := models.DatabaseHasEncryptedData(t.Context(), sqlDB)
 		require.NoError(t, err)
 		assert.True(t, hasEncrypted)
 	})

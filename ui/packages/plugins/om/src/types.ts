@@ -1071,7 +1071,8 @@ export type OmStorageKeyStatus =
   | 'STORAGE_KEY_STATUS_UNSPECIFIED'
   | 'STORAGE_KEY_STATUS_KEPT'
   | 'STORAGE_KEY_STATUS_DO_NOT_REVOKE'
-  | 'STORAGE_KEY_STATUS_REVOKE';
+  | 'STORAGE_KEY_STATUS_REVOKE'
+  | 'STORAGE_KEY_STATUS_CANNOT_TELL';
 
 /** A cluster with a storage key on its hosts. */
 export interface OmStorageKeyCluster {
@@ -1092,6 +1093,8 @@ export interface OmStorageKeyNotice {
   status: OmStorageKeyStatus;
   /** Whether PMM still has the key and may put it on hosts. */
   in_use: boolean;
+  /** Whether the key, which PMM does not have any more under this id, is still used under another one. */
+  same_key_in_use?: boolean;
   clusters: OmStorageKeyCluster[];
   answered_by?: string | null;
   answered_at?: string | null;

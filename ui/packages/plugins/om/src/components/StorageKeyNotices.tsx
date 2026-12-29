@@ -70,6 +70,8 @@ const keyTitle = (notice: OmStorageKeyNotice): string => {
   switch (notice.status) {
     case 'STORAGE_KEY_STATUS_REVOKE':
       return 'You can now revoke the old key';
+    case 'STORAGE_KEY_STATUS_CANNOT_TELL':
+      return 'PMM cannot tell whether you can revoke the old key';
     case 'STORAGE_KEY_STATUS_KEPT':
       return 'A storage key stays on released hosts by choice';
     default:
@@ -121,7 +123,10 @@ const StorageKeyNotice = ({ notice }: { notice: OmStorageKeyNotice }) => {
   const confirm = useConfirmStorageKeyReplaced();
   const [asking, setAsking] = useState(false);
   const answered = Boolean(notice.answered_by);
-  const calm = answered || notice.status !== 'STORAGE_KEY_STATUS_DO_NOT_REVOKE';
+  const calm =
+    answered ||
+    notice.status === 'STORAGE_KEY_STATUS_REVOKE' ||
+    notice.status === 'STORAGE_KEY_STATUS_KEPT';
   const scope = keyScope(notice);
   return (
     <Alert
@@ -134,6 +139,18 @@ const StorageKeyNotice = ({ notice }: { notice: OmStorageKeyNotice }) => {
           {clusterText(cluster, notice.in_use)}
         </Typography>
       ))}
+      {!answered && notice.same_key_in_use && (
+        <Typography variant="body2">
+          The same key was typed in PMM more than once and is still in use.
+          Replace it everywhere before you revoke it.
+        </Typography>
+      )}
+      {!answered && notice.status === 'STORAGE_KEY_STATUS_CANNOT_TELL' && (
+        <Typography variant="body2">
+          The same key may have been typed in PMM again and still be in use.
+          Check that at the storage provider before you revoke it.
+        </Typography>
+      )}
       {scope && <Typography variant="body2">{scope}</Typography>}
       {answered && notice.answered_at && (
         <Typography variant="body2">

@@ -12933,14 +12933,15 @@
                         "x-order": 2
                       },
                       "status": {
-                        "description": "StorageKeyStatus is what can be done with a storage key PMM placed on hosts.",
+                        "description": "StorageKeyStatus is what can be done with a storage key PMM placed on hosts.\n\n - STORAGE_KEY_STATUS_CANNOT_TELL: PMM has nothing to compare the key by, and another key it has or that is on hosts may be the same one.",
                         "type": "string",
                         "default": "STORAGE_KEY_STATUS_UNSPECIFIED",
                         "enum": [
                           "STORAGE_KEY_STATUS_UNSPECIFIED",
                           "STORAGE_KEY_STATUS_KEPT",
                           "STORAGE_KEY_STATUS_DO_NOT_REVOKE",
-                          "STORAGE_KEY_STATUS_REVOKE"
+                          "STORAGE_KEY_STATUS_REVOKE",
+                          "STORAGE_KEY_STATUS_CANNOT_TELL"
                         ],
                         "x-order": 3
                       },
@@ -13023,6 +13024,11 @@
                         "format": "date-time",
                         "x-nullable": true,
                         "x-order": 7
+                      },
+                      "same_key_in_use": {
+                        "description": "Whether PMM or a host still has the same key under another id, for a key that PMM does not have any more under this one.",
+                        "type": "boolean",
+                        "x-order": 8
                       }
                     }
                   },

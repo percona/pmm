@@ -2099,6 +2099,8 @@ enum StorageKeyStatus {
   STORAGE_KEY_STATUS_KEPT = 1;
   STORAGE_KEY_STATUS_DO_NOT_REVOKE = 2;
   STORAGE_KEY_STATUS_REVOKE = 3;
+  // PMM has nothing to compare the key by, and another key it has or that is on hosts may be the same one.
+  STORAGE_KEY_STATUS_CANNOT_TELL = 4;
 }
 
 // MemberStorageKeyState is how the storage key on a member compares to the one PMM applied.
@@ -2151,6 +2153,8 @@ message StorageKeyNotice {
   optional string answered_by = 7;
   // When that was said.
   optional google.protobuf.Timestamp answered_at = 8;
+  // Whether PMM or a host still has the same key under another id, for a key that PMM does not have any more under this one.
+  bool same_key_in_use = 9;
 }
 
 // StorageKeyCluster is a cluster with a storage key on its hosts.

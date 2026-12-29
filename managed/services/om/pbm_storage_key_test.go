@@ -205,6 +205,18 @@ func TestPbmStorageKeyStep(t *testing.T) {
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		putStorageKey(t, db, run.op, pbmParamsOf(run.op).Members[0], otherKeyRef)
+		unanswered, pending := uuid.NewString(), uuid.NewString()
+		require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+			params := pbmParams{ClusterID: run.clusterID, Keys: &pbmKeyPlan{Action: storageKeyPut, KeyRef: pending}}
+			_, err := planStorageKeyItems(tx, run.op, params, pbmParamsOf(run.op).Members[1])
+			return err
+		}))
+		require.NoError(t, db.Insert(&models.OmStorageKeyID{KeyRef: otherKeyRef, AccessKeyID: "replaced"}))
+		require.NoError(t, db.Insert(&models.OmStorageKeyID{KeyRef: unanswered, AccessKeyID: "unanswered"}))
+		require.NoError(t, db.Insert(&models.OmStorageKeyID{KeyRef: pending, AccessKeyID: "pending"}))
+		_, err := db.Exec("INSERT INTO om_storage_key_answers (key_ref, answered_by, answered_at) VALUES ($1, 'admin', now()), ($2, 'admin', now())",
+			otherKeyRef, pending)
+		require.NoError(t, err)
 		run.setKeyPlan(t, db, &pbmKeyPlan{Action: storageKeyRemove, Members: run.memberIDs})
 		plan := run.runPlan(0, pbmStorageKeyStep)
 		key := run.step(t, db, plan, nil)
@@ -213,6 +225,8 @@ func TestPbmStorageKeyStep(t *testing.T) {
 		}, nil)).Return(accepted("sub-1"), nil).Once()
 		_, resultJSON, err := run.executor.Run(t.Context(), plan, key)
 		require.NoError(t, err)
+		require.NoError(t, dropStorageKeyIDs(db.Querier))
+		assert.ElementsMatch(t, []string{otherKeyRef, unanswered, pending}, keptKeyIDs(t, db), "a host may still have the keys")
 
 		storeResult(t, db, key, resultJSON)
 		run.backup.On("observeHostStep", mock.Anything, "sub-1").Return(keyResult(t, hostStepObserveOk, "",
@@ -221,6 +235,7 @@ func TestPbmStorageKeyStep(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, StepResultOk, result)
 		assert.Empty(t, memberKeyItems(t, db, run.memberIDs[0]))
+		assert.ElementsMatch(t, []string{unanswered, pending}, keptKeyIDs(t, db), "nothing names the replaced key any more")
 	})
 
 	for name, tc := range map[string]struct {

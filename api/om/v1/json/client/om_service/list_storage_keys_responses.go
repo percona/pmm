@@ -726,7 +726,9 @@ type ListStorageKeysOKBodyNoticesItems0 struct {
 	ProjectName string `json:"project_name,omitempty"`
 
 	// StorageKeyStatus is what can be done with a storage key PMM placed on hosts.
-	// Enum: ["STORAGE_KEY_STATUS_UNSPECIFIED","STORAGE_KEY_STATUS_KEPT","STORAGE_KEY_STATUS_DO_NOT_REVOKE","STORAGE_KEY_STATUS_REVOKE"]
+	//
+	//  - STORAGE_KEY_STATUS_CANNOT_TELL: PMM has nothing to compare the key by, and another key it has or that is on hosts may be the same one.
+	// Enum: ["STORAGE_KEY_STATUS_UNSPECIFIED","STORAGE_KEY_STATUS_KEPT","STORAGE_KEY_STATUS_DO_NOT_REVOKE","STORAGE_KEY_STATUS_REVOKE","STORAGE_KEY_STATUS_CANNOT_TELL"]
 	Status *string `json:"status,omitempty"`
 
 	// Whether PMM still has the key and may put it on hosts.
@@ -741,6 +743,9 @@ type ListStorageKeysOKBodyNoticesItems0 struct {
 	// When that was said.
 	// Format: date-time
 	AnsweredAt *strfmt.DateTime `json:"answered_at,omitempty"`
+
+	// Whether PMM or a host still has the same key under another id, for a key that PMM does not have any more under this one.
+	SameKeyInUse bool `json:"same_key_in_use,omitempty"`
 }
 
 // Validate validates this list storage keys OK body notices items0
@@ -824,7 +829,7 @@ var listStorageKeysOkBodyNoticesItems0TypeStatusPropEnum []any
 
 func init() {
 	var res []string
-	if err := json.Unmarshal([]byte(`["STORAGE_KEY_STATUS_UNSPECIFIED","STORAGE_KEY_STATUS_KEPT","STORAGE_KEY_STATUS_DO_NOT_REVOKE","STORAGE_KEY_STATUS_REVOKE"]`), &res); err != nil {
+	if err := json.Unmarshal([]byte(`["STORAGE_KEY_STATUS_UNSPECIFIED","STORAGE_KEY_STATUS_KEPT","STORAGE_KEY_STATUS_DO_NOT_REVOKE","STORAGE_KEY_STATUS_REVOKE","STORAGE_KEY_STATUS_CANNOT_TELL"]`), &res); err != nil {
 		panic(err)
 	}
 	for _, v := range res {
@@ -845,6 +850,9 @@ const (
 
 	// ListStorageKeysOKBodyNoticesItems0StatusSTORAGEKEYSTATUSREVOKE captures enum value "STORAGE_KEY_STATUS_REVOKE"
 	ListStorageKeysOKBodyNoticesItems0StatusSTORAGEKEYSTATUSREVOKE string = "STORAGE_KEY_STATUS_REVOKE"
+
+	// ListStorageKeysOKBodyNoticesItems0StatusSTORAGEKEYSTATUSCANNOTTELL captures enum value "STORAGE_KEY_STATUS_CANNOT_TELL"
+	ListStorageKeysOKBodyNoticesItems0StatusSTORAGEKEYSTATUSCANNOTTELL string = "STORAGE_KEY_STATUS_CANNOT_TELL"
 )
 
 // prop value enum

@@ -18425,6 +18425,8 @@ func (m *StorageKeyNotice) validate(all bool) error {
 
 	}
 
+	// no validation rules for SameKeyInUse
+
 	if m.AnsweredBy != nil {
 		// no validation rules for AnsweredBy
 	}

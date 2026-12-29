@@ -152,6 +152,34 @@ describe('ClusterStorageKeys', () => {
     expect(calls).toContain(`POST /storageKeys/${KEY}:confirmReplaced`);
   });
 
+  it('says that a key typed more than once is still in use', async () => {
+    answer = { notices: [notice({ same_key_in_use: true })] };
+    show(<ClusterStorageKeys clusterId="c-1" />);
+    const alert = await screen.findByTestId('om-storage-key-notice');
+    expect(alert).toHaveTextContent('Do not revoke the old key yet');
+    expect(alert).toHaveTextContent(
+      'The same key was typed in PMM more than once and is still in use. Replace it everywhere before you revoke it.'
+    );
+  });
+
+  it('warns when PMM cannot tell whether the old key can be revoked', async () => {
+    answer = {
+      notices: [
+        notice({ status: 'STORAGE_KEY_STATUS_CANNOT_TELL', clusters: [] }),
+      ],
+    };
+    show(<ClusterStorageKeys clusterId="c-1" />);
+    const alert = await screen.findByTestId('om-storage-key-notice');
+    expect(alert).toHaveClass('MuiAlert-colorWarning');
+    expect(alert).toHaveTextContent(
+      'PMM cannot tell whether you can revoke the old key'
+    );
+    expect(alert).toHaveTextContent(
+      'Check that at the storage provider before you revoke it.'
+    );
+    expect(screen.getByRole('button', { name: /I have/ })).toBeInTheDocument();
+  });
+
   it('shows why the answer was refused', async () => {
     answer = { notices: [notice()] };
     refused = 'PMM still uses this storage key';
