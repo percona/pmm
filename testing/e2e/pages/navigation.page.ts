@@ -242,13 +242,12 @@ export default class LeftNavigation extends BasePage {
           if (childLocator && !(await childLocator.isVisible())) {
             await expandButton?.click({ timeout: Timeouts.TEN_SECONDS });
             await childLocator.waitFor({ state: 'visible', timeout: Timeouts.TEN_SECONDS });
+            await this.waitForSubmenuExpanded(childLocator);
           }
         }
         if (part === 'ha' || part === 'org') {
           const expandKey = part === 'ha' ? 'highAvailability' : 'orgManagement';
           const expandLocator = this.getLocator(node[expandKey] as NestedLocator);
-
-          if (expandLocator) await this.waitForSubmenuExpanded(expandLocator);
 
           await expandLocator?.click({ timeout: Timeouts.TEN_SECONDS });
 
@@ -271,9 +270,11 @@ export default class LeftNavigation extends BasePage {
       // The left-nav auto-collapses a submenu after a route change, hiding a
       // just-verified nested item before the click lands (PMM-T2202 flake).
       await expect(async () => {
-        if (!(await locator.isVisible())) await expandButton?.click({ timeout: Timeouts.TEN_SECONDS });
+        if (expandButton && !(await locator.isVisible())) {
+          await expandButton.click({ timeout: Timeouts.TEN_SECONDS });
+          await this.waitForSubmenuExpanded(locator);
+        }
 
-        await this.waitForSubmenuExpanded(locator);
         await locator.click({ timeout: Timeouts.TEN_SECONDS });
       }).toPass({ timeout: Timeouts.THIRTY_SECONDS });
 
