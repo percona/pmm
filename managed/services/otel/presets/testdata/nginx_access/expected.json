@@ -1,0 +1,127 @@
+[
+  {
+    "severity_number": 13,
+    "severity_text": "warn",
+    "body": "\"ssl_stapling\" ignored, issuer certificate not found for certificate \"/srv/nginx/certificate.crt\""
+  },
+  {
+    "timestamp": "2026-12-29T12:04:10Z",
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "*1 connect() failed (111: Connection refused) while connecting to upstream, client: 192.0.2.10, server: _, request: \"GET /v1/server/readyz HTTP/2.0\", subrequest: \"/auth_request\", upstream: \"http://127.0.0.1:7772/auth_request\", host: \"127.0.0.1\"",
+    "attributes": {
+      "pid": "134",
+      "tid": "134"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:04:14Z",
+    "severity_number": 13,
+    "severity_text": "warn",
+    "body": "*11 using uninitialized \"auth_request_set_cookie\" variable while sending response to client, client: 192.0.2.10, server: _, request: \"GET /v1/server/readyz HTTP/2.0\", host: \"127.0.0.1\"",
+    "attributes": {
+      "pid": "139",
+      "tid": "139"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:04:10Z",
+    "severity_number": 17,
+    "severity_text": "ERROR",
+    "body": "time=\"2026-12-29T12:04:10+00:00\" host=127.0.0.1 remote_addr=192.0.2.10 request_method=GET request=\"/v1/server/readyz\" request_time=0.002 body_bytes_sent=170 server_protocol=\"HTTP/2.0\" status=500 http_referrer=\"-\" http_x_forwarded_for=\"-\" http_user_agent=\"curl/8.5.0\"",
+    "attributes": {
+      "body_bytes_sent": "170",
+      "host": "127.0.0.1",
+      "http_referrer": "-",
+      "http_user_agent": "curl/8.5.0",
+      "http_x_forwarded_for": "-",
+      "remote_addr": "192.0.2.10",
+      "request": "/v1/server/readyz",
+      "request_method": "GET",
+      "request_time": "0.002",
+      "server_protocol": "HTTP/2.0",
+      "status": "500"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:04:15Z",
+    "severity_number": 13,
+    "severity_text": "WARN",
+    "body": "time=\"2026-12-29T12:04:15+00:00\" host=127.0.0.1 remote_addr=127.0.0.1 request_method=POST request=\"/agent.v1.AgentService/Connect\" request_time=0.000 body_bytes_sent=150 server_protocol=\"HTTP/2.0\" status=405 http_referrer=\"-\" http_x_forwarded_for=\"-\" http_user_agent=\"pmm-agent/3.14.0 grpc-go/1.86.0\"",
+    "attributes": {
+      "body_bytes_sent": "150",
+      "host": "127.0.0.1",
+      "http_referrer": "-",
+      "http_user_agent": "pmm-agent/3.14.0 grpc-go/1.86.0",
+      "http_x_forwarded_for": "-",
+      "remote_addr": "127.0.0.1",
+      "request": "/agent.v1.AgentService/Connect",
+      "request_method": "POST",
+      "request_time": "0.000",
+      "server_protocol": "HTTP/2.0",
+      "status": "405"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:04:10Z",
+    "severity_number": 9,
+    "severity_text": "INFO",
+    "body": "time=\"2026-12-29T12:04:10+00:00\" host=127.0.0.1 remote_addr=192.0.2.10 request_method=GET request=\"/graph/d/it's?x=1\u0026y=a%20b\" request_time=0.002 body_bytes_sent=170 server_protocol=\"HTTP/2.0\" status=200 http_referrer=\"-\" http_x_forwarded_for=\"-\" http_user_agent=\"Mozilla/5.0 (X11; Linux x86_64) O'Brien\"",
+    "attributes": {
+      "body_bytes_sent": "170",
+      "host": "127.0.0.1",
+      "http_referrer": "-",
+      "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64) O'Brien",
+      "http_x_forwarded_for": "-",
+      "remote_addr": "192.0.2.10",
+      "request": "/graph/d/it's?x=1\u0026y=a%20b",
+      "request_method": "GET",
+      "request_time": "0.002",
+      "server_protocol": "HTTP/2.0",
+      "status": "200"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:46:36Z",
+    "severity_number": 9,
+    "severity_text": "INFO",
+    "body": "time=\"2026-12-29T12:46:36+00:00\" host=127.0.0.1 remote_addr=192.0.2.10 request_method=GET request=\"/graph/api/live/ws\" request_time=30.002 body_bytes_sent=507 server_protocol=\"HTTP/1.1\" status=101 http_referrer=\"-\" http_x_forwarded_for=\"-\" http_user_agent=\"curl/8.5.0\"",
+    "attributes": {
+      "body_bytes_sent": "507",
+      "host": "127.0.0.1",
+      "http_referrer": "-",
+      "http_user_agent": "curl/8.5.0",
+      "http_x_forwarded_for": "-",
+      "remote_addr": "192.0.2.10",
+      "request": "/graph/api/live/ws",
+      "request_method": "GET",
+      "request_time": "30.002",
+      "server_protocol": "HTTP/1.1",
+      "status": "101"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:46:36Z",
+    "severity_number": 9,
+    "severity_text": "INFO",
+    "body": "time=\"2026-12-29T12:46:36+00:00\" host=a'b remote_addr=192.0.2.10 request_method=GET request=\"/v1/server/version\" request_time=0.051 body_bytes_sent=507 server_protocol=\"HTTP/2.0\" status=200 http_referrer=\"-\" http_x_forwarded_for=\"-\" http_user_agent=\"curl/8.5.0\"",
+    "attributes": {
+      "body_bytes_sent": "507",
+      "host": "a'b",
+      "http_referrer": "-",
+      "http_user_agent": "curl/8.5.0",
+      "http_x_forwarded_for": "-",
+      "remote_addr": "192.0.2.10",
+      "request": "/v1/server/version",
+      "request_method": "GET",
+      "request_time": "0.051",
+      "server_protocol": "HTTP/2.0",
+      "status": "200"
+    }
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "a line that nobody expects"
+  }
+]

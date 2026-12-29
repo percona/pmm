@@ -1,0 +1,21 @@
+
+PLAY [all] *********************************************************************
+
+TASK [Gathering Facts] *********************************************************
+TASK [initialization : Get current PMM version (aka 'update from')] ************
+[WARNING]: Unable to find '/srv/grafana/PERCONA_DASHBOARDS_VERSION' in expected
+paths (use -vvvvv to see paths)
+ok: [127.0.0.1]
+
+TASK [initialization : Wait for PMM to be ready] *******************************
+FAILED - RETRYING: [127.0.0.1]: Wait for PMM to be ready (20 retries left).
+FAILED - RETRYING: [127.0.0.1]: Wait for PMM to be ready (19 retries left).
+ok: [localhost]
+
+TASK [Read a missing file] *****************************************************
+fatal: [localhost]: FAILED! => {"changed": true, "cmd": ["cat", "/nonexistent"], "delta": "0:00:00.010126", "end": "2026-12-29 12:21:49.896225", "msg": "non-zero return code", "rc": 1, "start": "2026-12-29 12:21:49.886099", "stderr": "cat: /nonexistent: No such file or directory", "stderr_lines": ["cat: /nonexistent: No such file or directory"], "stdout": "", "stdout_lines": []}
+
+PLAY RECAP *********************************************************************
+localhost                  : ok=1    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   
+
+

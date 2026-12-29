@@ -1,0 +1,6 @@
+2026-12-29 12:04:07,324 INFO Included extra file "/etc/supervisord.d/pmm.ini" during parsing
+2026-12-29 12:04:07,324 INFO Included extra file "/etc/supervisord.d/supervisord.ini" during parsing
+2026-12-29 12:04:07,411 INFO RPC interface 'supervisor' initialized
+2026-12-29 12:04:50,054 WARN received SIGTERM indicating exit request
+2026-12-29 12:04:51,000 CRIT Server 'unix_http_server' running without any HTTP authentication checking
+a line that nobody expects

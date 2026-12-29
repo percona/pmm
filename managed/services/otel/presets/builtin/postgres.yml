@@ -1,0 +1,47 @@
+name: postgres
+description: >-
+  PostgreSQL's log with log_destination stderr and a log_line_prefix that starts with %m [%p], such as the default or '%m
+  [%p] %q%u@%d '. The DETAIL, HINT, CONTEXT and STATEMENT lines belong to the record of their message.
+min_agent_version: 3.14.0
+selectable: true
+operators:
+  - type: recombine
+    combine_field: body
+    is_first_entry: >-
+      body matches "^\\d{4}-\\d{2}-\\d{2} \\S+ \\S+ \\[\\d+\\] (\\S+@\\S+ )?(DEBUG\\d?|INFO|NOTICE|WARNING|LOG|ERROR|FATAL|PANIC): "
+    max_unmatched_batch_size: 1
+    force_flush_period: 5s
+    on_error: send_quiet
+  # The abbreviation of the time zone is skipped, because it can mean several zones: PMM sets the location of the timestamp.
+  - type: regex_parser
+    regex: '(?s)^(?P<timestamp>\d{4}-\d{2}-\d{2} \S+) \S+ \[(?P<pid>\d+)\] (?:(?P<user>\S+)@(?P<database>\S+) )?(?P<level>[A-Z]+\d?):\s+(?P<message>.*)$'
+    timestamp:
+      parse_from: attributes.timestamp
+      layout_type: gotime
+      layout: '2006-01-02 15:04:05'
+      drop_field: true
+    severity:
+      parse_from: attributes.level
+      preset: none
+      mapping:
+        debug: [DEBUG, DEBUG1, DEBUG2, DEBUG3, DEBUG4, DEBUG5]
+        info: [INFO, LOG]
+        info2: NOTICE
+        warn: WARNING
+        error: ERROR
+        fatal: [FATAL, PANIC]
+      drop_field: true
+    on_error: send_quiet
+  - type: remove
+    if: 'attributes.user == ""'
+    field: attributes.user
+    on_error: send_quiet
+  - type: remove
+    if: 'attributes.database == ""'
+    field: attributes.database
+    on_error: send_quiet
+  - type: move
+    if: 'attributes.message != nil'
+    from: attributes.message
+    to: body
+    on_error: send_quiet

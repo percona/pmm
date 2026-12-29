@@ -1,0 +1,40 @@
+name: hclog
+description: >-
+  The logs of Nomad and of other HashiCorp programs.
+min_agent_version: 3.14.0
+selectable: true
+operators:
+  - type: recombine
+    combine_field: body
+    is_first_entry: 'body matches "^(\\s*\\d{4}-\\d{2}-\\d{2}T|==> |panic: |fatal error: )"'
+    max_unmatched_batch_size: 1
+    force_flush_period: 5s
+    on_error: send_quiet
+  # A crash of the program has no time.
+  - type: regex_parser
+    if: 'body matches "^(panic|fatal error): "'
+    regex: '^(?P<level>panic|fatal error): '
+    severity:
+      parse_from: attributes.level
+      preset: none
+      mapping: {fatal: [panic, fatal error]}
+      drop_field: true
+    on_error: send_quiet
+  - type: regex_parser
+    regex: '(?s)^\s*(?P<timestamp>\d{4}-\d{2}-\d{2}T\S+) \[(?P<level>[A-Z]+)\]\s+(?:(?P<module>[\w./-]+): )?(?P<message>.*)$'
+    timestamp:
+      parse_from: attributes.timestamp
+      layout_type: gotime
+      layout: '2006-01-02T15:04:05Z0700'
+      drop_field: true
+    severity:
+      parse_from: attributes.level
+      preset: none
+      mapping: {trace: TRACE, debug: DEBUG, info: INFO, warn: WARN, error: ERROR}
+      drop_field: true
+    on_error: send_quiet
+  - type: move
+    if: 'attributes.message != nil'
+    from: attributes.message
+    to: body
+    on_error: send_quiet

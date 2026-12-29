@@ -1,0 +1,45 @@
+name: otel_collector
+description: >-
+  The log of the OpenTelemetry Collector in its console format. The attribute fields has the JSON object at the end of a
+  line.
+min_agent_version: 3.14.0
+selectable: true
+operators:
+  - type: recombine
+    combine_field: body
+    is_first_entry: 'body matches "^(\\d{4}-\\d{2}-\\d{2}T\\S+\\t|panic: |fatal error: )"'
+    max_unmatched_batch_size: 1
+    force_flush_period: 5s
+    on_error: send_quiet
+  # A crash of the program has no time.
+  - type: regex_parser
+    if: 'body matches "^(panic|fatal error): "'
+    regex: '^(?P<level>panic|fatal error): '
+    severity:
+      parse_from: attributes.level
+      preset: none
+      mapping: {fatal: [panic, fatal error]}
+      drop_field: true
+    on_error: send_quiet
+  - type: regex_parser
+    regex: '(?s)^(?P<timestamp>\d{4}-\S+)\t(?P<level>\w+)\t(?:(?P<caller>[^\s:]+:\d+)\t)?(?P<message>[^\t\n]*)(?:\t(?P<fields>\{[^\n]*\}))?(?:\n(?P<stacktrace>.*))?$'
+    timestamp:
+      parse_from: attributes.timestamp
+      layout_type: gotime
+      layout: '2006-01-02T15:04:05Z0700'
+      drop_field: true
+    severity:
+      parse_from: attributes.level
+      preset: none
+      mapping: {debug: debug, info: info, warn: warn, error: error, fatal: [dpanic, panic, fatal]}
+      drop_field: true
+    on_error: send_quiet
+  - type: remove
+    if: 'attributes.stacktrace == ""'
+    field: attributes.stacktrace
+    on_error: send_quiet
+  - type: move
+    if: 'attributes.message != nil'
+    from: attributes.message
+    to: body
+    on_error: send_quiet

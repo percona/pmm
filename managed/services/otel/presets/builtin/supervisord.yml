@@ -1,0 +1,24 @@
+name: supervisord
+description: >-
+  Supervisord's own log.
+min_agent_version: 3.14.0
+selectable: true
+operators:
+  - type: regex_parser
+    regex: '^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d+) (?P<level>[A-Z]+) (?P<message>.*)$'
+    timestamp:
+      parse_from: attributes.timestamp
+      layout_type: gotime
+      layout: '2006-01-02 15:04:05'
+      drop_field: true
+    severity:
+      parse_from: attributes.level
+      preset: none
+      mapping: {trace: [BLAT, TRAC], debug: DEBG, info: INFO, warn: WARN, error: ERRO, fatal: CRIT}
+      drop_field: true
+    on_error: send_quiet
+  - type: move
+    if: 'attributes.message != nil'
+    from: attributes.message
+    to: body
+    on_error: send_quiet

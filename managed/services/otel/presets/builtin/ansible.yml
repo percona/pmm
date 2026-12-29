@@ -1,0 +1,26 @@
+name: ansible
+description: >-
+  The output of ansible-playbook. A task with its results is one record. It has no times.
+min_agent_version: 3.14.0
+selectable: true
+operators:
+  - type: recombine
+    combine_field: body
+    is_first_entry: 'body matches "^(PLAY|TASK|RUNNING HANDLER) \\[" or body startsWith "PLAY RECAP "'
+    max_unmatched_batch_size: 1
+    force_flush_period: 5s
+    on_error: send_quiet
+  - type: add
+    field: attributes.level
+    value: info
+    on_error: send_quiet
+  # Ansible writes "...ignoring" after a failure that does not stop the play.
+  - type: add
+    if: 'body matches "(?m)^(fatal|failed): \\[" and not (body contains "\n...ignoring")'
+    field: attributes.level
+    value: error
+    on_error: send_quiet
+  - type: severity_parser
+    parse_from: attributes.level
+    drop_field: true
+    on_error: send_quiet

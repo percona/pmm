@@ -1,0 +1,271 @@
+[
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "Initializing database"
+  },
+  {
+    "timestamp": "2026-12-29T12:02:55.901941Z",
+    "severity_number": 13,
+    "severity_text": "Warning",
+    "body": "TIMESTAMP with implicit DEFAULT value is deprecated. Please use --explicit_defaults_for_timestamp server option (see documentation for more details).",
+    "attributes": {
+      "thread_id": "0"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:02:55.902125Z",
+    "severity_number": 9,
+    "severity_text": "Note",
+    "body": "Ignoring --secure-file-priv value as server is running with --initialize(-insecure) or --bootstrap.",
+    "attributes": {
+      "thread_id": "0"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:02:55.902194Z",
+    "severity_number": 9,
+    "severity_text": "Note",
+    "body": "mysqld (mysqld 5.7.44-48) starting as process 17 ...",
+    "attributes": {
+      "thread_id": "0"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:22:05.485698Z",
+    "severity_number": 9,
+    "severity_text": "Note",
+    "body": "Access denied for user 'nobody'@'127.0.0.1' (using password: YES)",
+    "attributes": {
+      "thread_id": "2"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:18.452529Z",
+    "severity_number": 9,
+    "severity_text": "Note",
+    "body": "InnoDB: Transactions deadlock detected, dumping detailed information.",
+    "attributes": {
+      "thread_id": "4"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:18.452561Z",
+    "severity_number": 9,
+    "severity_text": "Note",
+    "body": "InnoDB:\n*** (1) TRANSACTION:\nTRANSACTION 1804, ACTIVE 3 sec starting index read\nmysql tables in use 1, locked 1\nLOCK WAIT 3 lock struct(s), heap size 1136, 2 row lock(s), undo log entries 1\nMySQL thread id 3, OS thread handle 125447070025472, query id 15 localhost root updating\nupdate t.a set v=3 where id=2",
+    "attributes": {
+      "thread_id": "4"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:18.452686Z",
+    "severity_number": 9,
+    "severity_text": "Note",
+    "body": "InnoDB: *** (1) WAITING FOR THIS LOCK TO BE GRANTED:\nRECORD LOCKS space id 24 page no 3 n bits 72 index PRIMARY of table `t`.`a` trx id 1804 lock_mode X locks rec but not gap waiting",
+    "attributes": {
+      "thread_id": "4"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:18.452742Z",
+    "severity_number": 9,
+    "severity_text": "Note",
+    "body": "InnoDB: *** (2) TRANSACTION:\nTRANSACTION 1805, ACTIVE 2 sec starting index read\nmysql tables in use 1, locked 1\n3 lock struct(s), heap size 1136, 2 row lock(s), undo log entries 1\nMySQL thread id 4, OS thread handle 125447069755136, query id 16 localhost root updating\nupdate t.a set v=4 where id=1",
+    "attributes": {
+      "thread_id": "4"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:18.452798Z",
+    "severity_number": 9,
+    "severity_text": "Note",
+    "body": "InnoDB: *** (2) HOLDS THE LOCK(S):\nRECORD LOCKS space id 24 page no 3 n bits 72 index PRIMARY of table `t`.`a` trx id 1805 lock_mode X locks rec but not gap",
+    "attributes": {
+      "thread_id": "4"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:18.452827Z",
+    "severity_number": 9,
+    "severity_text": "Note",
+    "body": "InnoDB: *** (2) WAITING FOR THIS LOCK TO BE GRANTED:\nRECORD LOCKS space id 24 page no 3 n bits 72 index PRIMARY of table `t`.`a` trx id 1805 lock_mode X locks rec but not gap waiting",
+    "attributes": {
+      "thread_id": "4"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:18.452894Z",
+    "severity_number": 9,
+    "severity_text": "Note",
+    "body": "InnoDB: *** WE ROLL BACK TRANSACTION (2)",
+    "attributes": {
+      "thread_id": "4"
+    }
+  },
+  {
+    "severity_number": 21,
+    "severity_text": "fatal",
+    "body": "12:05:19 UTC - mysqld got signal 11 ;\nThis could be because you hit a bug. It is also possible that this binary\nor one of the libraries it was linked against is corrupt, improperly built,\nor misconfigured. This error can also be caused by malfunctioning hardware.\nAttempting to collect some information that could help diagnose the problem.\nAs this is a crash and something is definitely wrong, the information\ncollection process might fail.\nPlease help us make Percona Server better by reporting any\nbugs at https://bugs.percona.com/\nBuild ID: Not Available\nServer Version: 5.7.44-48 Percona Server (GPL), Release 48, Revision 497f936a373\nThread pointer: 0x0\nAttempting backtrace. You can use the following information to find out\nwhere mysqld died. If you see no messages after this, something went\nterribly wrong...\nstack_bottom = 0 thread_stack 0x40000\nmysqld(my_print_stacktrace+0x3f)[0xf3a2af]\nmysqld(handle_fatal_signal+0x5a1)[0xd69661]\n/lib64/libpthread.so.0(+0x12cf0)[0x7217f8671cf0]\n/lib64/libc.so.6(__poll+0x51)[0x7217f68cd301]\nmysqld(_ZN22Mysqld_socket_listener27listen_for_connection_eventEv+0x44)[0xd52ef4]\nmysqld(_Z11mysqld_mainiPPc+0x1ad1)[0xd65df1]\n/lib64/libc.so.6(__libc_start_main+0xe5)[0x7217f67e3d85]\nmysqld(_start+0x2e)[0x7b2f9e]\nYou may download the Percona Server operations manual by visiting\nhttp://www.percona.com/software/percona-server/. You may find information\nin the manual which will help you identify the cause of the crash."
+  },
+  {
+    "timestamp": "2026-12-29T12:04:09.668767Z",
+    "severity_number": 13,
+    "severity_text": "Warning",
+    "body": "CA certificate ca.pem is self signed.",
+    "attributes": {
+      "code": "MY-010068",
+      "subsystem": "Server",
+      "thread_id": "0"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:04:09.723735Z",
+    "severity_number": 9,
+    "severity_text": "System",
+    "body": "X Plugin ready for connections. Socket: /var/lib/mysql/mysqlx.sock",
+    "attributes": {
+      "code": "MY-011323",
+      "subsystem": "Server",
+      "thread_id": "0"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:18.910169Z",
+    "severity_number": 9,
+    "severity_text": "Note",
+    "body": "Access denied for user 'root'@'localhost' (using password: YES)",
+    "attributes": {
+      "code": "MY-010926",
+      "subsystem": "Server",
+      "thread_id": "13"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:03:54.962421Z",
+    "severity_number": 9,
+    "severity_text": "Note",
+    "body": "Error-log destination \"stderr\" is not a file. Can not restore error log messages from previous run.",
+    "attributes": {
+      "code": "MY-013667",
+      "subsystem": "Server",
+      "thread_id": "0"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:03:54.954891Z",
+    "severity_number": 9,
+    "severity_text": "System",
+    "body": "MySQL Server Initialization - start.",
+    "attributes": {
+      "code": "MY-015017",
+      "subsystem": "Server",
+      "thread_id": "0"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:03:54.958307Z",
+    "severity_number": 9,
+    "severity_text": "Note",
+    "body": "Ignoring --secure-file-priv value as server is running with --initialize(-insecure).",
+    "attributes": {
+      "code": "MY-010096",
+      "subsystem": "Server",
+      "thread_id": "0"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:18.499029Z",
+    "severity_number": 9,
+    "severity_text": "Note",
+    "body": "Transactions deadlock detected, dumping detailed information.",
+    "attributes": {
+      "code": "MY-012468",
+      "subsystem": "InnoDB",
+      "thread_id": "0"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:18.499308Z",
+    "severity_number": 9,
+    "severity_text": "Note",
+    "body": "*** (1) TRANSACTION:\nTRANSACTION 2074, ACTIVE 3 sec starting index read\nmysql tables in use 1, locked 1\nLOCK WAIT 3 lock struct(s), heap size 1128, 2 row lock(s), undo log entries 1\nMySQL thread id 10, OS thread handle 124098383758912, query id 18 localhost root updating\nupdate t.a set v=3 where id=2",
+    "attributes": {
+      "code": "MY-012469",
+      "subsystem": "InnoDB",
+      "thread_id": "0"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:18.499489Z",
+    "severity_number": 9,
+    "severity_text": "Note",
+    "body": "*** (1) HOLDS THE LOCK(S):\nRECORD LOCKS space id 2 page no 4 n bits 72 index PRIMARY of table `t`.`a` trx id 2074 lock_mode X locks rec but not gap\nRecord lock, heap no 2 PHYSICAL RECORD: n_fields 4; compact format; info bits 0\n 0: len 4; hex 80000001; asc     ;;\n 1: len 6; hex 00000000081a; asc       ;;\n 2: len 7; hex 010000010c0347; asc       G;;\n 3: len 4; hex 80000003; asc     ;;",
+    "attributes": {
+      "code": "MY-012469",
+      "subsystem": "InnoDB",
+      "thread_id": "0"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:18.499901Z",
+    "severity_number": 9,
+    "severity_text": "Note",
+    "body": "*** (1) WAITING FOR THIS LOCK TO BE GRANTED:\nRECORD LOCKS space id 2 page no 4 n bits 72 index PRIMARY of table `t`.`a` trx id 2074 lock_mode X locks rec but not gap waiting\nRecord lock, heap no 3 PHYSICAL RECORD: n_fields 4; compact format; info bits 0\n 0: len 4; hex 80000002; asc     ;;\n 1: len 6; hex 00000000081b; asc       ;;\n 2: len 7; hex 02000001220151; asc     \" Q;;\n 3: len 4; hex 80000004; asc     ;;",
+    "attributes": {
+      "code": "MY-012469",
+      "subsystem": "InnoDB",
+      "thread_id": "0"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:18.500149Z",
+    "severity_number": 9,
+    "severity_text": "Note",
+    "body": "*** (2) TRANSACTION:\nTRANSACTION 2075, ACTIVE 2 sec starting index read\nmysql tables in use 1, locked 1\nLOCK WAIT 3 lock struct(s), heap size 1128, 2 row lock(s), undo log entries 1\nMySQL thread id 11, OS thread handle 124098052060736, query id 19 localhost root updating\nupdate t.a set v=4 where id=1",
+    "attributes": {
+      "code": "MY-012469",
+      "subsystem": "InnoDB",
+      "thread_id": "0"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:18.500223Z",
+    "severity_number": 9,
+    "severity_text": "Note",
+    "body": "*** (2) HOLDS THE LOCK(S):\nRECORD LOCKS space id 2 page no 4 n bits 72 index PRIMARY of table `t`.`a` trx id 2075 lock_mode X locks rec but not gap\nRecord lock, heap no 3 PHYSICAL RECORD: n_fields 4; compact format; info bits 0\n 0: len 4; hex 80000002; asc     ;;\n 1: len 6; hex 00000000081b; asc       ;;\n 2: len 7; hex 02000001220151; asc     \" Q;;\n 3: len 4; hex 80000004; asc     ;;",
+    "attributes": {
+      "code": "MY-012469",
+      "subsystem": "InnoDB",
+      "thread_id": "0"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:18.500457Z",
+    "severity_number": 9,
+    "severity_text": "Note",
+    "body": "*** (2) WAITING FOR THIS LOCK TO BE GRANTED:\nRECORD LOCKS space id 2 page no 4 n bits 72 index PRIMARY of table `t`.`a` trx id 2075 lock_mode X locks rec but not gap waiting\nRecord lock, heap no 2 PHYSICAL RECORD: n_fields 4; compact format; info bits 0\n 0: len 4; hex 80000001; asc     ;;\n 1: len 6; hex 00000000081a; asc       ;;\n 2: len 7; hex 010000010c0347; asc       G;;\n 3: len 4; hex 80000003; asc     ;;",
+    "attributes": {
+      "code": "MY-012469",
+      "subsystem": "InnoDB",
+      "thread_id": "0"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:18.500728Z",
+    "severity_number": 9,
+    "severity_text": "Note",
+    "body": "*** WE ROLL BACK TRANSACTION (2)",
+    "attributes": {
+      "code": "MY-012469",
+      "subsystem": "InnoDB",
+      "thread_id": "0"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:20Z",
+    "severity_number": 21,
+    "severity_text": "fatal",
+    "body": "mysqld got signal 11 ;\nSignal SIGSEGV (unknown siginfo_t::si_code) at address 0xe8\nMost likely, you have hit a bug, but this error can also be caused by malfunctioning hardware.\nBuildID[sha1]=da7f4812b2cc1ba6d243fbfc6bd5f1731f937504\nServer Version: 8.4.13-13 Percona Server (GPL), Release 13, Revision 58f70bbe\nThread pointer: 0x0\nAttempting backtrace. You can use the following information to find out\nwhere mysqld died. If you see no messages after this, something went\nterribly wrong...\nstack_bottom = 0 thread_stack 0x100000\n #0 0x191bc75 \u003cunknown\u003e\n #1 0x191c10b \u003cunknown\u003e\n #2 0x70ddff64badf \u003cunknown\u003e\n #3 0x70ddff70f4bf \u003cunknown\u003e\n #4 0x11b62de \u003cunknown\u003e\n #5 0xfa4ab2 \u003cunknown\u003e\n #6 0x70ddff63660f \u003cunknown\u003e\n #7 0x70ddff6366bf \u003cunknown\u003e\n #8 0xf26824 \u003cunknown\u003e\n #9 0xffffffffffffffff \u003cunknown\u003e\nPlease help us make Percona Server better by reporting any\nbugs at https://bugs.percona.com/\nYou may download the Percona Server operations manual by visiting\nhttp://www.percona.com/software/percona-server/. You may find information\nin the manual which will help you identify the cause of the crash."
+  }
+]

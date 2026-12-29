@@ -1,0 +1,68 @@
+[
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "==\u003e WARNING: Bootstrap mode enabled! Potentially unsafe operation."
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "==\u003e Loaded configuration from /srv/nomad/nomad.hcl"
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "==\u003e Nomad agent configuration:\n       Advertise Addrs: HTTP: 127.0.0.1:4646; RPC: 127.0.0.1:4647; Serf: 127.0.0.1:4648\n             Log Level: INFO"
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "==\u003e Nomad agent started! Log data will stream in below:"
+  },
+  {
+    "timestamp": "2026-12-29T12:22:22.657Z",
+    "severity_number": 9,
+    "severity_text": "INFO",
+    "body": "setting up raft bolt store: no_freelist_sync=false",
+    "attributes": {
+      "module": "nomad"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:22:23.915Z",
+    "severity_number": 13,
+    "severity_text": "WARN",
+    "body": "heartbeat timeout reached, starting election: last-leader-addr= last-leader-id=",
+    "attributes": {
+      "module": "nomad.raft"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:33:26.91Z",
+    "severity_number": 9,
+    "severity_text": "INFO",
+    "body": "serf: EventMemberJoin: PMM Server.global 127.0.0.1",
+    "attributes": {
+      "module": "nomad"
+    }
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "==\u003e Caught signal: terminated"
+  },
+  {
+    "timestamp": "2026-12-29T12:22:34.549Z",
+    "severity_number": 13,
+    "severity_text": "WARN",
+    "body": "serf: Shutdown without a Leave",
+    "attributes": {
+      "module": "nomad"
+    }
+  },
+  {
+    "severity_number": 21,
+    "severity_text": "fatal error",
+    "body": "fatal error: all goroutines are asleep - deadlock!\ngoroutine 1 [running]:\nmain.main()\n\t/src/main.go:2 +0x28\nexit status 2"
+  }
+]

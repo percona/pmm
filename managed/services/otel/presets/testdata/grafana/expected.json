@@ -1,0 +1,69 @@
+[
+  {
+    "timestamp": "2026-12-29T12:04:15.760919632Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "Starting Grafana",
+    "attributes": {
+      "branch": "main",
+      "commit": "unknown",
+      "compiled": "2026-12-18T09:18:56Z",
+      "logger": "settings",
+      "version": "12.4.16"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:04:18.811029798Z",
+    "severity_number": 13,
+    "severity_text": "warn",
+    "body": "Skipping migration: Already executed, but not recorded in migration log",
+    "attributes": {
+      "id": "drop unique orgID index on alert_configuration if exists",
+      "logger": "migrator"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:04:21.306724122Z",
+    "severity_number": 13,
+    "severity_text": "warn",
+    "body": "Plugin is unsigned",
+    "attributes": {
+      "err": "plugin is unsigned: could not find a MANIFEST.txt",
+      "id": "pmm-app",
+      "logger": "plugins.signature"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:04:21.971360121Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "Using polling notifier",
+    "attributes": {
+      "caller": "logger.go:218",
+      "logger": "sql-resource-server",
+      "time": "2026-12-29T12:04:21.971328688Z"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:04:22.023626669Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "synchronize collection",
+    "attributes": {
+      "caller": "logger.go:218",
+      "key": "default/folder.grafana.app/folders",
+      "time": "2026-12-29T12:04:22.023601665Z"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:06:01.5Z",
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "can't parse \"x\" status=500"
+  },
+  {
+    "severity_number": 21,
+    "severity_text": "panic",
+    "body": "panic: assignment to entry in nil map\ngoroutine 1 [running]:\nmain.main()\n\t/src/main.go:2 +0x28\nexit status 2"
+  }
+]

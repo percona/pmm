@@ -1,0 +1,38 @@
+name: nginx_error
+description: >-
+  The log of PMM Server's nginx, without its access lines.
+min_agent_version: 3.14.0
+selectable: true
+operators:
+  - type: filter
+    expr: 'body startsWith "time="'
+    on_error: send_quiet
+  - type: regex_parser
+    if: 'body matches "^\\d{4}/"'
+    regex: '^(?P<timestamp>\d{4}/\d{2}/\d{2} \S+) \[(?P<level>\w+)\] (?P<pid>\d+)#(?P<tid>\d+): (?P<message>.*)$'
+    timestamp:
+      parse_from: attributes.timestamp
+      layout_type: gotime
+      layout: '2006/01/02 15:04:05'
+      drop_field: true
+    severity:
+      parse_from: attributes.level
+      preset: none
+      mapping: {debug: debug, info: info, info2: notice, warn: warn, error: error, fatal: [crit, alert, emerg]}
+      drop_field: true
+    on_error: send_quiet
+  # What nginx writes before it has read its configuration has no time.
+  - type: regex_parser
+    if: 'body startsWith "nginx: ["'
+    regex: '^nginx: \[(?P<level>\w+)\] (?P<message>.*)$'
+    severity:
+      parse_from: attributes.level
+      preset: none
+      mapping: {debug: debug, info: info, info2: notice, warn: warn, error: error, fatal: [crit, alert, emerg]}
+      drop_field: true
+    on_error: send_quiet
+  - type: move
+    if: 'attributes.message != nil'
+    from: attributes.message
+    to: body
+    on_error: send_quiet

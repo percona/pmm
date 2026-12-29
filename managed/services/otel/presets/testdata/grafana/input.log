@@ -1,0 +1,12 @@
+logger=settings t=2026-12-29T12:04:15.760919632Z level=info msg="Starting Grafana" version=12.4.16 commit=unknown branch=main compiled=2026-12-18T09:18:56Z
+logger=migrator t=2026-12-29T12:04:18.811029798Z level=warn msg="Skipping migration: Already executed, but not recorded in migration log" id="drop unique orgID index on alert_configuration if exists"
+logger=plugins.signature t=2026-12-29T12:04:21.306724122Z level=warn msg="Plugin is unsigned" id=pmm-app err="plugin is unsigned: could not find a MANIFEST.txt"
+t=2026-12-29T12:04:21.971360121Z level=info caller=logger.go:218 time=2026-12-29T12:04:21.971328688Z msg="Using polling notifier" logger=sql-resource-server
+t=2026-12-29T12:04:22.023626669Z level=info caller=logger.go:218 time=2026-12-29T12:04:22.023601665Z msg="synchronize collection" key=default/folder.grafana.app/folders
+logger=context userId=1 orgId=1 uname=admin t=2026-12-29T12:06:01.5Z level=error msg=can't parse "x" status=500
+panic: assignment to entry in nil map
+
+goroutine 1 [running]:
+main.main()
+	/src/main.go:2 +0x28
+exit status 2

@@ -42,7 +42,12 @@ func TestBuiltInsLoad(t *testing.T) {
 		assert.Equal(t, "3.14.0", p.MinAgentVersion, p.Name)
 		assert.Equal(t, p.Name != "journald", p.Selectable, p.Name)
 	}
-	assert.ElementsMatch(t, []string{"syslog", "json", "raw", "journald"}, names)
+	assert.ElementsMatch(t, []string{
+		"syslog", "json", "raw", "journald",
+		"mysql_error", "syslog_mysql_systemd", "postgres",
+		"nginx_access", "nginx_error", "grafana", "pmm_managed", "pmm_agent", "clickhouse_server",
+		"otel_collector", "supervisord", "victoriametrics", "hclog", "ansible",
+	}, names)
 }
 
 // Without send_quiet, the collector logs an error for every line that does not match. The log of the collector goes to

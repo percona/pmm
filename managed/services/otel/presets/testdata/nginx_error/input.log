@@ -1,0 +1,7 @@
+nginx: [warn] "ssl_stapling" ignored, issuer certificate not found for certificate "/srv/nginx/certificate.crt"
+2026/12/29 12:04:10 [error] 134#134: *1 connect() failed (111: Connection refused) while connecting to upstream, client: 192.0.2.10, server: _, request: "GET /v1/server/readyz HTTP/2.0", subrequest: "/auth_request", upstream: "http://127.0.0.1:7772/auth_request", host: "127.0.0.1"
+2026/12/29 12:04:14 [warn] 139#139: *11 using uninitialized "auth_request_set_cookie" variable while sending response to client, client: 192.0.2.10, server: _, request: "GET /v1/server/readyz HTTP/2.0", host: "127.0.0.1"
+time="2026-12-29T12:04:10+00:00" host=127.0.0.1 remote_addr=192.0.2.10 request_method=GET request="/v1/server/readyz" request_time=0.002 body_bytes_sent=170 server_protocol="HTTP/2.0" status=500 http_referrer="-" http_x_forwarded_for="-" http_user_agent="curl/8.5.0"
+time="2026-12-29T12:04:15+00:00" host=127.0.0.1 remote_addr=127.0.0.1 request_method=POST request="/agent.v1.AgentService/Connect" request_time=0.000 body_bytes_sent=150 server_protocol="HTTP/2.0" status=405 http_referrer="-" http_x_forwarded_for="-" http_user_agent="pmm-agent/3.14.0 grpc-go/1.86.0"
+time="2026-12-29T12:04:10+00:00" host=127.0.0.1 remote_addr=192.0.2.10 request_method=GET request="/graph/d/it's?x=1&y=a%20b" request_time=0.002 body_bytes_sent=170 server_protocol="HTTP/2.0" status=200 http_referrer="-" http_x_forwarded_for="-" http_user_agent="Mozilla/5.0 (X11; Linux x86_64) O'Brien"
+a line that nobody expects

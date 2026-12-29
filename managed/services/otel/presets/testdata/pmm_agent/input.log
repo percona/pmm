@@ -1,0 +1,15 @@
+time="2026-12-29T12:04:11.238+00:00" level=info msg="Loading configuration file /usr/local/percona/pmm/config/pmm-agent.yaml." component=main
+time="2026-12-29T12:04:11.266+00:00" level=debug msg="Exiting receiver goroutine." component=channel
+time="2026-12-29T12:04:11.266+00:00" level=error msg="Failed to establish two-way communication channel to Agents Service: failed to receive message: rpc error: code = Unknown desc = unexpected HTTP status code received from server: 500 (Internal Server Error); transport: received unexpected content-type \"text/html\"\ndata: \"<html>\\r\\n<head><title>500 Internal Server Error</title></head>\\r\\n<body>\\r\\n<center><h1>500 Internal Server Error</h1></center>\\r\\n<hr><center>nginx</center>\\r\\n</body>\\r\\n</html>\\r\\n\"." component=client
+time="2026-12-29T12:05:11.170+00:00" level=error msg="ts=2026-12-29T12:05:11.169Z caller=diskstats_linux.go:265 level=error collector=diskstats msg=\"Failed to open directory, disabling udev device properties\" path=/run/udev/data" agentID=c4699ebb-49d2-429e-8f45-c5364b08d4ce component=agent-process type=node_exporter
+time="2026-12-29T12:04:14.671+00:00" level=info msg="Clickhouse address: 127.0.0.1:9000"
+time="2026-12-29T12:04:14.673+00:00" level=error msg="Error connecting to ClickHouse: code: 81, message: Database pmm does not exist" component=db
+time="2026-12-29T12:04:18.777+00:00" level=info msg="Starting server on http://127.0.0.1:9933/debug\nRegistered handlers:\n\thttp://127.0.0.1:9933/debug/metrics\n\thttp://127.0.0.1:9933/debug/vars\n\thttp://127.0.0.1:9933/debug/requests\n\thttp://127.0.0.1:9933/debug/events\n\thttp://127.0.0.1:9933/debug/pprof" component=debug
+panic: assignment to entry in nil map
+
+goroutine 1 [running]:
+main.main()
+	/src/main.go:2 +0x28
+exit status 2
+time="2026-12-29T12:04:13Z" level=info msg="Starting to proxy at http://127.0.0.1:8430 to http://127.0.0.1:9090/prometheus/"
+a line that nobody expects

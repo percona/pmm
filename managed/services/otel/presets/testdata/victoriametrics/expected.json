@@ -1,0 +1,43 @@
+[
+  {
+    "timestamp": "2026-12-29T12:04:16.26Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "build version: victoria-metrics-20261209-133329-pmm-6401-v1.156.0",
+    "attributes": {
+      "caller": "/home/builder/victoriametrics/lib/logger/flag.go:12"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:04:16.26Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "command-line flags",
+    "attributes": {
+      "caller": "/home/builder/victoriametrics/lib/logger/flag.go:13"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:04:16.26Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "  -envflag.enable=\"true\"",
+    "attributes": {
+      "caller": "/home/builder/victoriametrics/lib/logger/flag.go:20"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:04:13.071Z",
+    "severity_number": 13,
+    "severity_text": "warn",
+    "body": "no groups found in /srv/prometheus/rules/*.yml",
+    "attributes": {
+      "caller": "/home/builder/victoriametrics/app/vmalert/config/log/logger.go:44"
+    }
+  },
+  {
+    "severity_number": 21,
+    "severity_text": "panic",
+    "body": "panic: assignment to entry in nil map\ngoroutine 1 [running]:\nmain.main()\n\t/src/main.go:2 +0x28\nexit status 2"
+  }
+]

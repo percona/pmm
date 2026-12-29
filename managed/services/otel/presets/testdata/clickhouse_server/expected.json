@@ -1,0 +1,52 @@
+[
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "Processing configuration file '/etc/clickhouse-server/config.xml'."
+  },
+  {
+    "timestamp": "2026-12-29T12:04:08.663759Z",
+    "severity_number": 9,
+    "severity_text": "Information",
+    "body": "Application: Will watch for the process with pid 153",
+    "attributes": {
+      "thread_id": "121"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:04:08.664157Z",
+    "severity_number": 13,
+    "severity_text": "Warning",
+    "body": "Application: Logging to console but received signal to close log file (ignoring).",
+    "attributes": {
+      "thread_id": "121"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:04:08.812992Z",
+    "severity_number": 9,
+    "severity_text": "Information",
+    "body": "Application: Starting ClickHouse 26.3.62.3 (revision: 54569, git hash: af5c4b8bd628bc11ea30c9351ef22d3cf442e074, build id: DE696999D313FFE246EA7801171B535F7FB60A04), PID 153",
+    "attributes": {
+      "thread_id": "153"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:21:46.807428Z",
+    "severity_number": 17,
+    "severity_text": "Error",
+    "body": "TCPHandler: TCPHandler: Code: 516. DB::Exception: default: Authentication failed: password is incorrect, or there is no user with such name\nIf you use ClickHouse Cloud, the password can be reset at https://clickhouse.cloud/\non the settings page for the corresponding service.\nIf you have installed ClickHouse and forgot password you can reset it in the configuration file.\nThe password for default user is typically located at /etc/clickhouse-server/users.d/default-password.xml\nand deleting this file will reset the password.\nSee also /etc/clickhouse-server/users.xml on the server where ClickHouse is installed.\n. (AUTHENTICATION_FAILED), Stack trace (when copying this message, always include the lines below):\n0. DB::Exception::Exception(DB::Exception::MessageMasked\u0026\u0026, int, bool) @ 0x0000000017cfe92a\n1. DB::Exception::Exception(String\u0026\u0026, int, String, bool) @ 0x000000000ffc6e0e\n2. DB::Exception::Exception(PreformattedMessage\u0026\u0026, int) @ 0x000000000ffc6684\n3. DB::AccessControl::authenticate(DB::Credentials const\u0026, Poco::Net::IPAddress const\u0026, DB::ClientInfo const\u0026) const @ 0x000000001b7575a2\n4. DB::Session::authenticate(DB::Credentials const\u0026, Poco::Net::SocketAddress const\u0026, std::optional\u003cPoco::Net::SocketAddress\u003e const\u0026, std::vector\u003cString, std::allocator\u003cString\u003e\u003e const\u0026) @ 0x000000001d1c8192\n5. DB::Session::authenticate(String const\u0026, String const\u0026, Poco::Net::SocketAddress const\u0026, std::optional\u003cPoco::Net::SocketAddress\u003e const\u0026, std::vector\u003cString, std::allocator\u003cString\u003e\u003e const\u0026) @ 0x000000001d1c75bb\n6. DB::TCPHandler::receiveHello() @ 0x000000001ee5c44d\n7. DB::TCPHandler::runImpl() @ 0x000000001ee49bf5\n8. DB::TCPHandler::run() @ 0x000000001ee73724\n9. Poco::Net::TCPServerConnection::start() @ 0x00000000249e8347\n10. Poco::Net::TCPServerDispatcher::run() @ 0x00000000249e88c2\n11. Poco::PooledThread::run() @ 0x00000000249a673b\n12. Poco::ThreadImpl::runnableEntry(void*) @ 0x00000000249a4b0f\n13. start_thread @ 0x000000000008b4e9\n14. clone @ 0x000000000010fc94\n (version 26.3.62.3 (official build))",
+    "attributes": {
+      "thread_id": "162"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:12.319362Z",
+    "severity_number": 9,
+    "severity_text": "Information",
+    "body": "PrometheusRequestHandler: Handling metrics request from vm_promscrape",
+    "attributes": {
+      "thread_id": "161"
+    }
+  }
+]

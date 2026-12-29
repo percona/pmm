@@ -1,0 +1,12 @@
+time="2026-12-29T12:04:08.505+00:00" level=info msg="Log level: debug."
+time="2026-12-29T12:04:08.523+00:00" level=warning msg="Failed to migrate database: dial tcp 127.0.0.1:5432: connect: connection refused." component=migration
+time="2026-12-29T12:04:10.235+00:00" level=debug msg=">>> UPDATE scheduled_tasks set data = jsonb_set(data::jsonb, '{mysql_backup, data_model}', '\"physical\"') WHERE type = 'mysql_backup'" component=migration
+time=2026-12-29T12:04:12.259+00:00 level=warning msg=ClickHouse DB is not reachable [tcp://default:xxxxx@127.0.0.1:9000/pmm]: code: 81, message: Database pmm does not exist component=telemetry
+time="2026-12-29T12:04:16.264+00:00" level=info msg=Starting... component=vmalert
+time="2026-12-29T12:04:19.408+00:00" level=error msg="grafana readiness check failed: grafana health check failed: failed to execute http request: Get \"http://127.0.0.1:3000/api/health\": dial tcp 127.0.0.1:3000: connect: connection refused" component=server
+panic: assignment to entry in nil map
+
+goroutine 1 [running]:
+main.main()
+	/src/main.go:2 +0x28
+exit status 2

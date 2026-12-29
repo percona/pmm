@@ -1,0 +1,63 @@
+name: mysql_error
+description: >-
+  The error log of MySQL and Percona Server for MySQL 5.7, 8.0 and 8.4, with log_timestamps UTC or SYSTEM. A crash with
+  its stack trace is one record.
+min_agent_version: 3.14.0
+selectable: true
+operators:
+  - type: recombine
+    combine_field: body
+    # The last alternative is the header of a crash. In 5.7 it has no date.
+    is_first_entry: >-
+      body matches "^\\d{4}-\\d{2}-\\d{2}T\\S+ \\d+ \\[" or body matches "^\\S+ UTC - mysqld got "
+    max_unmatched_batch_size: 1
+    force_flush_period: 5s
+    on_error: send_quiet
+  - type: regex_parser
+    regex: '(?s)^(?P<timestamp>\d{4}-\d{2}-\d{2}T\S+) (?P<thread_id>\d+) \[(?P<level>\w+)\] (?:\[(?P<code>MY-\d+)\] \[(?P<subsystem>\w+)\] )?\s*(?P<message>.*)$'
+    timestamp:
+      parse_from: attributes.timestamp
+      layout_type: gotime
+      layout: '2006-01-02T15:04:05Z07:00'
+      drop_field: true
+    severity:
+      parse_from: attributes.level
+      preset: none
+      mapping: {info: [System, Note], warn: Warning, error: Error}
+      drop_field: true
+    on_error: send_quiet
+  - type: remove
+    if: 'attributes.code == ""'
+    field: attributes.code
+    on_error: send_quiet
+  - type: remove
+    if: 'attributes.subsystem == ""'
+    field: attributes.subsystem
+    on_error: send_quiet
+
+  # A crash.
+  - type: add
+    if: 'body matches "^\\S+ UTC - mysqld got "'
+    field: attributes.level
+    value: fatal
+    on_error: send_quiet
+  - type: severity_parser
+    if: 'attributes.level != nil'
+    parse_from: attributes.level
+    drop_field: true
+    on_error: send_quiet
+  - type: regex_parser
+    if: 'body matches "^\\d{4}-\\S+ UTC - mysqld got "'
+    regex: '(?s)^(?P<timestamp>\S+) UTC - (?P<message>.*)$'
+    timestamp:
+      parse_from: attributes.timestamp
+      layout_type: gotime
+      layout: '2006-01-02T15:04:05Z07:00'
+      drop_field: true
+    on_error: send_quiet
+
+  - type: move
+    if: 'attributes.message != nil'
+    from: attributes.message
+    to: body
+    on_error: send_quiet

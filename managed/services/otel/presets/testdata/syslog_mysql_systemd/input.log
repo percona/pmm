@@ -1,0 +1,6 @@
+2026-12-29T12:26:56.355804+00:00 db1 mysqld[8794]: 2026-12-29T13:04:17.144018+01:00 0 [System] [MY-010931] [Server] /usr/sbin/mysqld: ready for connections. Version: '8.0.46-37'  socket: '/var/lib/mysql/mysql.sock'  port: 3306  Percona Server (GPL), Release 37, Revision 39e2b60e.
+2026-12-29T12:26:56.356248+00:00 db1 mysqld[8794]: 2026-12-29T13:05:18.910169+01:00 13 [Note] [MY-010926] [Server] Access denied for user 'root'@'localhost' (using password: YES)
+2026-12-29T12:26:56.429621+00:00 db1 systemd[1]: Starting MySQL Community Server...
+Dec 29 13:05:18 db1 mysqld[901]: 2026-12-29T12:05:18.803034Z 6 [Warning] IP address '192.0.2.10' could not be resolved: Name or service not known
+Dec 29 13:05:19 db1 systemd[1]: Stopped MySQL Server.
+a line that nobody expects

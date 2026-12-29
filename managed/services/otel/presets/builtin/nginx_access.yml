@@ -1,0 +1,65 @@
+name: nginx_access
+description: >-
+  The log of PMM Server's nginx, with its access lines. The HTTP status gives their severity: 4xx is a warning, 5xx an
+  error.
+min_agent_version: 3.14.0
+selectable: true
+operators:
+  - type: key_value_parser
+    if: 'body startsWith "time="'
+    timestamp:
+      parse_from: attributes.time
+      layout_type: gotime
+      layout: '2006-01-02T15:04:05Z07:00'
+      drop_field: true
+    severity:
+      parse_from: attributes.status
+      preset: none
+      mapping: {info: [{min: 100, max: 199}, 2xx, 3xx], warn: 4xx, error: 5xx}
+      overwrite_text: true
+    on_error: send_quiet
+  # nginx writes the Host header without quotes, so a quote in it breaks the parser above. In the other values nginx escapes
+  # a double quote, so a client can't write the text around them.
+  - type: regex_parser
+    if: 'body startsWith "time=" and attributes.status == nil'
+    regex: '^time="(?P<time>[^"]*)" host=(?P<host>.*) remote_addr=(?P<remote_addr>\S*) request_method=(?P<request_method>\S*) request="(?P<request>[^"]*)" request_time=(?P<request_time>\S*) body_bytes_sent=(?P<body_bytes_sent>\d*) server_protocol="(?P<server_protocol>[^"]*)" status=(?P<status>\d+) http_referrer="(?P<http_referrer>[^"]*)" http_x_forwarded_for="(?P<http_x_forwarded_for>[^"]*)" http_user_agent="(?P<http_user_agent>[^"]*)"$'
+    timestamp:
+      parse_from: attributes.time
+      layout_type: gotime
+      layout: '2006-01-02T15:04:05Z07:00'
+      drop_field: true
+    severity:
+      parse_from: attributes.status
+      preset: none
+      mapping: {info: [{min: 100, max: 199}, 2xx, 3xx], warn: 4xx, error: 5xx}
+      overwrite_text: true
+    on_error: send_quiet
+  - type: regex_parser
+    if: 'body matches "^\\d{4}/"'
+    regex: '^(?P<timestamp>\d{4}/\d{2}/\d{2} \S+) \[(?P<level>\w+)\] (?P<pid>\d+)#(?P<tid>\d+): (?P<message>.*)$'
+    timestamp:
+      parse_from: attributes.timestamp
+      layout_type: gotime
+      layout: '2006/01/02 15:04:05'
+      drop_field: true
+    severity:
+      parse_from: attributes.level
+      preset: none
+      mapping: {debug: debug, info: info, info2: notice, warn: warn, error: error, fatal: [crit, alert, emerg]}
+      drop_field: true
+    on_error: send_quiet
+  # What nginx writes before it has read its configuration has no time.
+  - type: regex_parser
+    if: 'body startsWith "nginx: ["'
+    regex: '^nginx: \[(?P<level>\w+)\] (?P<message>.*)$'
+    severity:
+      parse_from: attributes.level
+      preset: none
+      mapping: {debug: debug, info: info, info2: notice, warn: warn, error: error, fatal: [crit, alert, emerg]}
+      drop_field: true
+    on_error: send_quiet
+  - type: move
+    if: 'attributes.message != nil'
+    from: attributes.message
+    to: body
+    on_error: send_quiet

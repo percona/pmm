@@ -1,0 +1,155 @@
+[
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "The files belonging to this database system will be owned by user \"postgres\"."
+  },
+  {
+    "timestamp": "2026-12-29T12:03:58.622Z",
+    "severity_number": 9,
+    "severity_text": "LOG",
+    "body": "starting PostgreSQL 13.23 (Debian 13.23-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "attributes": {
+      "pid": "1"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:15.856Z",
+    "severity_number": 17,
+    "severity_text": "ERROR",
+    "body": "relation \"nosuch\" does not exist at character 17\n2026-12-29 13:05:15.856 CET [82] STATEMENT:  select *\n\t  from nosuch\n\t where x = 1;",
+    "attributes": {
+      "pid": "82"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:21:26.362Z",
+    "severity_number": 9,
+    "severity_text": "LOG",
+    "body": "starting PostgreSQL 14.25 (Debian 14.25-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "attributes": {
+      "pid": "1"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:21:27.353Z",
+    "severity_number": 17,
+    "severity_text": "ERROR",
+    "body": "relation \"nosuch\" does not exist at character 17\n2026-12-29 13:21:27.353 CET [89] STATEMENT:  select *\n\t  from nosuch\n\t where x = 1",
+    "attributes": {
+      "pid": "89"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:21:26.06Z",
+    "severity_number": 9,
+    "severity_text": "LOG",
+    "body": "starting PostgreSQL 15.20 (Debian 15.20-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "attributes": {
+      "pid": "1"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:21:27.264Z",
+    "severity_number": 17,
+    "severity_text": "ERROR",
+    "body": "relation \"nosuch\" does not exist at character 17\n2026-12-29 13:21:27.264 CET [87] STATEMENT:  select *\n\t  from nosuch\n\t where x = 1",
+    "attributes": {
+      "pid": "87"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:21:26.043Z",
+    "severity_number": 9,
+    "severity_text": "LOG",
+    "body": "starting PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "attributes": {
+      "pid": "1"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:21:27.225Z",
+    "severity_number": 17,
+    "severity_text": "ERROR",
+    "body": "relation \"nosuch\" does not exist at character 17\n2026-12-29 13:21:27.225 CET [87] STATEMENT:  select *\n\t  from nosuch\n\t where x = 1",
+    "attributes": {
+      "pid": "87"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:03:58.57Z",
+    "severity_number": 9,
+    "severity_text": "LOG",
+    "body": "starting PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "attributes": {
+      "pid": "1"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:15.834Z",
+    "severity_number": 17,
+    "severity_text": "ERROR",
+    "body": "relation \"nosuch\" does not exist at character 17\n2026-12-29 13:05:15.834 CET [81] STATEMENT:  select *\n\t  from nosuch\n\t where x = 1;",
+    "attributes": {
+      "pid": "81"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:16.102Z",
+    "severity_number": 17,
+    "severity_text": "ERROR",
+    "body": "duplicate key value violates unique constraint \"u_pkey\"\n2026-12-29 13:05:16.102 CET [89] DETAIL:  Key (id)=(1) already exists.\n2026-12-29 13:05:16.102 CET [89] STATEMENT:  insert into u values(1);",
+    "attributes": {
+      "pid": "89"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:16.314Z",
+    "severity_number": 21,
+    "severity_text": "FATAL",
+    "body": "role \"nobody\" does not exist",
+    "attributes": {
+      "pid": "96"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:17.785Z",
+    "severity_number": 17,
+    "severity_text": "ERROR",
+    "body": "division by zero\n2026-12-29 13:05:17.785 CET [110] postgres@postgres STATEMENT:  select 1/0;",
+    "attributes": {
+      "database": "postgres",
+      "pid": "110",
+      "user": "postgres"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:18.258Z",
+    "severity_number": 13,
+    "severity_text": "WARNING",
+    "body": "line one\n2026-12-29 13:05:18.258 CET [124] postgres@postgres CONTEXT:  PL/pgSQL function inline_code_block line 1 at RAISE",
+    "attributes": {
+      "database": "postgres",
+      "pid": "124",
+      "user": "postgres"
+    }
+  },
+  {
+    "timestamp": "2026-07-15T12:00:00.076Z",
+    "severity_number": 9,
+    "severity_text": "LOG",
+    "body": "database system is ready to accept connections",
+    "attributes": {
+      "pid": "99"
+    }
+  },
+  {
+    "timestamp": "2026-07-15T12:00:05.072Z",
+    "severity_number": 17,
+    "severity_text": "ERROR",
+    "body": "division by zero\n2026-07-15 14:00:05.072 CEST [107] STATEMENT:  select 1/0",
+    "attributes": {
+      "pid": "107"
+    }
+  }
+]

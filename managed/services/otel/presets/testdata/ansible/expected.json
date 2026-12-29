@@ -1,0 +1,32 @@
+[
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "PLAY [all] *********************************************************************"
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "TASK [Gathering Facts] *********************************************************"
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "TASK [initialization : Get current PMM version (aka 'update from')] ************\n[WARNING]: Unable to find '/srv/grafana/PERCONA_DASHBOARDS_VERSION' in expected\npaths (use -vvvvv to see paths)\nok: [127.0.0.1]"
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "TASK [initialization : Wait for PMM to be ready] *******************************\nFAILED - RETRYING: [127.0.0.1]: Wait for PMM to be ready (20 retries left).\nFAILED - RETRYING: [127.0.0.1]: Wait for PMM to be ready (19 retries left).\nok: [localhost]"
+  },
+  {
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "TASK [Read a missing file] *****************************************************\nfatal: [localhost]: FAILED! =\u003e {\"changed\": true, \"cmd\": [\"cat\", \"/nonexistent\"], \"delta\": \"0:00:00.010126\", \"end\": \"2026-12-29 12:21:49.896225\", \"msg\": \"non-zero return code\", \"rc\": 1, \"start\": \"2026-12-29 12:21:49.886099\", \"stderr\": \"cat: /nonexistent: No such file or directory\", \"stderr_lines\": [\"cat: /nonexistent: No such file or directory\"], \"stdout\": \"\", \"stdout_lines\": []}"
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "PLAY RECAP *********************************************************************\nlocalhost                  : ok=1    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0"
+  }
+]
