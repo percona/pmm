@@ -18,14 +18,16 @@ INSTANCE_SUMMARY = '/graph/d/mongodb-instance-summary/mongodb-instance-summary'
 REPLSET_SUMMARY = '/graph/d/mongodb-replicaset-summary/mongodb-replset-summary'
 GRID_TO_INSTANCE = INSTANCE_SUMMARY + '?from=$__from&to=$__to&var-service_name=${__cell_name}'
 GRID_TO_INSTANCE_BY_CAPTURE = INSTANCE_SUMMARY + '?from=$__from&to=$__to&var-service_name=${1}'
-GRID_TO_REPLSET_BY_CAPTURE = REPLSET_SUMMARY + '?from=$__from&to=$__to&var-cluster=${1}&var-rs_nm=${2}'
+GRID_TO_REPLSET_BY_CAPTURE = (REPLSET_SUMMARY + '?from=$__from&to=$__to&var-cluster=${1}&var-rs_nm=${2}'
+                              '&${environment:queryparam}')
 ROW_TO_INSTANCE = (INSTANCE_SUMMARY +
                    '?var-service_name=${__field.labels.service_name:percentencode}&${__url_time_range}')
 
 
 def ROW_TO_REPLSET(rs_label):
     return (REPLSET_SUMMARY + '?var-cluster=${__field.labels.cluster:percentencode}'
-            '&var-rs_nm=${__field.labels.' + rs_label + ':percentencode}&${__url_time_range}')
+            '&var-rs_nm=${__field.labels.' + rs_label + ':percentencode}&${__url_time_range}'
+            '&${environment:queryparam}')
 
 
 DRILLDOWN_DASHBOARDS = ['MongoDB_Backup_Details', 'MongoDB_Cluster_Summary',
@@ -48,6 +50,12 @@ SPLIT_TIMELINES = [
     ('MongoDB_ReplSet_Summary', 1587, 'member_idx', 'rs_nm'),
 ]
 
+# Labels that identify one member in the status side, the lookup and the join, by member label.
+JOIN_KEYS = {
+    'host': 'environment, cluster, host',
+    'member_idx': 'environment, cluster, rs_nm, member_idx',
+}
+
 # Table columns, by their display name after the panel's organize transformation, that hold server names.
 NAME_COLUMNS = [
     ('MongoDB_Backup_Details', 14, 'Host'),
@@ -65,7 +73,7 @@ NAME_COLUMNS = [
 ]
 
 GLOBAL_REGEX = '/^([^|]+)\\|/'
-SERVICE_OVERRIDE_REGEX = '/^[^|]+\\|([^|]+)\\|/'
+SERVICE_OVERRIDE_REGEX = '/^[^|]+\\|([^|].*)$/'
 REPLSET_OVERRIDE_REGEX = '/^[^|]+\\|\\|([^|]*)\\|(.+)$/'
 
 
@@ -221,8 +229,7 @@ class TestEncodedGrids(unittest.TestCase):
                 p = panel(load(name), panel_id)
                 targets = targets_by_ref(p)
                 self.assertEqual(sorted(targets), ['A', 'B'])
-                self.assertEqual(targets['A']['legendFormat'],
-                                 '{{%s}}|{{service_name}}|{{cluster}}|{{%s}}' % (key, rs))
+                self.assertEqual(targets['A']['legendFormat'], '{{%s}}|{{service_name}}' % key)
                 self.assertEqual(targets['B']['legendFormat'], '{{%s}}||{{cluster}}|{{%s}}' % (key, rs))
                 options = p['options']
                 self.assertEqual(options['globalRegexPattern'], GLOBAL_REGEX)
@@ -239,14 +246,18 @@ class TestEncodedGrids(unittest.TestCase):
     def test_polystat_resolution(self):
         cases = {
             ('MongoDB_Backup_Details', 12): [
-                ('rs101:27017|rs101|cl1|rs1', 'rs101:27017',
+                ('rs101:27017|rs101', 'rs101:27017',
                  GRID_TO_INSTANCE_BY_CAPTURE.replace('${1}', 'rs101')),
+                ('rs101:27017|orders|east', 'rs101:27017',
+                 GRID_TO_INSTANCE_BY_CAPTURE.replace('${1}', 'orders|east')),
                 ('rs103:27017||cl1|rs1', 'rs103:27017',
                  GRID_TO_REPLSET_BY_CAPTURE.replace('${1}', 'cl1').replace('${2}', 'rs1')),
             ],
             ('MongoDB_Cluster_Summary', 1310): [
-                ('rs101:27017|rs101|cl1|rs1', 'rs101:27017',
+                ('rs101:27017|rs101', 'rs101:27017',
                  GRID_TO_INSTANCE_BY_CAPTURE.replace('${1}', 'rs101')),
+                ('rs101:27017|orders|east', 'rs101:27017',
+                 GRID_TO_INSTANCE_BY_CAPTURE.replace('${1}', 'orders|east')),
                 ('rs101:27017||cl1|rs1', 'rs101:27017',
                  GRID_TO_REPLSET_BY_CAPTURE.replace('${1}', 'cl1').replace('${2}', 'rs1')),
             ],
@@ -315,11 +326,29 @@ class TestSplitJoin(unittest.TestCase):
                 lookup = a_lookup.split('(0 * ', 1)[1]
                 self.assertEqual(b_lookup.split(') ', 1)[1], lookup[:-1])
 
-    def test_join_keys_include_cluster(self):
+    def test_join_keys_scope_member(self):
+        # A member address can repeat across environments, and across replica sets in one cluster.
+        for name, panel_id, key, rs, t in split_entries():
+            keys = JOIN_KEYS[key]
+            with self.subTest(dashboard=name, panel=panel_id):
+                self.assertIn(' + on (%s) group_left (service_name) (0 * ' % keys, t['A']['expr'])
+                self.assertIn(' unless on (%s) ' % keys, t['B']['expr'])
+                members = t['A']['expr'].split(' + on (', 1)[0]
+                groupings = re.findall(r'by \(([^)]*)\)', members)
+                self.assertTrue(groupings)
+                for grouping in groupings:
+                    self.assertTrue(grouping.startswith('environment, cluster, '), grouping)
+                    self.assertIn(key, grouping)
+
+    def test_join_lookup_carries_member_keys(self):
         for name, panel_id, key, rs, t in split_entries():
             with self.subTest(dashboard=name, panel=panel_id):
-                self.assertIn(' + on (cluster, %s) group_left (service_name) (0 * ' % key, t['A']['expr'])
-                self.assertIn(' unless on (cluster, %s) ' % key, t['B']['expr'])
+                for ref in 'AB':
+                    lookup = t[ref]['expr'].split('topk by (', 1)[1]
+                    self.assertRegex(lookup, r'max by \(environment, cluster, ')
+                    if key == 'member_idx':
+                        self.assertIn('max by (environment, cluster, set, name, service_name) (', lookup)
+                        self.assertIn('"rs_nm", "$1", "set", "(.+)"', lookup)
 
     def test_join_lookup_spans_range(self):
         for name, panel_id, key, rs, t in split_entries():
@@ -353,7 +382,7 @@ class TestSplitJoin(unittest.TestCase):
         for name, panel_id, key, rs, t in split_entries():
             with self.subTest(dashboard=name, panel=panel_id):
                 for ref in 'AB':
-                    self.assertIn('topk by (cluster, %s) (1, ' % key, t[ref]['expr'])
+                    self.assertIn('topk by (%s) (1, ' % JOIN_KEYS[key], t[ref]['expr'])
 
 
 class TestNameColumns(unittest.TestCase):

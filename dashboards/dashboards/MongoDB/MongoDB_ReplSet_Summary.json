@@ -3823,7 +3823,7 @@
                                             {
                                                 "targetBlank": true,
                                                 "title": "MongoDB ReplSet Summary",
-                                                "url": "/graph/d/mongodb-replicaset-summary/mongodb-replset-summary?var-cluster=${__field.labels.cluster:percentencode}&var-rs_nm=${__field.labels.rs_nm:percentencode}&${__url_time_range}"
+                                                "url": "/graph/d/mongodb-replicaset-summary/mongodb-replset-summary?var-cluster=${__field.labels.cluster:percentencode}&var-rs_nm=${__field.labels.rs_nm:percentencode}&${__url_time_range}&${environment:queryparam}"
                                             }
                                         ]
                                     }
@@ -3858,7 +3858,7 @@
                     "targets": [
                         {
                             "editorMode": "code",
-                            "expr": "(min by (cluster, rs_nm, member_idx) (mongodb_rs_members_state{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$rs_nm\", service_name=~\"$service_name\"})) + on (cluster, member_idx) group_left (service_name) (0 * topk by (cluster, member_idx) (1, label_replace(max by (cluster, name, service_name) (tlast_over_time(mongodb_mongod_replset_my_name{environment=~\"$environment\", cluster=~\"$cluster\", set=~\"$rs_nm\"}[$__range] @ end())), \"member_idx\", \"$1\", \"name\", \"(.+)\")))",
+                            "expr": "(min by (environment, cluster, rs_nm, member_idx) (mongodb_rs_members_state{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$rs_nm\", service_name=~\"$service_name\"})) + on (environment, cluster, rs_nm, member_idx) group_left (service_name) (0 * topk by (environment, cluster, rs_nm, member_idx) (1, label_replace(label_replace(max by (environment, cluster, set, name, service_name) (tlast_over_time(mongodb_mongod_replset_my_name{environment=~\"$environment\", cluster=~\"$cluster\", set=~\"$rs_nm\"}[$__range] @ end())), \"member_idx\", \"$1\", \"name\", \"(.+)\"), \"rs_nm\", \"$1\", \"set\", \"(.+)\")))",
                             "interval": "$interval",
                             "legendFormat": "{{member_idx}}",
                             "range": true,
@@ -3866,7 +3866,7 @@
                         },
                         {
                             "editorMode": "code",
-                            "expr": "(min by (cluster, rs_nm, member_idx) (mongodb_rs_members_state{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$rs_nm\", service_name=~\"$service_name\"})) unless on (cluster, member_idx) topk by (cluster, member_idx) (1, label_replace(max by (cluster, name, service_name) (tlast_over_time(mongodb_mongod_replset_my_name{environment=~\"$environment\", cluster=~\"$cluster\", set=~\"$rs_nm\"}[$__range] @ end())), \"member_idx\", \"$1\", \"name\", \"(.+)\"))",
+                            "expr": "(min by (environment, cluster, rs_nm, member_idx) (mongodb_rs_members_state{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$rs_nm\", service_name=~\"$service_name\"})) unless on (environment, cluster, rs_nm, member_idx) topk by (environment, cluster, rs_nm, member_idx) (1, label_replace(label_replace(max by (environment, cluster, set, name, service_name) (tlast_over_time(mongodb_mongod_replset_my_name{environment=~\"$environment\", cluster=~\"$cluster\", set=~\"$rs_nm\"}[$__range] @ end())), \"member_idx\", \"$1\", \"name\", \"(.+)\"), \"rs_nm\", \"$1\", \"set\", \"(.+)\"))",
                             "interval": "$interval",
                             "legendFormat": "{{member_idx}}",
                             "range": true,
