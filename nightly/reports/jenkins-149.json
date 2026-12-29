@@ -4184,6 +4184,16 @@
       "link": "https://perconadev.atlassian.net/browse/PMM-15716",
       "by": "Investigator routine",
       "at": "2026-12-29T04:46:44Z"
+    },
+    {
+      "suites": [
+        "Nightly"
+      ],
+      "verdict": "setup bug",
+      "summary": "HA: PMM-T2049 found no slow PostgreSQL query because the pgsql container's load never ran; its script downloads its SQL from GitHub at start and ignores a failure. Blocking that download on a VM gives the same error, and the test passes with the SQL built into the image.",
+      "link": "https://github.com/percona/pmm/pull/6702",
+      "by": "Investigator routine",
+      "at": "2026-12-29T04:47:16Z"
     }
   ],
   "claims": []
