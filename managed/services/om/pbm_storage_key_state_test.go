@@ -445,6 +445,65 @@ func TestReconcileStorageKeys(t *testing.T) {
 	})
 }
 
+func TestConfigurePlanSaysWhichMembersGetTheSameKeyAgain(t *testing.T) {
+	t.Parallel()
+	db := parallelTestDB(t)
+	f, reader, first := newKeyFixture(t, db)
+	keyRef := pbmParamsOf(first).Keys.KeyRef
+	resp, err := f.svc.ConfigurePbm(callerContext(t), &omv1.ConfigurePbmRequest{ClusterId: f.clusterID})
+	require.NoError(t, err)
+	op, _, err := getOperation(db.Querier, resp.OperationId)
+	require.NoError(t, err)
+	member, ok := pbmMemberByID(pbmParamsOf(op), f.memberIDs[1])
+	require.True(t, ok)
+	b := member.Host
+	again := func(host string) string {
+		return "PMM stores the keys on " + host + " for pbm-agent and restarts pbm-agent there, one member at a time. They are not written to PBM's configuration."
+	}
+	unsure := func(host string) string {
+		return "PMM does not know whether the keys are in place on " + host + ". Where they are not, it stores them again and restarts pbm-agent."
+	}
+	impact := func() []string {
+		t.Helper()
+		plan, err := f.svc.GetBackupConfigurePlan(t.Context(), &omv1.GetBackupConfigurePlanRequest{OperationId: op.ID})
+		require.NoError(t, err)
+		require.NotEmpty(t, plan.Changes)
+		for _, change := range plan.Changes {
+			assert.Equal(t, pbmSecretStateUnchanged, change.SecretState, change.Path)
+		}
+		require.Equal(t, "PMM applies the same configuration again, and PBM checks the storage from every backup agent.", plan.Impact[0])
+		return plan.Impact[1:]
+	}
+	assert.Empty(t, impact(), "by PMM's own records")
+
+	scannedAt := time.Now().Add(time.Minute)
+	left := keyInPlace(keyRef)
+	left[factPbmHostStorageKeyItems] = append(slices.Clone(left[factPbmHostStorageKeyItems].([]any)), storageKeyItemPrevious)
+	for name, tc := range map[string]struct {
+		facts map[string]any
+		at    time.Time
+		err   error
+		want  []string
+	}{
+		"in place":                       {facts: keyInPlace(keyRef), at: scannedAt},
+		"missing":                        {facts: hostKeyFacts("absent", "absent"), at: scannedAt, want: []string{again(b)}},
+		"not used by pbm-agent":          {facts: hostKeyFacts(keyRef, "absent", storageKeyItemCredential), at: scannedAt, want: []string{again(b)}},
+		"without the unit drop-in":       {facts: hostKeyFacts(keyRef, keyRef, storageKeyItemCredential, storageKeyItemVariables), at: scannedAt, want: []string{again(b)}},
+		"an older scan without it":       {facts: hostKeyFacts(keyRef, keyRef, storageKeyItemCredential, storageKeyItemVariables), at: time.Now().Add(-time.Minute)},
+		"a replaced key beside it":       {facts: left, at: scannedAt, want: []string{again(b)}},
+		"a scan that cannot be read":     {err: errConnectionReset, want: []string{unsure(b)}},
+		"a scan that could not tell":     {facts: map[string]any{factPbmHostStorageKeyItems: nil}, at: scannedAt, want: []string{unsure(b)}},
+		"a scan older than PMM's record": {facts: hostKeyFacts("absent", "absent"), at: time.Now().Add(-time.Minute)},
+	} {
+		f.scan(reader, scannedAt, keyInPlace(keyRef))
+		reader.facts[f.memberIDs[1]], reader.at[f.memberIDs[1]], reader.errs[f.memberIDs[1]] = tc.facts, tc.at, tc.err
+		assert.ElementsMatch(t, tc.want, impact(), name)
+	}
+	delete(reader.errs, f.memberIDs[1])
+	f.scan(reader, scannedAt, hostKeyFacts("absent", "absent"))
+	assert.Equal(t, []string{again(pbmParamsOf(op).Members[0].Host + ", " + pbmParamsOf(op).Members[1].Host)}, impact())
+}
+
 func TestCleanUpStorageKeys(t *testing.T) {
 	t.Parallel()
 	db := parallelTestDB(t)

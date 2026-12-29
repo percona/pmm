@@ -122,6 +122,8 @@ type memberStorageKey struct {
 	ownFileIgnored bool
 	// replacedLeft says that a key that was replaced may still be on the host too.
 	replacedLeft bool
+	// noDropIn says that the unit drop-in that gives pbm-agent the key is not on the host, by the scan.
+	noDropIn bool
 	// unknownSince is when the host was last read, when that is long ago or the read could not tell; nil when PMM has no such time.
 	unknownSince *time.Time
 }
@@ -172,6 +174,7 @@ func readClusterStorageKey(
 		if scan.known && scan.scannedAt.After(recordedAt) {
 			found.state = scan.stateFor(key.want)
 			found.replacedLeft = slices.Contains(scan.files, storageKeyItemPrevious)
+			found.noDropIn = !slices.Contains(scan.files, storageKeyItemDropIn)
 		} else {
 			found.state = recordedKeyState(key.want, items, !recordedAt.IsZero())
 			found.replacedLeft = slices.ContainsFunc(items, func(item storageKeyItem) bool { return !item.inUse() })

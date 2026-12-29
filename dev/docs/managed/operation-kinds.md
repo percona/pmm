@@ -256,7 +256,9 @@ writing the cluster's settings. The trigger seals the proposed change (keys sent
 in a `pending` secret the operation holds) and the configuration it gives: the rendered
 document, which never holds a storage key, the id of the typed key the members get
 (`key_ref`), its version and its observable digest. The plan (`GetBackupConfigurePlan`) is
-computed when read and shows key states, never key values.
+computed when read and shows key states, never key values. When the key is the one PMM applied
+before, its `impact` names the hosts that get it again, by the last scan and PMM's records, and
+those where only the step can tell; with the key in place everywhere it says nothing of keys.
 
 Storage keys typed in PMM are not offered yet: the settings refuse them unless
 `PMM_DEV_OM_BACKUP_TYPED_KEYS` is set, which is for development only. What follows about them

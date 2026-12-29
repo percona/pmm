@@ -29,7 +29,7 @@ import (
 	"github.com/percona/pmm/managed/models"
 )
 
-// pbmWaitingReadWait bounds how long a read of an operation takes to find out what the operation waits for.
+// pbmWaitingReadWait bounds how long a request waits for the scans that say what an operation waits for or does to the members.
 const pbmWaitingReadWait = 3 * time.Second
 
 // lastReadKept is how long the last thing read of an operation stands in for one that cannot be read.

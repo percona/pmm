@@ -1389,6 +1389,29 @@ func TestGetBackupConfigurePlanNamesWhatAnUnknownConfigurationLoses(t *testing.T
 	}
 }
 
+func TestGetBackupConfigurePlanWithoutAChange(t *testing.T) {
+	t.Parallel()
+	f := newConfigureFixture(t, parallelTestDB(t), defaultPBMVersion)
+	f.setStorage(t, hostStorageProto)
+	f.applied(t)
+	resp, err := f.svc.ConfigurePbm(callerContext(t), &omv1.ConfigurePbmRequest{ClusterId: f.clusterID})
+	require.NoError(t, err)
+	plan, err := f.svc.GetBackupConfigurePlan(t.Context(), &omv1.GetBackupConfigurePlanRequest{OperationId: resp.OperationId})
+	require.NoError(t, err)
+	assert.Empty(t, plan.Changes)
+	assert.Equal(t, []string{"PMM applies the same configuration again, and PBM checks the storage from every backup agent."}, plan.Impact)
+}
+
+func TestNothingChangesWithStorageKeysThatStayOnly(t *testing.T) {
+	unchanged := &omv1.BackupConfigureChange{Path: "storage.s3.credentials.access-key-id", SecretState: pbmSecretStateUnchanged}
+	assert.True(t, pbmNothingChanges(nil))
+	assert.True(t, pbmNothingChanges([]*omv1.BackupConfigureChange{unchanged}))
+	assert.False(t, pbmNothingChanges([]*omv1.BackupConfigureChange{unchanged, {Path: "storage.s3.bucket", NewValue: `"new"`}}))
+	for _, state := range []string{pbmSecretStateSet, pbmSecretStateChanged, pbmSecretStateRemoved} {
+		assert.False(t, pbmNothingChanges([]*omv1.BackupConfigureChange{unchanged, {Path: "storage.s3.credentials.session-token", SecretState: state}}), state)
+	}
+}
+
 func TestGetBackupConfigurePlanLeavesItsOwnApplyOut(t *testing.T) {
 	t.Parallel()
 	db := parallelTestDB(t)
