@@ -414,6 +414,8 @@ func TestReconcileBackups(t *testing.T) {
 
 	t.Run("records no found backup named minutes ahead, but follows one it knows", func(t *testing.T) {
 		scan := newBackupScan(t)
+		// The reconciliation compares the names with the clock.
+		now := time.Now().UTC().Truncate(time.Microsecond)
 		known, early := backupNameAt(now.Add(time.Hour)), backupNameAt(now.Add(backupFoundAhead-time.Minute))
 		insertBackup(t, scan.db, scan.clusterID, known, func(backup *models.OmBackup) {
 			backup.Status, backup.FirstSeenAt = models.OmBackupRunning, now.Add(-time.Hour)
