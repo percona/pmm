@@ -20,6 +20,7 @@ for (const [fault, expected] of Object.entries(operationsInstallFaults)) {
     async ({
       operationsAutomationsPage,
       operationsFaultNodes,
+      operationsHelper,
       operationsInstallPage,
       operationsNodesPage,
       page,
@@ -48,6 +49,8 @@ for (const [fault, expected] of Object.entries(operationsInstallFaults)) {
         await expect(operationsAutomationsPage.elements.tooltip).toContainText(expected.error);
       });
 
+      await operationsHelper.verifyNoStepTraces(replicaSetName, [{ nodeId: node?.nodeId ?? '', nodeName }]);
+
       await pmmTest.step('Verify the node is free to install on again', async () => {
         await page.goto(operationsNodesPage.url);
         await expect(
@@ -65,7 +68,9 @@ for (const [fault, expected] of Object.entries(operationsInstallFaults)) {
 pmmTest(
   'PMM-T00009 - Verify aborting an install rolls back what it installed and frees the node @operations',
   async ({
+    cliHelper,
     operationsAutomationsPage,
+    operationsHelper,
     operationsInstallPage,
     operationsInstallTarget,
     operationsNodesPage,
@@ -83,6 +88,15 @@ pmmTest(
           operationsAutomationsPage.steps.installPackages,
         ),
       ).toBeVisible({ timeout: Timeouts.FIVE_MINUTES });
+
+      const [container] = await operationsHelper.containers([operationsInstallTarget]);
+
+      await expect
+        .poll(() => cliHelper.execSilent(`docker exec ${container} pgrep -f "[d]nf|[a]pt-get"`).code, {
+          message: 'the package manager the step script starts runs on the node',
+          timeout: Timeouts.ONE_MINUTE,
+        })
+        .toEqual(0);
       await operationsAutomationsPage.builders.abortButton(replicaSetName).click();
       await operationsAutomationsPage.buttons.confirmAbort.click();
     });
@@ -101,6 +115,8 @@ pmmTest(
         ),
       ).toBeVisible();
     });
+
+    await operationsHelper.verifyNoStepTraces(replicaSetName, [operationsInstallTarget]);
 
     await pmmTest.step('Verify the node is free to install on again', async () => {
       await page.goto(operationsNodesPage.url);
@@ -389,6 +405,8 @@ for (const [shape, installShape] of Object.entries(operationsInstallShapes)) {
           });
           await expect(operationsAutomationsPage.builders.installedSummary(replicaSetName)).toBeVisible();
         });
+
+        await operationsHelper.verifyNoStepTraces(replicaSetName, operationsInstallTargets);
 
         await pmmTest.step('Verify PMM monitors every member on the install port', async () => {
           await expect

@@ -46,6 +46,10 @@ const apiEndpoints = {
     list: '/v1/dumps',
     start: '/v1/dumps:start',
   },
+  extensions: {
+    sessionExchange: '/extensions/api/oauth/session/exchange',
+    taskHistory: '/extensions/api/extensions/task-history/',
+  },
   grafana: {
     adminSettings: '/graph/api/admin/settings',
     alertmanager: '/graph/api/alertmanager/grafana/api/v2',

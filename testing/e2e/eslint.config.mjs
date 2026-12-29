@@ -284,6 +284,7 @@ export default defineConfig([
           assertFunctionNames: [
             'assertSuccess',
             'verifyMetricsPresent',
+            'verifyNoStepTraces',
             'verifyAllPanelsHaveData',
             'verifyPanelValues',
             'verifyPanelValuesInView',
