@@ -77,6 +77,17 @@ The reason for a pause is one of these values:
 
 In a PMM HA Cluster, `collector_running` describes only the PMM Server that answers the request.
 
+PMM Server also reports these metrics, which you can use in alert rules:
+
+| Metric | Value |
+|--------|-------|
+| `pmm_managed_otel_ingest_paused` | `1` while PMM Server has stopped the collector for one of the reasons above |
+| `pmm_managed_otel_over_cap` | `1` while the logs of today alone are larger than `max_disk_gb` |
+| `pmm_managed_otel_cleaner_unreachable_replicas` | The number of ClickHouse replicas that didn't answer the last check |
+| `pmm_managed_otel_dropped_partitions_total` | The number of days of logs that PMM Server deleted, by `reason`: `retention`, `cap` or `disk` |
+
+In a PMM HA Cluster, only the leader sets these metrics.
+
 ## Delete all logs
 
 To delete all stored logs, send this request as a user with the Admin role:
