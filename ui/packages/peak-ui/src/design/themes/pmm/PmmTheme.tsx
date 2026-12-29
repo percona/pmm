@@ -109,7 +109,10 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
       },
       MuiInputBase: {
         styleOverrides: {
-          root: { fontSize: '0.875rem', lineHeight: '1.5' },
+          root: ({ theme }) => ({
+            fontSize: theme.typography.inputText.fontSize,
+            lineHeight: theme.typography.inputText.lineHeight,
+          }),
         },
       },
       MuiButton: {
@@ -123,7 +126,10 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
       },
       MuiMenuItem: {
         styleOverrides: {
-          root: { fontSize: '0.8125rem', lineHeight: '1.5385' },
+          root: ({ theme }) => ({
+            fontSize: theme.typography.body2.fontSize,
+            lineHeight: theme.typography.body2.lineHeight,
+          }),
         },
       },
       MuiTabs: {
@@ -145,12 +151,12 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
         styleOverrides: {
           root: { fontSize: '0.8125rem' },
           // Nested under the body so it outranks the peak-ui Table's body1 on its cells.
-          body: {
+          body: ({ theme }) => ({
             '.MuiTableBody-root &': {
-              fontSize: '0.8125rem',
-              lineHeight: '1.5385',
+              fontSize: theme.typography.body2.fontSize,
+              lineHeight: theme.typography.body2.lineHeight,
             },
-          },
+          }),
           // Nested under the head so it outranks material-react-table's own sx on header cells.
           head: {
             '.MuiTableHead-root &': {
