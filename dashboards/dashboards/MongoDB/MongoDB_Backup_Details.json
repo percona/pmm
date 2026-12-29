@@ -666,7 +666,7 @@
                 {
                     "editorMode": "code",
                     "exemplar": false,
-                    "expr": "(max by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replication_set=~\"$rs_nm\"}) OR max by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replica_set=~\"$rs_nm\"}) OR max by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\"})) + on (cluster, host) group_left (service_name) (0 * topk by (cluster, host) (1, max by (cluster, host, service_name) (max_over_time(mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", self=\"1\"}[$__range] @ end()))))",
+                    "expr": "(max by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replication_set=~\"$rs_nm\"}) OR max by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replica_set=~\"$rs_nm\"}) OR max by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\"})) + on (cluster, host) group_left (service_name) (0 * topk by (cluster, host) (1, max by (cluster, host, service_name) (tlast_over_time(mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", self=\"1\"}[$__range] @ end()))))",
                     "hide": false,
                     "instant": true,
                     "legendFormat": "{{host}}|{{service_name}}|{{cluster}}|{{replica_set}}",
@@ -676,7 +676,7 @@
                 {
                     "editorMode": "code",
                     "exemplar": false,
-                    "expr": "(max by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replication_set=~\"$rs_nm\"}) OR max by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replica_set=~\"$rs_nm\"}) OR max by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\"})) unless on (cluster, host) topk by (cluster, host) (1, max by (cluster, host, service_name) (max_over_time(mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", self=\"1\"}[$__range] @ end())))",
+                    "expr": "(max by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replication_set=~\"$rs_nm\"}) OR max by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replica_set=~\"$rs_nm\"}) OR max by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\"})) unless on (cluster, host) topk by (cluster, host) (1, max by (cluster, host, service_name) (tlast_over_time(mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", self=\"1\"}[$__range] @ end())))",
                     "hide": false,
                     "instant": true,
                     "legendFormat": "{{host}}||{{cluster}}|{{replica_set}}",
@@ -805,7 +805,7 @@
                 {
                     "disableTextWrap": false,
                     "editorMode": "code",
-                    "expr": "(min by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replication_set=~\"$rs_nm\"}) OR min by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replica_set=~\"$rs_nm\"}) OR min by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\"})) + on (cluster, host) group_left (service_name) (0 * topk by (cluster, host) (1, max by (cluster, host, service_name) (max_over_time(mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", self=\"1\"}[$__range] @ end()))))",
+                    "expr": "(min by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replication_set=~\"$rs_nm\"}) OR min by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replica_set=~\"$rs_nm\"}) OR min by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\"})) + on (cluster, host) group_left (service_name) (0 * topk by (cluster, host) (1, max by (cluster, host, service_name) (tlast_over_time(mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", self=\"1\"}[$__range] @ end()))))",
                     "fullMetaSearch": false,
                     "includeNullMetadata": true,
                     "instant": false,
@@ -817,7 +817,7 @@
                 {
                     "disableTextWrap": false,
                     "editorMode": "code",
-                    "expr": "(min by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replication_set=~\"$rs_nm\"}) OR min by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replica_set=~\"$rs_nm\"}) OR min by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\"})) unless on (cluster, host) topk by (cluster, host) (1, max by (cluster, host, service_name) (max_over_time(mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", self=\"1\"}[$__range] @ end())))",
+                    "expr": "(min by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replication_set=~\"$rs_nm\"}) OR min by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replica_set=~\"$rs_nm\"}) OR min by (cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\"})) unless on (cluster, host) topk by (cluster, host) (1, max by (cluster, host, service_name) (tlast_over_time(mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", self=\"1\"}[$__range] @ end())))",
                     "fullMetaSearch": false,
                     "includeNullMetadata": true,
                     "instant": false,

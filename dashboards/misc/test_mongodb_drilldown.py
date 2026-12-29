@@ -327,6 +327,28 @@ class TestSplitJoin(unittest.TestCase):
                 for ref in 'AB':
                     self.assertIn('[$__range] @ end()', t[ref]['expr'])
 
+    def test_join_lookup_prefers_latest_service(self):
+        # A mongod re-registered under a new service name has both names in the range; the most recent one wins.
+        for name, panel_id, key, rs, t in split_entries():
+            with self.subTest(dashboard=name, panel=panel_id):
+                for ref in 'AB':
+                    self.assertIn('tlast_over_time(', t[ref]['expr'])
+                    self.assertNotIn('max_over_time(', t[ref]['expr'])
+
+    def test_join_lookup_scoped_to_panel_set(self):
+        scopes = {
+            ('MongoDB_Cluster_Summary', 1310): 'set=~"$shard"',
+            ('MongoDB_Cluster_Summary', 1306): 'set!~"$shard"',
+            ('MongoDB_Cluster_Summary', 1281): 'set=~"$set"',
+            ('MongoDB_ReplSet_Summary', 1587): 'set=~"$rs_nm"',
+        }
+        for (name, panel_id), scope in scopes.items():
+            t = targets_by_ref(panel(load(name), panel_id))
+            with self.subTest(dashboard=name, panel=panel_id):
+                for ref in 'AB':
+                    selector = t[ref]['expr'].split('mongodb_mongod_replset_my_name{', 1)[1].split('}', 1)[0]
+                    self.assertIn(scope, selector)
+
     def test_join_lookup_is_unique(self):
         for name, panel_id, key, rs, t in split_entries():
             with self.subTest(dashboard=name, panel=panel_id):
