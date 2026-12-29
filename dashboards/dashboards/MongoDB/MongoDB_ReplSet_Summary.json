@@ -195,11 +195,11 @@
                         "ellipseCharacters": 18,
                         "ellipseEnabled": true,
                         "globalAutoScaleFonts": false,
-                        "globalClickthrough": "",
+                        "globalClickthrough": "/graph/d/mongodb-instance-summary/mongodb-instance-summary?from=$__from&to=$__to&var-service_name=${__cell_name}",
                         "globalClickthroughCustomTarget": "",
                         "globalClickthroughCustomTargetEnabled": false,
-                        "globalClickthroughNewTabEnabled": false,
-                        "globalClickthroughSanitizedEnabled": false,
+                        "globalClickthroughNewTabEnabled": true,
+                        "globalClickthroughSanitizedEnabled": true,
                         "globalCompositeValueFontSize": 14,
                         "globalDecimals": 2,
                         "globalDisplayMode": "all",
@@ -1464,7 +1464,7 @@
             "type": "stat"
         },
         {
-            "description": "The parameter shows how long a system has been \u201cup\u201d and running without a shut down or restart.",
+            "description": "The parameter shows how long a system has been “up” and running without a shut down or restart.",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -1897,7 +1897,7 @@
                             }
                         ]
                     },
-                    "unit": "\u00b5s"
+                    "unit": "µs"
                 },
                 "overrides": []
             },
@@ -3479,7 +3479,7 @@
                                     }
                                 ]
                             },
-                            "unit": "\u00b5s"
+                            "unit": "µs"
                         },
                         "overrides": [
                             {
@@ -5308,11 +5308,11 @@
                 "type": "query"
             },
             {
+                "allValue": ".*",
                 "current": {
                     "text": "All",
                     "value": "$__all"
                 },
-                "allValue": ".*",
                 "definition": "label_values(mongodb_mongod_replset_my_state{environment=~\"$environment\",cluster=~\"$cluster\"}, set)",
                 "includeAll": true,
                 "label": "Replica Set",

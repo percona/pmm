@@ -110,11 +110,11 @@
                         "ellipseCharacters": 18,
                         "ellipseEnabled": true,
                         "globalAutoScaleFonts": false,
-                        "globalClickthrough": "",
+                        "globalClickthrough": "/graph/d/mongodb-instance-summary/mongodb-instance-summary?from=$__from&to=$__to&var-service_name=${__cell_name}",
                         "globalClickthroughCustomTarget": "",
                         "globalClickthroughCustomTargetEnabled": false,
-                        "globalClickthroughNewTabEnabled": false,
-                        "globalClickthroughSanitizedEnabled": false,
+                        "globalClickthroughNewTabEnabled": true,
+                        "globalClickthroughSanitizedEnabled": true,
                         "globalCompositeValueFontSize": 14,
                         "globalDecimals": 2,
                         "globalDisplayMode": "all",
@@ -1598,6 +1598,13 @@
                                 "lineWidth": 0,
                                 "spanNulls": false
                             },
+                            "links": [
+                                {
+                                    "targetBlank": true,
+                                    "title": "MongoDB Instance Summary",
+                                    "url": "/graph/d/mongodb-instance-summary/mongodb-instance-summary?var-service_name=${__field.labels.service_name:percentencode}&${__url_time_range}"
+                                }
+                            ],
                             "mappings": [
                                 {
                                     "options": {
