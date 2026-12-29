@@ -33,6 +33,24 @@ func (_m *mockSupervisordService) ProgramState(ctx context.Context, program stri
 	return r0
 }
 
+// ProgramStatus provides a mock function with given fields: ctx, program
+func (_m *mockSupervisordService) ProgramStatus(ctx context.Context, program string) string {
+	ret := _m.Called(ctx, program)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ProgramStatus")
+	}
+
+	var r0 string
+	if rf, ok := ret.Get(0).(func(context.Context, string) string); ok {
+		r0 = rf(ctx, program)
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+
+	return r0
+}
+
 // RestartSupervisedService provides a mock function with given fields: ctx, serviceName
 func (_m *mockSupervisordService) RestartSupervisedService(ctx context.Context, serviceName string) error {
 	ret := _m.Called(ctx, serviceName)

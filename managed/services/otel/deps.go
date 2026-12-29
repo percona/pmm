@@ -22,6 +22,7 @@ type supervisordService interface {
 	UpdateOtelCollector(run bool) (bool, error)
 	RestartSupervisedService(ctx context.Context, serviceName string) error
 	ProgramState(ctx context.Context, program string) *bool
+	ProgramStatus(ctx context.Context, program string) string
 }
 
 // stateUpdater is a subset of methods of agents.StateUpdater used by this package.

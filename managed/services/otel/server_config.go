@@ -26,8 +26,6 @@ import (
 )
 
 const (
-	logsTable = "logs"
-
 	maxRequestBodySize = 4 << 20
 	memoryLimitMiB     = 256
 	batchMaxRecords    = 10000
