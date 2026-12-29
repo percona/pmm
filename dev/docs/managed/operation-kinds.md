@@ -515,11 +515,24 @@ applied, and when a fresh cluster read shows PBM busy or its storage unusable.
 | `backup_start` | `storage_path_shared`, `pbm_busy`, `backup_refused`, `not_configured`, `backup_not_started`, `start_ambiguous` |
 | `backup_observe` | `backup_failed`, `backup_cancelled`, `backup_stalled`, `backup_missing`, `not_configured` |
 | `backup_manifest` | `manifest_unreadable`, `namespaces_missing`, `backup_missing`, `not_configured` |
-| any step | `pbm_unread`, `no_connection`, `no_tmpfs`, `no_mongosh`, `privilege`, `no_agent_connected`, `no_outcome`, `invalid_result`, `step_lost` |
+| any step | `pbm_unread`, `no_connection`, `no_tmpfs`, `no_mongosh`, `privilege`, `no_agent_connected`, `no_outcome`, `invalid_result`, `step_lost`, `dispatch_refused` |
 
 The operation returns the reason as `failure_reason`; `operation_timed_out` stands for the deadline.
 In the other steps a read fails its step only after five failed reads in a row, or on a reason that
 reading again does not change.
+
+**The number at the end of a read's key** (`readBackup`) goes up after every host step that ended, and after every one PMM Extensions
+refused: they keep the kind, the member and the parameters of a key they refused, and answer another step under it with a conflict. A send
+without an answer keeps its number, so that its submission is found again. A conflict counts as a failed read with the reason
+`dispatch_refused`, and the next read has the next number. That is safe for these steps alone, as they may run twice. PMM Extensions store a
+row for every key, so once no member had a connected pmm-agent, the next try comes after 15 s.
+
+**A conflict does not prove that nothing was sent**: PMM Extensions also answer one when their database fails after they queued the step. The
+start of a backup or of a restore, a delete, the check of a shared directory, and the steps that install PBM or apply its configuration are
+therefore tried again under the same number, for 3 minutes, as a new leader may be taking over. Then PMM looks in PBM for the backup or the
+restore, and reads whether the backup is gone; the others end with `dispatch_refused`, and an apply stays on its member after a resume. A
+resume has new keys, and sends a backup only once it found none; a restore that may have been sent is never sent by a resume. Conflicts end
+every step this way but one: the watch of a running restore reads on until the restore's deadline.
 
 ### `refresh_backup_state`, the last step
 
@@ -761,10 +774,11 @@ rules, as pure functions) and `restore_monitoring.go`.
   `restore_start` until it sends have 20, as both read the inventory (`restore_begin.go`), because a member that froze can leave a
   host step without an answer for an hour. Then PMM looks once more for the answer to the host step in flight and takes one that is there. A step that still has not
   ended fails the restore with `not_ready_in_time`, restores nothing, and names the member whose answer is overdue: by a minute more
-  than PMM Extensions lets such a host step run. A switch of the write
+  than PMM Extensions lets such a host step run, or once its pmm-agent has not been connected for a minute. A switch of the write
   block that has no answer by then counts as one that may have worked: its row stays for the same 20 minutes, and PMM lifts the
   block by itself. No such limit holds from the send on. `GetRestore` gives that member in `unanswered_host` and since when in
-  `unanswered_since` while any step waits.
+  `unanswered_since` while any step waits. A step for a user goes to the primary alone, so that member stays named while PMM looks for the
+  primary through the others, and the text of `restore_guard_on` or `restore_users` names it when the step fails.
 - **`restore_start`** first reads the inventory again. Writes are blocked by then; where PMM cannot block them, this is as late as
   the list can be read. A database that is not in the plan ends the restore with `databases_changed` before anything is sent, and the
   restore's own report names it. A list that is cut, or shorter than the count of the databases, ends it with `cluster_databases_cut`,

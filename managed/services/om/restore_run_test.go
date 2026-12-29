@@ -31,6 +31,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
 	"gopkg.in/reform.v1"
 
@@ -65,6 +66,15 @@ type restoreSim struct {
 	outcomes map[string]*extensionsPbmHostStepObservation
 	requests []extensionsPbmHostStepRequest
 	name     string
+
+	// away are the nodes without a connected pmm-agent, keys the first request under each key, one that was refused included,
+	// and conflicts how many requests came under the key of another, of which a test expects wantConflicts.
+	away                     map[string]bool
+	keys                     map[string]extensionsPbmHostStepRequest
+	conflicts, wantConflicts int
+	// refuses says whether PMM Extensions answer a request with a conflict, and whether they submitted it before that; refused are the keys.
+	refuses func(req extensionsPbmHostStepRequest) (conflict, submitted bool)
+	refused []string
 }
 
 func simEnds(status, reason string, result *pbmHostStepResult) *extensionsPbmHostStepObservation {
@@ -99,9 +109,31 @@ func simLogin(req extensionsPbmHostStepRequest, loggedIn, primary bool) *extensi
 }
 
 func (s *restoreSim) dispatchHostStep(_ context.Context, req extensionsPbmHostStepRequest) (*extensionsHostStepResponse, error) {
-	first := slices.IndexFunc(s.requests, func(other extensionsPbmHostStepRequest) bool { return other.IdempotencyKey == req.IdempotencyKey })
-	if first >= 0 && string(encodeJSON(s.requests[first].Params)) != string(encodeJSON(req.Params)) {
-		return nil, errors.New("another request has this key")
+	first, known := s.keys[req.IdempotencyKey]
+	switch {
+	case !known:
+		s.keys[req.IdempotencyKey] = req
+	case first.StepKind != req.StepKind:
+		s.conflicts++
+		return nil, status.Error(codes.Aborted, "the idempotency key already names another step")
+	case first.NodeID != req.NodeID || string(encodeJSON(first.Params)) != string(encodeJSON(req.Params)):
+		s.conflicts++
+		return nil, status.Error(codes.Aborted, "the dispatch was refused: a stale leader epoch, a drifted descriptor, or a cancelled key")
+	}
+	conflict, submitted := false, false
+	if s.refuses != nil {
+		conflict, submitted = s.refuses(req)
+	}
+	if conflict {
+		s.refused = append(s.refused, req.IdempotencyKey)
+		if submitted && s.outcomes[req.IdempotencyKey] == nil {
+			s.requests = append(s.requests, req)
+			s.outcomes[req.IdempotencyKey] = s.act(req)
+		}
+		return nil, status.Error(codes.Aborted, "the dispatch was refused")
+	}
+	if s.outcomes[req.IdempotencyKey] == nil && s.away[req.NodeID] {
+		return &extensionsHostStepResponse{Refusal: &hostStepRefusal{Kind: "blocked", Reason: hostStepRefusalTargetUnavailable}}, nil
 	}
 	if s.outcomes[req.IdempotencyKey] == nil {
 		s.requests = append(s.requests, req)
@@ -303,11 +335,12 @@ func newRestoreRun(t *testing.T) *restoreRunTest {
 			Locks: []restoreLock{}, Members: testInventory(t).Members, Clients: []inventoryClient{},
 		},
 		mode: writeBlockModeOff, canSwitch: true, inventory: testInventory(t),
-		script:   []restoreRecord{{Status: "starting"}, {Status: "running", DataDropped: true}, {Status: pbmRestoreDone, DataDropped: true}},
-		answer:   map[string]func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation{},
-		lost:     map[string]bool{},
+		script: []restoreRecord{{Status: "starting"}, {Status: "running", DataDropped: true}, {Status: pbmRestoreDone, DataDropped: true}},
+		answer: map[string]func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation{},
+		lost:   map[string]bool{}, away: map[string]bool{}, keys: map[string]extensionsPbmHostStepRequest{},
 		outcomes: map[string]*extensionsPbmHostStepObservation{}, agentsSince: time.Now().Unix() - 3600,
 	}}
+	t.Cleanup(func() { assert.Equal(t, r.sim.wantConflicts, r.sim.conflicts, "requests under the key of another") })
 	pmmAgent, err := models.CreatePMMAgent(run.db.Querier, run.nodeIDs[0], nil)
 	require.NoError(t, err)
 	agent, err := models.CreateAgent(run.db.Querier, models.MongoDBExporterType, &models.CreateAgentParams{
@@ -450,6 +483,10 @@ func (r *restoreRunTest) passes(t *testing.T, d time.Duration) {
 	t.Helper()
 	restore, progress := r.restore(t), r.progress(t)
 	progress.Ref.ReadAt = nil
+	due := time.Now().UTC().Add(-backupReadSoon)
+	if progress.Ref.LastRefusal != nil && progress.Ref.LastRefusal.After(due) {
+		progress.Ref.LastRefusal = &due
+	}
 	for _, at := range []**time.Time{&progress.PhaseSince, &progress.SentAt, &progress.ReadyAt, &progress.StatusSince} {
 		if *at != nil {
 			*at = new((*at).Add(-d))

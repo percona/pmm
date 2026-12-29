@@ -45710,7 +45710,7 @@
                   "x-order": 27
                 },
                 "unanswered_host": {
-                  "description": "The host whose answer to the running step is overdue, empty when none.",
+                  "description": "The host PMM gets no answer from, empty when none.",
                   "type": "string",
                   "x-order": 28
                 },

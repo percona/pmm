@@ -332,22 +332,28 @@ func (e *pbmStepExecutor) readBackup(
 		case ref.FailedReads > 0:
 			interval = backupReadSoon
 		}
-		if ref.ReadAt != nil && now.Sub(*ref.ReadAt) < interval {
+		if (ref.ReadAt != nil && now.Sub(*ref.ReadAt) < interval) || now.Before(ref.refusedUntil()) {
 			return StepResultTimedOut, nil, nil
 		}
+		number := ref.Dispatch
 		kind, err := e.submitBackupStep(ctx, key, epoch, params, ref, req)
-		if err != nil || kind == StepResultTimedOut || patience == 0 {
+		if err != nil || ref.SubmissionID != "" {
 			return kind, nil, err
 		}
-		if ref.Reason == pbmReasonNoAgentConnected {
-			// Every member refused, which counts for as long as they have.
-			ref.Dispatch++
-			if now.Sub(*ref.RefusedAt) < patience {
-				kind = StepResultTimedOut
-			}
-			return kind, nil, nil
+		if ref.Reason == pbmReasonDispatchRefused {
+			// The key may be that of another step for ever; these steps may run twice, so the next try has its own.
+			ref.failedFor(req, pbmReasonDispatchRefused)
+			return failedRead(ref, StepResultFailed, patience, now), nil, nil
 		}
-		return failedRead(ref, kind, patience, now), nil, nil
+		if kind != StepResultTimedOut && patience > 0 && ref.Reason != pbmReasonNoAgentConnected {
+			return failedRead(ref, kind, patience, now), nil, nil
+		}
+		// PMM Extensions keep the key of a step they refused, and the next one may be another step.
+		ref.Dispatch = number + 1
+		if ref.Reason == pbmReasonNoAgentConnected && now.Sub(*ref.RefusedAt) < patience {
+			kind = StepResultTimedOut
+		}
+		return kind, nil, nil
 	}
 	secret, err := e.scrubPassword(params)
 	if err != nil {
@@ -370,11 +376,30 @@ func (e *pbmStepExecutor) readBackup(
 		err = e.leaveOutOwn(result, params.ClusterID, ref)
 		return kind, result, err
 	}
+	ref.failedFor(req, reason)
+	return failedRead(ref, kind, patience, now), nil, nil
+}
+
+// refusedUntil returns when a read is tried again after no member had a connected pmm-agent, as PMM Extensions store every try: after
+// backupReadSoon, but not after the end of pbmRefusalWindow.
+func (ref *pbmStepRef) refusedUntil() time.Time {
+	away := ref.Reason == hostStepRefusalTargetUnavailable || ref.Reason == pbmReasonNoAgentConnected
+	if !away || ref.LastRefusal == nil || ref.RefusedAt == nil || ref.Refused%max(1, len(ref.Targets)) != 0 {
+		return time.Time{}
+	}
+	until, ends := ref.LastRefusal.Add(backupReadSoon), ref.RefusedAt.Add(pbmRefusalWindow)
+	if ref.LastRefusal.Before(ends) && ends.Before(until) {
+		return ends
+	}
+	return until
+}
+
+// failedFor keeps why a step ended without its result, and that a switch of the write block may have worked all the same.
+func (ref *pbmStepRef) failedFor(req extensionsPbmHostStepRequest, reason string) {
 	ref.Reason = reason
 	if req.Params.Action == writeBlockOn && !slices.Contains(writeBlockUntouchedReasons, reason) {
 		ref.MayBlock = true
 	}
-	return failedRead(ref, kind, patience, now), nil, nil
 }
 
 // failedRead counts a failed read, moves on to the next member and returns how the step stands: with patience it fails
@@ -666,9 +691,10 @@ func (e *pbmStepExecutor) runBackupStartStep(
 	if err != nil {
 		return "", nil, e.forgetUnsent(stepID, sending, before, err)
 	}
+	conflict := ref.Reason == pbmReasonDispatchRefused
 	switch {
-	case ref.SubmissionID != "":
-	case ref.Sent.Sends > 1:
+	case ref.SubmissionID != "" || (conflict && kind == StepResultTimedOut):
+	case ref.Sent.Sends > 1 || conflict:
 		ref.Sent.LostAt, ref.Sent.Reason, kind = &now, ref.Reason, StepResultTimedOut
 	default:
 		ref.Sent = nil

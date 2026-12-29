@@ -286,6 +286,7 @@ func (r *restoreRun) fresh() {
 
 // fail ends the step for a reason.
 func (r *restoreRun) fail(reason string) (StepResultKind, error) {
+	r.ref.Unanswered, _ = unansweredHost(r.params, r.ref)
 	r.ref.Reason = reason
 	r.describeFailure()
 	return StepResultFailed, nil
@@ -988,8 +989,12 @@ func (r *restoreRun) startSend(ctx context.Context) (StepResultKind, error) {
 	if r.ref.SubmissionID != "" {
 		return kind, nil
 	}
-	if r.p.Submits > 1 && kind != StepResultTimedOut {
-		// An earlier try under this key may have come through.
+	conflict := r.ref.Reason == pbmReasonDispatchRefused
+	if conflict && kind == StepResultTimedOut {
+		return kind, nil
+	}
+	if (r.p.Submits > 1 || conflict) && kind != StepResultTimedOut {
+		// This try or an earlier one under this key may have come through.
 		r.enter(phaseLookup)
 		return StepResultTimedOut, nil
 	}
@@ -1706,7 +1711,11 @@ func (r *restoreRun) currentUser(users []restoredUser) *restoredUser {
 // sendUser runs a step for the current user on the primary.
 func (r *restoreRun) sendUser(ctx context.Context, req extensionsPbmHostStepRequest) (StepResultKind, *pbmHostStepResult, error) {
 	r.p.Member = r.p.User
-	return r.send(ctx, req, backupReadSoon, r.p.Primary)
+	kind, found, err := r.send(ctx, req, backupReadSoon, r.p.Primary)
+	if r.ref.SubmissionID != "" || r.p.Primary != r.ref.NotConnected {
+		r.ref.NotConnected, r.ref.NotConnectedAt = 0, nil
+	}
+	return kind, found, err
 }
 
 // nextUser moves on to the next user.
@@ -1735,8 +1744,12 @@ func (r *restoreRun) askAgain(reason string) (StepResultKind, error) {
 		return r.fail(reason)
 	}
 	r.p.FindPrimary = true
+	away, at := r.ref.NotConnected, r.ref.NotConnectedAt
+	if r.ref.Reason == hostStepRefusalTargetUnavailable && (at == nil || away != r.ref.MemberIndex) {
+		away, at = r.ref.MemberIndex, r.ref.RefusedAt
+	}
 	r.fresh()
-	r.ref.ReadAt = new(time.Now().UTC())
+	r.ref.NotConnected, r.ref.NotConnectedAt, r.ref.ReadAt = away, at, new(time.Now().UTC())
 	return StepResultTimedOut, nil
 }
 
@@ -1750,7 +1763,9 @@ func (r *restoreRun) findPrimary(ctx context.Context, reason string) (StepResult
 		return r.fail(cmp.Or(reason, r.ref.Reason))
 	}
 	r.p.FindPrimary = false
+	away, at := r.ref.NotConnected, r.ref.NotConnectedAt
 	r.fresh()
+	r.ref.NotConnected, r.ref.NotConnectedAt = away, at
 	return StepResultTimedOut, nil
 }
 
@@ -1978,6 +1993,7 @@ var restoreNothingSentReasons = map[string]string{
 	restoreReasonRefused:             "PBM refused to start the restore",
 	restoreReasonInventoryUnreadable: "PMM could not read which databases the cluster has",
 	restoreReasonInventoryTimedOut:   "reading which databases the cluster has took too long",
+	pbmReasonDispatchRefused:         "PMM Extensions did not take the step",
 }
 
 // restoreAbandonFirstReasons are solved by applying the backup settings or installing PBM, which PMM refuses while a restore is open.
@@ -2001,6 +2017,7 @@ var restoreUnreadTexts = map[string]string{
 	restoreFindingNoPrimary:          "the replica set has no primary",
 	restoreReasonInventoryUnreadable: "PMM could not read what the cluster holds",
 	restoreReasonInventoryTimedOut:   "reading what the cluster holds took too long",
+	pbmReasonDispatchRefused:         "PMM Extensions did not take a step after it",
 }
 
 // restoreGuardDetail is the text for the reason a step that switches the write block ended with, or empty for another one.
@@ -2011,10 +2028,17 @@ func restoreGuardDetail(step string, ref pbmStepRef) string {
 		pbmReasonLoginFailed:        "PMM could not log in to the cluster",
 		pbmReasonClusterUnreadable:  "PMM could not reach the primary",
 		restoreFindingNoPrimary:     "the replica set has no primary",
+
+		hostStepRefusalTargetUnavailable: pbmReasonTexts[hostStepRefusalTargetUnavailable],
+		pbmReasonNoAgentConnected:        pbmReasonTexts[pbmReasonNoAgentConnected],
+		pbmReasonDispatchRefused:         restoreNothingSentReasons[pbmReasonDispatchRefused],
 	}[ref.Reason]
 	mayBlock := step == restoreGuardOnStep && ref.MayBlock
 	if text == "" && mayBlock {
 		text = "PMM does not know whether MongoDB switched the write block"
+	}
+	if text != "" {
+		text += restoreUnansweredText(ref)
 	}
 	switch {
 	case text == "":
@@ -2029,6 +2053,14 @@ func restoreGuardDetail(step string, ref pbmStepRef) string {
 		return text + ", so the restore was not started; nothing was changed. Restore again, or abandon this restore"
 	}
 	return text + "; the data was restored, but applications may not be able to write. Resume to try again"
+}
+
+// restoreUnansweredText names the member that gave no answer when a step failed, or nothing.
+func restoreUnansweredText(ref pbmStepRef) string {
+	if ref.Unanswered == "" {
+		return ""
+	}
+	return fmt.Sprintf(" (no answer from %s)", ref.Unanswered)
 }
 
 // restoreReasonDetail is pmm-managed's text for the reason a restore's step ended with, or empty for one of another step.
@@ -2086,7 +2118,7 @@ func restoreReasonDetail(step string, ref pbmStepRef) string {
 	case restoreReasonCheckFailed:
 		return "PBM finished, but the cluster does not match the backup: " + strings.Join(ref.Names, ", ")
 	case restoreReasonUsersNotRestored:
-		return "The data was restored, but PMM cannot log in to the cluster yet. Resume to try again"
+		return "The data was restored, but PMM cannot log in to the cluster yet" + restoreUnansweredText(ref) + ". Resume to try again"
 	}
 	return restoreStepDetail(step, ref)
 }

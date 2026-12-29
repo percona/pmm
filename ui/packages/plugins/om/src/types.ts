@@ -1409,7 +1409,7 @@ export interface OmRestore {
   silent: boolean;
   /** The host of the member it waits for. */
   waits_for: string;
-  /** The host whose answer to the running step is overdue. */
+  /** The host PMM gets no answer from, empty when none. */
   unanswered_host?: string;
   /** Since when PMM waits for that answer. */
   unanswered_since?: string | null;

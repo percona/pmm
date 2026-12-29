@@ -27,6 +27,9 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 // Host-step kinds of the shared-directory check a configure runs before it applies a filesystem storage.
@@ -365,17 +368,21 @@ func (e *pbmStepExecutor) advanceFsCheckMember(
 	member := params.Members[step.MemberIndex]
 	req.Params.OS = member.OS
 	resp, err := e.sendHostStep(ctx, req, key+"/"+member.MemberID, epoch, member)
-	if err != nil {
+	conflict := status.Code(err) == codes.Aborted
+	if err != nil && !conflict {
 		return err
 	}
 	switch {
-	case resp.Refusal != nil && resp.Refusal.Reason == hostStepRefusalTargetUnavailable:
+	case conflict || (resp.Refusal != nil && resp.Refusal.Reason == hostStepRefusalTargetUnavailable):
 		if step.LastRefusal == nil || now.Sub(*step.LastRefusal) > pbmRefusalGap {
 			step.RefusedAt = &now
 		}
 		step.LastRefusal = &now
 		if now.Sub(*step.RefusedAt) >= pbmRefusalWindow {
 			step.Outcome, step.Reason = pbmFsCheckFailed, hostStepRefusalTargetUnavailable
+			if conflict {
+				step.Reason = pbmReasonDispatchRefused
+			}
 		}
 	case resp.Refusal != nil:
 		step.Outcome = pbmFsCheckFailed

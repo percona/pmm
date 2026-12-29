@@ -6775,7 +6775,7 @@ type GetRestoreResponse struct {
 	WriteBlockStaysReason string `protobuf:"bytes,27,opt,name=write_block_stays_reason,json=writeBlockStaysReason,proto3" json:"write_block_stays_reason,omitempty"`
 	// When PMM began to send the restore to Percona Backup for MongoDB, unset while it surely did not.
 	SentAt *timestamppb.Timestamp `protobuf:"bytes,28,opt,name=sent_at,json=sentAt,proto3,oneof" json:"sent_at,omitempty"`
-	// The host whose answer to the running step is overdue, empty when none.
+	// The host PMM gets no answer from, empty when none.
 	UnansweredHost string `protobuf:"bytes,29,opt,name=unanswered_host,json=unansweredHost,proto3" json:"unanswered_host,omitempty"`
 	// Since when PMM waits for that answer.
 	UnansweredSince *timestamppb.Timestamp `protobuf:"bytes,30,opt,name=unanswered_since,json=unansweredSince,proto3,oneof" json:"unanswered_since,omitempty"`
