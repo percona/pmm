@@ -34,8 +34,8 @@ import (
 // cluster read is stored and read back.
 const subjectKindCluster = "cluster"
 
-// pbmReadInterval is how often a cluster's backup state is read; a read older than pbmStaleAfter is
-// shown but marked stale.
+// pbmReadInterval is how often a cluster's backup state is read, besides right after a backup-agent operation; a read
+// older than pbmStaleAfter is shown but marked stale.
 const (
 	pbmReadInterval = 5 * time.Minute
 	pbmStaleAfter   = 3 * pbmReadInterval

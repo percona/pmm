@@ -64,7 +64,7 @@ func (f fakeHA) LeaderID() string { return f.leaderID }
 func serviceTestDB(t *testing.T) *reform.DB {
 	t.Helper()
 	sqlDB := testdb.OpenParallel(t)
-	return reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+	return reform.NewDB(sqlDB, postgresql.Dialect, sqlLogger(t))
 }
 
 // TestGetTopologyNeverCollects checks GetTopology serves memory or the stored snapshot and never collects.

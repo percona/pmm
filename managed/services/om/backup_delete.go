@@ -108,11 +108,13 @@ func BackupDeleteKind() OperationKind {
 	}
 }
 
-// backupDeleteSteps checks the backup in PBM's list, deletes it, then reads PBM until it no longer lists it.
+// backupDeleteSteps checks the backup in PBM's list, deletes it, reads PBM until the backup is gone, then reads the backup
+// state again.
 func backupDeleteSteps(op *models.OmOperation) []StepPlan {
 	params := pbmParamsOf(op)
 	return []StepPlan{
 		pbmRunStep(params, backupDeleteCheckStep), pbmRunStep(params, backupDeleteStep), pbmRunStep(params, backupDeleteVerifyStep),
+		pbmRunStep(params, pbmRefreshStep),
 	}
 }
 
@@ -556,6 +558,13 @@ func (e *pbmStepExecutor) runBackupDeleteStep(
 // refusedDelete keeps on the reference what the sends before one that om_backup refused may have done, and returns how
 // the step ends: a refusal other than an absent member passes when one of them may have reached PBM.
 func refusedDelete(kind StepResultKind, ref *pbmStepRef, dispatch int) StepResultKind {
+	if ref.Reason == pbmReasonDispatchRefused {
+		// The next step reads whether PBM got it.
+		if kind == StepResultBlocked {
+			return StepResultOk
+		}
+		return kind
+	}
 	resent, moved := ref.Sent.Sends > 1, ref.Dispatch != dispatch
 	ref.SendLost = ref.SendLost || (resent && moved)
 	if !resent || moved {

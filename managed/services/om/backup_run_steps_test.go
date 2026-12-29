@@ -456,7 +456,7 @@ func TestBackupStartStep(t *testing.T) {
 		}))
 		started := startedNow()
 		found := insertBackup(t, run.db, run.clusterID, started, func(backup *models.OmBackup) {
-			backup.FirstSeenAt = time.Now().Add(time.Second)
+			backup.FirstSeenAt = time.Now().Add(time.Hour)
 		})
 		key := run.begin(t, backupStartStep)
 		run.sends(key+"/0", 1, pbmHostStepBackupStart, extensionsPbmHostStepParams{}, accepted("sub-1"))
@@ -753,6 +753,10 @@ func TestBackupLostStart(t *testing.T) {
 			run := newBackupRun(t)
 			key := lose(t, run, tc.status, tc.reason, tc.sends)
 			started := backupNameAt(now)
+			if run.stored(t, key).Sent.From == nil {
+				// Without the host's time the name is compared with the time of the send.
+				started = startedNow()
+			}
 			result := listing(started)
 			if tc.snapshot.Type != "" {
 				tc.snapshot.Name = started

@@ -316,3 +316,27 @@ func TestGetScanRunSurfacesAMissingRun(t *testing.T) {
 	assert.Nil(t, run)
 	assert.EqualError(t, err, "failed to read scan run "+runID+": rpc error: code = NotFound desc = Scan "+runID+" not found")
 }
+
+func TestStartPbmScanReadsTheBackupStateAlone(t *testing.T) {
+	t.Parallel()
+	db := parallelTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	scanMember(t, db, clusterID, uuid.New().String())
+
+	var got scanRequest
+	requester := scanRequesterFor(t, db, func(w http.ResponseWriter, r *http.Request) {
+		assert.NoError(t, json.NewDecoder(r.Body).Decode(&got))
+		_, _ = w.Write([]byte(`{"run_id": "scan-1", "status": "running", "started_at": "2026-12-29T10:00:00Z"}`))
+	})
+	run, err := requester.startPbmScan(t.Context(), clusterID, "op-1/refresh/1", "reader-host")
+	require.NoError(t, err)
+	assert.Equal(t, &scanRun{RunID: "scan-1", Status: scanRunRunning, StartedAt: time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)}, run)
+	assert.Equal(t, scanRequest{
+		Profile: scanProfileManaged, IdempotencyKey: "op-1/refresh/1", ClusterID: clusterID,
+		Subjects: []scanSubject{{SubjectKind: subjectKindCluster, SubjectKey: clusterID, Host: "reader-host"}},
+	}, got, "no member is scanned")
+
+	refusing := scanRequesterFor(t, db, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusInternalServerError) })
+	_, err = refusing.startPbmScan(t.Context(), clusterID, "op-1/refresh/1", "reader-host")
+	require.Error(t, err)
+}

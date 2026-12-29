@@ -106,7 +106,10 @@ func (e *pbmStepExecutor) runApplyStep(
 		ref.Reason = reason
 		return pbmStepResult(StepResultFailed, ref)
 	}
-	ref.Reason = ""
+	if ref.Reason != pbmReasonDispatchRefused {
+		// The time a step is tried again after conflicts runs on.
+		ref.Reason = ""
+	}
 	ref.SendLost = ref.SendLost || ref.MayHaveReached
 	member := params.Members[ref.MemberIndex]
 	measured, err := e.measuredElevation(ctx, member.MemberID)

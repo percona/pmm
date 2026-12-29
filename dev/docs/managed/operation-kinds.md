@@ -453,7 +453,8 @@ applied, and when a fresh cluster read shows PBM busy or its storage unusable.
 - **Steps**: `backup_preflight` reads `pbm status` and fails when PBM cannot take a backup now;
   `backup_start` starts it; `backup_observe` reads it until PBM ends it, every 15 s for 2 min,
   every minute to 30 min, then every 5 min; `backup_manifest` records its namespaces and
-  indexes. Each read goes through a secondary first and rotates over the members.
+  indexes; `refresh_backup_state` brings the cluster's summary up to date and never fails. The
+  other steps read through a secondary first and rotate over the members.
 - **The start is not idempotent.** The step stores that it sends before it does, and a send with no
   answer is repeated under its key to the same member. One that never left PMM is no send. An
   outcome that does not prove that PBM started nothing makes the start *lost*, and so does any
@@ -516,11 +517,42 @@ applied, and when a fresh cluster read shows PBM busy or its storage unusable.
 | `backup_start` | `storage_path_shared`, `pbm_busy`, `backup_refused`, `not_configured`, `backup_not_started`, `start_ambiguous` |
 | `backup_observe` | `backup_failed`, `backup_cancelled`, `backup_stalled`, `backup_missing`, `not_configured` |
 | `backup_manifest` | `manifest_unreadable`, `namespaces_missing`, `backup_missing`, `not_configured` |
-| any step | `pbm_unread`, `no_connection`, `no_tmpfs`, `no_mongosh`, `privilege`, `no_agent_connected`, `no_outcome`, `invalid_result`, `step_lost` |
+| any step | `pbm_unread`, `no_connection`, `no_tmpfs`, `no_mongosh`, `privilege`, `no_agent_connected`, `no_outcome`, `invalid_result`, `step_lost`, `dispatch_refused` |
 
 The operation returns the reason as `failure_reason`; `operation_timed_out` stands for the deadline.
 In the other steps a read fails its step only after five failed reads in a row, or on a reason that
 reading again does not change.
+
+**The number at the end of a read's key** (`readBackup`) goes up after every host step that ended, and after every one PMM Extensions
+refused: they keep the kind, the member and the parameters of a key they refused, and answer another step under it with a conflict. A send
+without an answer keeps its number, so that its submission is found again. A conflict counts as a failed read with the reason
+`dispatch_refused`, and the next read has the next number. That is safe for these steps alone, as they may run twice. PMM Extensions store a
+row for every key, so once no member had a connected pmm-agent, the next try comes after 15 s.
+
+**A conflict does not prove that nothing was sent**: PMM Extensions also answer one when their database fails after they queued the step. The
+start of a backup or of a restore, a delete, the check of a shared directory, and the steps that install PBM or apply its configuration are
+therefore tried again under the same number, for 3 minutes, as a new leader may be taking over. Then PMM looks in PBM for the backup or the
+restore, and reads whether the backup is gone; the others end with `dispatch_refused`, and an apply stays on its member after a resume. A
+resume has new keys, and sends a backup only once it found none; a restore that may have been sent is never sent by a resume. Conflicts end
+every step this way but one: the watch of a running restore reads on until the restore's deadline.
+
+### `refresh_backup_state`, the last step
+
+After an install, an uninstall or a configure this step waits for a new reading and fails without one. As the last step of a
+`backup.run`, a `backup.delete` and a `restore.run` it only brings the cluster's summary up to date (its backups, the last one,
+what runs, point-in-time recovery), as the work before it is done:
+
+- It scans the cluster's backup state alone, through the member that read it last, else a secondary, so one host is read once
+  per operation and no member is scanned.
+- It never fails. A call that fails is made again for a minute (`pbmSummaryRefreshWait`), the scan request under the same key.
+  The step ends without a reading, and logs why, after that minute, when the scan failed, and when the scan could not read PBM
+  (`unreadable`). Its result then has the reason `state_not_refreshed`.
+- It clears the operation's deadline, as it ends by itself, so one that took nearly all its time does not run out of it here.
+- An operation that began before its kind had this step gets it too, since the runner takes the steps from the kind.
+
+A backup, delete or restore that fails or runs out of time does not get there. After one of these, or a refresh without a reading,
+the scan scheduler reads the cluster's backup state with its next scan instead of up to five minutes later
+(`pbmWorkEndedUnread`), as PBM lists a failed backup too.
 
 ### `backup.delete`: remove one backup
 
@@ -564,6 +596,7 @@ The steps:
   through members that are still the cluster's and fails with `backup_record_changed` when none is
   left, which does not say whether the backup is gone: after an abandon, the next scan shows
   whether PBM still lists it.
+- **`refresh_backup_state`** brings the cluster's summary up to date and never fails.
 - `OnSucceeded` marks the record deleted; `OnTerminal` frees it. These and `OnFailed` give the record the
   warning `delete_sent` when a send may have reached PBM, that is unless PMM Extensions reported that the
   host step deleted nothing. The list of backups does not say whether files of such a backup are gone, or
@@ -603,7 +636,7 @@ else is a finding with a code, a text and whether it blocks a restore:
 | | Codes |
 |-|-------|
 | Blocking | `not_configured`, `pbm_busy`, `pbm_resync_stalled`, `pbm_delete_stalled`, `pbm_restore_stalled`, `pbm_operation_stalled`, `storage_error`, `storage_not_initialized`, `agents_not_ready`, `pbm_agent_outdated`, `pbm_too_old`, `pbm_version_unknown`, `pbm_versions_differ`, `backup_gone`, `backup_incompatible`, `backup_in_error`, `backup_not_restorable`, `backup_type_unsupported`, `replica_set_missing`, `fcv_differs`, `fcv_changing`, `no_primary`, `member_down`, `storage_differs`, `cluster_databases_cut`, `reading_incomplete` |
-| Warning | `storage_unchecked`, `versions_unknown`, `mongodb_major_differs`, `selective_unknown`, `namespaces_missing`, `ddl_during_backup`, `ddl_unknown`, `namespaces_at_risk`, `restore_may_stop`, `renames_unknown`, `restore_may_stop_unknown`, `structure_changes_after`, `structure_changes_unknown`, `account_changes_after`, `account_changes_unknown`, `cluster_changed_during_read`, `no_manifest`, `truncated`, `clients_connected`, `clients_unknown`, `write_block_unavailable`, `write_block_partial`, `write_block_unknown`, `restores_nothing_newer` |
+| Warning | `storage_unchecked`, `versions_unknown`, `mongodb_major_differs`, `selective_unknown`, `namespaces_missing`, `ddl_during_backup`, `ddl_unknown`, `namespaces_at_risk`, `restore_may_stop`, `renames_unknown`, `restore_may_stop_unknown`, `structure_changes_after`, `structure_changes_unknown`, `account_changes_after`, `account_changes_unknown`, `cluster_changed_during_read`, `no_manifest`, `truncated`, `clients_connected`, `clients_unknown`, `write_block_unavailable`, `write_block_partial`, `write_block_unknown`, `restores_nothing_newer`, `documents_expire` |
 
 - **Versions.** Another feature compatibility version blocks: PBM would restore and only mark it, PMM
   does not. Another major version only warns, unless PMM does not know whether both sides are at the
@@ -614,6 +647,11 @@ else is a finding with a code, a text and whether it blocks a restore:
   enforce authentication, a client that logs in may write past the block: `write_block_partial`, or `write_block_unknown` when
   PMM Extensions could not read, or did not say, whether it does. `RunRestore` seals the finding, and `GetRestore` repeats it among the notices to
   confirm. None is there when PMM can block writes.
+- **Documents that expire** give `documents_expire` when the manifest lists an index or a collection with `expireAfterSeconds`. The
+  write block holds the TTL monitor back, except in `admin`, and the first pass after the block deletes what expired since the
+  backup. Without a block, that happens already during the restore. PMM does not switch the TTL monitor.
+  `RunRestore` seals the finding as a notice to confirm, and `restore_verify` leaves it as a warning. Where the manifest has no
+  options and indexes, PMM cannot tell and says nothing of it.
 - **The storage** PBM uses, as the last managed scan read it, is compared with the applied one, since
   PBM restores from its own. A reading older than the settings, or stale, gives `storage_unchecked`,
   whose text says which it is; `storage_read_at` says when the reading was made.
@@ -740,10 +778,11 @@ rules, as pure functions) and `restore_monitoring.go`.
   `restore_start` until it sends have 20, as both read the inventory (`restore_begin.go`), because a member that froze can leave a
   host step without an answer for an hour. Then PMM looks once more for the answer to the host step in flight and takes one that is there. A step that still has not
   ended fails the restore with `not_ready_in_time`, restores nothing, and names the member whose answer is overdue: by a minute more
-  than PMM Extensions lets such a host step run. A switch of the write
+  than PMM Extensions lets such a host step run, or once its pmm-agent has not been connected for a minute. A switch of the write
   block that has no answer by then counts as one that may have worked: its row stays for the same 20 minutes, and PMM lifts the
   block by itself. No such limit holds from the send on. `GetRestore` gives that member in `unanswered_host` and since when in
-  `unanswered_since` while any step waits.
+  `unanswered_since` while any step waits. A step for a user goes to the primary alone, so that member stays named while PMM looks for the
+  primary through the others, and the text of `restore_guard_on` or `restore_users` names it when the step fails.
 - **`restore_start`** first reads the inventory again. Writes are blocked by then; where PMM cannot block them, this is as late as
   the list can be read. A database that is not in the plan ends the restore with `databases_changed` before anything is sent, and the
   restore's own report names it. A list that is cut, or shorter than the count of the databases, ends it with `cluster_databases_cut`,
@@ -794,6 +833,8 @@ rules, as pure functions) and `restore_monitoring.go`.
   names in `namespaces_at_risk`, the warning `data_not_confirmed` names them, however well the names of the cluster match; when
   the list is not known, the warning is `renames_unknown`.
 - **`restore_guard_off`** turns monitoring on and lifts the block if it is PMM's.
+- **`refresh_backup_state`** brings the cluster's summary up to date and never fails. It is the last step, so the block does not
+  last longer for it.
 
 The warning `clients_during_restore` and the clients that `GetRestore` returns leave out a client without a user while PMM's
 block was on for the whole restore, as such a client cannot write then and PBM's own connections can be among them. When there was
@@ -1104,7 +1145,8 @@ and marks `missing` those a complete read no longer lists. A read is complete wh
 and PBM is not reading its storage anew; one no newer than the record was last seen, or than two
 minutes after PMM learned of the backup, marks nothing.
 
-One member reads the state for the cluster every five minutes (`choosePbmReader`), and stays the reader while its reads work. The
+One member reads the state for the cluster every five minutes (`choosePbmReader`), and also when a backup-agent operation ends (see
+[`refresh_backup_state`](#refresh_backup_state-the-last-step)). It stays the reader while its reads work. The
 next member that answered the last scan takes over when a read failed, when the reader missed the last scan that others answered,
 or when it brought no read although a member has answered since. While no member answers, the reader stays.
 

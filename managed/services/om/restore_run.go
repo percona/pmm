@@ -60,6 +60,8 @@ type restoreRunParams struct {
 	Databases []inventoryDatabase `json:"databases"`
 	// WriteBlock is what the check says when PMM cannot block all writes, or may not be able to; nil when it can.
 	WriteBlock *restoreFinding `json:"write_block,omitempty"`
+	// Expire is what the check says of documents that MongoDB deletes soon after the restore; nil when it knows of none.
+	Expire *restoreFinding `json:"expire,omitempty"`
 }
 
 // RestoreRunKind returns the kind that restores a backup to its cluster under the cluster's lock; one that fails keeps its
@@ -106,12 +108,13 @@ func restorePhrase(op *models.OmOperation) string {
 	return fmt.Sprintf("RESTORE %s %.8s", pbmParamsOf(op).ClusterName, op.ID)
 }
 
-// restoreRunSteps repeats the check, guards the cluster, restores it, and lets PMM and the applications in again.
+// restoreRunSteps repeats the check, guards the cluster, restores it, lets PMM and the applications in again, then reads the
+// backup state again, which no write block waits for.
 func restoreRunSteps(op *models.OmOperation) []StepPlan {
 	params := pbmParamsOf(op)
 	steps := []string{
 		restoreInventoryStep, restorePreflightStep, restoreReadyStep, restoreGuardOnStep, restoreStartStep, restoreObserveStep,
-		restoreUsersStep, restoreVerifyStep, restoreGuardOffStep,
+		restoreUsersStep, restoreVerifyStep, restoreGuardOffStep, pbmRefreshStep,
 	}
 	plans := make([]StepPlan, 0, len(steps))
 	for _, step := range steps {
@@ -375,6 +378,9 @@ func checkedPlan(q *reform.Querier, backupID, checkID string) (*restoreRunParams
 		if slices.Contains(restoreWriteBlockFindings, finding.Code) {
 			plan.WriteBlock = &restoreFinding{Code: finding.Code, Text: finding.Text}
 		}
+		if finding.Code == restoreFindingExpire {
+			plan.Expire = &restoreFinding{Code: finding.Code, Text: finding.Text}
+		}
 	}
 	return plan, nil
 }
@@ -440,6 +446,9 @@ func (s *Service) GetRestore(ctx context.Context, req *omv1.GetRestoreRequest) (
 	notices := slices.Clone(restoreNotices)
 	if params.Restore != nil && params.Restore.WriteBlock != nil {
 		notices = append(notices, *params.Restore.WriteBlock)
+	}
+	if params.Restore != nil && params.Restore.Expire != nil {
+		notices = append(notices, *params.Restore.Expire)
 	}
 	risks, err := findBackupRisks(q, restore.BackupID)
 	if err != nil {

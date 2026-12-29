@@ -16,6 +16,7 @@
 package om
 
 import (
+	"os"
 	"testing"
 	"time"
 
@@ -34,10 +35,19 @@ import (
 	"github.com/percona/pmm/managed/utils/testdb"
 )
 
+// sqlLogger logs the SQL of a test when PMM_TEST_SQL_LOG is set: formatting it takes too long to do it always.
+func sqlLogger(t *testing.T) reform.Logger {
+	t.Helper()
+	if os.Getenv("PMM_TEST_SQL_LOG") == "" {
+		return nil
+	}
+	return reform.NewPrintfLogger(t.Logf)
+}
+
 func storeTestDB(t *testing.T) *reform.DB {
 	t.Helper()
 	sqlDB := testdb.OpenParallel(t)
-	return reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+	return reform.NewDB(sqlDB, postgresql.Dialect, sqlLogger(t))
 }
 
 func testTopologyResponse(runID string, generatedAt, observedAt time.Time) (*omv1.GetTopologyResponse, *omv1.TopologyRun) {
