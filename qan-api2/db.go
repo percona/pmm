@@ -73,7 +73,13 @@ func NewDB(dsn string, maxIdleConns, maxOpenConns int, isCluster bool, clusterNa
 		l.Errorf("Error connecting to ClickHouse: %v", err)
 		exception, ok := errors.AsType[*clickhouse.Exception](err)
 		if ok && exception.Code == databaseNotExistErrorCode {
-			err = createDB(dsn, clusterName, nodes)
+			var dsnURL *url.URL
+			dsnURL, err = url.Parse(dsn)
+			if err != nil {
+				l.Fatalf("Error parsing DSN: %v", err)
+			}
+			l.Info("Creating database...")
+			err = createDB(context.Background(), dsn, replicatedDB{name: strings.TrimPrefix(dsnURL.Path, "/"), rowsTable: "metrics"}, clusterName, nodes)
 			if err != nil {
 				l.Fatalf("Database wasn't created: %v", err)
 			}
@@ -111,41 +117,53 @@ func NewDB(dsn string, maxIdleConns, maxOpenConns int, isCluster bool, clusterNa
 	return db
 }
 
-func createDB(dsn string, clusterName string, nodes []chNode) error {
+// connect is sqlx.ConnectContext, which leaves the DB open when the server refuses the connection.
+func connect(ctx context.Context, dsn string) (*sqlx.DB, error) {
+	db, err := sqlx.Open("clickhouse", dsn)
+	if err != nil {
+		return nil, err
+	}
+	err = db.PingContext(ctx)
+	if err != nil {
+		db.Close() //nolint:errcheck,gosec
+		return nil, err
+	}
+	return db, nil
+}
+
+// createDB creates db on the server of dsn, or on all nodes when there are any. It logs only a success, because a caller
+// can retry it.
+func createDB(ctx context.Context, dsn string, db replicatedDB, clusterName string, nodes []chNode) error {
 	l := logrus.WithField("component", "db")
-	l.Info("Creating database...")
+	if len(nodes) > 0 {
+		// Reuse the UUID other nodes already have: a new one would split the database, see PMM-15785.
+		return fixPmm(ctx, nodes, db, false)
+	}
 	clickhouseURL, err := url.Parse(dsn)
 	if err != nil {
 		return err
 	}
-	databaseName := strings.Replace(clickhouseURL.Path, "/", "", 1)
-	if len(nodes) > 0 {
-		// Reuse the UUID other nodes already have: a new one would split pmm, see PMM-15785.
-		return fixPmm(context.Background(), nodes, databaseName, false)
-	}
 	clickhouseURL.Path = "/default"
 
-	defaultDB, err := sqlx.Connect("clickhouse", clickhouseURL.String())
+	defaultDB, err := connect(ctx, clickhouseURL.String())
 	if err != nil {
 		return err
 	}
 	defer defaultDB.Close() //nolint:errcheck
 
-	sql := "CREATE DATABASE IF NOT EXISTS " + databaseName
+	sql := "CREATE DATABASE IF NOT EXISTS " + db.name
 	if clusterName != "" {
-		l.Infof("Using ClickHouse cluster name: %s", clusterName)
 		sql += " ON CLUSTER \"" + clusterName + "\""
 		sql += " ENGINE = Replicated('/clickhouse/databases/{uuid}', '{shard}', '{replica}')"
 	} else {
 		sql += " ENGINE = Atomic"
 	}
 
-	result, err := defaultDB.Exec(sql)
+	_, err = defaultDB.ExecContext(ctx, sql)
 	if err != nil {
-		l.Infof("Result: %v", result)
 		return err
 	}
-	l.Infof("Database %s created using sql: %s", databaseName, sql)
+	l.Infof("Database %s created using sql: %s", db.name, sql)
 
 	// The qan-api2 will exit after creating the database, it'll be restarted by supervisor
 	return nil

@@ -51,6 +51,7 @@ import (
 	"google.golang.org/grpc/reflection"
 
 	qanv1 "github.com/percona/pmm/api/qan/v1"
+	"github.com/percona/pmm/qan-api2/migrations"
 	"github.com/percona/pmm/qan-api2/models"
 	aservice "github.com/percona/pmm/qan-api2/services/analytics"
 	rservice "github.com/percona/pmm/qan-api2/services/receiver"
@@ -373,6 +374,8 @@ func main() {
 	dataRetentionF := kingpin.Flag("data-retention", "QAN data Retention (in days)").Default("30").Uint()
 	dsnF := kingpin.Flag("dsn", "ClickHouse database DSN. Can be overridden with database/host/port options").Default(defaultDsnF).String()
 	clickhouseDatabaseF := kingpin.Flag("clickhouse-name", "ClickHouse database name").Default("pmm").Envar("PMM_CLICKHOUSE_DATABASE").String()
+	clickhouseOtelDatabaseF := kingpin.Flag("clickhouse-otel-name", "ClickHouse database name for OpenTelemetry data").
+		Default("otel").Envar("PMM_CLICKHOUSE_OTEL_DATABASE").String()
 	clickhouseAddrF := kingpin.Flag("clickhouse-addr", "ClickHouse database address").Default("127.0.0.1:9000").Envar("PMM_CLICKHOUSE_ADDR").String()
 	clickhouseUserF := kingpin.Flag("clickhouse-user", "ClickHouse database user").Default("default").Envar("PMM_CLICKHOUSE_USER").String()
 	clickhousePasswordF := kingpin.Flag("clickhouse-password", "ClickHouse database user password").Default("clickhouse").Envar("PMM_CLICKHOUSE_PASSWORD").String()
@@ -473,9 +476,16 @@ func main() {
 		})
 	})
 
+	otelDB := replicatedDB{name: *clickhouseOtelDatabaseF, rowsTable: "logs", ownTable: migrations.OtelMigrationsTable}
+	databasesChecked := make(chan struct{}, 1)
+	// Not in wg: its migrations can't be canceled, and a ClickHouse that doesn't answer must not hold up the shutdown.
+	go runOtelSetupLoop(ctx, logrus.WithField("component", "otel-db"), otelSetupRetryInterval, databasesChecked, func(ctx context.Context) error {
+		return setupOtelDB(ctx, dsn, otelDB, *clickhouseIsClusterF, *clickhouseClusterNameF, chNodes)
+	})
+
 	if len(chNodes) > 0 {
 		wg.Go(func() {
-			runPmmRepairLoop(ctx, chNodes, *clickhouseDatabaseF)
+			runPmmRepairLoop(ctx, haNodesURL, chNodes, []replicatedDB{{name: *clickhouseDatabaseF, rowsTable: "metrics"}, otelDB}, databasesChecked)
 		})
 	}
 

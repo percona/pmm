@@ -653,3 +653,103 @@ func TestSetupDBKeepsRolePasswordOutOfPgStatStatements(t *testing.T) {
 		})
 	}
 }
+
+func TestSeedOtelDefault(t *testing.T) {
+	const dropKey = `UPDATE settings SET settings = settings - 'otel'`
+
+	stored := func(t *testing.T, db *sql.DB) models.OtelSettings {
+		t.Helper()
+		settings, err := models.GetSettings(db)
+		require.NoError(t, err)
+		return settings.Otel
+	}
+	exec := func(t *testing.T, db *sql.DB, query string) {
+		t.Helper()
+		_, err := db.ExecContext(t.Context(), query)
+		require.NoError(t, err)
+	}
+	setupExternal := func(t *testing.T, db *sql.DB) {
+		t.Helper()
+		testdb.SetupEncryption(t)
+		_, err := models.SetupDB(t.Context(), db, models.SetupDBParams{
+			SetupFixtures:                models.SkipFixtures,
+			OtelExternalDefaultPasswords: true,
+		})
+		require.NoError(t, err)
+	}
+
+	t.Run("new install", func(t *testing.T) {
+		db := testdb.Open(t, models.SkipFixtures, nil)
+		assert.Equal(t, new(true), stored(t, db).CollectorEnabled)
+	})
+
+	t.Run("new install on an external ClickHouse with the default passwords", func(t *testing.T) {
+		db := testdb.Open(t, models.SkipFixtures, new(0))
+		setupExternal(t, db)
+		assert.Equal(t, new(false), stored(t, db).CollectorEnabled)
+	})
+
+	t.Run("upgrade", func(t *testing.T) {
+		db := testdb.Open(t, models.SkipFixtures, new(130))
+		assert.Nil(t, stored(t, db).CollectorEnabled)
+		testdb.SetupDB(t, db, models.SkipFixtures, nil)
+		assert.Equal(t, new(true), stored(t, db).CollectorEnabled)
+	})
+
+	t.Run("upgrade on an external ClickHouse with the default passwords", func(t *testing.T) {
+		db := testdb.Open(t, models.SkipFixtures, new(130))
+		setupExternal(t, db)
+		assert.Equal(t, new(false), stored(t, db).CollectorEnabled)
+	})
+
+	t.Run("keeps a stored value", func(t *testing.T) {
+		db := testdb.Open(t, models.SkipFixtures, nil)
+		_, err := models.UpdateSettings(db, &models.ChangeSettingsParams{Otel: &models.ChangeOtelParams{CollectorEnabled: new(false)}})
+		require.NoError(t, err)
+		testdb.SetupDB(t, db, models.SkipFixtures, nil)
+		assert.Equal(t, new(false), stored(t, db).CollectorEnabled)
+	})
+
+	// An older HA replica that saves the settings during a rolling upgrade drops the key it doesn't know.
+	t.Run("restores the settings that an older replica dropped", func(t *testing.T) {
+		db := testdb.Open(t, models.SkipFixtures, nil)
+		_, err := models.UpdateSettings(db, &models.ChangeSettingsParams{Otel: &models.ChangeOtelParams{
+			CollectorEnabled:  new(false),
+			LogsRetentionDays: new(uint32(30)),
+			MaxDiskGB:         new(uint32(50)),
+			DiskPauseEnabled:  new(false),
+		}})
+		require.NoError(t, err)
+		want := models.OtelSettings{
+			CollectorEnabled:    new(false),
+			LogsRetentionDays:   30,
+			TracesRetentionDays: 7,
+			MaxDiskGB:           50,
+			DiskPauseEnabled:    new(false),
+		}
+
+		exec(t, db, dropKey)
+		testdb.SetupDB(t, db, models.SkipFixtures, nil)
+		assert.Equal(t, want, stored(t, db))
+
+		// Another replica saved the settings after the key was gone, so the key is back without a value.
+		exec(t, db, dropKey)
+		_, err = models.UpdateSettings(db, &models.ChangeSettingsParams{EnableUpdates: new(true)})
+		require.NoError(t, err)
+		testdb.SetupDB(t, db, models.SkipFixtures, nil)
+		assert.Equal(t, want, stored(t, db))
+	})
+
+	t.Run("a change right after the key was dropped keeps the other values", func(t *testing.T) {
+		db := testdb.Open(t, models.SkipFixtures, nil)
+		_, err := models.UpdateSettings(db, &models.ChangeSettingsParams{Otel: &models.ChangeOtelParams{CollectorEnabled: new(false)}})
+		require.NoError(t, err)
+
+		exec(t, db, dropKey)
+		_, err = models.UpdateSettings(db, &models.ChangeSettingsParams{Otel: &models.ChangeOtelParams{LogsRetentionDays: new(uint32(3))}})
+		require.NoError(t, err)
+		testdb.SetupDB(t, db, models.SkipFixtures, nil)
+		assert.Equal(t, new(false), stored(t, db).CollectorEnabled)
+		assert.Equal(t, uint32(3), stored(t, db).LogsRetentionDays)
+	})
+}

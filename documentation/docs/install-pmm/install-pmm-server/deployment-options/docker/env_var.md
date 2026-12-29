@@ -71,6 +71,14 @@ Enable or disable specific PMM features:
 | `PMM_ENABLE_HA_ALERTS` | `true` | Creates the [built-in alert rules](../../../../alert/templates_list.md#pmm_ha_alerts) for a PMM HA Cluster. Set to `false` to remove them. Has no effect on a standalone PMM Server. |
 | `PMM_ENABLE_AZURE_DISCOVER` | `false` | Enables Azure database discovery |
 | `PMM_ENABLE_INTERNAL_PG_QAN` | Not set (disabled) | Enables Query Analytics (QAN) for PMM Server's internal PostgreSQL. Useful for troubleshooting or HA scenarios. Set to `1` or `true` to enable, or `0` or `false` to explicitly disable. When set to either value, neither **Configuration > Settings > Advanced settings** nor `pmm-admin inventory change agent` can override it. Leave it unset to control [QAN for PMM Server's internal PostgreSQL](../../../../use/qan/QAN-stored-metrics.md#monitor-pmm-servers-internal-postgresql) from the UI. |
+| `PMM_ENABLE_OTEL` | Not set (enabled) | Enables log storage through OpenTelemetry (OTEL). PMM doesn't collect logs yet, so this variable has no visible effect. When you set the variable, the [Change Settings API](https://percona-pmm.readme.io/reference/changesettings) can't override it. With an external ClickHouse, PMM Server doesn't start with `true` unless you also set [both OTEL passwords](../../../../reference/third-party/clickhouse.md#prepare-the-otel-database-and-its-users). |
+
+Use the following variables to limit the logs that PMM Server stores. They take effect when PMM starts to collect logs:
+
+| Variable | Default | Description | Example |
+|----------|---------|-------------|----------|
+| `PMM_OTEL_LOGS_RETENTION_DAYS` | `7` | How long to keep logs, as a whole number of days from `1` to `365` | `30` |
+| `PMM_OTEL_MAX_DISK_GB` | `100` | Maximum size of the stored logs, as a whole number of GB. The minimum is `1`. | `50` |
 
 ### Debugging and troubleshooting
 Use these variables when diagnosing issues with PMM Server:
@@ -214,6 +222,7 @@ Configure connections to external database services:
 | Variable | Purpose |
 | `PMM_CLICKHOUSE_CONFIG` | Set to `low-memory` to activate the built-in ClickHouse profile optimized for hosts with less than 16 GB RAM. Omit or set to `default` for standard deployments. See [ClickHouse memory issues](../../../../troubleshoot/qan_issues.md#clickhouse-memory-issues-in-low-memory-environments). |
 | `PMM_CLICKHOUSE_*` | ClickHouse connection settings |
+| `PMM_CLICKHOUSE_OTEL_DATABASE` | Name of the ClickHouse database for logs. The default is `otel`. Change it only with an [external ClickHouse](../../../../reference/third-party/clickhouse.md#prepare-the-otel-database-and-its-users): the built-in one supports only `otel`. |
 | `PMM_POSTGRES_*` | PostgreSQL connection settings |
 
 ### Credentials as files
@@ -223,7 +232,7 @@ Use these variables to provide PMM Server's credentials in files instead of envi
 | Variable | Description |
 |----------|-------------|
 | `PMM_SECRETS_DIR` | Directory with one file per credential, named after the credential, for example `admin-password` |
-| `PMM_ADMIN_PASSWORD_FILE`, `PMM_GRAFANA_SECRET_KEY_FILE`, `PMM_POSTGRES_PASSWORD_FILE`, `PMM_GRAFANA_DB_PASSWORD_FILE`, `PMM_CLICKHOUSE_PASSWORD_FILE`, `PMM_CLICKHOUSE_DATASOURCE_PASSWORD_FILE`, `PMM_VM_PASSWORD_FILE` | Path to the file of one credential. Takes precedence over `PMM_SECRETS_DIR` |
+| `PMM_ADMIN_PASSWORD_FILE`, `PMM_GRAFANA_SECRET_KEY_FILE`, `PMM_POSTGRES_PASSWORD_FILE`, `PMM_GRAFANA_DB_PASSWORD_FILE`, `PMM_CLICKHOUSE_PASSWORD_FILE`, `PMM_CLICKHOUSE_DATASOURCE_PASSWORD_FILE`, `PMM_CLICKHOUSE_OTEL_WRITER_PASSWORD_FILE`, `PMM_CLICKHOUSE_OTEL_READER_PASSWORD_FILE`, `PMM_VM_PASSWORD_FILE` | Path to the file of one credential. Takes precedence over `PMM_SECRETS_DIR` |
 
 
 ### HA variables

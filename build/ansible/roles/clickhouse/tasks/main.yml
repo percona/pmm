@@ -48,6 +48,23 @@
     - default-users.xml
     - switch-config.sh
 
+# ClickHouse merges the files in users.d into users.xml, whichever profile it points to.
+- name: Create the users.d directory
+  file:
+    path: /etc/clickhouse-server/users.d
+    state: directory
+    owner: pmm
+    group: root
+    mode: 0755
+
+- name: Copy the users of the otel database
+  copy:
+    src: users.d/otel.xml
+    dest: /etc/clickhouse-server/users.d/otel.xml
+    owner: pmm
+    group: root
+    mode: 0640
+
 - name: Set executable permissions for switch-config.sh
   file:
     path: /etc/clickhouse-server/switch-config.sh

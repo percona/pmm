@@ -64,3 +64,29 @@ func TestCheckHAEncryptionKey(t *testing.T) {
 		assert.NoError(t, checkHAEncryptionKey())
 	})
 }
+
+func TestCheckOtelDatabase(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name, qanName string
+		builtIn       bool
+		want          string
+	}{
+		{"", "", true, ""},
+		{"otel", "pmm", true, ""},
+		{"logs2", "pmm", false, ""},
+		{"a;b", "pmm", false, "PMM_CLICKHOUSE_OTEL_DATABASE: invalid database name 'a;b'"},
+		{"2logs", "pmm", false, "PMM_CLICKHOUSE_OTEL_DATABASE: invalid database name '2logs'"},
+		{"pmm", "", false, "PMM_CLICKHOUSE_OTEL_DATABASE: must differ from the QAN database 'pmm'"},
+		{"", "otel", false, "PMM_CLICKHOUSE_OTEL_DATABASE: must differ from the QAN database 'otel'"},
+		{"logs2", "pmm", true, "PMM_CLICKHOUSE_OTEL_DATABASE: the built-in ClickHouse supports only the database 'otel'"},
+	} {
+		err := checkOtelDatabase(tc.name, tc.qanName, tc.builtIn)
+		if tc.want == "" {
+			require.NoError(t, err, "%+v", tc)
+			continue
+		}
+		require.EqualError(t, err, tc.want, "%+v", tc)
+	}
+}

@@ -48,6 +48,12 @@ func TestSettings(t *testing.T) {
 			AdvisorHistoryRetention: 30 * 24 * time.Hour,
 			AWSPartitions:           []string{"aws"},
 			DefaultRoleID:           1,
+			Otel: models.OtelSettings{
+				CollectorEnabled:    new(true),
+				LogsRetentionDays:   7,
+				TracesRetentionDays: 7,
+				MaxDiskGB:           100,
+			},
 		}
 		expected.AdvisorNotifications.Severities = models.DefaultAdvisorNotificationSeverities()
 		// stored by the startup migration, see TestKeyCheckRefusesAnotherKey
@@ -69,6 +75,7 @@ func TestSettings(t *testing.T) {
 			DataRetention:           30 * 24 * time.Hour,
 			AdvisorHistoryRetention: 30 * 24 * time.Hour,
 			AWSPartitions:           []string{"aws"},
+			Otel:                    models.OtelSettings{LogsRetentionDays: 7, TracesRetentionDays: 7, MaxDiskGB: 100},
 		}
 		expected.AdvisorNotifications.Severities = models.DefaultAdvisorNotificationSeverities()
 		assert.Equal(t, expected, s)
@@ -375,5 +382,70 @@ func TestSettings(t *testing.T) {
 				assert.Equal(t, pmmServerID, settings.PMMServerID)
 			})
 		})
+	})
+
+	// These change the OTEL settings that the subtests above expect, so they run last.
+	t.Run("otel defaults on upgrade", func(t *testing.T) {
+		_, err := sqlDB.ExecContext(t.Context(), `UPDATE settings SET settings = settings - 'otel'`)
+		require.NoError(t, err)
+		settings, err := models.GetSettings(sqlDB)
+		require.NoError(t, err)
+		assert.False(t, settings.IsOtelCollectorEnabled())
+
+		testdb.SetupDB(t, sqlDB, models.SkipFixtures, nil)
+		settings, err = models.GetSettings(sqlDB)
+		require.NoError(t, err)
+		assert.True(t, settings.IsOtelCollectorEnabled())
+		assert.Equal(t, models.OtelSettings{
+			CollectorEnabled:    new(true),
+			LogsRetentionDays:   7,
+			TracesRetentionDays: 7,
+			MaxDiskGB:           100,
+		}, settings.Otel)
+	})
+
+	t.Run("otel retention change keeps collector_enabled", func(t *testing.T) {
+		_, err := models.UpdateSettings(sqlDB, &models.ChangeSettingsParams{Otel: &models.ChangeOtelParams{CollectorEnabled: new(true)}})
+		require.NoError(t, err)
+		_, err = models.UpdateSettings(sqlDB, &models.ChangeSettingsParams{Otel: &models.ChangeOtelParams{LogsRetentionDays: new(uint32(3))}})
+		require.NoError(t, err)
+		settings, err := models.GetSettings(sqlDB)
+		require.NoError(t, err)
+		assert.True(t, settings.IsOtelCollectorEnabled())
+		assert.Equal(t, uint32(3), settings.Otel.LogsRetentionDays)
+		assert.Equal(t, uint32(7), settings.Otel.TracesRetentionDays)
+	})
+
+	t.Run("otel disk pause", func(t *testing.T) {
+		settings, err := models.GetSettings(sqlDB)
+		require.NoError(t, err)
+		assert.True(t, settings.IsOtelDiskPauseEnabled(), "unset means on")
+
+		_, err = models.UpdateSettings(sqlDB, &models.ChangeSettingsParams{Otel: &models.ChangeOtelParams{DiskPauseEnabled: new(false)}})
+		require.NoError(t, err)
+		settings, err = models.GetSettings(sqlDB)
+		require.NoError(t, err)
+		assert.False(t, settings.IsOtelDiskPauseEnabled())
+	})
+
+	t.Run("otel values out of range", func(t *testing.T) {
+		for _, tc := range []struct {
+			params models.ChangeOtelParams
+			want   string
+		}{
+			{models.ChangeOtelParams{LogsRetentionDays: new(uint32(0))}, "invalid argument: otel.logs_retention_days: should be between 1 and 365"},
+			{models.ChangeOtelParams{TracesRetentionDays: new(uint32(366))}, "invalid argument: otel.traces_retention_days: should be between 1 and 365"},
+			{models.ChangeOtelParams{MaxDiskGB: new(uint32(0))}, "invalid argument: otel.max_disk_gb: should be at least 1"},
+		} {
+			_, err := models.UpdateSettings(sqlDB, &models.ChangeSettingsParams{Otel: &tc.params})
+			_, ok := errors.AsType[*models.InvalidArgumentError](err)
+			assert.True(t, ok, "%T", err)
+			require.EqualError(t, err, tc.want)
+		}
+
+		_, err := models.UpdateSettings(sqlDB, &models.ChangeSettingsParams{Otel: &models.ChangeOtelParams{
+			LogsRetentionDays: new(uint32(1)), TracesRetentionDays: new(uint32(365)), MaxDiskGB: new(uint32(1)),
+		}})
+		require.NoError(t, err)
 	})
 }

@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"regexp"
 	"strconv"
 
 	"github.com/sirupsen/logrus"
@@ -73,6 +74,10 @@ func main() {
 			errs = append(errs, linkErr)
 		}
 	}
+	err = checkOtelDatabase(os.Getenv("PMM_CLICKHOUSE_OTEL_DATABASE"), os.Getenv("PMM_CLICKHOUSE_DATABASE"), !disableInternalClickhouse)
+	if err != nil {
+		errs = append(errs, err)
+	}
 	for _, warn := range warns {
 		logrus.Warnf("Configuration warning: %s", warn)
 	}
@@ -110,6 +115,29 @@ func main() {
 		logrus.Errorf("PMM Server configuration error: %s.", err)
 		os.Exit(1)
 	}
+}
+
+var databaseName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+// checkOtelDatabase refuses an OTEL database name that PMM Server can't use. An empty name means the default of its variable.
+func checkOtelDatabase(name, qanName string, builtIn bool) error {
+	if name == "" {
+		name = "otel"
+	}
+	if qanName == "" {
+		qanName = "pmm"
+	}
+	switch {
+	case !databaseName.MatchString(name):
+		return fmt.Errorf("PMM_CLICKHOUSE_OTEL_DATABASE: invalid database name '%s'", name)
+	case name == qanName:
+		// The Grafana datasource user can read the whole QAN database, so it would read every log.
+		return fmt.Errorf("PMM_CLICKHOUSE_OTEL_DATABASE: must differ from the QAN database '%s'", name)
+	case builtIn && name != "otel":
+		// The built-in otel users have grants only there.
+		return errors.New("PMM_CLICKHOUSE_OTEL_DATABASE: the built-in ClickHouse supports only the database 'otel'")
+	}
+	return nil
 }
 
 // checkHAEncryptionKey refuses to start an HA node that has no encryption key yet.

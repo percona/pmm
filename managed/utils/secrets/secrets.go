@@ -61,6 +61,8 @@ const (
 	GrafanaDBPassword            Name = "grafana-db-password"
 	ClickHousePassword           Name = "clickhouse-password"
 	ClickHouseDatasourcePassword Name = "clickhouse-datasource-password"
+	ClickHouseOtelWriterPassword Name = "clickhouse-otel-writer-password"
+	ClickHouseOtelReaderPassword Name = "clickhouse-otel-reader-password"
 	AdminPassword                Name = "admin-password"
 	GrafanaSecretKey             Name = "grafana-secret-key"
 	VMPassword                   Name = "vm-password"
@@ -158,6 +160,20 @@ var catalog = []spec{
 		defaultValue: "grafana",
 	},
 	{
+		name:         ClickHouseOtelWriterPassword,
+		fileEnvs:     []string{"PMM_CLICKHOUSE_OTEL_WRITER_PASSWORD_FILE"},
+		valueEnvs:    []string{"PMM_CLICKHOUSE_OTEL_WRITER_PASSWORD"},
+		padding:      refusePadding,
+		defaultValue: "otel_writer",
+	},
+	{
+		name:         ClickHouseOtelReaderPassword,
+		fileEnvs:     []string{"PMM_CLICKHOUSE_OTEL_READER_PASSWORD_FILE"},
+		valueEnvs:    []string{"PMM_CLICKHOUSE_OTEL_READER_PASSWORD"},
+		padding:      refusePadding,
+		defaultValue: "otel_reader",
+	},
+	{
 		name:     AdminPassword,
 		fileEnvs: []string{"PMM_ADMIN_PASSWORD_FILE"},
 		// Grafana read only GF_SECURITY_ADMIN_PASSWORD, so it wins over a different PMM_ADMIN_PASSWORD.
@@ -237,6 +253,8 @@ type Resolved struct {
 	Name   Name
 	Source Source
 	Path   string
+	// IsDefault reports that the value equals the catalog's default, wherever it came from.
+	IsDefault bool
 	// Var names the legacy variable that supplied the value.
 	Var string
 	// Padded reports a value from the environment with leading or trailing whitespace, which the file readers drop.
@@ -331,14 +349,16 @@ func Prepare(opts Options) ([]Resolved, error) {
 	}
 
 	// A source that leads back through the links would make a loop that only the readers notice.
-	for _, r := range resolved {
+	for i, r := range resolved {
 		if r.Path == "" {
 			continue
 		}
-		_, err = secretfile.Read(filepath.Join(opts.RunDir, string(r.Name)))
+		value, err := secretfile.Read(filepath.Join(opts.RunDir, string(r.Name)))
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", r.Name, err))
+			continue
 		}
+		resolved[i].IsDefault = slices.ContainsFunc(catalog, func(s spec) bool { return s.name == r.Name && s.defaultValue == value })
 	}
 
 	return resolved, errors.Join(errs...)

@@ -17,9 +17,12 @@ package envvars
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/sirupsen/logrus"
+	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -61,17 +64,51 @@ func TestEnvVarValidator(t *testing.T) {
 	t.Run("Unknown env variables", func(t *testing.T) {
 		t.Parallel()
 
-		envs := []string{"UNKNOWN_VAR=VAL", "ANOTHER_UNKNOWN_VAR=VAL"}
+		envs := []string{"UNKNOWN_VAR=VAL", "ANOTHER_UNKNOWN_VAR=VAL", "PMM_TEST_PASSWORD=VAL"}
 		expectedEnvVars := &models.ChangeSettingsParams{}
 		expectedWarns := []string{
-			"unknown environment variable UNKNOWN_VAR=VAL",
-			"unknown environment variable ANOTHER_UNKNOWN_VAR=VAL",
+			"unknown environment variable UNKNOWN_VAR",
+			"unknown environment variable ANOTHER_UNKNOWN_VAR",
+			"environment variable PMM_TEST_PASSWORD may be removed or replaced in the future",
 		}
 
 		gotEnvVars, gotErrs, gotWarns := ParseEnvVars(envs)
 		assert.Equal(t, expectedEnvVars, gotEnvVars)
 		assert.Nil(t, gotErrs)
 		assert.Equal(t, expectedWarns, gotWarns)
+	})
+
+	t.Run("OTEL env variables", func(t *testing.T) {
+		t.Parallel()
+
+		gotEnvVars, gotErrs, gotWarns := ParseEnvVars([]string{"PMM_ENABLE_OTEL=false"})
+		assert.Equal(t, &models.ChangeSettingsParams{Otel: &models.ChangeOtelParams{CollectorEnabled: new(false)}}, gotEnvVars)
+		assert.Nil(t, gotErrs)
+		assert.Nil(t, gotWarns)
+
+		gotEnvVars, gotErrs, gotWarns = ParseEnvVars([]string{"PMM_ENABLE_OTEL=1", "PMM_OTEL_LOGS_RETENTION_DAYS=14", "PMM_OTEL_MAX_DISK_GB=30"})
+		assert.Equal(t, &models.ChangeSettingsParams{Otel: &models.ChangeOtelParams{
+			CollectorEnabled:  new(true),
+			LogsRetentionDays: new(uint32(14)),
+			MaxDiskGB:         new(uint32(30)),
+		}}, gotEnvVars)
+		assert.Nil(t, gotErrs)
+		assert.Nil(t, gotWarns)
+
+		for env, want := range map[string]string{
+			"PMM_ENABLE_OTEL=maybe":              "invalid value 'maybe' for environment variable PMM_ENABLE_OTEL",
+			"PMM_OTEL_LOGS_RETENTION_DAYS=0":     "invalid value '0' for environment variable PMM_OTEL_LOGS_RETENTION_DAYS: otel.logs_retention_days: should be between 1 and 365",
+			"PMM_OTEL_LOGS_RETENTION_DAYS=720h":  "invalid value '720h' for environment variable PMM_OTEL_LOGS_RETENTION_DAYS: should be a whole number",
+			"PMM_OTEL_MAX_DISK_GB=0":             "invalid value '0' for environment variable PMM_OTEL_MAX_DISK_GB: otel.max_disk_gb: should be at least 1",
+			"PMM_OTEL_MAX_DISK_GB=-1":            "invalid value '-1' for environment variable PMM_OTEL_MAX_DISK_GB: should be a whole number",
+			"PMM_OTEL_MAX_DISK_GB=9999999999999": "invalid value '9999999999999' for environment variable PMM_OTEL_MAX_DISK_GB: should be a whole number",
+		} {
+			gotEnvVars, gotErrs, _ = ParseEnvVars([]string{env})
+			assert.Equal(t, &models.ChangeSettingsParams{}, gotEnvVars, env)
+			if assert.Len(t, gotErrs, 1, env) {
+				assert.EqualError(t, gotErrs[0], want)
+			}
+		}
 	})
 
 	t.Run("Credential file variables", func(t *testing.T) {
@@ -116,7 +153,6 @@ func TestEnvVarValidator(t *testing.T) {
 		gotEnvVars, gotErrs, gotWarns := ParseEnvVars(envs)
 		assert.Equal(t, expectedEnvVars, gotEnvVars)
 		assert.Nil(t, gotErrs)
-		// An unrecognized variable is warned about as KEY=VALUE, which would leak the secrets above.
 		assert.Nil(t, gotWarns)
 	})
 
@@ -177,6 +213,11 @@ func TestEnvVarValidator(t *testing.T) {
 			"PMM_CLICKHOUSE_NODES=n1,n2",
 			"PMM_CLICKHOUSE_CONFIG=low-memory",
 			"PMM_DISABLE_BUILTIN_CLICKHOUSE=1",
+			"PMM_CLICKHOUSE_OTEL_DATABASE=otel",
+			"PMM_CLICKHOUSE_OTEL_WRITER_USER=otel_writer",
+			"PMM_CLICKHOUSE_OTEL_WRITER_PASSWORD=secret",
+			"PMM_CLICKHOUSE_OTEL_READER_USER=otel_reader",
+			"PMM_CLICKHOUSE_OTEL_READER_PASSWORD=secret",
 		}
 		expectedEnvVars := &models.ChangeSettingsParams{}
 
@@ -658,48 +699,31 @@ func TestNomadWithoutPublicAddress(t *testing.T) {
 	})
 }
 
-func TestRedactSecretEnvVar(t *testing.T) {
-	t.Parallel()
+func TestParseEnvVarsTracesNamesOnly(t *testing.T) { //nolint:paralleltest // changes the standard logger
+	logger := logrus.StandardLogger()
+	level := logger.GetLevel()
+	hook := &logrustest.Hook{}
+	hooks := logger.ReplaceHooks(logrus.LevelHooks{})
+	t.Cleanup(func() {
+		logger.SetLevel(level)
+		logger.ReplaceHooks(hooks)
+	})
+	logger.SetLevel(logrus.TraceLevel)
+	logger.AddHook(hook)
 
-	tests := []struct {
-		key      string
-		value    string
-		expected string
-	}{
-		{key: "PMM_CLICKHOUSE_DATASOURCE_PASSWORD", value: "s3cret", expected: "<redacted>"},
-		{key: "PMM_CLICKHOUSE_PASSWORD", value: "s3cret", expected: "<redacted>"},
-		{key: "PMM_POSTGRES_DBPASSWORD", value: "s3cret", expected: "<redacted>"},
-		{key: "GF_SECURITY_ADMIN_PASSWORD", value: "s3cret", expected: "<redacted>"},
-		{key: "AWS_SECRET_KEY", value: "s3cret", expected: "<redacted>"},
-		{key: "PMM_CLICKHOUSE_DATASOURCE_USER", value: "grafana", expected: "grafana"},
-		{key: "PMM_DATA_RETENTION", value: "72h", expected: "72h"},
-		{key: "PMM_VM_URL", value: "http://victoriametrics_pmm:vm-password@vmauth:8427/", expected: "http://<redacted>@vmauth:8427/"},
-		{key: "PMM_VM_URL", value: "http://vmauth:8427/", expected: "http://vmauth:8427/"},
-		{key: "VMAGENT_remoteWrite_url", value: "https://user:p%40ss@collector.example.com/api/v1/write", expected: "https://<redacted>@collector.example.com/api/v1/write"},
-		{key: "VMAGENT_remoteWrite_url", value: "https://collector.example.com/api/v1/write?tenant=a@b", expected: "https://collector.example.com/api/v1/write?tenant=a@b"},
-		{key: "PMM_VM_URL", value: "https://cdn.example.com/logo@2x.png", expected: "https://cdn.example.com/logo@2x.png"},
-		{key: "PMM_VM_URL", value: "http://user:secret@[::1", expected: "<redacted>"},
-		{key: "PMM_VM_URL", value: "user:secret@victoriametrics:8428", expected: "<redacted>@victoriametrics:8428"},
-		{key: "PMM_VM_URL", value: "user:secret@victoriametrics:8428/path", expected: "<redacted>@victoriametrics:8428/path"},
-		{key: "PMM_VM_URL", value: "victoriametrics:8428", expected: "victoriametrics:8428"},
-		{
-			key:      "VMAGENT_remoteWrite_url",
-			value:    "https://u1:s1@vm1.example.com/api/v1/write,https://u2:s2@vm2.example.com/api/v1/write",
-			expected: "https://<redacted>@vm1.example.com/api/v1/write,https://<redacted>@vm2.example.com/api/v1/write",
-		},
-		{
-			key:      "VMAGENT_remoteWrite_url",
-			value:    "https://vm1.example.com/api/v1/write,https://u2:s2@vm2.example.com/api/v1/write",
-			expected: "https://vm1.example.com/api/v1/write,https://<redacted>@vm2.example.com/api/v1/write",
-		},
-		{key: "PMM_PUBLIC_ADDRESS", value: "pmm.example.com", expected: "pmm.example.com"},
+	names := []string{"PMM_CLICKHOUSE_PASWORD", "PMM_TEST_VAR", "GF_DATABASE_PASWORD", "PMM_CLICKHOUSE_PASSWORD", "HTTP_PROXY"}
+	envs := make([]string, 0, len(names))
+	for _, name := range names {
+		envs = append(envs, name+"=made-up-value")
 	}
-	for _, tt := range tests {
-		t.Run(tt.key+"="+tt.value, func(t *testing.T) {
-			t.Parallel()
+	_, _, warns := ParseEnvVars(envs)
+	assert.NotContains(t, strings.Join(warns, "\n"), "made-up-value")
 
-			assert.Equal(t, tt.expected, redactSecretEnvVar(tt.key, tt.value))
-		})
+	entries := hook.AllEntries()
+	require.Len(t, entries, len(names))
+	for i, e := range entries {
+		assert.Contains(t, e.Message, names[i])
+		assert.NotContains(t, e.Message, "made-up-value")
 	}
 }
 

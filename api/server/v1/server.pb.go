@@ -913,6 +913,88 @@ func (x *MetricsResolutions) GetLr() *durationpb.Duration {
 	return nil
 }
 
+// OtelSettings represents the settings for OpenTelemetry logs and traces.
+type OtelSettings struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// True if the OpenTelemetry Collector of PMM Server is enabled.
+	CollectorEnabled bool `protobuf:"varint,1,opt,name=collector_enabled,json=collectorEnabled,proto3" json:"collector_enabled,omitempty"`
+	// A number of days to keep logs.
+	LogsRetentionDays uint32 `protobuf:"varint,2,opt,name=logs_retention_days,json=logsRetentionDays,proto3" json:"logs_retention_days,omitempty"`
+	// A number of days to keep traces.
+	TracesRetentionDays uint32 `protobuf:"varint,3,opt,name=traces_retention_days,json=tracesRetentionDays,proto3" json:"traces_retention_days,omitempty"`
+	// Maximum size of the stored logs and traces, in GB.
+	MaxDiskGb uint32 `protobuf:"varint,4,opt,name=max_disk_gb,json=maxDiskGb,proto3" json:"max_disk_gb,omitempty"`
+	// True if PMM Server stops accepting logs and traces while the ClickHouse disk is almost full.
+	DiskPauseEnabled bool `protobuf:"varint,5,opt,name=disk_pause_enabled,json=diskPauseEnabled,proto3" json:"disk_pause_enabled,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *OtelSettings) Reset() {
+	*x = OtelSettings{}
+	mi := &file_server_v1_server_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OtelSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OtelSettings) ProtoMessage() {}
+
+func (x *OtelSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_server_v1_server_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OtelSettings.ProtoReflect.Descriptor instead.
+func (*OtelSettings) Descriptor() ([]byte, []int) {
+	return file_server_v1_server_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *OtelSettings) GetCollectorEnabled() bool {
+	if x != nil {
+		return x.CollectorEnabled
+	}
+	return false
+}
+
+func (x *OtelSettings) GetLogsRetentionDays() uint32 {
+	if x != nil {
+		return x.LogsRetentionDays
+	}
+	return 0
+}
+
+func (x *OtelSettings) GetTracesRetentionDays() uint32 {
+	if x != nil {
+		return x.TracesRetentionDays
+	}
+	return 0
+}
+
+func (x *OtelSettings) GetMaxDiskGb() uint32 {
+	if x != nil {
+		return x.MaxDiskGb
+	}
+	return 0
+}
+
+func (x *OtelSettings) GetDiskPauseEnabled() bool {
+	if x != nil {
+		return x.DiskPauseEnabled
+	}
+	return false
+}
+
 // Settings represents PMM Server settings.
 type Settings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -961,13 +1043,15 @@ type Settings struct {
 	AdvisorNotificationEmailAddresses []string `protobuf:"bytes,25,rep,name=advisor_notification_email_addresses,json=advisorNotificationEmailAddresses,proto3" json:"advisor_notification_email_addresses,omitempty"`
 	// Advisor check results history retention.
 	AdvisorHistoryRetention *durationpb.Duration `protobuf:"bytes,26,opt,name=advisor_history_retention,json=advisorHistoryRetention,proto3" json:"advisor_history_retention,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// OpenTelemetry settings.
+	Otel          *OtelSettings `protobuf:"bytes,27,opt,name=otel,proto3" json:"otel,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Settings) Reset() {
 	*x = Settings{}
-	mi := &file_server_v1_server_proto_msgTypes[15]
+	mi := &file_server_v1_server_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -979,7 +1063,7 @@ func (x *Settings) String() string {
 func (*Settings) ProtoMessage() {}
 
 func (x *Settings) ProtoReflect() protoreflect.Message {
-	mi := &file_server_v1_server_proto_msgTypes[15]
+	mi := &file_server_v1_server_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -992,7 +1076,7 @@ func (x *Settings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Settings.ProtoReflect.Descriptor instead.
 func (*Settings) Descriptor() ([]byte, []int) {
-	return file_server_v1_server_proto_rawDescGZIP(), []int{15}
+	return file_server_v1_server_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *Settings) GetUpdatesEnabled() bool {
@@ -1158,6 +1242,13 @@ func (x *Settings) GetAdvisorHistoryRetention() *durationpb.Duration {
 	return nil
 }
 
+func (x *Settings) GetOtel() *OtelSettings {
+	if x != nil {
+		return x.Otel
+	}
+	return nil
+}
+
 // ReadOnlySettings represents a stripped-down version of PMM Server settings that can be accessed by users of all roles.
 type ReadOnlySettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1187,7 +1278,7 @@ type ReadOnlySettings struct {
 
 func (x *ReadOnlySettings) Reset() {
 	*x = ReadOnlySettings{}
-	mi := &file_server_v1_server_proto_msgTypes[16]
+	mi := &file_server_v1_server_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1199,7 +1290,7 @@ func (x *ReadOnlySettings) String() string {
 func (*ReadOnlySettings) ProtoMessage() {}
 
 func (x *ReadOnlySettings) ProtoReflect() protoreflect.Message {
-	mi := &file_server_v1_server_proto_msgTypes[16]
+	mi := &file_server_v1_server_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1212,7 +1303,7 @@ func (x *ReadOnlySettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadOnlySettings.ProtoReflect.Descriptor instead.
 func (*ReadOnlySettings) Descriptor() ([]byte, []int) {
-	return file_server_v1_server_proto_rawDescGZIP(), []int{16}
+	return file_server_v1_server_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ReadOnlySettings) GetUpdatesEnabled() bool {
@@ -1293,7 +1384,7 @@ type GetSettingsRequest struct {
 
 func (x *GetSettingsRequest) Reset() {
 	*x = GetSettingsRequest{}
-	mi := &file_server_v1_server_proto_msgTypes[17]
+	mi := &file_server_v1_server_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1305,7 +1396,7 @@ func (x *GetSettingsRequest) String() string {
 func (*GetSettingsRequest) ProtoMessage() {}
 
 func (x *GetSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_server_v1_server_proto_msgTypes[17]
+	mi := &file_server_v1_server_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1318,7 +1409,7 @@ func (x *GetSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_server_v1_server_proto_rawDescGZIP(), []int{17}
+	return file_server_v1_server_proto_rawDescGZIP(), []int{18}
 }
 
 type GetReadOnlySettingsRequest struct {
@@ -1329,7 +1420,7 @@ type GetReadOnlySettingsRequest struct {
 
 func (x *GetReadOnlySettingsRequest) Reset() {
 	*x = GetReadOnlySettingsRequest{}
-	mi := &file_server_v1_server_proto_msgTypes[18]
+	mi := &file_server_v1_server_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1341,7 +1432,7 @@ func (x *GetReadOnlySettingsRequest) String() string {
 func (*GetReadOnlySettingsRequest) ProtoMessage() {}
 
 func (x *GetReadOnlySettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_server_v1_server_proto_msgTypes[18]
+	mi := &file_server_v1_server_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1354,7 +1445,7 @@ func (x *GetReadOnlySettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReadOnlySettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetReadOnlySettingsRequest) Descriptor() ([]byte, []int) {
-	return file_server_v1_server_proto_rawDescGZIP(), []int{18}
+	return file_server_v1_server_proto_rawDescGZIP(), []int{19}
 }
 
 type GetSettingsResponse struct {
@@ -1366,7 +1457,7 @@ type GetSettingsResponse struct {
 
 func (x *GetSettingsResponse) Reset() {
 	*x = GetSettingsResponse{}
-	mi := &file_server_v1_server_proto_msgTypes[19]
+	mi := &file_server_v1_server_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1378,7 +1469,7 @@ func (x *GetSettingsResponse) String() string {
 func (*GetSettingsResponse) ProtoMessage() {}
 
 func (x *GetSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_server_v1_server_proto_msgTypes[19]
+	mi := &file_server_v1_server_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1391,7 +1482,7 @@ func (x *GetSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_server_v1_server_proto_rawDescGZIP(), []int{19}
+	return file_server_v1_server_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetSettingsResponse) GetSettings() *Settings {
@@ -1410,7 +1501,7 @@ type GetReadOnlySettingsResponse struct {
 
 func (x *GetReadOnlySettingsResponse) Reset() {
 	*x = GetReadOnlySettingsResponse{}
-	mi := &file_server_v1_server_proto_msgTypes[20]
+	mi := &file_server_v1_server_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1422,7 +1513,7 @@ func (x *GetReadOnlySettingsResponse) String() string {
 func (*GetReadOnlySettingsResponse) ProtoMessage() {}
 
 func (x *GetReadOnlySettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_server_v1_server_proto_msgTypes[20]
+	mi := &file_server_v1_server_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1435,7 +1526,7 @@ func (x *GetReadOnlySettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReadOnlySettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetReadOnlySettingsResponse) Descriptor() ([]byte, []int) {
-	return file_server_v1_server_proto_rawDescGZIP(), []int{20}
+	return file_server_v1_server_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetReadOnlySettingsResponse) GetSettings() *ReadOnlySettings {
@@ -1443,6 +1534,88 @@ func (x *GetReadOnlySettingsResponse) GetSettings() *ReadOnlySettings {
 		return x.Settings
 	}
 	return nil
+}
+
+// ChangeOtelSettings changes the OpenTelemetry settings. Unset fields stay as they are.
+type ChangeOtelSettings struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Enable the OpenTelemetry Collector of PMM Server.
+	CollectorEnabled *bool `protobuf:"varint,1,opt,name=collector_enabled,json=collectorEnabled,proto3,oneof" json:"collector_enabled,omitempty"`
+	// A number of days to keep logs, from 1 to 365.
+	LogsRetentionDays *uint32 `protobuf:"varint,2,opt,name=logs_retention_days,json=logsRetentionDays,proto3,oneof" json:"logs_retention_days,omitempty"`
+	// A number of days to keep traces, from 1 to 365.
+	TracesRetentionDays *uint32 `protobuf:"varint,3,opt,name=traces_retention_days,json=tracesRetentionDays,proto3,oneof" json:"traces_retention_days,omitempty"`
+	// Maximum size of the stored logs and traces, in GB. At least 1.
+	MaxDiskGb *uint32 `protobuf:"varint,4,opt,name=max_disk_gb,json=maxDiskGb,proto3,oneof" json:"max_disk_gb,omitempty"`
+	// Stop accepting logs and traces while the ClickHouse disk is almost full.
+	DiskPauseEnabled *bool `protobuf:"varint,5,opt,name=disk_pause_enabled,json=diskPauseEnabled,proto3,oneof" json:"disk_pause_enabled,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ChangeOtelSettings) Reset() {
+	*x = ChangeOtelSettings{}
+	mi := &file_server_v1_server_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangeOtelSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangeOtelSettings) ProtoMessage() {}
+
+func (x *ChangeOtelSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_server_v1_server_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangeOtelSettings.ProtoReflect.Descriptor instead.
+func (*ChangeOtelSettings) Descriptor() ([]byte, []int) {
+	return file_server_v1_server_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ChangeOtelSettings) GetCollectorEnabled() bool {
+	if x != nil && x.CollectorEnabled != nil {
+		return *x.CollectorEnabled
+	}
+	return false
+}
+
+func (x *ChangeOtelSettings) GetLogsRetentionDays() uint32 {
+	if x != nil && x.LogsRetentionDays != nil {
+		return *x.LogsRetentionDays
+	}
+	return 0
+}
+
+func (x *ChangeOtelSettings) GetTracesRetentionDays() uint32 {
+	if x != nil && x.TracesRetentionDays != nil {
+		return *x.TracesRetentionDays
+	}
+	return 0
+}
+
+func (x *ChangeOtelSettings) GetMaxDiskGb() uint32 {
+	if x != nil && x.MaxDiskGb != nil {
+		return *x.MaxDiskGb
+	}
+	return 0
+}
+
+func (x *ChangeOtelSettings) GetDiskPauseEnabled() bool {
+	if x != nil && x.DiskPauseEnabled != nil {
+		return *x.DiskPauseEnabled
+	}
+	return false
 }
 
 type ChangeSettingsRequest struct {
@@ -1479,13 +1652,15 @@ type ChangeSettingsRequest struct {
 	// Email addresses Advisor notifications are sent to. Unset leaves them unchanged; an empty
 	// array clears the list.
 	AdvisorNotificationEmailAddresses *common.StringArray `protobuf:"bytes,20,opt,name=advisor_notification_email_addresses,json=advisorNotificationEmailAddresses,proto3,oneof" json:"advisor_notification_email_addresses,omitempty"`
-	unknownFields                     protoimpl.UnknownFields
-	sizeCache                         protoimpl.SizeCache
+	// OpenTelemetry settings. Unset leaves them unchanged.
+	Otel          *ChangeOtelSettings `protobuf:"bytes,21,opt,name=otel,proto3" json:"otel,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ChangeSettingsRequest) Reset() {
 	*x = ChangeSettingsRequest{}
-	mi := &file_server_v1_server_proto_msgTypes[21]
+	mi := &file_server_v1_server_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1497,7 +1672,7 @@ func (x *ChangeSettingsRequest) String() string {
 func (*ChangeSettingsRequest) ProtoMessage() {}
 
 func (x *ChangeSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_server_v1_server_proto_msgTypes[21]
+	mi := &file_server_v1_server_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1510,7 +1685,7 @@ func (x *ChangeSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeSettingsRequest.ProtoReflect.Descriptor instead.
 func (*ChangeSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_server_v1_server_proto_rawDescGZIP(), []int{21}
+	return file_server_v1_server_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ChangeSettingsRequest) GetEnableUpdates() bool {
@@ -1639,6 +1814,13 @@ func (x *ChangeSettingsRequest) GetAdvisorNotificationEmailAddresses() *common.S
 	return nil
 }
 
+func (x *ChangeSettingsRequest) GetOtel() *ChangeOtelSettings {
+	if x != nil {
+		return x.Otel
+	}
+	return nil
+}
+
 type ChangeSettingsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Settings      *Settings              `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
@@ -1648,7 +1830,7 @@ type ChangeSettingsResponse struct {
 
 func (x *ChangeSettingsResponse) Reset() {
 	*x = ChangeSettingsResponse{}
-	mi := &file_server_v1_server_proto_msgTypes[22]
+	mi := &file_server_v1_server_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1660,7 +1842,7 @@ func (x *ChangeSettingsResponse) String() string {
 func (*ChangeSettingsResponse) ProtoMessage() {}
 
 func (x *ChangeSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_server_v1_server_proto_msgTypes[22]
+	mi := &file_server_v1_server_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1673,7 +1855,7 @@ func (x *ChangeSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeSettingsResponse.ProtoReflect.Descriptor instead.
 func (*ChangeSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_server_v1_server_proto_rawDescGZIP(), []int{22}
+	return file_server_v1_server_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ChangeSettingsResponse) GetSettings() *Settings {
@@ -1737,7 +1919,13 @@ const file_server_v1_server_proto_rawDesc = "" +
 	"\x12MetricsResolutions\x12)\n" +
 	"\x02hr\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\x02hr\x12)\n" +
 	"\x02mr\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x02mr\x12)\n" +
-	"\x02lr\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\x02lr\"\xa0\n" +
+	"\x02lr\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\x02lr\"\xed\x01\n" +
+	"\fOtelSettings\x12+\n" +
+	"\x11collector_enabled\x18\x01 \x01(\bR\x10collectorEnabled\x12.\n" +
+	"\x13logs_retention_days\x18\x02 \x01(\rR\x11logsRetentionDays\x122\n" +
+	"\x15traces_retention_days\x18\x03 \x01(\rR\x13tracesRetentionDays\x12\x1e\n" +
+	"\vmax_disk_gb\x18\x04 \x01(\rR\tmaxDiskGb\x12,\n" +
+	"\x12disk_pause_enabled\x18\x05 \x01(\bR\x10diskPauseEnabled\"\xcd\n" +
 	"\n" +
 	"\bSettings\x12'\n" +
 	"\x0fupdates_enabled\x18\x01 \x01(\bR\x0eupdatesEnabled\x12+\n" +
@@ -1764,7 +1952,8 @@ const file_server_v1_server_proto_rawDesc = "" +
 	"\x1dadvisor_notifications_enabled\x18\x17 \x01(\bR\x1badvisorNotificationsEnabled\x12_\n" +
 	"\x1fadvisor_notification_severities\x18\x18 \x03(\x0e2\x17.management.v1.SeverityR\x1dadvisorNotificationSeverities\x12O\n" +
 	"$advisor_notification_email_addresses\x18\x19 \x03(\tR!advisorNotificationEmailAddresses\x12U\n" +
-	"\x19advisor_history_retention\x18\x1a \x01(\v2\x19.google.protobuf.DurationR\x17advisorHistoryRetentionJ\x04\b\f\x10\rJ\x04\b\x14\x10\x15R\x15advisor_run_intervalsR\x16update_snooze_duration\"\xdd\x03\n" +
+	"\x19advisor_history_retention\x18\x1a \x01(\v2\x19.google.protobuf.DurationR\x17advisorHistoryRetention\x12+\n" +
+	"\x04otel\x18\x1b \x01(\v2\x17.server.v1.OtelSettingsR\x04otelJ\x04\b\f\x10\rJ\x04\b\x14\x10\x15R\x15advisor_run_intervalsR\x16update_snooze_duration\"\xdd\x03\n" +
 	"\x10ReadOnlySettings\x12'\n" +
 	"\x0fupdates_enabled\x18\x01 \x01(\bR\x0eupdatesEnabled\x12+\n" +
 	"\x11telemetry_enabled\x18\x02 \x01(\bR\x10telemetryEnabled\x12'\n" +
@@ -1783,7 +1972,18 @@ const file_server_v1_server_proto_rawDesc = "" +
 	"\x13GetSettingsResponse\x12/\n" +
 	"\bsettings\x18\x01 \x01(\v2\x13.server.v1.SettingsR\bsettings\"V\n" +
 	"\x1bGetReadOnlySettingsResponse\x127\n" +
-	"\bsettings\x18\x01 \x01(\v2\x1b.server.v1.ReadOnlySettingsR\bsettings\"\xea\v\n" +
+	"\bsettings\x18\x01 \x01(\v2\x1b.server.v1.ReadOnlySettingsR\bsettings\"\xfb\x02\n" +
+	"\x12ChangeOtelSettings\x120\n" +
+	"\x11collector_enabled\x18\x01 \x01(\bH\x00R\x10collectorEnabled\x88\x01\x01\x123\n" +
+	"\x13logs_retention_days\x18\x02 \x01(\rH\x01R\x11logsRetentionDays\x88\x01\x01\x127\n" +
+	"\x15traces_retention_days\x18\x03 \x01(\rH\x02R\x13tracesRetentionDays\x88\x01\x01\x12#\n" +
+	"\vmax_disk_gb\x18\x04 \x01(\rH\x03R\tmaxDiskGb\x88\x01\x01\x121\n" +
+	"\x12disk_pause_enabled\x18\x05 \x01(\bH\x04R\x10diskPauseEnabled\x88\x01\x01B\x14\n" +
+	"\x12_collector_enabledB\x16\n" +
+	"\x14_logs_retention_daysB\x18\n" +
+	"\x16_traces_retention_daysB\x0e\n" +
+	"\f_max_disk_gbB\x15\n" +
+	"\x13_disk_pause_enabled\"\x9d\f\n" +
 	"\x15ChangeSettingsRequest\x12*\n" +
 	"\x0eenable_updates\x18\x01 \x01(\bH\x00R\renableUpdates\x88\x01\x01\x12.\n" +
 	"\x10enable_telemetry\x18\x02 \x01(\bH\x01R\x0fenableTelemetry\x88\x01\x01\x12N\n" +
@@ -1803,7 +2003,8 @@ const file_server_v1_server_proto_rawDesc = "" +
 	"\x19advisor_history_retention\x18\x11 \x01(\v2\x19.google.protobuf.DurationR\x17advisorHistoryRetention\x12E\n" +
 	"\x1cenable_advisor_notifications\x18\x12 \x01(\bH\fR\x1aenableAdvisorNotifications\x88\x01\x01\x12_\n" +
 	"\x1fadvisor_notification_severities\x18\x13 \x03(\x0e2\x17.management.v1.SeverityR\x1dadvisorNotificationSeverities\x12i\n" +
-	"$advisor_notification_email_addresses\x18\x14 \x01(\v2\x13.common.StringArrayH\rR!advisorNotificationEmailAddresses\x88\x01\x01B\x11\n" +
+	"$advisor_notification_email_addresses\x18\x14 \x01(\v2\x13.common.StringArrayH\rR!advisorNotificationEmailAddresses\x88\x01\x01\x121\n" +
+	"\x04otel\x18\x15 \x01(\v2\x1d.server.v1.ChangeOtelSettingsR\x04otelB\x11\n" +
 	"\x0f_enable_updatesB\x13\n" +
 	"\x11_enable_telemetryB\n" +
 	"\n" +
@@ -1857,7 +2058,7 @@ func file_server_v1_server_proto_rawDescGZIP() []byte {
 
 var (
 	file_server_v1_server_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-	file_server_v1_server_proto_msgTypes  = make([]protoimpl.MessageInfo, 23)
+	file_server_v1_server_proto_msgTypes  = make([]protoimpl.MessageInfo, 25)
 	file_server_v1_server_proto_goTypes   = []any{
 		DistributionMethod(0),               // 0: server.v1.DistributionMethod
 		(*VersionInfo)(nil),                 // 1: server.v1.VersionInfo
@@ -1875,71 +2076,75 @@ var (
 		(*UpdateStatusRequest)(nil),         // 13: server.v1.UpdateStatusRequest
 		(*UpdateStatusResponse)(nil),        // 14: server.v1.UpdateStatusResponse
 		(*MetricsResolutions)(nil),          // 15: server.v1.MetricsResolutions
-		(*Settings)(nil),                    // 16: server.v1.Settings
-		(*ReadOnlySettings)(nil),            // 17: server.v1.ReadOnlySettings
-		(*GetSettingsRequest)(nil),          // 18: server.v1.GetSettingsRequest
-		(*GetReadOnlySettingsRequest)(nil),  // 19: server.v1.GetReadOnlySettingsRequest
-		(*GetSettingsResponse)(nil),         // 20: server.v1.GetSettingsResponse
-		(*GetReadOnlySettingsResponse)(nil), // 21: server.v1.GetReadOnlySettingsResponse
-		(*ChangeSettingsRequest)(nil),       // 22: server.v1.ChangeSettingsRequest
-		(*ChangeSettingsResponse)(nil),      // 23: server.v1.ChangeSettingsResponse
-		(*timestamppb.Timestamp)(nil),       // 24: google.protobuf.Timestamp
-		(*durationpb.Duration)(nil),         // 25: google.protobuf.Duration
-		v1.Severity(0),                      // 26: management.v1.Severity
-		(*common.StringArray)(nil),          // 27: common.StringArray
+		(*OtelSettings)(nil),                // 16: server.v1.OtelSettings
+		(*Settings)(nil),                    // 17: server.v1.Settings
+		(*ReadOnlySettings)(nil),            // 18: server.v1.ReadOnlySettings
+		(*GetSettingsRequest)(nil),          // 19: server.v1.GetSettingsRequest
+		(*GetReadOnlySettingsRequest)(nil),  // 20: server.v1.GetReadOnlySettingsRequest
+		(*GetSettingsResponse)(nil),         // 21: server.v1.GetSettingsResponse
+		(*GetReadOnlySettingsResponse)(nil), // 22: server.v1.GetReadOnlySettingsResponse
+		(*ChangeOtelSettings)(nil),          // 23: server.v1.ChangeOtelSettings
+		(*ChangeSettingsRequest)(nil),       // 24: server.v1.ChangeSettingsRequest
+		(*ChangeSettingsResponse)(nil),      // 25: server.v1.ChangeSettingsResponse
+		(*timestamppb.Timestamp)(nil),       // 26: google.protobuf.Timestamp
+		(*durationpb.Duration)(nil),         // 27: google.protobuf.Duration
+		v1.Severity(0),                      // 28: management.v1.Severity
+		(*common.StringArray)(nil),          // 29: common.StringArray
 	}
 )
 
 var file_server_v1_server_proto_depIdxs = []int32{
-	24, // 0: server.v1.VersionInfo.timestamp:type_name -> google.protobuf.Timestamp
+	26, // 0: server.v1.VersionInfo.timestamp:type_name -> google.protobuf.Timestamp
 	1,  // 1: server.v1.VersionResponse.server:type_name -> server.v1.VersionInfo
 	1,  // 2: server.v1.VersionResponse.managed:type_name -> server.v1.VersionInfo
 	0,  // 3: server.v1.VersionResponse.distribution_method:type_name -> server.v1.DistributionMethod
-	24, // 4: server.v1.DockerVersionInfo.timestamp:type_name -> google.protobuf.Timestamp
+	26, // 4: server.v1.DockerVersionInfo.timestamp:type_name -> google.protobuf.Timestamp
 	1,  // 5: server.v1.CheckUpdatesResponse.installed:type_name -> server.v1.VersionInfo
 	9,  // 6: server.v1.CheckUpdatesResponse.latest:type_name -> server.v1.DockerVersionInfo
-	24, // 7: server.v1.CheckUpdatesResponse.last_check:type_name -> google.protobuf.Timestamp
+	26, // 7: server.v1.CheckUpdatesResponse.last_check:type_name -> google.protobuf.Timestamp
 	9,  // 8: server.v1.ListChangeLogsResponse.updates:type_name -> server.v1.DockerVersionInfo
-	24, // 9: server.v1.ListChangeLogsResponse.last_check:type_name -> google.protobuf.Timestamp
-	25, // 10: server.v1.MetricsResolutions.hr:type_name -> google.protobuf.Duration
-	25, // 11: server.v1.MetricsResolutions.mr:type_name -> google.protobuf.Duration
-	25, // 12: server.v1.MetricsResolutions.lr:type_name -> google.protobuf.Duration
+	26, // 9: server.v1.ListChangeLogsResponse.last_check:type_name -> google.protobuf.Timestamp
+	27, // 10: server.v1.MetricsResolutions.hr:type_name -> google.protobuf.Duration
+	27, // 11: server.v1.MetricsResolutions.mr:type_name -> google.protobuf.Duration
+	27, // 12: server.v1.MetricsResolutions.lr:type_name -> google.protobuf.Duration
 	15, // 13: server.v1.Settings.metrics_resolutions:type_name -> server.v1.MetricsResolutions
-	25, // 14: server.v1.Settings.data_retention:type_name -> google.protobuf.Duration
-	26, // 15: server.v1.Settings.advisor_notification_severities:type_name -> management.v1.Severity
-	25, // 16: server.v1.Settings.advisor_history_retention:type_name -> google.protobuf.Duration
-	16, // 17: server.v1.GetSettingsResponse.settings:type_name -> server.v1.Settings
-	17, // 18: server.v1.GetReadOnlySettingsResponse.settings:type_name -> server.v1.ReadOnlySettings
-	15, // 19: server.v1.ChangeSettingsRequest.metrics_resolutions:type_name -> server.v1.MetricsResolutions
-	25, // 20: server.v1.ChangeSettingsRequest.data_retention:type_name -> google.protobuf.Duration
-	27, // 21: server.v1.ChangeSettingsRequest.aws_partitions:type_name -> common.StringArray
-	25, // 22: server.v1.ChangeSettingsRequest.advisor_history_retention:type_name -> google.protobuf.Duration
-	26, // 23: server.v1.ChangeSettingsRequest.advisor_notification_severities:type_name -> management.v1.Severity
-	27, // 24: server.v1.ChangeSettingsRequest.advisor_notification_email_addresses:type_name -> common.StringArray
-	16, // 25: server.v1.ChangeSettingsResponse.settings:type_name -> server.v1.Settings
-	2,  // 26: server.v1.ServerService.Version:input_type -> server.v1.VersionRequest
-	4,  // 27: server.v1.ServerService.Readiness:input_type -> server.v1.ReadinessRequest
-	6,  // 28: server.v1.ServerService.LeaderHealthCheck:input_type -> server.v1.LeaderHealthCheckRequest
-	8,  // 29: server.v1.ServerService.CheckUpdates:input_type -> server.v1.CheckUpdatesRequest
-	11, // 30: server.v1.ServerService.ListChangeLogs:input_type -> server.v1.ListChangeLogsRequest
-	13, // 31: server.v1.ServerService.UpdateStatus:input_type -> server.v1.UpdateStatusRequest
-	18, // 32: server.v1.ServerService.GetSettings:input_type -> server.v1.GetSettingsRequest
-	19, // 33: server.v1.ServerService.GetReadOnlySettings:input_type -> server.v1.GetReadOnlySettingsRequest
-	22, // 34: server.v1.ServerService.ChangeSettings:input_type -> server.v1.ChangeSettingsRequest
-	3,  // 35: server.v1.ServerService.Version:output_type -> server.v1.VersionResponse
-	5,  // 36: server.v1.ServerService.Readiness:output_type -> server.v1.ReadinessResponse
-	7,  // 37: server.v1.ServerService.LeaderHealthCheck:output_type -> server.v1.LeaderHealthCheckResponse
-	10, // 38: server.v1.ServerService.CheckUpdates:output_type -> server.v1.CheckUpdatesResponse
-	12, // 39: server.v1.ServerService.ListChangeLogs:output_type -> server.v1.ListChangeLogsResponse
-	14, // 40: server.v1.ServerService.UpdateStatus:output_type -> server.v1.UpdateStatusResponse
-	20, // 41: server.v1.ServerService.GetSettings:output_type -> server.v1.GetSettingsResponse
-	21, // 42: server.v1.ServerService.GetReadOnlySettings:output_type -> server.v1.GetReadOnlySettingsResponse
-	23, // 43: server.v1.ServerService.ChangeSettings:output_type -> server.v1.ChangeSettingsResponse
-	35, // [35:44] is the sub-list for method output_type
-	26, // [26:35] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	27, // 14: server.v1.Settings.data_retention:type_name -> google.protobuf.Duration
+	28, // 15: server.v1.Settings.advisor_notification_severities:type_name -> management.v1.Severity
+	27, // 16: server.v1.Settings.advisor_history_retention:type_name -> google.protobuf.Duration
+	16, // 17: server.v1.Settings.otel:type_name -> server.v1.OtelSettings
+	17, // 18: server.v1.GetSettingsResponse.settings:type_name -> server.v1.Settings
+	18, // 19: server.v1.GetReadOnlySettingsResponse.settings:type_name -> server.v1.ReadOnlySettings
+	15, // 20: server.v1.ChangeSettingsRequest.metrics_resolutions:type_name -> server.v1.MetricsResolutions
+	27, // 21: server.v1.ChangeSettingsRequest.data_retention:type_name -> google.protobuf.Duration
+	29, // 22: server.v1.ChangeSettingsRequest.aws_partitions:type_name -> common.StringArray
+	27, // 23: server.v1.ChangeSettingsRequest.advisor_history_retention:type_name -> google.protobuf.Duration
+	28, // 24: server.v1.ChangeSettingsRequest.advisor_notification_severities:type_name -> management.v1.Severity
+	29, // 25: server.v1.ChangeSettingsRequest.advisor_notification_email_addresses:type_name -> common.StringArray
+	23, // 26: server.v1.ChangeSettingsRequest.otel:type_name -> server.v1.ChangeOtelSettings
+	17, // 27: server.v1.ChangeSettingsResponse.settings:type_name -> server.v1.Settings
+	2,  // 28: server.v1.ServerService.Version:input_type -> server.v1.VersionRequest
+	4,  // 29: server.v1.ServerService.Readiness:input_type -> server.v1.ReadinessRequest
+	6,  // 30: server.v1.ServerService.LeaderHealthCheck:input_type -> server.v1.LeaderHealthCheckRequest
+	8,  // 31: server.v1.ServerService.CheckUpdates:input_type -> server.v1.CheckUpdatesRequest
+	11, // 32: server.v1.ServerService.ListChangeLogs:input_type -> server.v1.ListChangeLogsRequest
+	13, // 33: server.v1.ServerService.UpdateStatus:input_type -> server.v1.UpdateStatusRequest
+	19, // 34: server.v1.ServerService.GetSettings:input_type -> server.v1.GetSettingsRequest
+	20, // 35: server.v1.ServerService.GetReadOnlySettings:input_type -> server.v1.GetReadOnlySettingsRequest
+	24, // 36: server.v1.ServerService.ChangeSettings:input_type -> server.v1.ChangeSettingsRequest
+	3,  // 37: server.v1.ServerService.Version:output_type -> server.v1.VersionResponse
+	5,  // 38: server.v1.ServerService.Readiness:output_type -> server.v1.ReadinessResponse
+	7,  // 39: server.v1.ServerService.LeaderHealthCheck:output_type -> server.v1.LeaderHealthCheckResponse
+	10, // 40: server.v1.ServerService.CheckUpdates:output_type -> server.v1.CheckUpdatesResponse
+	12, // 41: server.v1.ServerService.ListChangeLogs:output_type -> server.v1.ListChangeLogsResponse
+	14, // 42: server.v1.ServerService.UpdateStatus:output_type -> server.v1.UpdateStatusResponse
+	21, // 43: server.v1.ServerService.GetSettings:output_type -> server.v1.GetSettingsResponse
+	22, // 44: server.v1.ServerService.GetReadOnlySettings:output_type -> server.v1.GetReadOnlySettingsResponse
+	25, // 45: server.v1.ServerService.ChangeSettings:output_type -> server.v1.ChangeSettingsResponse
+	37, // [37:46] is the sub-list for method output_type
+	28, // [28:37] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_server_v1_server_proto_init() }
@@ -1947,14 +2152,15 @@ func file_server_v1_server_proto_init() {
 	if File_server_v1_server_proto != nil {
 		return
 	}
-	file_server_v1_server_proto_msgTypes[21].OneofWrappers = []any{}
+	file_server_v1_server_proto_msgTypes[22].OneofWrappers = []any{}
+	file_server_v1_server_proto_msgTypes[23].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_server_v1_server_proto_rawDesc), len(file_server_v1_server_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   23,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

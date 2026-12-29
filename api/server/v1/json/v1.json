@@ -338,6 +338,41 @@
                       "description": "Advisor check results history retention.",
                       "type": "string",
                       "x-order": 22
+                    },
+                    "otel": {
+                      "description": "OtelSettings represents the settings for OpenTelemetry logs and traces.",
+                      "type": "object",
+                      "properties": {
+                        "collector_enabled": {
+                          "description": "True if the OpenTelemetry Collector of PMM Server is enabled.",
+                          "type": "boolean",
+                          "x-order": 0
+                        },
+                        "logs_retention_days": {
+                          "description": "A number of days to keep logs.",
+                          "type": "integer",
+                          "format": "int64",
+                          "x-order": 1
+                        },
+                        "traces_retention_days": {
+                          "description": "A number of days to keep traces.",
+                          "type": "integer",
+                          "format": "int64",
+                          "x-order": 2
+                        },
+                        "max_disk_gb": {
+                          "description": "Maximum size of the stored logs and traces, in GB.",
+                          "type": "integer",
+                          "format": "int64",
+                          "x-order": 3
+                        },
+                        "disk_pause_enabled": {
+                          "description": "True if PMM Server stops accepting logs and traces while the ClickHouse disk is almost full.",
+                          "type": "boolean",
+                          "x-order": 4
+                        }
+                      },
+                      "x-order": 23
                     }
                   },
                   "x-order": 0
@@ -546,6 +581,46 @@
                   },
                   "x-nullable": true,
                   "x-order": 17
+                },
+                "otel": {
+                  "description": "ChangeOtelSettings changes the OpenTelemetry settings. Unset fields stay as they are.",
+                  "type": "object",
+                  "properties": {
+                    "collector_enabled": {
+                      "description": "Enable the OpenTelemetry Collector of PMM Server.",
+                      "type": "boolean",
+                      "x-nullable": true,
+                      "x-order": 0
+                    },
+                    "logs_retention_days": {
+                      "description": "A number of days to keep logs, from 1 to 365.",
+                      "type": "integer",
+                      "format": "int64",
+                      "x-nullable": true,
+                      "x-order": 1
+                    },
+                    "traces_retention_days": {
+                      "description": "A number of days to keep traces, from 1 to 365.",
+                      "type": "integer",
+                      "format": "int64",
+                      "x-nullable": true,
+                      "x-order": 2
+                    },
+                    "max_disk_gb": {
+                      "description": "Maximum size of the stored logs and traces, in GB. At least 1.",
+                      "type": "integer",
+                      "format": "int64",
+                      "x-nullable": true,
+                      "x-order": 3
+                    },
+                    "disk_pause_enabled": {
+                      "description": "Stop accepting logs and traces while the ClickHouse disk is almost full.",
+                      "type": "boolean",
+                      "x-nullable": true,
+                      "x-order": 4
+                    }
+                  },
+                  "x-order": 18
                 }
               }
             }
@@ -714,6 +789,41 @@
                       "description": "Advisor check results history retention.",
                       "type": "string",
                       "x-order": 22
+                    },
+                    "otel": {
+                      "description": "OtelSettings represents the settings for OpenTelemetry logs and traces.",
+                      "type": "object",
+                      "properties": {
+                        "collector_enabled": {
+                          "description": "True if the OpenTelemetry Collector of PMM Server is enabled.",
+                          "type": "boolean",
+                          "x-order": 0
+                        },
+                        "logs_retention_days": {
+                          "description": "A number of days to keep logs.",
+                          "type": "integer",
+                          "format": "int64",
+                          "x-order": 1
+                        },
+                        "traces_retention_days": {
+                          "description": "A number of days to keep traces.",
+                          "type": "integer",
+                          "format": "int64",
+                          "x-order": 2
+                        },
+                        "max_disk_gb": {
+                          "description": "Maximum size of the stored logs and traces, in GB.",
+                          "type": "integer",
+                          "format": "int64",
+                          "x-order": 3
+                        },
+                        "disk_pause_enabled": {
+                          "description": "True if PMM Server stops accepting logs and traces while the ClickHouse disk is almost full.",
+                          "type": "boolean",
+                          "x-order": 4
+                        }
+                      },
+                      "x-order": 23
                     }
                   },
                   "x-order": 0

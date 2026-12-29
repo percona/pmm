@@ -70,6 +70,8 @@ func (e InvalidDurationError) Error() string { return string(e) }
 //   - PMM_ENABLE_AZURE_DISCOVER enables Azure Discover;
 //   - PMM_ENABLE_ACCESS_CONTROL enables Access control;
 //   - PMM_ENABLE_OM enables OpenManager;
+//   - PMM_ENABLE_OTEL enables the OpenTelemetry Collector of PMM Server;
+//   - PMM_OTEL_LOGS_RETENTION_DAYS and PMM_OTEL_MAX_DISK_GB limit the age and the size of the stored OpenTelemetry data;
 //   - the environment variables prefixed with GF_ are related to Grafana.
 //   - the environment variables prefixed with VMAGENT_ are forwarded to every vmagent PMM Server manages;
 //     VMAGENT_remoteWrite_url is validated by checkVMAgentRemoteWriteOverride.
@@ -90,7 +92,8 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 		}
 
 		k, v := strings.ToUpper(p[0]), strings.ToLower(p[1])
-		logrus.Tracef("ParseEnvVars: k=%#q v=%#q", k, redactSecretEnvVar(k, v))
+		// The name only: a misspelled variable can hold a password.
+		logrus.Tracef("ParseEnvVars: k=%s", k)
 
 		var err error
 		switch k {
@@ -124,6 +127,9 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 			"PMM_CLICKHOUSE_HOST", "PMM_CLICKHOUSE_PORT",
 			"PMM_CLICKHOUSE_IS_CLUSTER", "PMM_CLICKHOUSE_CLUSTER_NAME",
 			"PMM_CLICKHOUSE_NODES", "PMM_DISABLE_BUILTIN_CLICKHOUSE",
+			"PMM_CLICKHOUSE_OTEL_DATABASE",
+			"PMM_CLICKHOUSE_OTEL_WRITER_USER", "PMM_CLICKHOUSE_OTEL_WRITER_PASSWORD",
+			"PMM_CLICKHOUSE_OTEL_READER_USER", "PMM_CLICKHOUSE_OTEL_READER_PASSWORD",
 			pkgenv.ClickHouseConfig:
 			continue
 		case "PMM_POSTGRES_ADDR",
@@ -234,6 +240,12 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 				continue
 			}
 			envSettings.EnableOM = &b
+
+		case "PMM_ENABLE_OTEL", "PMM_OTEL_LOGS_RETENTION_DAYS", "PMM_OTEL_MAX_DISK_GB":
+			err := parseOtelEnvVar(envSettings, k, v)
+			if err != nil {
+				errs = append(errs, err)
+			}
 
 		case "PMM_ENABLE_NOMAD":
 			b, err := strconv.ParseBool(v)
@@ -358,7 +370,7 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 
 			// skip PMM test environment variables
 			if strings.HasPrefix(k, "PMM_TEST_") {
-				warns = append(warns, fmt.Sprintf("environment variable %s may be removed or replaced in the future", env))
+				warns = append(warns, fmt.Sprintf("environment variable %s may be removed or replaced in the future", p[0]))
 				continue
 			}
 
@@ -367,7 +379,8 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 				continue
 			}
 
-			warns = append(warns, "unknown environment variable "+env)
+			// The name only, as above.
+			warns = append(warns, "unknown environment variable "+p[0])
 		}
 	}
 
@@ -385,20 +398,38 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 	return envSettings, errs, warns
 }
 
-// secretEnvVarMarkers name the environment variables whose values must never reach the logs.
-var secretEnvVarMarkers = []string{"PASSWORD", "SECRET", "TOKEN", "KEY"}
-
-// redactSecretEnvVar replaces the value of a credential-bearing environment variable.
-func redactSecretEnvVar(key, value string) string {
-	for _, marker := range secretEnvVarMarkers {
-		if strings.Contains(key, marker) {
-			return "<redacted>"
-		}
+// parseOtelEnvVar sets the OTEL setting of variable k to v, or returns an error and leaves the settings as they are.
+func parseOtelEnvVar(envSettings *models.ChangeSettingsParams, k, v string) error {
+	var otel models.ChangeOtelParams
+	if envSettings.Otel != nil {
+		otel = *envSettings.Otel
 	}
 
-	// A URL with userinfo (PMM_VM_URL, VMAGENT_remoteWrite_url): keep scheme and host, drop the
-	// credentials.
-	return models.RedactURLCredentials(value)
+	if k == "PMM_ENABLE_OTEL" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("invalid value '%s' for environment variable %s", v, k)
+		}
+		otel.CollectorEnabled = &b
+		envSettings.Otel = &otel
+		return nil
+	}
+
+	n, err := strconv.ParseUint(v, 10, 32)
+	if err != nil {
+		return fmt.Errorf("invalid value '%s' for environment variable %s: should be a whole number", v, k)
+	}
+	if k == "PMM_OTEL_LOGS_RETENTION_DAYS" {
+		otel.LogsRetentionDays = new(uint32(n))
+	} else {
+		otel.MaxDiskGB = new(uint32(n))
+	}
+	err = models.ValidateSettings(&models.ChangeSettingsParams{Otel: &otel})
+	if err != nil {
+		return fmt.Errorf("invalid value '%s' for environment variable %s: %w", v, k, err)
+	}
+	envSettings.Otel = &otel
+	return nil
 }
 
 // Names of the vmagent remote-write variables PMM Server sets by default. An operator may inject

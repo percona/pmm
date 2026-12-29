@@ -1382,6 +1382,18 @@ var databaseSchema = [][]string{
 	131: {
 		`ALTER TABLE agents ADD COLUMN connection_id VARCHAR`,
 	},
+	132: {
+		// One row. settings is a copy of the OTEL settings, see RestoreOtelSettings; the other columns say why PMM Server
+		// paused ingest ('' when it didn't), and evaluated_at is NULL until it first checked.
+		`CREATE TABLE otel_state (
+			id INTEGER PRIMARY KEY CHECK (id = 1),
+			settings JSONB,
+			pause_reason VARCHAR NOT NULL,
+			disk_used_percent INTEGER NOT NULL,
+			evaluated_at TIMESTAMP
+		)`,
+		`INSERT INTO otel_state (id, pause_reason, disk_used_percent) VALUES (1, '', 0)`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^
@@ -1457,6 +1469,9 @@ type SetupDBParams struct {
 	HAPeers          []string
 	SetupFixtures    SetupFixturesMode
 	MigrationVersion *int
+	// OtelExternalDefaultPasswords tells that an external ClickHouse is used with the default OTEL passwords, so OTEL
+	// must not be on by default.
+	OtelExternalDefaultPasswords bool
 }
 
 // SetupDB checks minimal required PostgreSQL version and runs database migrations. Optionally creates database and adds initial data.
@@ -1712,6 +1727,12 @@ func migrateDB(ctx context.Context, db *reform.DB, params SetupDBParams, keyCrea
 			if err != nil {
 				return err
 			}
+
+			// Only now: saving the settings drops encrypted_items, which migrateEncryption reads.
+			err = seedOtelDefault(tx, params.OtelExternalDefaultPasswords)
+			if err != nil {
+				return err
+			}
 		}
 
 		if params.SetupFixtures == SkipFixtures {
@@ -1772,6 +1793,31 @@ func seedDefaultAdvisorSchedule(ctx context.Context, q *reform.Querier, currentV
 	}
 	s.ID = id.String()
 	return q.WithContext(ctx).Insert(s)
+}
+
+// seedOtelDefault turns OTEL on, or off with externalDefaultPasswords, while the settings hold no value for it: on a new
+// install, after an upgrade, and after an older HA replica dropped the value, which then comes back from its copy.
+func seedOtelDefault(tx *reform.TX, externalDefaultPasswords bool) error {
+	s, err := GetSettings(tx)
+	if err != nil {
+		return err
+	}
+	if s.Otel.CollectorEnabled != nil {
+		return nil
+	}
+
+	err = RestoreOtelSettings(tx, s)
+	if err != nil {
+		return err
+	}
+	if s.Otel.CollectorEnabled == nil {
+		s.Otel.CollectorEnabled = new(!externalDefaultPasswords)
+	}
+	err = saveOtelSettingsCopy(tx, s.Otel)
+	if err != nil {
+		return err
+	}
+	return SaveSettings(tx, s)
 }
 
 // removeStaleHANodes drops the Inventory Nodes of HA replicas that were scaled away. Those rows are

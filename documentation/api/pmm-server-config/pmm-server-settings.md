@@ -59,3 +59,26 @@ Use this field to control how frequently PMM collects metrics. You can set high 
   }
 }
 ```
+
+### otel
+
+Use this field to control how PMM Server stores logs and traces from OpenTelemetry (OTEL). PMM doesn't collect logs or traces yet, so these settings have no visible effect. Send only the fields that you want to change:
+
+```json
+{
+  "otel": {
+    "logs_retention_days": 14,
+    "max_disk_gb": 50
+  }
+}
+```
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| `collector_enabled` | `true` | Enables the OpenTelemetry Collector of PMM Server |
+| `logs_retention_days` | `7` | Number of days to keep logs, from 1 to 365 |
+| `traces_retention_days` | `7` | Number of days to keep traces, from 1 to 365 |
+| `max_disk_gb` | `100` | Maximum size of the stored logs and traces, in GB. The minimum is 1. |
+| `disk_pause_enabled` | `true` | Stops accepting logs and traces while the ClickHouse disk is almost full |
+
+If you set `PMM_ENABLE_OTEL`, `PMM_OTEL_LOGS_RETENTION_DAYS` or `PMM_OTEL_MAX_DISK_GB` on PMM Server, a request that changes the matching field fails. In high availability (HA) mode, requests can't change `logs_retention_days` and `max_disk_gb`.
