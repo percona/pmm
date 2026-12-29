@@ -8,7 +8,7 @@ FROM ${BASE_OS}
 ARG PG_VERSION
 ENV PATH=/usr/pgsql-${PG_VERSION}/bin:$PATH
 
-COPY pgss_setup.sh run_queries.sh /
+COPY pgss_setup.sh run_queries.sh load.sql /
 
 RUN set -eux; \
     : "${PG_VERSION:?PG_VERSION build-arg is required}"; \

@@ -124,7 +124,7 @@ jobs:
               pick valkey "^$images/valkey/Dockerfile$"
               pick pdpgsql "^$images/pdpgsql/Dockerfile$"
               pick ssl-pdpgsql "^$images/ssl-pdpgsql/"
-              pick pgsql "^$images/pgsql/(Dockerfile|pgss_setup\.sh|run_queries\.sh)$"
+              pick pgsql "^$images/pgsql/(Dockerfile|pgss_setup\.sh|run_queries\.sh|load\.sql)$"
               pick pcsm "^$images/pcsm/Dockerfile$"
               engines="[$(IFS=,; echo "${picked[*]}")]"
             fi
