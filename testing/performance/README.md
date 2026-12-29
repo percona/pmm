@@ -19,7 +19,7 @@ and upgrade the PMM client across them.
 | Upgrades | last release -> `3-dev-latest` | the two releases before it -> the candidate, e.g. 3.10.0 -> 3.11.0 -> 3.12.0-rc |
 | Clients | 50 | 300 |
 | PMM Server | 8 vCPU, 16 GB | 16 vCPU, 32 GB |
-| Time | about 1.5 hours | about 3 hours |
+| Time | about 1.5 hours | about 2.5 hours |
 
 The upgrade to the build under test decides the result; the one between two releases only gets a
 report. It fails when a client, a service or its QAN data is missing in either window, or when a CPU
