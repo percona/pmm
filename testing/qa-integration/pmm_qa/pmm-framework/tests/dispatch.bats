@@ -1476,7 +1476,7 @@ STUB
   cat >"$BATS_TEST_TMPDIR/bin/curl" <<'EOF'
 #!/bin/sh
 case "$*" in
-  *//yum-archive.postgresql.org/14/*)
+  *//yum-archive.postgresql.org/14/redhat/rhel-9.7-x86_64/*)
     echo '<a href="postgresql14-server-14.24-1PGDG.rhel9.7.x86_64.rpm">' '<a href="postgresql14-server-14.25-1PGDG.rhel9.7.x86_64.rpm">'
     ;;
   *) exit 22 ;;
