@@ -2195,6 +2195,10 @@
                             },
                             {
                                 "id": "custom.width"
+                            },
+                            {
+                                "id": "custom.inspect",
+                                "value": true
                             }
                         ]
                     },
@@ -3560,6 +3564,10 @@
                                                 "url": "/graph/d/mongodb-instance-summary/mongodb-instance-summary?${__data.fields.Node}&${__url_time_range}&${interval:queryparam}&${cluster:queryparam}"
                                             }
                                         ]
+                                    },
+                                    {
+                                        "id": "custom.inspect",
+                                        "value": true
                                     }
                                 ]
                             }
@@ -4992,6 +5000,18 @@
                                     {
                                         "id": "custom.width",
                                         "value": 120
+                                    }
+                                ]
+                            },
+                            {
+                                "matcher": {
+                                    "id": "byName",
+                                    "options": "Node Name"
+                                },
+                                "properties": [
+                                    {
+                                        "id": "custom.inspect",
+                                        "value": true
                                     }
                                 ]
                             }

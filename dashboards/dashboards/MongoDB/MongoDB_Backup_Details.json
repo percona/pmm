@@ -946,6 +946,10 @@
                                         "url": "/graph/d/mongodb-instance-summary/mongodb-instance-summary?var-service_name=${__data.fields.service_name:percentencode}&${__url_time_range}"
                                     }
                                 ]
+                            },
+                            {
+                                "id": "custom.inspect",
+                                "value": true
                             }
                         ]
                     },
@@ -958,6 +962,10 @@
                             {
                                 "id": "filterable",
                                 "value": false
+                            },
+                            {
+                                "id": "custom.inspect",
+                                "value": true
                             }
                         ]
                     },
@@ -974,6 +982,10 @@
                             {
                                 "id": "filterable",
                                 "value": false
+                            },
+                            {
+                                "id": "custom.inspect",
+                                "value": true
                             }
                         ]
                     },
@@ -990,6 +1002,10 @@
                             {
                                 "id": "filterable",
                                 "value": false
+                            },
+                            {
+                                "id": "custom.inspect",
+                                "value": true
                             }
                         ]
                     },

@@ -48,6 +48,22 @@ SPLIT_TIMELINES = [
     ('MongoDB_ReplSet_Summary', 1587, 'member_idx', 'rs_nm'),
 ]
 
+# Table columns, by their display name after the panel's organize transformation, that hold server names.
+NAME_COLUMNS = [
+    ('MongoDB_Backup_Details', 14, 'Host'),
+    ('MongoDB_Backup_Details', 14, 'PMM service'),
+    ('MongoDB_Backup_Details', 14, 'PMM node'),
+    ('MongoDB_Backup_Details', 14, 'Replica set'),
+    ('MongoDB_Cluster_Summary', 1309, 'Node Name'),
+    ('MongoDB_Cluster_Summary', 1289, 'Service Name'),
+    ('MongoDB_Cluster_Summary', 1327, 'Node'),
+    ('MongoDB_ReplSet_Summary', 1675, 'Node Name'),
+    ('MongoDB_ReplSet_Summary', 1045, 'Node'),
+    ('MongoDB_ReplSet_Summary', 1043, 'Node'),
+    ('MongoDB_ReplSet_Summary', 1681, 'Node'),
+    ('MongoDB_ReplSet_Summary', 1672, 'Node'),
+]
+
 GLOBAL_REGEX = '/^([^|]+)\\|/'
 SERVICE_OVERRIDE_REGEX = '/^[^|]+\\|([^|]+)\\|/'
 REPLSET_OVERRIDE_REGEX = '/^[^|]+\\|\\|([^|]*)\\|(.+)$/'
@@ -316,6 +332,18 @@ class TestSplitJoin(unittest.TestCase):
             with self.subTest(dashboard=name, panel=panel_id):
                 for ref in 'AB':
                     self.assertIn('topk by (cluster, %s) (1, ' % key, t[ref]['expr'])
+
+
+class TestNameColumns(unittest.TestCase):
+    def test_name_columns_copyable(self):
+        for name, panel_id, column in NAME_COLUMNS:
+            with self.subTest(dashboard=name, panel=panel_id, column=column):
+                p = panel(load(name), panel_id)
+                [organize] = [t['options'] for t in p.get('transformations', []) if t['id'] == 'organize']
+                self.assertIn(column, set(organize.get('renameByName', {}).values()) | set(organize.get('indexByName', {})))
+                properties = [prop for o in p['fieldConfig']['overrides']
+                              if o['matcher'] == {'id': 'byName', 'options': column} for prop in o['properties']]
+                self.assertIn({'id': 'custom.inspect', 'value': True}, properties)
 
 
 class TestLinkTargets(unittest.TestCase):
