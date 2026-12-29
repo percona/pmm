@@ -165,6 +165,10 @@ register_database PXC \
 # '' = versionless: `--database haproxy=1` is refused.
 register_database HAPROXY '' 'CLIENT_VERSION' 'CLIENT_VERSION=latest-tarball'
 register_database EXTERNAL '' 'CLIENT_VERSION' 'CLIENT_VERSION=latest-tarball'
+# FAULTS is all, none or faults joined by + (a comma ends the option).
+register_database OPERATIONS_NODES '' \
+  'CLIENT_VERSION ROCKY_TARGETS UBUNTU_TARGETS FAULTS' \
+  'CLIENT_VERSION=latest-tarball' 'ROCKY_TARGETS=3' 'UBUNTU_TARGETS=1' 'FAULTS=all'
 
 register_database VALKEY \
   '7 8' \
