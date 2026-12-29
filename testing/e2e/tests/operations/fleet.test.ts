@@ -15,8 +15,8 @@ pmmTest(
 
     expect(members, 'the stack has replica set members').not.toHaveLength(0);
     expect(
-      operationsStack.clusters.map((cluster) => cluster.mongodbVersion),
-      'every cluster runs a known MongoDB version',
+      members.map((member) => member.mongodbVersion),
+      'every replica set member runs a known MongoDB version',
     ).not.toContain(null);
 
     for (const cluster of operationsStack.clusters.filter(({ kind }) => kind === 'replicaset')) {
@@ -66,7 +66,7 @@ pmmTest(
             : operationsFleetPage.processLabels.mongod;
 
         await pmmTest.step(`Verify ${serviceName}`, async () => {
-          for (const text of [member.role.toUpperCase(), process, String(cluster.mongodbVersion)]) {
+          for (const text of [member.role.toUpperCase(), process, String(member.mongodbVersion)]) {
             await expect(operationsFleetPage.builders.memberCell(serviceName, text)).toBeVisible();
           }
         });
@@ -103,7 +103,7 @@ pmmTest(
             'Member state': memberState,
             Node: member.nodeName,
             'Replication set': String(member.replicaSet),
-            Version: String(cluster.mongodbVersion),
+            Version: String(member.mongodbVersion),
           })) {
             await expect(operationsFleetPage.builders.serviceDetail(serviceName, label)).toHaveText(value);
           }

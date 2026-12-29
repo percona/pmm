@@ -19,6 +19,7 @@ export interface OperationsNode {
 
 export interface OperationsMember extends OperationsNode {
   endpoint: string | null;
+  mongodbVersion: string | null;
   port: number;
   replicaSet: string | null;
   role: OperationsMemberRole;
@@ -28,7 +29,6 @@ export interface OperationsMember extends OperationsNode {
 export interface OperationsCluster {
   kind: 'replicaset' | 'sharded' | 'standalone';
   members: OperationsMember[];
-  mongodbVersion: string | null;
   name: string;
 }
 
