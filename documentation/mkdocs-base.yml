@@ -266,6 +266,7 @@ nav:
             - use/qan/QAN-realtime-analytics-postgresql.md
 
       - Operations for MongoDB: use/mongodb-operations.md
+      - Logs and traces (OpenTelemetry): use/opentelemetry-logs.md
 
       - Percona Advisors:
           - Run Advisor checks and review results: advisors/advisors.md

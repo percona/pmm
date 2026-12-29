@@ -34,13 +34,14 @@ PMM Server also runs these supporting processes:
 
 - **supervisord** runs as process 1, and starts and restarts every other process.
 - **`pmm-agent`** monitors PMM Server itself, and collects data from remote databases and cloud services in pull mode.
+- **OpenTelemetry Collector** receives [logs](../use/opentelemetry-logs.md), masks secrets in them, and stores them in ClickHouse.
 - **[Nomad server](nomad.md)** runs the Nomad workload orchestrator for future PMM extensions. It's disabled by default.
 
 ### Persistence layer
 
 PMM Server keeps its data in the following stores:
 
-- **[ClickHouse](third-party/clickhouse.md)** stores Query Analytics data. `pmm-managed` and Grafana also read from it.
+- **[ClickHouse](third-party/clickhouse.md)** stores Query Analytics data and logs. `pmm-managed` and Grafana also read from it.
 - **[PostgreSQL](third-party/postgresql.md)** stores the `pmm-managed` state and the Grafana database.
 - **VM DB**, the VictoriaMetrics storage, holds metrics.
 - **State files** under `/srv` hold configuration, logs and, when you use the built-in databases, all stored data.
@@ -62,7 +63,7 @@ PMM Client includes the following components:
 - **`vmagent`** scrapes the local exporters and pushes the metrics to PMM Server in push mode, the default.
 - **Built-in agents** run inside the `pmm-agent` process, and collect query data or run on-demand tasks.
 - **`nomad-agent`** connects to the Nomad server when you [enable Nomad](nomad.md).
-- **`otelcol`** is an OpenTelemetry Collector for collecting logs. PMM doesn't start it yet.
+- **`otelcol`** is an OpenTelemetry Collector for collecting logs. PMM Client doesn't start it yet.
 
 ### Exporters
 
