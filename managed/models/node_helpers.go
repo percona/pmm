@@ -27,6 +27,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"gopkg.in/reform.v1"
+
+	"github.com/percona/pmm/managed/utils/stringsafe"
 )
 
 func checkUniqueNodeID(q *reform.Querier, id string) error {
@@ -159,7 +161,7 @@ func FindNodeByID(q *reform.Querier, id string) (*Node, error) {
 	err := q.Reload(node)
 	if err != nil {
 		if errors.Is(err, reform.ErrNoRows) {
-			return nil, status.Errorf(codes.NotFound, "Node with ID %s not found.", id)
+			return nil, status.Errorf(codes.NotFound, "Node with ID %s not found.", stringsafe.Escape(id))
 		}
 		return nil, err
 	}
