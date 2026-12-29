@@ -35,6 +35,15 @@ DRILLDOWN_DASHBOARDS = ['MongoDB_Backup_Details', 'MongoDB_Cluster_Summary',
 SERVICE_GRIDS = [('MongoDB_ReplSet_Summary', 1674), ('MongoDB_Router_Summary', 1178)]
 SERVICE_TIMELINES = [('MongoDB_Router_Summary', 1174)]
 
+# Grids and timelines whose members are joined to their own exporter's service_name: query A holds the
+# members PMM matched to a service, query B the rest. Each entry names the member label and the replica set label.
+ENCODED_GRIDS = [('MongoDB_Backup_Details', 12, 'host', 'replica_set')]
+SPLIT_TIMELINES = [('MongoDB_Backup_Details', 2, 'host', 'replica_set')]
+
+GLOBAL_REGEX = '/^([^|]+)\\|/'
+SERVICE_OVERRIDE_REGEX = '/^[^|]+\\|([^|]+)\\|/'
+REPLSET_OVERRIDE_REGEX = '/^[^|]+\\|\\|([^|]*)\\|(.+)$/'
+
 
 def load(name):
     with open(os.path.join(MONGO_DIR, name + '.json')) as f:
@@ -121,6 +130,114 @@ class TestServiceGrids(unittest.TestCase):
                                    'targetBlank': True}])
                 for target in p['targets']:
                     self.assertRegex(target['expr'], r'by ?\(service_name\)')
+
+
+def targets_by_ref(p):
+    return {t['refId']: t for t in p['targets']}
+
+
+def split_entries():
+    for name, panel_id, key, rs in ENCODED_GRIDS + SPLIT_TIMELINES:
+        yield name, panel_id, key, rs, targets_by_ref(panel(load(name), panel_id))
+
+
+class TestEncodedGrids(unittest.TestCase):
+    def test_encoded_grids(self):
+        for name, panel_id, key, rs in ENCODED_GRIDS:
+            with self.subTest(dashboard=name, panel=panel_id):
+                p = panel(load(name), panel_id)
+                targets = targets_by_ref(p)
+                self.assertEqual(sorted(targets), ['A', 'B'])
+                self.assertEqual(targets['A']['legendFormat'],
+                                 '{{%s}}|{{service_name}}|{{cluster}}|{{%s}}' % (key, rs))
+                self.assertEqual(targets['B']['legendFormat'], '{{%s}}||{{cluster}}|{{%s}}' % (key, rs))
+                options = p['options']
+                self.assertEqual(options['globalRegexPattern'], GLOBAL_REGEX)
+                overrides = options['overrideConfig']['overrides']
+                self.assertEqual([(o['order'], o['label'], o['metricName'], o['clickThrough']) for o in overrides],
+                                 [(0, 'PMM service', SERVICE_OVERRIDE_REGEX, GRID_TO_INSTANCE_BY_CAPTURE),
+                                  (1, 'Replica set', REPLSET_OVERRIDE_REGEX, GRID_TO_REPLSET_BY_CAPTURE)])
+                for o in overrides:
+                    self.assertTrue(o['enabled'])
+                    self.assertTrue(o['clickThroughOpenNewTab'])
+                    self.assertTrue(o['clickThroughSanitize'])
+                    self.assertFalse(o['clickThroughCustomTargetEnabled'])
+
+    def test_polystat_resolution(self):
+        cases = {
+            ('MongoDB_Backup_Details', 12): [
+                ('rs101:27017|rs101|cl1|rs1', 'rs101:27017',
+                 GRID_TO_INSTANCE_BY_CAPTURE.replace('${1}', 'rs101')),
+                ('rs103:27017||cl1|rs1', 'rs103:27017',
+                 GRID_TO_REPLSET_BY_CAPTURE.replace('${1}', 'cl1').replace('${2}', 'rs1')),
+            ],
+        }
+        for (name, panel_id), examples in cases.items():
+            p = panel(load(name), panel_id)
+            for cell_name, display, url in examples:
+                with self.subTest(dashboard=name, panel=panel_id, cell=cell_name):
+                    self.assertEqual(polystat_resolve(p, cell_name), (display, url))
+
+    def test_overrides_keep_panel_formatting(self):
+        for name, panel_id, _, _ in ENCODED_GRIDS:
+            options = panel(load(name), panel_id)['options']
+            for o in options['overrideConfig']['overrides']:
+                with self.subTest(dashboard=name, panel=panel_id, override=o['label']):
+                    self.assertEqual(o['operatorName'], options['globalOperator'])
+                    self.assertEqual(o['unitFormat'], options['globalUnitFormat'])
+                    self.assertEqual(o['decimals'], str(options['globalDecimals']))
+                    self.assertEqual(o['alias'], '')
+                    self.assertEqual(o['thresholds'], [])
+                    self.assertEqual((o['prefix'], o['suffix']), ('', ''))
+
+
+class TestSplitTimelines(unittest.TestCase):
+    def test_split_timelines(self):
+        for name, panel_id, key, rs in SPLIT_TIMELINES:
+            with self.subTest(dashboard=name, panel=panel_id):
+                p = panel(load(name), panel_id)
+                targets = targets_by_ref(p)
+                self.assertEqual(sorted(targets), ['A', 'B'])
+                self.assertEqual({t['legendFormat'] for t in targets.values()}, {'{{%s}}' % key})
+                links = {o['matcher']['options']: o['properties']
+                         for o in p['fieldConfig']['overrides'] if o['matcher']['id'] == 'byFrameRefID'}
+                self.assertEqual(links, {
+                    'A': [{'id': 'links', 'value': [{'title': 'MongoDB Instance Summary', 'url': ROW_TO_INSTANCE,
+                                                     'targetBlank': True}]}],
+                    'B': [{'id': 'links', 'value': [{'title': 'MongoDB ReplSet Summary', 'url': ROW_TO_REPLSET(rs),
+                                                     'targetBlank': True}]}],
+                })
+
+
+class TestSplitJoin(unittest.TestCase):
+    """Query A joins each member to its service; query B keeps the members the join left out."""
+
+    def test_join_partitions_one_set(self):
+        for name, panel_id, key, rs, t in split_entries():
+            with self.subTest(dashboard=name, panel=panel_id):
+                a_members, a_lookup = t['A']['expr'].split(' + on (', 1)
+                b_members, b_lookup = t['B']['expr'].split(' unless on (', 1)
+                self.assertEqual(a_members, b_members)
+                lookup = a_lookup.split('(0 * ', 1)[1]
+                self.assertEqual(b_lookup.split(') ', 1)[1], lookup[:-1])
+
+    def test_join_keys_include_cluster(self):
+        for name, panel_id, key, rs, t in split_entries():
+            with self.subTest(dashboard=name, panel=panel_id):
+                self.assertIn(' + on (cluster, %s) group_left (service_name) (0 * ' % key, t['A']['expr'])
+                self.assertIn(' unless on (cluster, %s) ' % key, t['B']['expr'])
+
+    def test_join_lookup_spans_range(self):
+        for name, panel_id, key, rs, t in split_entries():
+            with self.subTest(dashboard=name, panel=panel_id):
+                for ref in 'AB':
+                    self.assertIn('[$__range] @ end()', t[ref]['expr'])
+
+    def test_join_lookup_is_unique(self):
+        for name, panel_id, key, rs, t in split_entries():
+            with self.subTest(dashboard=name, panel=panel_id):
+                for ref in 'AB':
+                    self.assertIn('topk by (cluster, %s) (1, ' % key, t[ref]['expr'])
 
 
 class TestLinkTargets(unittest.TestCase):
