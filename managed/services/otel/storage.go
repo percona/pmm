@@ -24,6 +24,7 @@ import (
 	"net"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -145,11 +146,10 @@ func queryHosts[T any](ctx context.Context, s *Storage, f func(ctx context.Conte
 	var res []T
 	var skipped error
 	for i, err := range errs {
-		_, refused := errors.AsType[*clickhouse.Exception](err)
 		switch {
 		case err == nil:
 			res = append(res, answers[i])
-		case refused:
+		case isRefused(err):
 			return nil, err
 		default:
 			skipped = cmp.Or(skipped, err)
@@ -269,6 +269,125 @@ func (s *Storage) purge(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// hostData is what one host stores.
+type hostData struct {
+	partitions []Partition
+	disks      []Disk
+	// disksErr is why disks is empty. The partitions are still good.
+	disksErr error
+}
+
+// markDropped turns the active parts of a dropped partition into inactive ones.
+func (h *hostData) markDropped(dropped Partition) {
+	h.partitions = slices.DeleteFunc(h.partitions, func(p Partition) bool {
+		if p.key() != dropped.key() {
+			return false
+		}
+		for i := range h.disks {
+			if h.disks[i].Name == p.Disk {
+				h.disks[i].Inactive += p.Bytes
+			}
+		}
+		return true
+	})
+}
+
+// stored returns what the hosts that answer store.
+func (s *Storage) stored(ctx context.Context) ([]hostData, error) {
+	return queryHosts(ctx, s, func(ctx context.Context, db *sql.DB) (hostData, error) {
+		partitions, inactive, err := s.partitions(ctx, db)
+		if err != nil {
+			return hostData{}, err
+		}
+		disks, err := s.disks(ctx, db)
+		for i := range disks {
+			disks[i].Inactive = inactive[disks[i].Name]
+		}
+		return hostData{partitions: partitions, disks: disks, disksErr: err}, nil
+	})
+}
+
+// partitions returns the partitions of a host, and the size of its unused parts by disk.
+func (s *Storage) partitions(ctx context.Context, db *sql.DB) ([]Partition, map[string]uint64, error) {
+	query := "SELECT table, partition_id, disk_name, active, sum(bytes_on_disk) FROM system.parts " + //nolint:gosec
+		"WHERE database = ? AND table IN (" + dataTableNames() + ") GROUP BY table, partition_id, disk_name, active"
+	rows, err := db.QueryContext(ctx, query, s.database)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close() //nolint:errcheck
+
+	var res []Partition
+	inactive := make(map[string]uint64)
+	for rows.Next() {
+		var p Partition
+		var active uint8
+		err = rows.Scan(&p.Table, &p.ID, &p.Disk, &active, &p.Bytes)
+		if err != nil {
+			return nil, nil, err
+		}
+		if active == 0 {
+			inactive[p.Disk] += p.Bytes
+			continue
+		}
+		// Only the eight digits of a day pass, so an id that goes into a statement can't hold anything else.
+		p.Day, err = time.Parse("20060102", p.ID)
+		if err != nil {
+			continue
+		}
+		p.Signal = dataTables[p.Table]
+		res = append(res, p)
+	}
+	return res, inactive, rows.Err()
+}
+
+// disks returns the disks of a host that the data tables can use.
+func (s *Storage) disks(ctx context.Context, db *sql.DB) ([]Disk, error) {
+	query := "SELECT name, free_space, total_space FROM system.disks WHERE name IN (" + //nolint:gosec
+		"SELECT arrayJoin(disks) FROM system.storage_policies WHERE policy_name IN (" +
+		"SELECT storage_policy FROM system.tables WHERE database = ? AND name IN (" + dataTableNames() + ")))"
+	rows, err := db.QueryContext(ctx, query, s.database)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close() //nolint:errcheck
+
+	var res []Disk
+	for rows.Next() {
+		var d Disk
+		err = rows.Scan(&d.Name, &d.Free, &d.Total)
+		if err != nil {
+			return nil, err
+		}
+		res = append(res, d)
+	}
+	return res, rows.Err()
+}
+
+// today returns the day in the time zone of ClickHouse, which the partitions follow.
+func (s *Storage) today(ctx context.Context) (time.Time, error) {
+	ctx, cancel := context.WithTimeout(ctx, clickHouseTimeout)
+	defer cancel()
+	var t time.Time
+	err := s.main.QueryRowContext(ctx, "SELECT today()").Scan(&t)
+	if err != nil {
+		return time.Time{}, err
+	}
+	year, month, day := t.Date()
+	return time.Date(year, month, day, 0, 0, 0, 0, time.UTC), nil
+}
+
+// dropPartition deletes a partition of any size, on all replicas of a cluster.
+func (s *Storage) dropPartition(ctx context.Context, p Partition) error {
+	return execSQL(ctx, s.main, "ALTER TABLE "+s.database+"."+p.Table+" DROP PARTITION ID '"+p.ID+"' SETTINGS max_partition_size_to_drop = 0")
+}
+
+// isRefused returns true if ClickHouse itself returned the error, so it is reachable.
+func isRefused(err error) bool {
+	_, ok := errors.AsType[*clickhouse.Exception](err)
+	return ok
 }
 
 func isAccessDenied(err error) bool {

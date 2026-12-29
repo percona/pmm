@@ -39,3 +39,10 @@ var dataTables = map[string]Signal{logsTable: SignalLogs}
 func dataTableNames() string {
 	return "'" + strings.Join(slices.Sorted(maps.Keys(dataTables)), "', '") + "'"
 }
+
+// Reasons why the cleaner drops a partition, as the values of a metric label.
+const (
+	dropRetention = "retention"
+	dropCap       = "cap"
+	dropDisk      = "disk"
+)

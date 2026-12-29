@@ -39,6 +39,7 @@ type API struct {
 
 	db          *reform.DB
 	service     *Service
+	cleaner     *Cleaner
 	storage     *Storage
 	supervisord supervisordService
 	now         func() time.Time
@@ -55,6 +56,7 @@ type API struct {
 type APIParams struct {
 	DB          *reform.DB
 	Service     *Service
+	Cleaner     *Cleaner
 	Storage     *Storage
 	Supervisord supervisordService
 }
@@ -64,6 +66,7 @@ func NewAPI(params APIParams) *API {
 	return &API{
 		db:          params.DB,
 		service:     params.Service,
+		cleaner:     params.Cleaner,
 		storage:     params.Storage,
 		supervisord: params.Supervisord,
 		now:         time.Now,
@@ -135,7 +138,7 @@ func (a *API) addStorageStatus(ctx context.Context, res *otelv1.GetStatusRespons
 	if n > 0 {
 		problems = append(problems, fmt.Sprintf("ClickHouse refused %d inserts in the last 10 minutes: %s", n, exception))
 	}
-	for _, problem := range []string{a.service.LastError(), partsError} {
+	for _, problem := range []string{a.service.LastError(), a.cleaner.LastError(), partsError} {
 		if problem != "" {
 			problems = append(problems, problem)
 		}

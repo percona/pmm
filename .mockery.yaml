@@ -94,6 +94,7 @@ packages:
       vmAlertExternalRules:
       nomadService:
       omService:
+      otelCleaner:
       otelService:
   github.com/percona/pmm/managed/services/versioncache:
     interfaces:

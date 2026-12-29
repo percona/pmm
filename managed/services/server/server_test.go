@@ -109,6 +109,9 @@ func newTestServerWithHA(t *testing.T, db *reform.DB, haEnabled bool) (*Server, 
 	otel.Test(t)
 	otel.On("UpdateConfiguration", mock.Anything, mock.Anything).Return(nil)
 	otel.On("EnableError").Return(nil)
+	var otelCleaner mockOtelCleaner
+	otelCleaner.Test(t)
+	otelCleaner.On("Trigger")
 
 	s, err := NewServer(&Params{
 		DB:                   db,
@@ -123,6 +126,7 @@ func newTestServerWithHA(t *testing.T, db *reform.DB, haEnabled bool) (*Server, 
 		Nomad:                &nomad,
 		HAService:            &ha,
 		Otel:                 &otel,
+		OtelCleaner:          &otelCleaner,
 	})
 	require.NoError(t, err)
 
@@ -405,6 +409,29 @@ func TestServer(t *testing.T) {
 		res, err := s.ChangeSettings(t.Context(), &serverv1.ChangeSettingsRequest{EnableUpdates: new(true)})
 		require.NoError(t, err)
 		assert.True(t, proto.Equal(want, res.Settings.Otel), "%v", res.Settings.Otel)
+	})
+
+	t.Run("ChangeOtelSettingsTriggersTheCleaner", func(t *testing.T) {
+		s := newServer(t)
+		for _, c := range []struct {
+			change  *serverv1.ChangeOtelSettings
+			trigger bool
+		}{
+			{&serverv1.ChangeOtelSettings{CollectorEnabled: new(false), DiskPauseEnabled: new(true)}, false},
+			{&serverv1.ChangeOtelSettings{CollectorEnabled: new(true)}, true},
+			{&serverv1.ChangeOtelSettings{CollectorEnabled: new(true), LogsRetentionDays: new(uint32(4))}, false},
+			{&serverv1.ChangeOtelSettings{DiskPauseEnabled: new(false)}, true},
+			{&serverv1.ChangeOtelSettings{DiskPauseEnabled: new(true)}, true},
+			{&serverv1.ChangeOtelSettings{CollectorEnabled: new(false)}, false},
+		} {
+			cleaner := newMockOtelCleaner(t)
+			if c.trigger {
+				cleaner.On("Trigger").Once()
+			}
+			s.otelCleaner = cleaner
+			_, err := s.ChangeSettings(t.Context(), &serverv1.ChangeSettingsRequest{Otel: c.change})
+			require.NoError(t, err)
+		}
 	})
 
 	t.Run("ChangeOtelSettings", func(t *testing.T) {

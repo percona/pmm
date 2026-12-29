@@ -19,9 +19,13 @@ import (
 	"net/url"
 	"testing"
 
+	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/reform.v1"
+	"gopkg.in/reform.v1/dialects/postgresql"
 
 	"github.com/percona/pmm/managed/services/otel/oteltest"
 )
@@ -115,6 +119,18 @@ func TestContractStorageRights(t *testing.T) {
 		assert.True(t, isAccessDenied(err))
 
 		db.Exec(t, "GRANT SELECT ON system.parts TO "+limited)
+		for _, table := range []string{"system.disks", "system.storage_policies"} {
+			hosts, err := s.stored(t.Context())
+			require.NoError(t, err)
+			require.Error(t, hosts[0].disksErr)
+			assert.Equal(t, "PMM can't read "+table+" in ClickHouse", clickHouseError(hosts[0].disksErr))
+			db.Exec(t, "GRANT SELECT ON "+table+" TO "+limited)
+		}
+		hosts, err := s.stored(t.Context())
+		require.NoError(t, err)
+		require.NoError(t, hosts[0].disksErr)
+		assert.NotEmpty(t, hosts[0].disks)
+
 		db.Exec(t, "GRANT SELECT ON system.query_log TO "+limited)
 		_, err = s.diskBytes(t.Context())
 		require.NoError(t, err)
@@ -157,4 +173,65 @@ func TestContractStorageRights(t *testing.T) {
 		require.Error(t, err)
 		assert.False(t, reads)
 	})
+}
+
+func TestContractCleaner(t *testing.T) {
+	t.Parallel()
+
+	db := oteltest.NewContractDB(t)
+	for _, daysAgo := range []string{"0", "1", "2", "5", "40"} {
+		db.Exec(t, "INSERT INTO "+db.Database+".logs (Timestamp, Body) SELECT now() - INTERVAL "+daysAgo+" DAY, randomPrintableASCII(1000) FROM numbers(1000)")
+	}
+	s := contractStorage(t, db, func(p *StorageParams) {
+		p.Datasource = p.Writer
+		p.Nodes = p.URL.Hostname() + ", " + p.URL.Hostname()
+	})
+	ids := func() []string {
+		return strs(t, db, "SELECT DISTINCT partition_id FROM system.parts WHERE database = ? AND table = 'logs' AND active ORDER BY 1", db.Database)
+	}
+	require.Len(t, ids(), 5)
+
+	hosts, err := s.stored(t.Context())
+	require.NoError(t, err)
+	require.Len(t, hosts, 2)
+	require.Len(t, hosts[0].partitions, 5)
+	require.NoError(t, hosts[0].disksErr)
+	require.Len(t, hosts[0].disks, 1)
+	d := hosts[0].disks[0]
+	assert.Equal(t, "default", d.Name)
+	assert.Equal(t, hosts[0].partitions[0].Disk, d.Name)
+	assert.Positive(t, d.Free)
+	assert.Greater(t, d.Total, d.Free)
+	today, err := s.today(t.Context())
+	require.NoError(t, err)
+
+	// The limit in the statement counts, so 0 allows a partition of any size.
+	err = execSQL(t.Context(), s.main, "ALTER TABLE "+db.Database+".logs DROP PARTITION ID '"+ids()[0]+"' SETTINGS max_partition_size_to_drop = 1")
+	require.ErrorContains(t, err, "was not dropped")
+
+	pg, pgMock := newMockDB(t)
+	c := NewCleaner(reform.NewDB(pg, postgresql.Dialect, reform.NewPrintfLogger(t.Logf)), s)
+	pass := func() {
+		pgMock.ExpectQuery("SELECT settings FROM settings").WillReturnRows(row(
+			`{"otel":{"collector_enabled":true,"logs_retention_days":1,"traces_retention_days":7,"max_disk_gb":10,"disk_pause_enabled":false}}`))
+		pgMock.ExpectQuery("SELECT pause_reason, disk_used_percent, evaluated_at FROM otel_state").WillReturnRows(row("", 0, testNow))
+		pgMock.ExpectExec(updateState).WithArgs("", sqlmock.AnyArg(), sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))
+		_, err := c.pass(t.Context())
+		require.NoError(t, err)
+	}
+	pass()
+	assert.Equal(t, []string{today.AddDate(0, 0, -1).Format("20060102"), today.Format("20060102")}, ids())
+	assert.InDelta(t, 3, testutil.ToFloat64(c.droppedPartitions.WithLabelValues("retention")), 0)
+
+	// The dropped parts may still be on disk, but they count only as inactive.
+	pass()
+	assert.InDelta(t, 3, testutil.ToFloat64(c.droppedPartitions.WithLabelValues("retention")), 0)
+	hosts, err = s.stored(t.Context())
+	require.NoError(t, err)
+	assert.Len(t, hosts[0].partitions, 2)
+
+	require.NoError(t, s.purge(t.Context()))
+	assert.Empty(t, strs(t, db, "SELECT Body FROM "+db.Database+".logs"))
+	assert.Empty(t, ids())
+	assert.Equal(t, []string{"1"}, strs(t, db, "SELECT toString(count()) FROM system.tables WHERE database = ? AND name = 'otel_schema_migrations'", db.Database))
 }

@@ -1240,7 +1240,15 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		l.Fatalf("Could not create the client of the OpenTelemetry database: %s", err)
 	}
 	defer otelStorage.Close() //nolint:errcheck
-	otelAPI := otel.NewAPI(otel.APIParams{DB: db, Service: otelService, Storage: otelStorage, Supervisord: supervisord})
+	otelCleaner := otel.NewCleaner(db, otelStorage)
+	prom.MustRegister(otelCleaner)
+	otelAPI := otel.NewAPI(otel.APIParams{
+		DB:          db,
+		Service:     otelService,
+		Cleaner:     otelCleaner,
+		Storage:     otelStorage,
+		Supervisord: supervisord,
+	})
 
 	serverParams := &server.Params{
 		DB:                   db,
@@ -1260,6 +1268,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		QANClient:            qanClient,
 		OmService:            omService,
 		Otel:                 otelService,
+		OtelCleaner:          otelCleaner,
 	}
 
 	server, err := server.NewServer(serverParams)
@@ -1452,6 +1461,11 @@ func main() { //nolint:gocognit,maintidx,cyclop
 
 	haService.AddLeaderService(ha.NewContextService("cleaner", func(ctx context.Context) error {
 		cleaner.Run(ctx, cleanInterval, cleanOlderThan)
+		return nil
+	}))
+
+	haService.AddLeaderService(ha.NewContextService("otel-cleaner", func(ctx context.Context) error {
+		otelCleaner.Run(ctx)
 		return nil
 	}))
 

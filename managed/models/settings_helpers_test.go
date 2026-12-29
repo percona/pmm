@@ -448,4 +448,22 @@ func TestSettings(t *testing.T) {
 		}})
 		require.NoError(t, err)
 	})
+
+	t.Run("otel state", func(t *testing.T) {
+		state, err := models.GetOtelState(sqlDB)
+		require.NoError(t, err)
+		assert.Equal(t, &models.OtelState{}, state)
+
+		want := &models.OtelState{
+			PauseReason:     models.OtelPausedByDisk,
+			DiskUsedPercent: 81,
+			EvaluatedAt:     new(time.Date(2026, 10, 10, 1, 2, 3, 0, time.UTC)),
+		}
+		require.NoError(t, models.SaveOtelState(sqlDB, want))
+		state, err = models.GetOtelState(sqlDB)
+		require.NoError(t, err)
+		assert.WithinDuration(t, *want.EvaluatedAt, *state.EvaluatedAt, 0)
+		state.EvaluatedAt = want.EvaluatedAt
+		assert.Equal(t, want, state)
+	})
 }

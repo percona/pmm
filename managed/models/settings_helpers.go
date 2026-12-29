@@ -335,6 +335,16 @@ func GetOtelState(q reform.DBTX) (*OtelState, error) {
 	return &s, nil
 }
 
+// SaveOtelState stores what a check of the stored OpenTelemetry data found.
+func SaveOtelState(q reform.DBTX, s *OtelState) error {
+	_, err := q.Exec("UPDATE otel_state SET pause_reason = $1, disk_used_percent = $2, evaluated_at = $3",
+		s.PauseReason, s.DiskUsedPercent, s.EvaluatedAt)
+	if err != nil {
+		return fmt.Errorf("failed to update the OTEL state: %w", err)
+	}
+	return nil
+}
+
 // ValidateSettings validates settings changes.
 func ValidateSettings(params *ChangeSettingsParams) error {
 	checkCases := []struct {

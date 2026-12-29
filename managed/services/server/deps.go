@@ -134,3 +134,8 @@ type otelService interface {
 	// EnableError returns why the OpenTelemetry Collector can't be turned on, or nil when it can.
 	EnableError() error
 }
+
+// otelCleaner is a subset of methods of otel.Cleaner used by this package.
+type otelCleaner interface {
+	Trigger()
+}

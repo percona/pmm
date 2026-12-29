@@ -73,6 +73,7 @@ type Server struct {
 	nomad                nomadService
 	omService            omService
 	otel                 otelService
+	otelCleaner          otelCleaner
 
 	l *logrus.Entry
 
@@ -107,6 +108,7 @@ type Params struct {
 	Nomad                nomadService
 	OmService            omService
 	Otel                 otelService
+	OtelCleaner          otelCleaner
 }
 
 // NewServer returns new server for Server service.
@@ -134,6 +136,7 @@ func NewServer(params *Params) (*Server, error) {
 		nomad:                params.Nomad,
 		omService:            params.OmService,
 		otel:                 params.Otel,
+		otelCleaner:          params.OtelCleaner,
 		l:                    logrus.WithField("component", "server"),
 		envSettings:          &models.ChangeSettingsParams{},
 	}
@@ -838,6 +841,12 @@ func (s *Server) ChangeSettings(ctx context.Context, req *serverv1.ChangeSetting
 	// from pre-commit state.
 	if internalPgQANAgentID != "" {
 		s.agentsState.RequestStateUpdate(ctx, internalPgQANAgentID)
+	}
+
+	if newSettings.IsOtelCollectorEnabled() && (!oldSettings.IsOtelCollectorEnabled() ||
+		newSettings.IsOtelDiskPauseEnabled() != oldSettings.IsOtelDiskPauseEnabled()) {
+		// The collector may be waiting for the answer.
+		s.otelCleaner.Trigger()
 	}
 
 	err = s.UpdateConfigurations(ctx)

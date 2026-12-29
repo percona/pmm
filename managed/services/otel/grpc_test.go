@@ -103,6 +103,7 @@ type testAPI struct {
 	*API
 
 	service     *Service
+	cleaner     *Cleaner
 	storage     *testStorage
 	supervisord *mockSupervisordService
 	pg          sqlmock.Sqlmock
@@ -116,7 +117,9 @@ func newTestAPI(t *testing.T) *testAPI {
 	pg, pgMock := newMockDB(t)
 	ta := &testAPI{storage: newTestStorage(t, "otel", 1), supervisord: newMockSupervisordService(t), pg: pgMock}
 	ta.service = New(Params{})
+	ta.cleaner = NewCleaner(nil, nil)
 	ta.API = NewAPI(APIParams{
+		Cleaner:     ta.cleaner,
 		DB:          reform.NewDB(pg, postgresql.Dialect, reform.NewPrintfLogger(t.Logf)),
 		Service:     ta.service,
 		Storage:     ta.storage.Storage,
@@ -222,13 +225,20 @@ func TestGetStatusReportsMissingQueryLogGrant(t *testing.T) {
 	assert.Equal(t, "PMM can't read system.query_log in ClickHouse", ta.status(t, enabledRow, "", "RUNNING").LastError)
 
 	// Every other error matters more.
-	message := "can't start"
+	message := "can't drop"
 	ta = newTestAPI(t)
-	ta.service.lastError.Store(&message)
+	ta.cleaner.lastError.Store(&message)
 	ta.log = func() {
 		ta.storage.hosts[0].ExpectQuery(queryLog).WithArgs("otel_writer").WillReturnError(denied("pmm: Not enough privileges"))
 	}
 	assert.Equal(t, message, ta.status(t, enabledRow, "", "RUNNING").LastError)
+
+	// A collector that can't start matters more than data that can't be deleted.
+	message2 := "can't start"
+	ta = newTestAPI(t)
+	ta.cleaner.lastError.Store(&message)
+	ta.service.lastError.Store(&message2)
+	assert.Equal(t, message2, ta.status(t, enabledRow, "", "RUNNING").LastError)
 }
 
 func TestGetStatusReportsMissingPartsGrant(t *testing.T) {
