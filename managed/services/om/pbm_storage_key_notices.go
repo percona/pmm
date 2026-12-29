@@ -46,9 +46,11 @@ type placedKey struct {
 	// says that PMM has it under one of them.
 	same       []string
 	sameStored bool
-	// maybeSame and maybeStored are the same for keys that PMM has nothing to compare by.
+	// maybeSame and maybeStored are the same for keys that may be the same one, as far as PMM can compare them.
 	maybeSame   []string
 	maybeStored bool
+	// secretCanChange says that the key's provider is not AWS, where a key never gets another secret.
+	secretCanChange bool
 	// clusterIDs are the clusters whose hosts got the key.
 	clusterIDs map[string]bool
 	items      map[string][]storageKeyItem
@@ -128,26 +130,24 @@ func placedStorageKeys(q *reform.Querier, l *logrus.Entry, store storageKeyStore
 	return placed, nil
 }
 
-// readStorageKeyAnswers adds to each key whether PMM still has it and who said that it is replaced.
+// readStorageKeyAnswers adds to each key who said that it is replaced.
 func readStorageKeyAnswers(q *reform.Querier, placed map[string]*placedKey) error {
 	refs := slices.Collect(maps.Keys(placed))
 	rows, err := q.Query(
-		"SELECT r.ref, EXISTS (SELECT 1 FROM om_secrets s WHERE s.id::text = r.ref), a.answered_by, a.answered_at "+
-			"FROM unnest($1::text[]) AS r(ref) LEFT JOIN om_storage_key_answers a ON a.key_ref::text = r.ref", pq.Array(refs))
+		"SELECT key_ref, answered_by, answered_at FROM om_storage_key_answers WHERE key_ref::text = ANY($1)", pq.Array(refs))
 	if err != nil {
 		return fmt.Errorf("failed to read what is known of the storage keys: %w", err)
 	}
 	defer rows.Close() //nolint:errcheck
 	for rows.Next() {
 		var ref string
-		var exists bool
 		var by *string
 		var at *time.Time
-		err = rows.Scan(&ref, &exists, &by, &at)
+		err = rows.Scan(&ref, &by, &at)
 		if err != nil {
 			return fmt.Errorf("failed to read what is known of the storage keys: %w", err)
 		}
-		placed[ref].exists, placed[ref].answeredBy, placed[ref].answeredAt = exists, by, at
+		placed[ref].answeredBy, placed[ref].answeredAt = by, at
 	}
 	return rows.Err()
 }
@@ -449,6 +449,7 @@ func (p *placedKey) addSameKey(
 			notice.Clusters = addKeyCluster(notice.Clusters, cluster)
 		}
 		notice.SameKeyInUse, notice.Status = true, omv1.StorageKeyStatus_STORAGE_KEY_STATUS_DO_NOT_REVOKE
+		notice.SecretCanChange = p.secretCanChange
 		return notice, nil
 	}
 	if notice.Status != omv1.StorageKeyStatus_STORAGE_KEY_STATUS_REVOKE {
@@ -464,8 +465,8 @@ func (p *placedKey) addSameKey(
 	return notice, nil
 }
 
-// notice returns what a person should know about the key, or nil when there is nothing; with onlyUnmanaged only of a key on
-// hosts of a cluster that PMM does not manage.
+// notice returns what a person should know about the key, or nil when there is nothing; with onlyUnmanaged not of a key that only
+// hosts of managed clusters may have.
 func (p *placedKey) notice(
 	placed map[string]*placedKey, readCluster func(string) (*keyCluster, error), onlyUnmanaged bool,
 ) (*omv1.StorageKeyNotice, error) {
@@ -486,11 +487,11 @@ func (p *placedKey) notice(
 	if len(notice.Clusters) == 0 && (p.exists || p.answeredBy != nil) {
 		return nil, nil //nolint:nilnil
 	}
-	if onlyUnmanaged && !slices.ContainsFunc(notice.Clusters, func(c *omv1.StorageKeyCluster) bool { return !c.Managed }) {
+	if onlyUnmanaged && len(notice.Clusters) > 0 && !slices.ContainsFunc(notice.Clusters, func(c *omv1.StorageKeyCluster) bool { return !c.Managed }) {
 		return nil, nil //nolint:nilnil
 	}
 	notice.Status = p.status(notice.Clusters)
-	if !p.exists {
+	if !p.exists && p.answeredBy == nil {
 		var err error
 		notice, err = p.addSameKey(notice, placed, readCluster)
 		if err != nil || notice == nil {
@@ -501,6 +502,21 @@ func (p *placedKey) notice(
 		return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.ClusterId, b.ClusterId))
 	})
 	return notice, nil
+}
+
+// oneNoticePerKey returns the notices in the order of their ids, with one for the ids of a key that PMM says the same of.
+func oneNoticePerKey(notices []*omv1.StorageKeyNotice, placed map[string]*placedKey) []*omv1.StorageKeyNotice {
+	slices.SortFunc(notices, func(a, b *omv1.StorageKeyNotice) int { return cmp.Compare(a.KeyRef, b.KeyRef) })
+	var out []*omv1.StorageKeyNotice
+	for _, notice := range notices {
+		if !slices.ContainsFunc(out, func(other *omv1.StorageKeyNotice) bool {
+			return !notice.InUse && notice.Status == other.Status && (notice.AnsweredBy == nil) == (other.AnsweredBy == nil) &&
+				slices.Contains(placed[other.KeyRef].same, notice.KeyRef)
+		}) {
+			out = append(out, notice)
+		}
+	}
+	return out
 }
 
 // ListStorageKeys returns where the typed storage keys are that a person should know about, to admins only.
@@ -546,7 +562,7 @@ func (s *Service) ListStorageKeys(ctx context.Context, req *omv1.ListStorageKeys
 			resp.Notices = append(resp.Notices, notice)
 		}
 	}
-	slices.SortFunc(resp.Notices, func(a, b *omv1.StorageKeyNotice) int { return cmp.Compare(a.KeyRef, b.KeyRef) })
+	resp.Notices = oneNoticePerKey(resp.Notices, placed)
 	if req.ClusterId == nil {
 		return resp, nil
 	}
@@ -568,7 +584,7 @@ func (s *Service) ListStorageKeys(ctx context.Context, req *omv1.ListStorageKeys
 }
 
 // ConfirmStorageKeyReplaced records that a key PMM does not have any more is replaced at the storage provider, under every id it
-// had; the records of the hosts that may hold it stay as they are.
+// had unless only its secret changed; the records of the hosts that may hold it stay as they are.
 func (s *Service) ConfirmStorageKeyReplaced(
 	ctx context.Context, req *omv1.ConfirmStorageKeyReplacedRequest,
 ) (*omv1.ConfirmStorageKeyReplacedResponse, error) {
@@ -587,10 +603,12 @@ func (s *Service) ConfirmStorageKeyReplaced(
 			return status.Error(codes.NotFound, "storage key not found")
 		case key.exists:
 			return status.Error(codes.FailedPrecondition, "PMM still uses this storage key; type another one in the backup settings first")
+		case req.GetSecretChanged() && !key.secretCanChange:
+			return status.Error(codes.FailedPrecondition, "the secret of this storage key cannot have changed as far as PMM knows; replace the key")
 		}
 		refs := []string{req.GetKeyRef()}
 		for _, ref := range key.same {
-			if placed[ref] != nil && !placed[ref].exists {
+			if !req.GetSecretChanged() && placed[ref] != nil && !placed[ref].exists {
 				refs = append(refs, ref)
 			}
 		}
@@ -600,8 +618,8 @@ func (s *Service) ConfirmStorageKeyReplaced(
 				return err
 			}
 		}
-		if key.sameStored {
-			return status.Error(codes.FailedPrecondition, "PMM still has the same storage key in other backup settings; type another one there first")
+		if key.sameStored && !req.GetSecretChanged() {
+			return status.Error(codes.FailedPrecondition, "PMM still has the same storage key in its backup settings; type another one there first")
 		}
 		_, err = tx.Exec("INSERT INTO om_storage_key_answers (key_ref, answered_by, answered_at) SELECT r.ref::uuid, $2, $3 FROM unnest($1::text[]) AS r(ref) "+
 			"ON CONFLICT DO NOTHING", pq.Array(refs), operationPrincipal, models.Now())

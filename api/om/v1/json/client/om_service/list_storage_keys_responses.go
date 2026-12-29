@@ -726,8 +726,6 @@ type ListStorageKeysOKBodyNoticesItems0 struct {
 	ProjectName string `json:"project_name,omitempty"`
 
 	// StorageKeyStatus is what can be done with a storage key PMM placed on hosts.
-	//
-	//  - STORAGE_KEY_STATUS_CANNOT_TELL: PMM has nothing to compare the key by, and another key it has or that is on hosts may be the same one.
 	// Enum: ["STORAGE_KEY_STATUS_UNSPECIFIED","STORAGE_KEY_STATUS_KEPT","STORAGE_KEY_STATUS_DO_NOT_REVOKE","STORAGE_KEY_STATUS_REVOKE","STORAGE_KEY_STATUS_CANNOT_TELL"]
 	Status *string `json:"status,omitempty"`
 
@@ -746,6 +744,9 @@ type ListStorageKeysOKBodyNoticesItems0 struct {
 
 	// Whether PMM or a host still has the same key under another id, for a key that PMM does not have any more under this one.
 	SameKeyInUse bool `json:"same_key_in_use,omitempty"`
+
+	// Whether the provider may have changed the key's secret alone, which makes the key that is in use another one.
+	SecretCanChange bool `json:"secret_can_change,omitempty"`
 }
 
 // Validate validates this list storage keys OK body notices items0

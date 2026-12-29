@@ -30,6 +30,7 @@ func (v *omStorageKeyIDTableType) Columns() []string {
 	return []string{
 		"key_ref",
 		"access_key_id",
+		"endpoint",
 	}
 }
 
@@ -56,6 +57,7 @@ var OmStorageKeyIDTable = &omStorageKeyIDTableType{
 		Fields: []parse.FieldInfo{
 			{Name: "KeyRef", Type: "string", Column: "key_ref"},
 			{Name: "AccessKeyID", Type: "OmStorageAccessKeyID", Column: "access_key_id"},
+			{Name: "Endpoint", Type: "*string", Column: "endpoint"},
 		},
 		PKFieldIndex: 0,
 	},
@@ -64,9 +66,10 @@ var OmStorageKeyIDTable = &omStorageKeyIDTableType{
 
 // String returns a string representation of this struct or record.
 func (s OmStorageKeyID) String() string {
-	res := make([]string, 2)
+	res := make([]string, 3)
 	res[0] = "KeyRef: " + reform.Inspect(s.KeyRef, true)
 	res[1] = "AccessKeyID: " + reform.Inspect(s.AccessKeyID, true)
+	res[2] = "Endpoint: " + reform.Inspect(s.Endpoint, true)
 	return strings.Join(res, ", ")
 }
 
@@ -76,6 +79,7 @@ func (s *OmStorageKeyID) Values() []interface{} {
 	return []interface{}{
 		s.KeyRef,
 		s.AccessKeyID,
+		s.Endpoint,
 	}
 }
 
@@ -85,6 +89,7 @@ func (s *OmStorageKeyID) Pointers() []interface{} {
 	return []interface{}{
 		&s.KeyRef,
 		&s.AccessKeyID,
+		&s.Endpoint,
 	}
 }
 

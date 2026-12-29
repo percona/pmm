@@ -397,21 +397,31 @@ describes the code behind it.
     member stores the new key and runs with it, no replaced key is left and no record names the old
     one. A host PMM cannot tell keeps the key at `DO_NOT_REVOKE`, with since when.
   - One key at the storage provider can have several ids, as each time it is typed PMM stores it under
-    a new one. When PMM first sends a key to a host it keeps the access key id alone, encrypted, in
-    `om_storage_key_ids` (`pbm_storage_key_ids.go`), so that it can compare the key after it deleted
-    it. A replaced key that PMM still has or that may be on a host under another id is
-    `DO_NOT_REVOKE`, with `same_key_in_use` and those clusters; it has no notice when each cluster
-    that got it is to use it under another id. Without an access key id to compare, the key is
-    `CANNOT_TELL` in place of `REVOKE` while another key may be the same one. The access key id is
-    treated as a credential: it is in no response, log or error. It is deleted once a person said that
-    the key is replaced and no record of a host names it.
+    a new one. When a configure that sends a key to hosts is confirmed, PMM keeps the access key id
+    alone, encrypted, and the endpoint of the storage in `om_storage_key_ids`
+    (`pbm_storage_key_ids.go`), so that it can compare the key after it deleted it. The same access
+    key id at the same endpoint is the same key; at another or an unknown endpoint it may be, as a
+    storage server gives out ids of its own. The storage that a key had before in the settings is
+    not compared.
+  - A replaced key that PMM still has or that may be on a host under another id is `DO_NOT_REVOKE`,
+    with `same_key_in_use` and those clusters; it has no notice when each cluster that got it is to
+    use it under another id. While another key may be the same one, also because an access key id is
+    missing or cannot be read, the key is `CANNOT_TELL` in place of `REVOKE`. Ids of one key that PMM
+    says the same of share one notice.
+  - The access key id is treated as a credential: it is in no response, log or error. It is deleted
+    once no record of a host names the key and a person said that it is replaced, or once PMM deleted
+    a key that no step sent.
   - `KEPT` is a key that a release left on purpose, with who confirmed that release. One that is a
     host's replaced key is `DO_NOT_REVOKE`.
   - A member whose scan cannot be read is not known; it does not fail the list. `only_unmanaged`
-    reads no scan and judges managed clusters by PMM's records alone.
+    reads no scan and judges managed clusters by PMM's records alone; it also names a key of an
+    unmanaged cluster that no host has any more, as no cluster's settings show it.
   - `ConfirmStorageKeyReplaced` records that a person replaced the key at the storage provider. It
     is refused for a key PMM still has, one a managed cluster has applied, and while a configure is
     open on a managed cluster that got it, each under any id of the key, and counts for all its ids.
+    With `secret_changed` it is for the named id alone: the provider changed the secret and kept the
+    access key id, so the key in use is another one. That is refused when the provider is AWS, which
+    never changes the secret of a key, or when PMM does not know the provider.
     The records stay open, and a managed cluster can then be uninstalled with them.
 - **The shared-directory check** (`pbm_fs_check`) proves the backup agents of the sealed
   members, hidden and delayed ones included and arbiters never, see one directory and can

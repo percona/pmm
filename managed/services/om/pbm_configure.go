@@ -804,7 +804,7 @@ func pbmConfigSecretIDs(config models.AcceptedBackupConfig) map[string]string {
 }
 
 // pbmConfigureOnEnterRunning restarts the deadline, re-runs the refusals, refuses a plan whose inputs changed since it
-// was proposed, and writes the proposal, promoting the keys it holds.
+// was proposed, writes the proposal, promoting the keys it holds, and keeps the access key id of the key that hosts get.
 func pbmConfigureOnEnterRunning(tx *reform.TX, reg *models.OmSettingsRegistry, op *models.OmOperation) error {
 	err := restartDeadline(tx, op.ID, pbmConfigureDeadline(op))
 	if err != nil {
@@ -838,7 +838,11 @@ func pbmConfigureOnEnterRunning(tx *reform.TX, reg *models.OmSettingsRegistry, o
 		return status.Error(codes.FailedPrecondition,
 			"the backup settings changed since this was proposed; cancel it, then configure PBM again")
 	}
-	return writeBackupStorageProposal(tx, reg, target, op.ID, params.Configure.Proposal)
+	err = writeBackupStorageProposal(tx, reg, target, op.ID, params.Configure.Proposal)
+	if err != nil || params.Keys == nil || params.Keys.Action != storageKeyPut {
+		return err
+	}
+	return keepStorageKeyID(tx.Querier, params.Keys.KeyRef)
 }
 
 // pbmConfigureStale reports whether the configuration the settings give differs from the sealed one or cannot be

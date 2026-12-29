@@ -83,6 +83,11 @@ const keyTitle = (notice: OmStorageKeyNotice): string => {
   }
 };
 
+/** Whether nothing goes wrong when a person leaves the key as it is. */
+const isCalm = ({ status }: OmStorageKeyNotice) =>
+  status === 'STORAGE_KEY_STATUS_REVOKE' ||
+  status === 'STORAGE_KEY_STATUS_KEPT';
+
 const keyScope = (notice: OmStorageKeyNotice): string => {
   switch (notice.scope) {
     case 'OM_SETTING_SOURCE_GLOBAL':
@@ -121,12 +126,9 @@ const StorageKeysError = ({
 const StorageKeyNotice = ({ notice }: { notice: OmStorageKeyNotice }) => {
   const { canMutate } = useAuth();
   const confirm = useConfirmStorageKeyReplaced();
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<'replaced' | 'secret'>();
   const answered = Boolean(notice.answered_by);
-  const calm =
-    answered ||
-    notice.status === 'STORAGE_KEY_STATUS_REVOKE' ||
-    notice.status === 'STORAGE_KEY_STATUS_KEPT';
+  const calm = answered || isCalm(notice);
   const scope = keyScope(notice);
   return (
     <Alert
@@ -166,16 +168,33 @@ const StorageKeyNotice = ({ notice }: { notice: OmStorageKeyNotice }) => {
         />
       )}
       {canMutate && !answered && !notice.in_use && !asking && (
-        <Button size="small" color="inherit" onClick={() => setAsking(true)}>
-          I have replaced this key at the provider
-        </Button>
+        <>
+          <Button
+            size="small"
+            color="inherit"
+            onClick={() => setAsking('replaced')}
+          >
+            I have replaced this key at the provider
+          </Button>
+          {notice.secret_can_change && (
+            <Button
+              size="small"
+              color="inherit"
+              onClick={() => setAsking('secret')}
+            >
+              Only its secret was changed there
+            </Button>
+          )}
+        </>
       )}
       {canMutate && !answered && !notice.in_use && asking && (
         <Stack spacing={1} sx={{ mt: 1 }}>
           <Typography variant="body2">
-            Is the key revoked at the storage provider? Once PBM is uninstalled,
-            PMM then lets you uninstall a cluster while the key files may still
-            be on its hosts.
+            {asking === 'secret'
+              ? 'Did the storage provider change the secret and keep the access key ID, so that the old secret does not work any more?'
+              : 'Is the key revoked at the storage provider?'}{' '}
+            Once PBM is uninstalled, PMM then lets you uninstall a cluster while
+            the key files may still be on its hosts.
           </Typography>
           <Stack direction="row" spacing={1}>
             <Button
@@ -183,15 +202,22 @@ const StorageKeyNotice = ({ notice }: { notice: OmStorageKeyNotice }) => {
               color="inherit"
               variant="outlined"
               disabled={confirm.isPending}
-              onClick={() => confirm.mutate(notice.key_ref)}
+              onClick={() =>
+                confirm.mutate({
+                  keyRef: notice.key_ref,
+                  secretChanged: asking === 'secret',
+                })
+              }
             >
-              Yes, the key is revoked
+              {asking === 'secret'
+                ? 'Yes, the old secret is dead'
+                : 'Yes, the key is revoked'}
             </Button>
             <Button
               size="small"
               color="inherit"
               disabled={confirm.isPending}
-              onClick={() => setAsking(false)}
+              onClick={() => setAsking(undefined)}
             >
               Cancel
             </Button>
@@ -300,7 +326,7 @@ export const ClusterStorageKeys = ({
   );
 };
 
-/** For an admin, the storage keys left on hosts of clusters PMM does not manage, which no cluster's settings can show. */
+/** For an admin, the storage keys PMM placed for clusters it does not manage, which no cluster's settings can show. */
 export const UnmanagedStorageKeys = () => {
   const { isAdmin } = useAuth();
   const { data, error, refetch } = useStorageKeys({
@@ -321,9 +347,9 @@ export const UnmanagedStorageKeys = () => {
   if (notices.length === 0) {
     return null;
   }
-  const calm = notices.every(
-    (notice) => notice.status === 'STORAGE_KEY_STATUS_KEPT'
-  );
+  const calm = notices.every(isCalm);
+  const onHosts = notices.filter(({ clusters }) => clusters.length > 0).length;
+  const gone = notices.length - onHosts;
   return (
     <Stack spacing={1}>
       <Alert
@@ -334,8 +360,14 @@ export const UnmanagedStorageKeys = () => {
           </Button>
         }
       >
-        {notices.length} backup storage {pluralize(notices.length, 'key')} PMM
-        placed may still be on hosts it does not manage.
+        {[
+          onHosts > 0 &&
+            `${onHosts} backup storage ${pluralize(onHosts, 'key')} PMM placed may still be on hosts it does not manage.`,
+          gone > 0 &&
+            `PMM no longer has ${gone} backup storage ${pluralize(gone, 'key')} of clusters it does not manage any more. See whether to revoke ${gone === 1 ? 'it' : 'them'}.`,
+        ]
+          .filter(Boolean)
+          .join(' ')}
       </Alert>
       {open &&
         notices.map((notice) => (

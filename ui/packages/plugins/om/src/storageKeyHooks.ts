@@ -47,14 +47,18 @@ export function useStorageKeys({
   });
 }
 
-/** Record that a storage key is replaced at the storage provider. */
+/** Record that a storage key is replaced at the storage provider, or that it got another secret there and kept its access key id. */
 export function useConfirmStorageKeyReplaced() {
   const queryClient = useQueryClient();
-  return useMutation<unknown, Error, string>({
-    mutationFn: (keyRef) =>
+  return useMutation<
+    unknown,
+    Error,
+    { keyRef: string; secretChanged: boolean }
+  >({
+    mutationFn: ({ keyRef, secretChanged }) =>
       request(`/storageKeys/${encodeURIComponent(keyRef)}:confirmReplaced`, {
         method: 'POST',
-        body: '{}',
+        body: JSON.stringify(secretChanged ? { secret_changed: true } : {}),
       }),
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: STORAGE_KEYS_KEY }),

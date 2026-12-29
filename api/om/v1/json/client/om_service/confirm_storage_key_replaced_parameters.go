@@ -58,7 +58,7 @@ ConfirmStorageKeyReplacedParams contains all the parameters to send to the API e
 */
 type ConfirmStorageKeyReplacedParams struct {
 	// Body.
-	Body any
+	Body ConfirmStorageKeyReplacedBody
 
 	/* KeyRef.
 
@@ -120,13 +120,13 @@ func (o *ConfirmStorageKeyReplacedParams) SetHTTPClient(client *http.Client) {
 }
 
 // WithBody adds the body to the confirm storage key replaced params
-func (o *ConfirmStorageKeyReplacedParams) WithBody(body any) *ConfirmStorageKeyReplacedParams {
+func (o *ConfirmStorageKeyReplacedParams) WithBody(body ConfirmStorageKeyReplacedBody) *ConfirmStorageKeyReplacedParams {
 	o.SetBody(body)
 	return o
 }
 
 // SetBody adds the body to the confirm storage key replaced params
-func (o *ConfirmStorageKeyReplacedParams) SetBody(body any) {
+func (o *ConfirmStorageKeyReplacedParams) SetBody(body ConfirmStorageKeyReplacedBody) {
 	o.Body = body
 }
 
@@ -147,10 +147,8 @@ func (o *ConfirmStorageKeyReplacedParams) WriteToRequest(r runtime.ClientRequest
 		return err
 	}
 	var res []error
-	if o.Body != nil {
-		if err := r.SetBodyParam(o.Body); err != nil {
-			return err
-		}
+	if err := r.SetBodyParam(o.Body); err != nil {
+		return err
 	}
 
 	// path param key_ref

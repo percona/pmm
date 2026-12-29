@@ -371,7 +371,11 @@ func (s *ScanScheduler) reconcileStorageKeys(ctx context.Context) {
 			continue
 		}
 		err = s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-			return reconcileHostStorageKeys(tx, *member.NodeID, hostStorageKeyOf(facts, scannedAt))
+			err := reconcileHostStorageKeys(tx, *member.NodeID, hostStorageKeyOf(facts, scannedAt))
+			if err != nil {
+				return err
+			}
+			return dropStorageKeyIDs(tx.Querier)
 		})
 		if err != nil {
 			l.WithError(err).Warn("failed to reconcile the storage key records of a member")

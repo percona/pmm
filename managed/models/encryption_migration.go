@@ -717,6 +717,16 @@ func OmBootstrapSecretsNeedingReencryption(q *reform.Querier, cipher *encryption
 	return needingReencryption(q, cipher, omBootstrapSecretsSecretTable)
 }
 
+// OmSecretsNeedingReencryption is AgentsNeedingReencryption for the ids of OM secrets.
+func OmSecretsNeedingReencryption(q *reform.Querier, cipher *encryption.Cipher) ([]string, error) {
+	return needingReencryption(q, cipher, omSecretsSecretTable)
+}
+
+// OmStorageKeyIDsNeedingReencryption is AgentsNeedingReencryption for the storage keys whose access key id OM keeps.
+func OmStorageKeyIDsNeedingReencryption(q *reform.Querier, cipher *encryption.Cipher) ([]string, error) {
+	return needingReencryption(q, cipher, omStorageKeyIDsSecretTable)
+}
+
 func needingReencryption(q *reform.Querier, cipher *encryption.Cipher, t secretTable) ([]string, error) {
 	scan, err := scanSecrets(q, cipher, t)
 	if err != nil {

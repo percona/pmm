@@ -18427,6 +18427,8 @@ func (m *StorageKeyNotice) validate(all bool) error {
 
 	// no validation rules for SameKeyInUse
 
+	// no validation rules for SecretCanChange
+
 	if m.AnsweredBy != nil {
 		// no validation rules for AnsweredBy
 	}
@@ -18994,6 +18996,8 @@ func (m *ConfirmStorageKeyReplacedRequest) validate(all bool) error {
 		}
 		errors = append(errors, err)
 	}
+
+	// no validation rules for SecretChanged
 
 	if len(errors) > 0 {
 		return ConfirmStorageKeyReplacedRequestMultiError(errors)

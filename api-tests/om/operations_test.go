@@ -215,7 +215,7 @@ func TestConfirmStorageKeyReplaced(t *testing.T) {
 
 	params := &omservice.ConfirmStorageKeyReplacedParams{
 		KeyRef:  "00000000-0000-0000-0000-000000000000",
-		Body:    struct{}{},
+		Body:    omservice.ConfirmStorageKeyReplacedBody{},
 		Context: pmmapitests.Context,
 	}
 	_, err := omClient.Default.OMService.ConfirmStorageKeyReplaced(params)

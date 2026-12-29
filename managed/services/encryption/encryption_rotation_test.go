@@ -302,3 +302,45 @@ func insertLegacyTestData(t *testing.T, db *sql.DB, c *encryption.Cipher, tlsCa,
 
 	return err
 }
+
+// TestEncryptionRotationWaitsForEveryOmSecret checks that rotation does not
+// go on while a table of OM secrets still needs the retired key.
+func TestEncryptionRotationWaitsForEveryOmSecret(t *testing.T) {
+	keyPath := filepath.Join(t.TempDir(), "encryption.key")
+	t.Setenv(encryption.CustomEncryptionKeyPathEnvVar, keyPath)
+	require.NoError(t, os.WriteFile(keyPath, []byte(originalEncryptionKey), 0o600))
+	db := testdb.Open(t, models.SkipFixtures, nil)
+	t.Cleanup(func() {
+		assert.NoError(t, db.Close())
+	})
+	q := reform.NewDB(db, postgresql.Dialect, nil).Querier
+	provider := encryption.NewFileKeyProvider(keyPath)
+	oldCipher, err := encryption.LoadCipher(provider)
+	require.NoError(t, err)
+	encryption.SetDefaultCipher(oldCipher)
+
+	keyRef := "3f0e5f64-5717-4562-b3fc-2c963f66afa6"
+	require.NoError(t, q.Insert(&models.OmStorageKeyID{KeyRef: keyRef, AccessKeyID: "kept"}))
+	_, err = encryption.AddNewPrimaryKey(provider)
+	require.NoError(t, err)
+	newCipher, err := encryption.LoadCipher(provider)
+	require.NoError(t, err)
+	encryption.SetDefaultCipher(newCipher)
+
+	refs, err := models.OmStorageKeyIDsNeedingReencryption(q, newCipher)
+	require.NoError(t, err)
+	assert.Equal(t, []string{keyRef}, refs)
+	secrets, err := models.OmSecretsNeedingReencryption(q, newCipher)
+	require.NoError(t, err)
+	assert.Empty(t, secrets)
+
+	waited := make(chan error, 1)
+	go func() { waited <- waitForReencryption(q, newCipher) }()
+	select {
+	case err := <-waited:
+		t.Fatalf("the wait ended before the migration: %v", err)
+	case <-time.After(sweepInterval / 4):
+	}
+	require.NoError(t, models.MigrateEncryption(q))
+	require.NoError(t, <-waited)
+}

@@ -17,10 +17,12 @@ package models
 
 //go:generate go tool reform
 
-// OmStorageKeyID is the access key id of a typed storage key that PMM sent to a host, by the id PMM gave the key; it outlives the key.
+// OmStorageKeyID tells which key at the storage provider a typed storage key is that PMM sent to a host, by the id PMM gave it.
 //
 //reform:om_storage_key_ids
 type OmStorageKeyID struct {
 	KeyRef      string               `reform:"key_ref,pk"`
 	AccessKeyID OmStorageAccessKeyID `reform:"access_key_id"`
+	// Endpoint is the provider's address, empty for AWS and unset when it is not known.
+	Endpoint *string `reform:"endpoint"`
 }

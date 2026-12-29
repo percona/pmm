@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -415,6 +416,13 @@ func TestPbmUninstallStepClosesStorageKeyItems(t *testing.T) {
 	for _, member := range pbmParamsOf(run.op).Members {
 		putStorageKey(t, db, run.op, member, otherKeyRef)
 	}
+	replaced := uuid.NewString()
+	putStorageKey(t, db, run.op, pbmParamsOf(run.op).Members[0], replaced)
+	for _, ref := range []string{otherKeyRef, replaced} {
+		require.NoError(t, db.Insert(&models.OmStorageKeyID{KeyRef: ref, AccessKeyID: "kept"}))
+		_, err := db.Exec("INSERT INTO om_storage_key_answers (key_ref, answered_by, answered_at) VALUES ($1, 'admin', now())", ref)
+		require.NoError(t, err)
+	}
 	plan := run.runPlan(0, pbmUninstallStep)
 	run.backup.On("observeHostStep", mock.Anything, "sub-1").Return(&extensionsPbmHostStepObservation{Status: hostStepObserveOk}, nil).Once()
 	result, _, err := run.executor.Run(t.Context(), plan, run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1"}))
@@ -422,6 +430,7 @@ func TestPbmUninstallStepClosesStorageKeyItems(t *testing.T) {
 	assert.Equal(t, StepResultOk, result)
 	assert.Empty(t, memberKeyItems(t, db, run.memberIDs[0]))
 	assert.Equal(t, inUse("present "+otherKeyRef+" proven"), memberKeyItems(t, db, run.memberIDs[1]))
+	assert.Equal(t, []string{otherKeyRef}, keptKeyIDs(t, db), "the second member may still have that key")
 }
 
 func TestStorageKeyItemsFailOnDatabaseErrors(t *testing.T) {

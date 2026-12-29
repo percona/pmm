@@ -205,7 +205,12 @@ func TestPbmStorageKeyStep(t *testing.T) {
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		putStorageKey(t, db, run.op, pbmParamsOf(run.op).Members[0], otherKeyRef)
-		unanswered, pending := uuid.NewString(), uuid.NewString()
+		unanswered, pending, neverSent := uuid.NewString(), uuid.NewString(), uuid.NewString()
+		sent := insertPbmOp(t, db, run.pbmCluster, pbmConfigureKind, models.OmOperationSucceeded)
+		_, err := db.Exec("UPDATE om_operations SET params = params || jsonb_build_object('keys', jsonb_build_object('key_ref', $1::text)) WHERE id = $2", unanswered, sent.ID)
+		require.NoError(t, err)
+		sent.Params = run.op.Params
+		insertStepResult(t, db, sent, pbmStorageKeyStep, models.OmStepSucceeded, pbmStepRef{})
 		require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
 			params := pbmParams{ClusterID: run.clusterID, Keys: &pbmKeyPlan{Action: storageKeyPut, KeyRef: pending}}
 			_, err := planStorageKeyItems(tx, run.op, params, pbmParamsOf(run.op).Members[1])
@@ -214,7 +219,8 @@ func TestPbmStorageKeyStep(t *testing.T) {
 		require.NoError(t, db.Insert(&models.OmStorageKeyID{KeyRef: otherKeyRef, AccessKeyID: "replaced"}))
 		require.NoError(t, db.Insert(&models.OmStorageKeyID{KeyRef: unanswered, AccessKeyID: "unanswered"}))
 		require.NoError(t, db.Insert(&models.OmStorageKeyID{KeyRef: pending, AccessKeyID: "pending"}))
-		_, err := db.Exec("INSERT INTO om_storage_key_answers (key_ref, answered_by, answered_at) VALUES ($1, 'admin', now()), ($2, 'admin', now())",
+		require.NoError(t, db.Insert(&models.OmStorageKeyID{KeyRef: neverSent, AccessKeyID: "never sent"}))
+		_, err = db.Exec("INSERT INTO om_storage_key_answers (key_ref, answered_by, answered_at) VALUES ($1, 'admin', now()), ($2, 'admin', now())",
 			otherKeyRef, pending)
 		require.NoError(t, err)
 		run.setKeyPlan(t, db, &pbmKeyPlan{Action: storageKeyRemove, Members: run.memberIDs})
@@ -226,7 +232,7 @@ func TestPbmStorageKeyStep(t *testing.T) {
 		_, resultJSON, err := run.executor.Run(t.Context(), plan, key)
 		require.NoError(t, err)
 		require.NoError(t, dropStorageKeyIDs(db.Querier))
-		assert.ElementsMatch(t, []string{otherKeyRef, unanswered, pending}, keptKeyIDs(t, db), "a host may still have the keys")
+		assert.ElementsMatch(t, []string{otherKeyRef, unanswered, pending}, keptKeyIDs(t, db), "a host may still have the keys but the one that no step sent")
 
 		storeResult(t, db, key, resultJSON)
 		run.backup.On("observeHostStep", mock.Anything, "sub-1").Return(keyResult(t, hostStepObserveOk, "",

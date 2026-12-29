@@ -328,6 +328,14 @@ func TestListStorageKeysOfUnmanagedClustersOnly(t *testing.T) {
 	_, err = db.Exec("UPDATE om_owned_items SET state = $1 WHERE cluster_id <> $2", models.OmOwnedRemoved, r.clusterID)
 	require.NoError(t, err)
 	assert.Empty(t, storageKeyNotices(t, r.svc, req), "only a managed cluster may still have it")
+
+	_, err = db.Exec("UPDATE om_clusters SET status = $1", models.OmClusterMonitored)
+	require.NoError(t, err)
+	_, err = db.Exec("UPDATE om_owned_items SET state = $1", models.OmOwnedRemoved)
+	require.NoError(t, err)
+	notice = storageKeyNotices(t, r.svc, req)[r.keyRef]
+	assert.Equal(t, keyRevoke, notice.GetStatus(), "no cluster's settings show the key any more")
+	assert.Empty(t, notice.GetClusters())
 }
 
 func TestConfirmStorageKeyReplacedValidates(t *testing.T) {

@@ -183,6 +183,43 @@ func (o *ConfirmStorageKeyReplacedDefault) readResponse(response runtime.ClientR
 }
 
 /*
+ConfirmStorageKeyReplacedBody ConfirmStorageKeyReplacedRequest says that a storage key is replaced at the storage provider.
+swagger:model ConfirmStorageKeyReplacedBody
+*/
+type ConfirmStorageKeyReplacedBody struct {
+	// The provider changed the secret and kept the access key id, so the answer is for the old secret alone.
+	SecretChanged bool `json:"secret_changed,omitempty"`
+}
+
+// Validate validates this confirm storage key replaced body
+func (o *ConfirmStorageKeyReplacedBody) Validate(formats strfmt.Registry) error {
+	return nil
+}
+
+// ContextValidate validates this confirm storage key replaced body based on context it is used
+func (o *ConfirmStorageKeyReplacedBody) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *ConfirmStorageKeyReplacedBody) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *ConfirmStorageKeyReplacedBody) UnmarshalBinary(b []byte) error {
+	var res ConfirmStorageKeyReplacedBody
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
 ConfirmStorageKeyReplacedDefaultBody confirm storage key replaced default body
 swagger:model ConfirmStorageKeyReplacedDefaultBody
 */

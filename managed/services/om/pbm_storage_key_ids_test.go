@@ -16,22 +16,28 @@
 package om
 
 import (
+	"errors"
 	"fmt"
-	"maps"
+	"path/filepath"
 	"testing"
 
+	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/lib/pq"
+	"github.com/sirupsen/logrus"
 	"github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/protobuf/proto"
 	"gopkg.in/reform.v1"
 
 	omv1 "github.com/percona/pmm/api/om/v1"
 	"github.com/percona/pmm/managed/models"
+	"github.com/percona/pmm/managed/utils/encryption"
 )
 
-const sameKeyStored = "PMM still has the same storage key in other backup settings; type another one there first"
+const sameKeyStored = "PMM still has the same storage key in its backup settings; type another one there first"
 
 // sameKeyFixture is two managed clusters that were given storage keys, each in a save of its own.
 type sameKeyFixture struct {
@@ -70,9 +76,21 @@ func (f sameKeyFixture) apply(t *testing.T, cluster configureFixture, keys *omv1
 	return pbmParamsOf(op).Keys.KeyRef
 }
 
+// notice returns what PMM says of a key, which can be under another id of it.
 func (f sameKeyFixture) notice(t *testing.T, keyRef string) *omv1.StorageKeyNotice {
 	t.Helper()
-	return storageKeyNotices(t, f.first.svc, &omv1.ListStorageKeysRequest{})[keyRef]
+	notices := storageKeyNotices(t, f.first.svc, &omv1.ListStorageKeysRequest{})
+	if notices[keyRef] != nil {
+		return notices[keyRef]
+	}
+	ids, err := readStorageKeyIDs(f.first.svc.db.Querier, f.first.svc.l)
+	require.NoError(t, err)
+	for ref, notice := range notices {
+		if _, is := ids.known[keyRef].mayBe(ids.known[ref]); is {
+			return notice
+		}
+	}
+	return nil
 }
 
 func (f sameKeyFixture) confirmReplaced(t *testing.T, keyRef string) error {
@@ -117,7 +135,7 @@ func TestSameStorageKeyOfTwoClusters(t *testing.T) {
 
 	f.second.recordApplied(t, f.reader, op)
 	notices := storageKeyNotices(t, f.first.svc, &omv1.ListStorageKeysRequest{})
-	require.Len(t, notices, 2, "the key has two ids")
+	require.Len(t, notices, 1, "PMM says the same of both ids of the key")
 	for _, notice := range notices {
 		assert.Equal(t, keyRevoke, notice.Status)
 		assert.False(t, notice.SameKeyInUse)
@@ -216,89 +234,251 @@ func TestSameStorageKeyOnAReleasedCluster(t *testing.T) {
 func TestStorageKeyWithoutAKeptID(t *testing.T) {
 	t.Parallel()
 	cannotTell := omv1.StorageKeyStatus_STORAGE_KEY_STATUS_CANNOT_TELL
-	for name, lose := range map[string]string{
-		"no id was kept":                "DELETE FROM om_storage_key_ids WHERE key_ref = $1",
-		"the id cannot be decrypted":    "UPDATE om_storage_key_ids SET access_key_id = (SELECT payload FROM om_secrets LIMIT 1) WHERE key_ref = $1",
-		"another key cannot be decoded": "UPDATE om_secrets SET payload = 'broken' WHERE id <> $1 AND discriminator = 'backup.storage.credentials'",
+	db := parallelTestDB(t)
+	f := newSameKeyFixture(t, db)
+	f.apply(t, f.first, otherCredentials("NEW"))
+	exec := func(query string, args ...any) {
+		t.Helper()
+		_, err := db.Exec(query, args...)
+		require.NoError(t, err)
+	}
+	exec("CREATE TABLE ids_before AS SELECT key_ref, access_key_id, endpoint FROM om_storage_key_ids")
+	exec("CREATE TABLE secrets_before AS SELECT id, payload FROM om_secrets")
+	lost, err := encryption.CreateCipher(encryption.NewFileKeyProvider(filepath.Join(t.TempDir(), "lost.key")))
+	require.NoError(t, err)
+	envelope, err := lost.Encrypt(canaryAccessKeyID, nil)
+	require.NoError(t, err)
+	logger, hook := test.NewNullLogger()
+	f.first.svc.l = logger.WithField("component", "test")
+	const setID = "UPDATE om_storage_key_ids SET access_key_id = $2 WHERE key_ref = $1"
+	for name, lose := range map[string]func(){
+		"no id was kept":             func() { exec("DELETE FROM om_storage_key_ids WHERE key_ref = $1", f.oldRef) },
+		"the id cannot be decrypted": func() { exec(setID, f.oldRef, envelope) },
+		// The start-up migration encrypts the envelope of a lost key as if it were the value.
+		"the id is that of a lost key": func() { exec(setID, f.oldRef, models.OmStorageAccessKeyID(envelope)) },
+		"the id is empty":              func() { exec(setID, f.oldRef, models.OmStorageAccessKeyID("")) },
+		"another key cannot be decoded": func() {
+			exec("UPDATE om_secrets SET payload = 'broken' WHERE discriminator = $1", backupCredentialsKey)
+			exec("DELETE FROM om_storage_key_ids WHERE key_ref <> $1", f.oldRef)
+		},
+		"the other key is on hosts alone": func() {
+			exec("DELETE FROM om_storage_key_ids WHERE key_ref <> $1", f.oldRef)
+			exec("UPDATE om_secrets SET discriminator = 'away' WHERE discriminator = $1", backupCredentialsKey)
+		},
 	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			db := parallelTestDB(t)
-			f := newSameKeyFixture(t, db)
-			f.apply(t, f.first, otherCredentials("NEW"))
-			logger, hook := test.NewNullLogger()
-			f.first.svc.l = logger.WithField("component", "test")
-			_, err := db.Exec(lose, f.oldRef)
+		hook.Reset()
+		lose()
+		notice := f.notice(t, f.oldRef)
+		require.NotNil(t, notice, name)
+		assert.Equal(t, cannotTell, notice.Status, name)
+		assert.False(t, notice.SameKeyInUse, name)
+		assert.Empty(t, notice.Clusters, "another key is not named as the same one")
+		for _, entry := range hook.AllEntries() {
+			text, err := entry.String()
 			require.NoError(t, err)
-			if name == "another key cannot be decoded" {
-				_, err = db.Exec("DELETE FROM om_storage_key_ids WHERE key_ref <> $1", f.oldRef)
-				require.NoError(t, err)
-			}
-			notice := f.notice(t, f.oldRef)
-			require.NotNil(t, notice)
-			assert.Equal(t, cannotTell, notice.Status)
-			assert.False(t, notice.SameKeyInUse)
-			assert.Empty(t, notice.Clusters, "another key is not named as the same one")
-			for _, entry := range hook.AllEntries() {
-				text, err := entry.String()
-				require.NoError(t, err)
-				assert.NotContains(t, text, canaryAccessKeyID)
-				assert.NotContains(t, text, "broken")
-			}
-			require.NoError(t, f.confirmReplaced(t, f.oldRef), "a person can tell")
-			assert.Nil(t, f.notice(t, f.oldRef))
+			assert.NotContains(t, text, canaryAccessKeyID)
+			assert.NotContains(t, text, "broken")
+			assert.NotContains(t, text, envelope)
+		}
+		require.NoError(t, f.confirmReplaced(t, f.oldRef), "a person can tell")
+		assert.Nil(t, f.notice(t, f.oldRef), name)
+		exec("DELETE FROM om_storage_key_answers")
+		exec("DELETE FROM om_storage_key_ids")
+		exec("INSERT INTO om_storage_key_ids (key_ref, access_key_id, endpoint) SELECT key_ref, access_key_id, endpoint FROM ids_before")
+		exec("UPDATE om_secrets s SET payload = b.payload, discriminator = $1 FROM secrets_before b WHERE b.id = s.id AND s.discriminator IN ($1, 'away')",
+			backupCredentialsKey)
+		require.Equal(t, keyDoNotRevoke, f.notice(t, f.oldRef).GetStatus(), "the case is undone")
+	}
+}
+
+func TestStorageKeyOfAnotherProvider(t *testing.T) {
+	t.Parallel()
+	db := parallelTestDB(t)
+	f, reader, first := newKeyFixture(t, db)
+	insertStepResult(t, db, first, pbmStorageKeyStep, models.OmStepSucceeded, pbmStepRef{})
+	keys := sameKeyFixture{first: f, reader: reader, oldRef: pbmParamsOf(first).Keys.KeyRef}
+	storage := proto.CloneOf(pmmStorageProto)
+	storage.S3.Endpoint = "https://MinIO-B:9000"
+	op := f.configure(t, &omv1.UpdateBackupStorageRequest{Storage: storage, Credentials: canaryCredentials})
+	newRef := pbmParamsOf(op).Keys.KeyRef
+	provider := func() string {
+		t.Helper()
+		ids, err := readStorageKeyIDs(db.Querier, f.svc.l)
+		require.NoError(t, err)
+		require.NotNil(t, ids.known[newRef].endpoint)
+		return *ids.known[newRef].endpoint
+	}
+	assert.Equal(t, "minio-b:9000", provider(), "a proposed key is of the proposed storage")
+	require.NoError(t, f.confirm(t, op))
+	assert.Equal(t, "minio-b:9000", provider(), "a key PMM has is of the storage of its scope")
+	assert.Contains(t, keptKeyIDs(t, db), newRef, "PMM can compare the key also when it is replaced before a step runs")
+	insertStepResult(t, db, op, pbmStorageKeyStep, models.OmStepSucceeded, pbmStepRef{})
+	f.recordApplied(t, reader, op)
+
+	notice := keys.notice(t, keys.oldRef)
+	require.NotNil(t, notice, "the cluster moved to another provider with the same access key id")
+	assert.Equal(t, omv1.StorageKeyStatus_STORAGE_KEY_STATUS_CANNOT_TELL, notice.Status)
+	assert.False(t, notice.SameKeyInUse)
+	require.NoError(t, keys.confirmReplaced(t, keys.oldRef))
+	var answered []string
+	require.NoError(t, db.QueryRow("SELECT array_agg(key_ref::text) FROM om_storage_key_answers").Scan(pq.Array(&answered)))
+	assert.Equal(t, []string{keys.oldRef}, answered, "one answer is for the key at one provider")
+}
+
+func TestConfirmStorageKeySecretChanged(t *testing.T) {
+	t.Parallel()
+	db := parallelTestDB(t)
+	f, reader, _ := newKeyFixture(t, db)
+	keys := sameKeyFixture{first: f, reader: reader}
+	storage := proto.CloneOf(pmmStorageProto)
+	storage.S3.Endpoint = "https://minio:9000"
+	send := func(secret string) *models.OmOperation {
+		t.Helper()
+		op := f.configure(t, &omv1.UpdateBackupStorageRequest{
+			Storage: storage, Credentials: &omv1.BackupStorageCredentials{AccessKeyId: canaryAccessKeyID, SecretAccessKey: secret},
 		})
+		require.NoError(t, f.confirm(t, op))
+		insertStepResult(t, db, op, pbmStorageKeyStep, models.OmStepSucceeded, pbmStepRef{})
+		return op
+	}
+	first := send("one")
+	f.recordApplied(t, reader, first)
+	keys.oldRef = pbmParamsOf(first).Keys.KeyRef
+	f.recordApplied(t, reader, send("two"))
+	op := send("three")
+	confirm := func() error {
+		_, err := f.svc.ConfirmStorageKeyReplaced(t.Context(), &omv1.ConfirmStorageKeyReplacedRequest{KeyRef: keys.oldRef, SecretChanged: true})
+		return err
+	}
+	setProvider := func(provider string) {
+		t.Helper()
+		_, err := db.Exec("UPDATE om_storage_key_ids SET endpoint = $1 WHERE key_ref = $2", provider, keys.oldRef)
+		require.NoError(t, err)
+	}
+	setProvider("")
+	assertStatus(t, confirm(), codes.FailedPrecondition, "the secret of this storage key cannot have changed as far as PMM knows; replace the key")
+	setProvider("minio:9000")
+	member := pbmParamsOf(first).Members[0]
+	f.recordApplied(t, reader, op)
+	// The member moved to another host, and PMM does not reach the former one any more.
+	member.NodeID, member.Host = uuid.NewString(), "former-host"
+	putStorageKey(t, db, first, member, keys.oldRef)
+	notice := keys.notice(t, keys.oldRef)
+	require.NotNil(t, notice)
+	assert.True(t, notice.SameKeyInUse)
+	assert.True(t, notice.SecretCanChange)
+	assertStatus(t, keys.confirmReplaced(t, keys.oldRef), codes.FailedPrecondition, sameKeyStored)
+
+	require.NoError(t, confirm())
+	var answered []string
+	require.NoError(t, db.QueryRow("SELECT array_agg(key_ref::text) FROM om_storage_key_answers").Scan(pq.Array(&answered)))
+	assert.Equal(t, []string{keys.oldRef}, answered, "the answer is for one secret of the key")
+	notice = storageKeyNotices(t, f.svc, &omv1.ListStorageKeysRequest{})[keys.oldRef]
+	require.NotNil(t, notice, "a host may still have it")
+	assert.NotNil(t, notice.AnsweredBy)
+	assert.False(t, notice.SameKeyInUse, "an answered key is not compared")
+}
+
+func TestConfirmStorageKeySecretChangedWhileItIsApplied(t *testing.T) {
+	t.Parallel()
+	db := parallelTestDB(t)
+	f, _, first := newKeyFixture(t, db)
+	insertStepResult(t, db, first, pbmStorageKeyStep, models.OmStepSucceeded, pbmStepRef{})
+	oldRef := pbmParamsOf(first).Keys.KeyRef
+	op := f.configure(t, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto, Credentials: otherCredentials("NEW")})
+	require.NoError(t, f.confirm(t, op))
+	_, err := db.Exec("UPDATE om_storage_key_ids SET endpoint = 'minio:9000'")
+	require.NoError(t, err)
+	var name string
+	require.NoError(t, db.QueryRow("SELECT name FROM om_clusters WHERE id = $1", f.clusterID).Scan(&name))
+	_, err = f.svc.ConfirmStorageKeyReplaced(t.Context(), &omv1.ConfirmStorageKeyReplacedRequest{KeyRef: oldRef, SecretChanged: true})
+	assertStatus(t, err, codes.FailedPrecondition, "cluster "+name+" still uses this storage key; apply its backup settings first")
+}
+
+func TestStorageKeyProvider(t *testing.T) {
+	t.Parallel()
+	for endpoint, want := range map[string]string{
+		"":                                     "",
+		"https://s3.eu-west-1.amazonaws.com":   "",
+		"https://MinIO.example.com":            "minio.example.com:443",
+		"https://minio.example.com:443/":       "minio.example.com:443",
+		"http://minio.example.com":             "minio.example.com:80",
+		"http://minio.example.com:9000":        "minio.example.com:9000",
+		"https://[2001:db8::1]:9000":           "[2001:db8::1]:9000",
+		"https://amazonaws.com.example.com":    "amazonaws.com.example.com:443",
+		"https://minio.example.com:not-a-port": "https://minio.example.com:not-a-port",
+	} {
+		assert.Equal(t, want, storageKeyProvider(endpoint), endpoint)
 	}
 }
 
 func TestStorageKeyIDsAddTo(t *testing.T) {
 	t.Parallel()
-	const known, unknown = "known", "unknown"
-	access := func(refs ...string) map[string]models.OmStorageAccessKeyID {
-		ids := map[string]models.OmStorageAccessKeyID{}
-		for _, ref := range refs {
-			ids[ref] = "one"
-		}
-		return ids
+	const own, unknown = "own", "unknown"
+	minio, elsewhere := new("minio:9000"), new("elsewhere:9000")
+	known := func(endpoint *string) map[string]storageKeyIdentity {
+		return map[string]storageKeyIdentity{own: {"one", minio}, "other": {"one", endpoint}}
 	}
+	stored := map[string]bool{"other": true}
+	onHosts := map[string]*placedKey{"other": {}}
 	for name, tc := range map[string]struct {
 		ids    storageKeyIDs
 		others map[string]*placedKey
 		want   placedKey
 	}{
-		"nothing else could be the key": {ids: storageKeyIDs{}},
-		"the same key on hosts": {
-			ids: storageKeyIDs{access: access(known, "other")}, others: map[string]*placedKey{"other": {}}, want: placedKey{same: []string{"other"}},
+		"nothing else could be the key": {ids: storageKeyIDs{known: known(minio)}},
+		"the same key on hosts":         {ids: storageKeyIDs{known: known(minio)}, others: onHosts, want: placedKey{same: []string{"other"}}},
+		"the same key in PMM":           {ids: storageKeyIDs{known: known(minio), stored: stored}, want: placedKey{same: []string{"other"}, sameStored: true}},
+		"the same id at another provider on hosts": {
+			ids: storageKeyIDs{known: known(elsewhere)}, others: onHosts, want: placedKey{maybeSame: []string{"other"}},
 		},
-		"the same key in PMM": {
-			ids:    storageKeyIDs{access: access(known, "other"), stored: map[string]bool{"other": true}},
-			others: map[string]*placedKey{"other": {exists: true}}, want: placedKey{same: []string{"other"}, sameStored: true},
-		},
+		"the same id at another provider in PMM": {ids: storageKeyIDs{known: known(elsewhere), stored: stored}, want: placedKey{maybeStored: true}},
+		"the same id at an unknown provider":     {ids: storageKeyIDs{known: known(nil)}, others: onHosts, want: placedKey{maybeSame: []string{"other"}}},
 		"another key": {
-			ids:    storageKeyIDs{access: map[string]models.OmStorageAccessKeyID{known: "one", "other": "two"}, stored: map[string]bool{"other": true}},
-			others: map[string]*placedKey{"other": {exists: true}},
+			ids: storageKeyIDs{known: map[string]storageKeyIdentity{own: {"one", minio}, "other": {"two", minio}}, stored: stored},
 		},
 		"an unknown key on hosts": {
-			ids: storageKeyIDs{access: access(known)}, others: map[string]*placedKey{unknown: {}}, want: placedKey{maybeSame: []string{unknown}},
+			ids: storageKeyIDs{known: known(minio)}, others: map[string]*placedKey{unknown: {}}, want: placedKey{maybeSame: []string{unknown}},
 		},
 		"an unknown key in PMM": {
-			ids: storageKeyIDs{access: access(known), stored: map[string]bool{unknown: true}}, want: placedKey{maybeStored: true},
+			ids: storageKeyIDs{known: known(minio), stored: map[string]bool{unknown: true}}, want: placedKey{maybeStored: true},
 		},
 		"an unknown key that a person replaced": {
-			ids: storageKeyIDs{access: access(known)}, others: map[string]*placedKey{unknown: {answeredBy: new("admin")}},
+			ids: storageKeyIDs{known: known(minio)}, others: map[string]*placedKey{unknown: {answeredBy: new("admin")}},
 		},
 	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			placed := map[string]*placedKey{known: {}}
-			maps.Copy(placed, tc.others)
-			tc.ids.addTo(placed)
-			assert.Equal(t, tc.want, *placed[known])
-			for _, other := range tc.others {
-				assert.False(t, other.exists && len(other.same) > 0, "a key PMM has is not compared")
-			}
-		})
+		placed := map[string]*placedKey{own: {}}
+		for ref, key := range tc.others {
+			placed[ref] = new(*key)
+		}
+		tc.ids.addTo(placed)
+		tc.want.secretCanChange = true
+		assert.Equal(t, tc.want, *placed[own], name)
 	}
+	for name, endpoint := range map[string]*string{"AWS": new(""), "an unknown provider": nil} {
+		placed := map[string]*placedKey{own: {}, "other": {}}
+		storageKeyIDs{known: map[string]storageKeyIdentity{own: {"one", endpoint}}, stored: stored}.addTo(placed)
+		assert.False(t, placed[own].secretCanChange, name)
+		assert.True(t, placed["other"].exists)
+		assert.Empty(t, placed["other"].maybeSame, "a key PMM has is not compared")
+	}
+}
+
+func TestStorageKeyIDsFailOnDatabaseErrors(t *testing.T) {
+	t.Parallel()
+	db, mock := mockDB(t)
+	gone := errors.New("connection refused")
+	mock.ExpectQuery("FROM om_secrets").WillReturnError(gone)
+	require.ErrorIs(t, keepStorageKeyID(db.Querier, otherKeyRef), gone)
+	mock.ExpectQuery("FROM om_storage_key_ids").WillReturnError(gone)
+	_, err := readStorageKeyIDs(db.Querier, logrus.NewEntry(logrus.New()))
+	require.ErrorIs(t, err, gone)
+	mock.ExpectQuery("FROM om_storage_key_ids").WillReturnRows(sqlmock.NewRows([]string{"key_ref", "access_key_id", "endpoint"}))
+	mock.ExpectQuery("FROM om_secrets").WillReturnError(gone)
+	_, err = readStorageKeyIDs(db.Querier, logrus.NewEntry(logrus.New()))
+	require.ErrorIs(t, err, gone)
+	mock.ExpectExec("DELETE FROM om_storage_key_ids").WillReturnError(gone)
+	require.ErrorIs(t, dropStorageKeyIDs(db.Querier), gone)
 }
 
 func TestStorageKeyIDsArePrivate(t *testing.T) {
@@ -308,9 +488,10 @@ func TestStorageKeyIDsArePrivate(t *testing.T) {
 	f.apply(t, f.first, otherCredentials("NEW"))
 	ids, err := readStorageKeyIDs(db.Querier, f.first.svc.l)
 	require.NoError(t, err)
-	assert.Equal(t, canaryAccessKeyID, string(ids.access[f.oldRef]))
+	assert.Equal(t, canaryAccessKeyID, string(ids.known[f.oldRef].accessKeyID))
 	for _, format := range []string{"%v", "%+v", "%#v"} {
 		assert.NotContains(t, fmt.Sprintf(format, ids), canaryAccessKeyID)
+		assert.NotContains(t, fmt.Sprintf(format, ids.known[f.oldRef]), canaryAccessKeyID)
 	}
 	resp, err := f.first.svc.ListStorageKeys(t.Context(), &omv1.ListStorageKeysRequest{ClusterId: &f.first.clusterID})
 	require.NoError(t, err)

@@ -12933,7 +12933,7 @@
                         "x-order": 2
                       },
                       "status": {
-                        "description": "StorageKeyStatus is what can be done with a storage key PMM placed on hosts.\n\n - STORAGE_KEY_STATUS_CANNOT_TELL: PMM has nothing to compare the key by, and another key it has or that is on hosts may be the same one.",
+                        "description": "StorageKeyStatus is what can be done with a storage key PMM placed on hosts.",
                         "type": "string",
                         "default": "STORAGE_KEY_STATUS_UNSPECIFIED",
                         "enum": [
@@ -13029,6 +13029,11 @@
                         "description": "Whether PMM or a host still has the same key under another id, for a key that PMM does not have any more under this one.",
                         "type": "boolean",
                         "x-order": 8
+                      },
+                      "secret_can_change": {
+                        "description": "Whether the provider may have changed the key's secret alone, which makes the key that is in use another one.",
+                        "type": "boolean",
+                        "x-order": 9
                       }
                     }
                   },
@@ -13148,7 +13153,14 @@
             "required": true,
             "schema": {
               "description": "ConfirmStorageKeyReplacedRequest says that a storage key is replaced at the storage provider.",
-              "type": "object"
+              "type": "object",
+              "properties": {
+                "secret_changed": {
+                  "description": "The provider changed the secret and kept the access key id, so the answer is for the old secret alone.",
+                  "type": "boolean",
+                  "x-order": 0
+                }
+              }
             }
           }
         ],

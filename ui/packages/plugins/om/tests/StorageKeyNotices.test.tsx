@@ -62,7 +62,11 @@ let refused: string | null;
 let calls: string[];
 
 const fakeFetch = vi.fn(async (url: string, init?: RequestInit) => {
-  calls.push(`${init?.method ?? 'GET'} ${url.replace(/^.*\/v1\/om/, '')}`);
+  calls.push(
+    [init?.method ?? 'GET', url.replace(/^.*\/v1\/om/, ''), init?.body]
+      .filter(Boolean)
+      .join(' ')
+  );
   if (init?.method === 'POST' && refused) {
     return new Response(JSON.stringify({ code: 9, message: refused }), {
       status: 400,
@@ -149,7 +153,7 @@ describe('ClusterStorageKeys', () => {
     await waitFor(() =>
       expect(screen.queryByTestId('om-storage-key-notice')).toBeNull()
     );
-    expect(calls).toContain(`POST /storageKeys/${KEY}:confirmReplaced`);
+    expect(calls).toContain(`POST /storageKeys/${KEY}:confirmReplaced {}`);
   });
 
   it('says that a key typed more than once is still in use', async () => {
@@ -159,6 +163,30 @@ describe('ClusterStorageKeys', () => {
     expect(alert).toHaveTextContent('Do not revoke the old key yet');
     expect(alert).toHaveTextContent(
       'The same key was typed in PMM more than once and is still in use. Replace it everywhere before you revoke it.'
+    );
+    expect(screen.queryByRole('button', { name: /secret/ })).toBeNull();
+  });
+
+  it('takes the answer that only the secret of a key was changed', async () => {
+    answer = {
+      notices: [notice({ same_key_in_use: true, secret_can_change: true })],
+    };
+    show(<ClusterStorageKeys clusterId="c-1" />);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Only its secret was changed there',
+      })
+    );
+    expect(
+      screen.getByText(/^Did the storage provider change the secret and keep/)
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Yes, the old secret is dead' })
+    );
+    await waitFor(() =>
+      expect(calls).toContain(
+        `POST /storageKeys/${KEY}:confirmReplaced {"secret_changed":true}`
+      )
     );
   });
 
@@ -299,6 +327,27 @@ describe('ClusterStorageKeys', () => {
 });
 
 describe('UnmanagedStorageKeys', () => {
+  it('asks what became of the keys that no host has any more', async () => {
+    const gone = notice({ status: 'STORAGE_KEY_STATUS_REVOKE', clusters: [] });
+    answer = {
+      notices: [
+        gone,
+        { ...gone, key_ref: 'second' },
+        notice({ key_ref: 'third', clusters: [cluster({ managed: false })] }),
+      ],
+    };
+    const { unmount } = show(<UnmanagedStorageKeys />);
+    const banner = await screen.findByRole('alert');
+    expect(banner).toHaveTextContent(
+      '1 backup storage key PMM placed may still be on hosts it does not manage. PMM no longer has 2 backup storage keys of clusters it does not manage any more. See whether to revoke them.'
+    );
+    expect(banner).toHaveClass('MuiAlert-colorWarning');
+    unmount();
+    answer = { notices: [gone] };
+    show(<UnmanagedStorageKeys />);
+    expect(await screen.findByRole('alert')).toHaveClass('MuiAlert-colorInfo');
+  });
+
   it('asks only for keys on hosts of clusters PMM does not manage and lists them on request', async () => {
     const kept = cluster({
       managed: false,

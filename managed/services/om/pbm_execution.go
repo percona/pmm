@@ -1006,7 +1006,11 @@ func (e *pbmStepExecutor) runMemberStep(
 					return err
 				}
 				// The step removes every file a typed storage key may be in.
-				return closeStorageKeyItems(tx, e.op, params.ClusterID, member.NodeID, "")
+				err = closeStorageKeyItems(tx, e.op, params.ClusterID, member.NodeID, "")
+				if err != nil {
+					return err
+				}
+				return dropStorageKeyIDs(tx.Querier)
 			}
 			err := markPbmItemsPresent(tx, params, pbmMemberItems(member.MemberID))
 			if err != nil || finished == nil {

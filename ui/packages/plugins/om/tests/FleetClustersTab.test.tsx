@@ -238,7 +238,9 @@ describe('FleetClustersTab', () => {
             key_ref: 'key-1',
             status: 'STORAGE_KEY_STATUS_KEPT',
             in_use: false,
-            clusters: [],
+            clusters: [
+              { cluster_id: 'c-1', name: 'orders', managed: false, hosts: [] },
+            ],
           },
         ],
       },

@@ -182,23 +182,21 @@ func pmmServerStatusWithRetries(status string) bool {
 func waitForReencryption(q *reform.Querier, cipher *encryption.Cipher) error {
 	var lastCount int
 	for range sweepRetries {
-		agentIDs, err := models.AgentsNeedingReencryption(q, cipher)
-		if err != nil {
-			return err
-		}
-		locationIDs, err := models.LocationsNeedingReencryption(q, cipher)
-		if err != nil {
-			return err
-		}
-		omSecretIDs, err := models.OmBootstrapSecretsNeedingReencryption(q, cipher)
-		if err != nil {
-			return err
+		lastCount = 0
+		for _, needing := range []func(*reform.Querier, *encryption.Cipher) ([]string, error){
+			models.AgentsNeedingReencryption, models.LocationsNeedingReencryption, models.OmBootstrapSecretsNeedingReencryption,
+			models.OmSecretsNeedingReencryption, models.OmStorageKeyIDsNeedingReencryption,
+		} {
+			ids, err := needing(q, cipher)
+			if err != nil {
+				return err
+			}
+			lastCount += len(ids)
 		}
 		checkStale, err := models.KeyCheckNeedsReencryption(q, cipher)
 		if err != nil {
 			return err
 		}
-		lastCount = len(agentIDs) + len(locationIDs) + len(omSecretIDs)
 		if checkStale {
 			lastCount++
 		}

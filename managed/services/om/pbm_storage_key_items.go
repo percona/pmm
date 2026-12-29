@@ -242,10 +242,6 @@ func planStorageKeyItems(tx *reform.TX, op *models.OmOperation, params pbmParams
 		}
 		if owner != nil {
 			key.ProjectID, key.ProjectName = owner.ProjectID, owner.ProjectName
-			err = keepStorageKeyID(tx.Querier, plan.KeyRef)
-			if err != nil {
-				return "", err
-			}
 		}
 	}
 	for _, naturalKey := range storageKeyItemsInUse {

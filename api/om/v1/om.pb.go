@@ -1013,8 +1013,7 @@ const (
 	StorageKeyStatus_STORAGE_KEY_STATUS_KEPT          StorageKeyStatus = 1
 	StorageKeyStatus_STORAGE_KEY_STATUS_DO_NOT_REVOKE StorageKeyStatus = 2
 	StorageKeyStatus_STORAGE_KEY_STATUS_REVOKE        StorageKeyStatus = 3
-	// PMM has nothing to compare the key by, and another key it has or that is on hosts may be the same one.
-	StorageKeyStatus_STORAGE_KEY_STATUS_CANNOT_TELL StorageKeyStatus = 4
+	StorageKeyStatus_STORAGE_KEY_STATUS_CANNOT_TELL   StorageKeyStatus = 4
 )
 
 // Enum value maps for StorageKeyStatus.
@@ -11251,9 +11250,11 @@ type StorageKeyNotice struct {
 	// When that was said.
 	AnsweredAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=answered_at,json=answeredAt,proto3,oneof" json:"answered_at,omitempty"`
 	// Whether PMM or a host still has the same key under another id, for a key that PMM does not have any more under this one.
-	SameKeyInUse  bool `protobuf:"varint,9,opt,name=same_key_in_use,json=sameKeyInUse,proto3" json:"same_key_in_use,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	SameKeyInUse bool `protobuf:"varint,9,opt,name=same_key_in_use,json=sameKeyInUse,proto3" json:"same_key_in_use,omitempty"`
+	// Whether the provider may have changed the key's secret alone, which makes the key that is in use another one.
+	SecretCanChange bool `protobuf:"varint,10,opt,name=secret_can_change,json=secretCanChange,proto3" json:"secret_can_change,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *StorageKeyNotice) Reset() {
@@ -11345,6 +11346,13 @@ func (x *StorageKeyNotice) GetAnsweredAt() *timestamppb.Timestamp {
 func (x *StorageKeyNotice) GetSameKeyInUse() bool {
 	if x != nil {
 		return x.SameKeyInUse
+	}
+	return false
+}
+
+func (x *StorageKeyNotice) GetSecretCanChange() bool {
+	if x != nil {
+		return x.SecretCanChange
 	}
 	return false
 }
@@ -11581,7 +11589,9 @@ func (x *MemberStorageKey) GetHostKeyFileIgnored() bool {
 type ConfirmStorageKeyReplacedRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The id PMM gave the key.
-	KeyRef        string `protobuf:"bytes,1,opt,name=key_ref,json=keyRef,proto3" json:"key_ref,omitempty"`
+	KeyRef string `protobuf:"bytes,1,opt,name=key_ref,json=keyRef,proto3" json:"key_ref,omitempty"`
+	// The provider changed the secret and kept the access key id, so the answer is for the old secret alone.
+	SecretChanged bool `protobuf:"varint,2,opt,name=secret_changed,json=secretChanged,proto3" json:"secret_changed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -11621,6 +11631,13 @@ func (x *ConfirmStorageKeyReplacedRequest) GetKeyRef() string {
 		return x.KeyRef
 	}
 	return ""
+}
+
+func (x *ConfirmStorageKeyReplacedRequest) GetSecretChanged() bool {
+	if x != nil {
+		return x.SecretChanged
+	}
+	return false
 }
 
 // ConfirmStorageKeyReplacedResponse acknowledges the answer.
@@ -17658,7 +17675,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\amembers\x18\x02 \x03(\v2\x17.om.v1.MemberStorageKeyR\amembers\x12+\n" +
 	"\x12keys_in_pbm_config\x18\x03 \x01(\bR\x0fkeysInPbmConfig\x12 \n" +
 	"\fcan_clean_up\x18\x04 \x01(\bR\n" +
-	"canCleanUp\"\xa9\x03\n" +
+	"canCleanUp\"\xd5\x03\n" +
 	"\x10StorageKeyNotice\x12\x17\n" +
 	"\akey_ref\x18\x01 \x01(\tR\x06keyRef\x12,\n" +
 	"\x05scope\x18\x02 \x01(\x0e2\x16.om.v1.OmSettingSourceR\x05scope\x12!\n" +
@@ -17670,7 +17687,9 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"answeredBy\x88\x01\x01\x12@\n" +
 	"\vanswered_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampH\x01R\n" +
 	"answeredAt\x88\x01\x01\x12%\n" +
-	"\x0fsame_key_in_use\x18\t \x01(\bR\fsameKeyInUseB\x0e\n" +
+	"\x0fsame_key_in_use\x18\t \x01(\bR\fsameKeyInUse\x12*\n" +
+	"\x11secret_can_change\x18\n" +
+	" \x01(\bR\x0fsecretCanChangeB\x0e\n" +
 	"\f_answered_byB\x0e\n" +
 	"\f_answered_at\"\xfd\x01\n" +
 	"\x11StorageKeyCluster\x12\x1d\n" +
@@ -17694,9 +17713,10 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x04host\x18\x02 \x01(\tR\x04host\x122\n" +
 	"\x05state\x18\x03 \x01(\x0e2\x1c.om.v1.MemberStorageKeyStateR\x05state\x12*\n" +
 	"\x11replaced_key_left\x18\x04 \x01(\bR\x0freplacedKeyLeft\x121\n" +
-	"\x15host_key_file_ignored\x18\x05 \x01(\bR\x12hostKeyFileIgnored\"E\n" +
+	"\x15host_key_file_ignored\x18\x05 \x01(\bR\x12hostKeyFileIgnored\"l\n" +
 	" ConfirmStorageKeyReplacedRequest\x12!\n" +
-	"\akey_ref\x18\x01 \x01(\tB\b\xfaB\x05r\x03\xb0\x01\x01R\x06keyRef\"#\n" +
+	"\akey_ref\x18\x01 \x01(\tB\b\xfaB\x05r\x03\xb0\x01\x01R\x06keyRef\x12%\n" +
+	"\x0esecret_changed\x18\x02 \x01(\bR\rsecretChanged\"#\n" +
 	"!ConfirmStorageKeyReplacedResponse\"S\n" +
 	"\x1eListClusterPbmSummariesRequest\x12\"\n" +
 	"\n" +

@@ -1095,6 +1095,8 @@ export interface OmStorageKeyNotice {
   in_use: boolean;
   /** Whether the key, which PMM does not have any more under this id, is still used under another one. */
   same_key_in_use?: boolean;
+  /** Whether the storage provider may have changed the key's secret alone. */
+  secret_can_change?: boolean;
   clusters: OmStorageKeyCluster[];
   answered_by?: string | null;
   answered_at?: string | null;

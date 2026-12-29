@@ -291,7 +291,11 @@ func TestReconcileStorageKeys(t *testing.T) {
 		t.Parallel()
 		r := newKeyReconcile(t)
 		r.otherCluster(t, r.db, r.nodeIDs[1], models.OmClusterMonitored, otherKeyRef)
+		require.NoError(t, r.db.Insert(&models.OmStorageKeyID{KeyRef: otherKeyRef, AccessKeyID: "replaced"}))
+		_, err := r.db.Exec("INSERT INTO om_storage_key_answers (key_ref, answered_by, answered_at) VALUES ($1, 'admin', now())", otherKeyRef)
+		require.NoError(t, err)
 		r.tick(t, 0, none)
+		assert.NotContains(t, keptKeyIDs(t, r.db), otherKeyRef, "no host has the replaced key any more")
 		var live int
 		require.NoError(t, r.db.QueryRow("SELECT count(*) FROM om_owned_items WHERE purpose = $1 AND state <> 'removed'", storageKeyItemPurpose).Scan(&live))
 		assert.Zero(t, live)

@@ -2099,7 +2099,6 @@ enum StorageKeyStatus {
   STORAGE_KEY_STATUS_KEPT = 1;
   STORAGE_KEY_STATUS_DO_NOT_REVOKE = 2;
   STORAGE_KEY_STATUS_REVOKE = 3;
-  // PMM has nothing to compare the key by, and another key it has or that is on hosts may be the same one.
   STORAGE_KEY_STATUS_CANNOT_TELL = 4;
 }
 
@@ -2155,6 +2154,8 @@ message StorageKeyNotice {
   optional google.protobuf.Timestamp answered_at = 8;
   // Whether PMM or a host still has the same key under another id, for a key that PMM does not have any more under this one.
   bool same_key_in_use = 9;
+  // Whether the provider may have changed the key's secret alone, which makes the key that is in use another one.
+  bool secret_can_change = 10;
 }
 
 // StorageKeyCluster is a cluster with a storage key on its hosts.
@@ -2199,6 +2200,8 @@ message MemberStorageKey {
 message ConfirmStorageKeyReplacedRequest {
   // The id PMM gave the key.
   string key_ref = 1 [(validate.rules).string.uuid = true];
+  // The provider changed the secret and kept the access key id, so the answer is for the old secret alone.
+  bool secret_changed = 2;
 }
 
 // ConfirmStorageKeyReplacedResponse acknowledges the answer.

@@ -2194,7 +2194,8 @@ END $$`,
 		// Operations for MongoDB: the encrypted access key ids of storage keys on hosts, to find one key typed more than once.
 		`CREATE TABLE om_storage_key_ids (
   key_ref UUID PRIMARY KEY,
-  access_key_id TEXT NOT NULL
+  access_key_id TEXT NOT NULL,
+  endpoint TEXT
 )`,
 	},
 }
