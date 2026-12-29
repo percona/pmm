@@ -354244,6 +354244,16 @@
         "link": "https://github.com/percona/pmm/pull/6702",
         "by": "Investigator routine",
         "at": "2026-12-29T04:47:16Z"
+      },
+      {
+        "suites": [
+          "Nightly"
+        ],
+        "verdict": "test bug",
+        "summary": "AMI: PMM-T305 refreshes the dashboard every 5 s, which restarts the slower Service Summary report, and since #6691 the page helper scrolls that panel into view, so it never finishes loading. With a delayed report on a VM, main failed 2 of 2 and the fix passed 2 of 2.",
+        "link": "https://github.com/percona/pmm/pull/6702",
+        "by": "Investigator routine",
+        "at": "2026-12-29T04:47:49Z"
       }
     ],
     "claims": []
