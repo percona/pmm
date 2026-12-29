@@ -209,7 +209,9 @@ func TestSameStorageKeyOnAReleasedCluster(t *testing.T) {
 	t.Parallel()
 	db := parallelTestDB(t)
 	f := newSameKeyFixture(t, db)
-	_, err := db.Exec("DELETE FROM om_settings WHERE cluster_id = $1", f.second.clusterID)
+	secondRef, err := models.OmScopeSecretID(db.Querier, models.ClusterSettingTarget(f.second.clusterID), backupCredentialsKey)
+	require.NoError(t, err)
+	_, err = db.Exec("DELETE FROM om_settings WHERE cluster_id = $1", f.second.clusterID)
 	require.NoError(t, err)
 	_, err = db.Exec("DELETE FROM om_secrets WHERE cluster_id = $1", f.second.clusterID)
 	require.NoError(t, err)
@@ -232,6 +234,15 @@ func TestSameStorageKeyOnAReleasedCluster(t *testing.T) {
 	swap(models.OmClusterMonitored, models.OmClusterManaged)
 	assert.NotContains(t, storageKeyNotices(t, f.first.svc, &omv1.ListStorageKeysRequest{OnlyUnmanaged: true}), f.oldRef,
 		"only a managed cluster has the key, under another id")
+	const answer = "INSERT INTO om_storage_key_answers (key_ref, answered_by, answered_at, secret_changed) " +
+		"SELECT key_ref, 'admin', now(), false FROM om_storage_key_ids WHERE key_ref = $1"
+	_, err = db.Exec(answer, secondRef)
+	require.NoError(t, err)
+	notice = storageKeyNotices(t, f.first.svc, &omv1.ListStorageKeysRequest{OnlyUnmanaged: true})[f.oldRef]
+	require.NotNil(t, notice, "the other id has an answer")
+	assert.True(t, notice.SameKeyInUse)
+	_, err = db.Exec("DELETE FROM om_storage_key_answers")
+	require.NoError(t, err)
 	swap(models.OmClusterManaged, models.OmClusterMonitored)
 
 	require.NoError(t, f.confirmReplaced(t, f.oldRef))
@@ -413,6 +424,8 @@ func TestStorageKeyProvider(t *testing.T) {
 		"https://s3.dualstack.eu-west-1.api.aws": new(""),
 		"https://s3.cn-north-1.amazonaws.com.cn": new("amazonaws.com.cn"),
 		"https://s3.dualstack.cn-north-1.api.amazonwebservices.com.cn": new("amazonaws.com.cn"),
+		"https://s3.eusc-de-east-1.amazonaws.eu":                       new("amazonaws.eu"),
+		"https://s3.dualstack.eusc-de-east-1.api.amazonwebservices.eu": new("amazonaws.eu"),
 		"https://MinIO.example.com":                                    new("minio.example.com:443"),
 		"https://minio.example.com.:443/":                              new("minio.example.com:443"),
 		"http://minio.example.com":                                     new("minio.example.com:80"),
@@ -477,7 +490,9 @@ func TestStorageKeyIDsAddTo(t *testing.T) {
 		tc.want.secretCanChange = true
 		assert.Equal(t, tc.want, *placed[own], name)
 	}
-	for name, endpoint := range map[string]*string{"AWS": new(""), "AWS in China": new(awsChina), "an unknown provider": nil} {
+	for name, endpoint := range map[string]*string{
+		"AWS": new(""), "AWS in China": new(awsChina), "the European AWS": new(awsEurope), "an unknown provider": nil,
+	} {
 		placed := map[string]*placedKey{own: {}, "other": {}}
 		storageKeyIDs{known: map[string]storageKeyIdentity{own: {"one", endpoint}}, stored: stored}.addTo(placed)
 		assert.False(t, placed[own].secretCanChange, name)

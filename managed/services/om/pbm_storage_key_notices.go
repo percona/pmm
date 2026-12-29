@@ -432,6 +432,13 @@ func (p *placedKey) onlyRenamed(readCluster func(string) (*keyCluster, error)) (
 	return true, nil
 }
 
+// toldByAnother reports whether PMM has the same key under another id, or a host has or may have it under one without an answer.
+func (p *placedKey) toldByAnother(placed map[string]*placedKey, readCluster func(string) (*keyCluster, error)) (bool, error) {
+	unanswered := slices.DeleteFunc(slices.Clone(p.same), func(ref string) bool { return placed[ref] == nil || placed[ref].answeredBy != nil })
+	using, err := clustersUsing(unanswered, placed, readCluster)
+	return p.sameStored || len(using) > 0, err
+}
+
 // addSameKey changes the notice of a key PMM does not have under this id for what is known of its other ids, and returns nil when
 // the key only got another id.
 func (p *placedKey) addSameKey(
@@ -469,7 +476,7 @@ func (p *placedKey) addSameKey(
 }
 
 // notice returns what a person should know about the key, or nil when there is nothing; with onlyUnmanaged not of a key that only
-// hosts of managed clusters may have, or that none has under this id while it is in use under another.
+// hosts of managed clusters may have, or that none has under this id while another id of it tells where it is.
 func (p *placedKey) notice(
 	placed map[string]*placedKey, readCluster func(string) (*keyCluster, error), onlyUnmanaged bool,
 ) (*omv1.StorageKeyNotice, error) {
@@ -498,8 +505,14 @@ func (p *placedKey) notice(
 		gone := len(notice.Clusters) == 0
 		var err error
 		notice, err = p.addSameKey(notice, placed, readCluster)
-		if err != nil || notice == nil || (onlyUnmanaged && gone && notice.SameKeyInUse) {
+		if err != nil || notice == nil {
 			return nil, err
+		}
+		if onlyUnmanaged && gone {
+			told, err := p.toldByAnother(placed, readCluster)
+			if err != nil || told {
+				return nil, err
+			}
 		}
 	}
 	slices.SortFunc(notice.Clusters, func(a, b *omv1.StorageKeyCluster) int {
@@ -508,13 +521,13 @@ func (p *placedKey) notice(
 	return notice, nil
 }
 
-// oneNoticePerKey returns the notices in the order of their ids, with one for the ids of a key that PMM says the same of.
+// oneNoticePerKey returns the notices in the order of their ids, with one for the unanswered ids of a key that PMM says the same of.
 func oneNoticePerKey(notices []*omv1.StorageKeyNotice, placed map[string]*placedKey) []*omv1.StorageKeyNotice {
 	slices.SortFunc(notices, func(a, b *omv1.StorageKeyNotice) int { return cmp.Compare(a.KeyRef, b.KeyRef) })
 	var out []*omv1.StorageKeyNotice
 	for _, notice := range notices {
 		if !slices.ContainsFunc(out, func(other *omv1.StorageKeyNotice) bool {
-			return !notice.InUse && notice.Status == other.Status && (notice.AnsweredBy == nil) == (other.AnsweredBy == nil) &&
+			return !notice.InUse && notice.Status == other.Status && notice.AnsweredBy == nil && other.AnsweredBy == nil &&
 				slices.Contains(placed[other.KeyRef].same, notice.KeyRef)
 		}) {
 			out = append(out, notice)
@@ -568,8 +581,9 @@ func (s *Service) ListStorageKeys(ctx context.Context, req *omv1.ListStorageKeys
 			continue
 		}
 		notice, err := key.notice(placed, readCluster, req.GetOnlyUnmanaged())
-		if err == nil && req.GetOnlyUnmanaged() && notice.GetStatus() == omv1.StorageKeyStatus_STORAGE_KEY_STATUS_REVOKE {
-			// The records alone do not tell that a key can be revoked.
+		if err == nil && req.GetOnlyUnmanaged() && (notice.GetStatus() == omv1.StorageKeyStatus_STORAGE_KEY_STATUS_REVOKE ||
+			notice.GetStatus() == omv1.StorageKeyStatus_STORAGE_KEY_STATUS_CANNOT_TELL) {
+			// The records alone do not tell that no host has a key.
 			notice, err = key.notice(placed, readScanned, true)
 		}
 		if err != nil {

@@ -332,7 +332,7 @@ describe('UnmanagedStorageKeys', () => {
     answer = {
       notices: [
         gone,
-        { ...gone, key_ref: 'second' },
+        notice({ key_ref: 'second', same_key_in_use: true }),
         notice({ key_ref: 'third', clusters: [cluster({ managed: false })] }),
       ],
     };

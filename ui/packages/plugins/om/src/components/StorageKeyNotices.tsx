@@ -348,7 +348,9 @@ export const UnmanagedStorageKeys = () => {
     return null;
   }
   const calm = notices.every(isCalm);
-  const onHosts = notices.filter(({ clusters }) => clusters.length > 0).length;
+  const onHosts = notices.filter(({ clusters }) =>
+    clusters.some(({ managed }) => !managed)
+  ).length;
   const gone = notices.length - onHosts;
   return (
     <Stack spacing={1}>

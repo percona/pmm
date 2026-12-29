@@ -406,8 +406,8 @@ describes the code behind it.
   - A replaced key that PMM still has or that may be on a host under another id is `DO_NOT_REVOKE`,
     with `same_key_in_use` and those clusters; it has no notice when each cluster that got it is to
     use it under another id. While another key may be the same one, also because an access key id is
-    missing or cannot be read, the key is `CANNOT_TELL` in place of `REVOKE`. Ids of one key that PMM
-    says the same of share one notice.
+    missing or cannot be read, the key is `CANNOT_TELL` in place of `REVOKE`. The
+    unanswered ids of one key that PMM says the same of share one notice.
   - The access key id is treated as a credential: it is in no response, log or error. It is deleted
     once no record of a host names the key and a person said that it is replaced, or once PMM deleted
     a key that no step sent.
@@ -415,8 +415,9 @@ describes the code behind it.
     host's replaced key is `DO_NOT_REVOKE`.
   - A member whose scan cannot be read is not known; it does not fail the list. `only_unmanaged`
     judges managed clusters by PMM's records alone; it also names a key of an unmanaged cluster that
-    no host has any more, as no cluster's settings show it. It reads the scans of the managed clusters
-    that got the key, under any id, before it says `REVOKE`.
+    no host has any more, as no cluster's settings show it, unless another id of the key that has no
+    answer tells where it is. It reads the scans of the managed clusters that got the key, under any
+    id, before it says `REVOKE` or `CANNOT_TELL`.
   - `ConfirmStorageKeyReplaced` records that a person replaced the key at the storage provider. It
     is refused for a key PMM still has, one a managed cluster has applied, and while a configure is
     open on a managed cluster that got it, each under any id of the key, and counts for all its ids.

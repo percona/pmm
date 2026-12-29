@@ -367,6 +367,25 @@ func TestListStorageKeysOfUnmanagedClustersReadsScans(t *testing.T) {
 	assert.Equal(t, keyRevoke, storageKeyNotices(t, f.svc, req)[oldRef].GetStatus())
 	reader.errs[f.memberIDs[0]] = errors.New("no answer")
 	assert.NotContains(t, storageKeyNotices(t, f.svc, req), oldRef, "a managed host cannot be read")
+
+	delete(reader.errs, f.memberIDs[0])
+	_, err = db.Exec("DELETE FROM om_storage_key_ids WHERE key_ref = $1", oldRef)
+	require.NoError(t, err)
+	require.Equal(t, omv1.StorageKeyStatus_STORAGE_KEY_STATUS_CANNOT_TELL, storageKeyNotices(t, f.svc, req)[oldRef].GetStatus())
+	reader.facts[f.memberIDs[0]] = keyInPlace(oldRef)
+	assert.NotContains(t, storageKeyNotices(t, f.svc, req), oldRef, "a scan found a key that PMM cannot compare")
+}
+
+func TestOneNoticePerKey(t *testing.T) {
+	t.Parallel()
+	placed := map[string]*placedKey{"a": {same: []string{"b"}}, "b": {same: []string{"a"}}}
+	notices := func(answeredBy *string) []*omv1.StorageKeyNotice {
+		return []*omv1.StorageKeyNotice{
+			{KeyRef: "b", Status: keyDoNotRevoke, AnsweredBy: answeredBy}, {KeyRef: "a", Status: keyDoNotRevoke, AnsweredBy: answeredBy},
+		}
+	}
+	assert.Len(t, oneNoticePerKey(notices(nil), placed), 1)
+	assert.Len(t, oneNoticePerKey(notices(new("admin")), placed), 2, "each answered id names its own hosts")
 }
 
 func TestConfirmStorageKeyReplacedValidates(t *testing.T) {

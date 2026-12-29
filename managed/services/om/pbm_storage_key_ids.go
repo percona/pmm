@@ -69,12 +69,21 @@ func (k storageKeyIdentity) mayBe(other storageKeyIdentity) (bool, bool) {
 	return true, k.endpoint != nil && other.endpoint != nil && *k.endpoint == *other.endpoint
 }
 
-// awsChina is the provider of AWS in China, whose keys are none of the other AWS regions.
-const awsChina = "amazonaws.com.cn"
+// The providers of the AWS partitions whose keys are none of the other AWS regions.
+const (
+	awsChina  = "amazonaws.com.cn"
+	awsEurope = "amazonaws.eu"
+)
 
 // awsDomains are the domains of AWS endpoints, with the provider each is.
 var awsDomains = map[string]string{
 	".amazonaws.com": "", ".api.aws": "", ".amazonaws.com.cn": awsChina, ".api.amazonwebservices.com.cn": awsChina,
+	".amazonaws.eu": awsEurope, ".api.amazonwebservices.eu": awsEurope,
+}
+
+// isAWS reports whether a provider is one of AWS.
+func isAWS(provider string) bool {
+	return provider == "" || provider == awsChina || provider == awsEurope
 }
 
 // storageKeyProvider returns the address that tells one storage provider from another, empty for AWS and nil when it cannot be read.
@@ -242,7 +251,7 @@ func (ids storageKeyIDs) addTo(placed map[string]*placedKey) {
 			continue
 		}
 		own, known := ids.known[ref]
-		key.secretCanChange = known && own.endpoint != nil && *own.endpoint != "" && *own.endpoint != awsChina
+		key.secretCanChange = known && own.endpoint != nil && !isAWS(*own.endpoint)
 		for _, other := range slices.Sorted(maps.Keys(refs)) {
 			if other == ref {
 				continue
