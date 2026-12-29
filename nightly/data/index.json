@@ -350047,5 +350047,4161 @@
       }
     ],
     "claims": []
+  },
+  {
+    "run_id": "jenkins-149",
+    "date": "2026-12-29T03:24:43Z",
+    "image_tag": "3-dev-latest",
+    "client_version": "latest-tarball",
+    "run_url": "https://pmm.cd.percona.com/job/pmm3-nightly-orchestrator/149/",
+    "status": "fail",
+    "summary": "510/515 jobs passed",
+    "jobs": [
+      {
+        "source": "jenkins",
+        "group": "UI",
+        "name": "@ia",
+        "result": "success",
+        "url": "https://pmm.cd.percona.com/job/pmm3-ui-tests/13190/",
+        "duration_s": null
+      },
+      {
+        "source": "jenkins",
+        "group": "UI",
+        "name": "@gcp",
+        "result": "success",
+        "url": "https://pmm.cd.percona.com/job/pmm3-ui-tests/13192/",
+        "duration_s": null
+      },
+      {
+        "source": "jenkins",
+        "group": "Upgrade AMI",
+        "name": "ami 3.8.0",
+        "result": "success",
+        "url": "https://pmm.cd.percona.com/job/pmm3-upgrade-ami-test-runner/1709/",
+        "duration_s": null
+      },
+      {
+        "source": "jenkins",
+        "group": "Upgrade AMI",
+        "name": "ami 3.7.1",
+        "result": "success",
+        "url": "https://pmm.cd.percona.com/job/pmm3-upgrade-ami-test-runner/1708/",
+        "duration_s": null
+      },
+      {
+        "source": "jenkins",
+        "group": "Upgrade AMI",
+        "name": "ami 3.9.1",
+        "result": "success",
+        "url": "https://pmm.cd.percona.com/job/pmm3-upgrade-ami-test-runner/1712/",
+        "duration_s": null
+      },
+      {
+        "source": "jenkins",
+        "group": "UI",
+        "name": "@instances",
+        "result": "success",
+        "url": "https://pmm.cd.percona.com/job/pmm3-ui-tests/13191/",
+        "duration_s": null
+      },
+      {
+        "source": "jenkins",
+        "group": "HA, OpenShift & GSSAPI",
+        "name": "nightly / gssapi",
+        "result": "success",
+        "url": "https://pmm.cd.percona.com/job/pmm3-ui-tests-nightly-gssapi/616/",
+        "duration_s": null
+      },
+      {
+        "source": "jenkins",
+        "group": "Upgrade AMI",
+        "name": "ami 3.9.0",
+        "result": "success",
+        "url": "https://pmm.cd.percona.com/job/pmm3-upgrade-ami-test-runner/1711/",
+        "duration_s": null
+      },
+      {
+        "source": "jenkins",
+        "group": "Upgrade AMI",
+        "name": "ami 3.8.1",
+        "result": "success",
+        "url": "https://pmm.cd.percona.com/job/pmm3-upgrade-ami-test-runner/1710/",
+        "duration_s": null
+      },
+      {
+        "source": "jenkins",
+        "group": "HA, OpenShift & GSSAPI",
+        "name": "openshift",
+        "result": "success",
+        "url": "https://pmm.cd.percona.com/job/openshift-helm-tests/304/",
+        "duration_s": null
+      },
+      {
+        "source": "jenkins",
+        "group": "Nightly",
+        "name": "docker",
+        "result": "success",
+        "url": "https://pmm.cd.percona.com/job/pmm3-ui-tests-nightly-gha/1834/",
+        "duration_s": null
+      },
+      {
+        "source": "jenkins",
+        "group": "Nightly",
+        "name": "docker arm64",
+        "result": "success",
+        "url": "https://pmm.cd.percona.com/job/pmm3-ui-tests-nightly-gha/1835/",
+        "duration_s": null
+      },
+      {
+        "source": "jenkins",
+        "group": "Nightly Compatibility",
+        "name": "client 3.8.1",
+        "result": "success",
+        "url": "https://pmm.cd.percona.com/job/pmm3-ui-tests-nightly-gha/1841/",
+        "duration_s": null
+      },
+      {
+        "source": "jenkins",
+        "group": "Nightly Compatibility",
+        "name": "client 3.8.0",
+        "result": "success",
+        "url": "https://pmm.cd.percona.com/job/pmm3-ui-tests-nightly-gha/1840/",
+        "duration_s": null
+      },
+      {
+        "source": "jenkins",
+        "group": "Nightly Compatibility",
+        "name": "client 3.9.0",
+        "result": "success",
+        "url": "https://pmm.cd.percona.com/job/pmm3-ui-tests-nightly-gha/1842/",
+        "duration_s": null
+      },
+      {
+        "source": "jenkins",
+        "group": "Nightly Compatibility",
+        "name": "client 3.7.1",
+        "result": "success",
+        "url": "https://pmm.cd.percona.com/job/pmm3-ui-tests-nightly-gha/1839/",
+        "duration_s": null
+      },
+      {
+        "source": "jenkins",
+        "group": "Nightly Compatibility",
+        "name": "client 3.9.1",
+        "result": "success",
+        "url": "https://pmm.cd.percona.com/job/pmm3-ui-tests-nightly-gha/1843/",
+        "duration_s": null
+      },
+      {
+        "source": "jenkins",
+        "group": "HA, OpenShift & GSSAPI",
+        "name": "ha upgrade",
+        "result": "success",
+        "url": "https://pmm.cd.percona.com/job/pmm3-ha-upgrade-tests/57/",
+        "duration_s": null
+      },
+      {
+        "source": "jenkins",
+        "group": "Nightly",
+        "name": "ami",
+        "result": "failure",
+        "url": "https://pmm.cd.percona.com/job/pmm3-ui-tests-nightly-gha/1836/",
+        "duration_s": null
+      },
+      {
+        "source": "jenkins",
+        "group": "Nightly",
+        "name": "ha",
+        "result": "failure",
+        "url": "https://pmm.cd.percona.com/job/pmm3-ui-tests-nightly-gha/1838/",
+        "duration_s": null
+      },
+      {
+        "source": "github",
+        "group": "Upgrade",
+        "name": "prepare",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142320349",
+        "duration_s": 5
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "pmm3-helm / helm-tests",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142322729",
+        "duration_s": 852
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "PMM_PSMDB_PBM_FULL / Replica set with PSMDB 7.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142322814",
+        "duration_s": 159
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "PMM_PSMDB_PBM_FULL / Replica set with PSMDB 8.3",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142322841",
+        "duration_s": 159
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "PMM_PSMDB_PBM_FULL / Sharded cluster with PSMDB 7.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142322855",
+        "duration_s": 187
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "PMM_PSMDB_PBM_FULL / Auth with PSMDB 7.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142322893",
+        "duration_s": 117
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "PMM_PSMDB_PBM_FULL / Replica set with PSMDB 6.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142322906",
+        "duration_s": 156
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "PMM_PDPGSQL / PMM_PDPGSQL_TEST",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142322928",
+        "duration_s": 1215
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "PMM_PSMDB_PBM_FULL / Auth with PSMDB 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142322929",
+        "duration_s": 120
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "PMM_PSMDB_PBM_FULL / Auth with PSMDB 6.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142322945",
+        "duration_s": 777
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "PMM_PSMDB_PBM_FULL / Replica set with PSMDB 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142322957",
+        "duration_s": 146
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "PMM_PSMDB_PBM_FULL / Auth with PSMDB 8.3",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142322964",
+        "duration_s": 138
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "PMM_PSMDB_PBM_FULL / Sharded cluster with PSMDB 6.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142322984",
+        "duration_s": 256
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "PMM_PSMDB_PBM_FULL / Sharded cluster with PSMDB 8.3",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142323015",
+        "duration_s": 219
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "PMM_PROXYSQL / PMM_PXC_TEST",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142323045",
+        "duration_s": 638
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "PMM_PSMDB_PBM_FULL / Sharded cluster with PSMDB 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142323144",
+        "duration_s": 211
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "GSSAPI Tests Matrix / OL9 PSMDB E2E tests / e2e tests: @mongodb-exporter",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142327800",
+        "duration_s": 874
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "GSSAPI Tests Matrix / OL8 PSMDB E2E tests / e2e tests: @bm-mongo",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142327873",
+        "duration_s": 1811
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "GSSAPI Tests Matrix / OL9 PSMDB E2E tests / e2e tests: @bm-mongo",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142328453",
+        "duration_s": 1808
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "GSSAPI Tests Matrix / OL8 CLI / Integration / PSMDB Replica 7.x",
+        "result": "failure",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142328547",
+        "duration_s": 1744
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "GSSAPI Tests Matrix / OL9 PSMDB E2E tests / e2e tests: @rta",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142328801",
+        "duration_s": 452
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "GSSAPI Tests Matrix / OL8 PSMDB E2E tests / e2e tests: @mongodb-exporter",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142328822",
+        "duration_s": 859
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "GSSAPI Tests Matrix / OL9 CLI / Integration / PSMDB Replica 7.x",
+        "result": "cancelled",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142328860",
+        "duration_s": 3017
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "GSSAPI Tests Matrix / OL8 PSMDB E2E tests / e2e tests: @rta",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142328873",
+        "duration_s": 495
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "GSSAPI Tests Matrix / OL9 PSMDB E2E tests / e2e tests: @pmm-psmdb-replica-integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142328901",
+        "duration_s": 304
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "help tests",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142328934",
+        "duration_s": 163
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "GSSAPI Tests Matrix / OL9 CLI / Integration / PSMDB Replica 6.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142328951",
+        "duration_s": 2036
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "GSSAPI Tests Matrix / OL8 CLI / Integration / PSMDB Replica 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142328958",
+        "duration_s": 2662
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "GSSAPI Tests Matrix / OL9 CLI / Integration / PSMDB Replica 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329004",
+        "duration_s": 1975
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "pmm-server container",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329010",
+        "duration_s": 342
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "Generic",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329041",
+        "duration_s": 276
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "GSSAPI Tests Matrix / OL8 CLI / Integration / PSMDB Replica 6.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329067",
+        "duration_s": 1976
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "Percona Server 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329112",
+        "duration_s": 585
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "pmm-client docker",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329162",
+        "duration_s": 385
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "PSMDB Replica 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329213",
+        "duration_s": 2108
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "MySQL 9.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329266",
+        "duration_s": 527
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "PSMDB Arbiter 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329299",
+        "duration_s": 216
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "External",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329457",
+        "duration_s": 720
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "Percona Server 5.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329482",
+        "duration_s": 640
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "PBM external / Sharded cluster / PBM external: sharded cluster",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329492",
+        "duration_s": 714
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "prepare",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329516",
+        "duration_s": 10
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "Percona Server 8.4",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329562",
+        "duration_s": 578
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "PD PostgreSQL 18",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329566",
+        "duration_s": 511
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "GSSAPI Tests Matrix / OL8 PSMDB E2E tests / e2e tests: @pmm-psmdb-replica-integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329575",
+        "duration_s": 334
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "PBM external / Replica set and standalone / PBM external: replica set and standalone",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329597",
+        "duration_s": 867
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "PD PostgreSQL 14",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329600",
+        "duration_s": 501
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "PSMDB Arbiter 8.3",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329643",
+        "duration_s": 239
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "Valkey 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329660",
+        "duration_s": 257
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "Remove",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329760",
+        "duration_s": 194
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "PostgreSQL 17",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329769",
+        "duration_s": 294
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "HA Proxy",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329784",
+        "duration_s": 742
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "PBM external / Arbiter / PBM external: arbiter",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329793",
+        "duration_s": 287
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "PSMDB Replica 6.x",
+        "result": "cancelled",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329797",
+        "duration_s": 3016
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "PSMDB Shard 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329875",
+        "duration_s": 420
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "PXC 9.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329892",
+        "duration_s": 350
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "PSMDB Replica 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329904",
+        "duration_s": 1857
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "PSMDB Shard 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329922",
+        "duration_s": 495
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "PXC 5.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329964",
+        "duration_s": 511
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "PSMDB Arbiter 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142329991",
+        "duration_s": 211
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "MySQL 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330076",
+        "duration_s": 592
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "MySQL 8.4",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330129",
+        "duration_s": 536
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "PD PostgreSQL 16",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330185",
+        "duration_s": 432
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "TLS PSMDB 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330226",
+        "duration_s": 362
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "Percona Server 9.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330227",
+        "duration_s": 577
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "PD PostgreSQL 15",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330278",
+        "duration_s": 507
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "PXC 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330359",
+        "duration_s": 337
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "PD PostgreSQL 17",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330384",
+        "duration_s": 510
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "PXC 8.4",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330385",
+        "duration_s": 323
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "TLS PDPGSQL 16",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330398",
+        "duration_s": 204
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · Valkey 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330418",
+        "duration_s": 236
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration",
+        "name": "Valkey 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330444",
+        "duration_s": 263
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · PSMDB Replica 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330467",
+        "duration_s": 798
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · PSMDB Arbiter 8.3",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330527",
+        "duration_s": 234
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · Valkey 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330554",
+        "duration_s": 237
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · Percona Server 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330580",
+        "duration_s": 484
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · PSMDB Replica 6.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330622",
+        "duration_s": 854
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · External",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330623",
+        "duration_s": 164
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · PXC 5.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330670",
+        "duration_s": 261
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · MySQL 8.4",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330688",
+        "duration_s": 568
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · pmm-server container",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330698",
+        "duration_s": 372
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · TLS PSMDB 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330736",
+        "duration_s": 157
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · pmm-client docker",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330804",
+        "duration_s": 469
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · MySQL 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330828",
+        "duration_s": 401
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · PD PostgreSQL 18",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330847",
+        "duration_s": 493
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · PD PostgreSQL 16",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330866",
+        "duration_s": 289
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · PSMDB Arbiter 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330880",
+        "duration_s": 234
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · PD PostgreSQL 15",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330909",
+        "duration_s": 433
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · PXC 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142330915",
+        "duration_s": 276
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · PXC 8.4",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142331093",
+        "duration_s": 301
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · PBM external / Sharded cluster / PBM external: sharded cluster",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142331105",
+        "duration_s": 355
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · PostgreSQL 17",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142331196",
+        "duration_s": 224
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · Remove",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142331425",
+        "duration_s": 269
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · PSMDB Shard 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142331428",
+        "duration_s": 498
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · PBM external / Arbiter / PBM external: arbiter",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142331438",
+        "duration_s": 278
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · PSMDB Replica 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142331500",
+        "duration_s": 997
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · Percona Server 5.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142331561",
+        "duration_s": 417
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · help tests",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142331578",
+        "duration_s": 155
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · HA Proxy",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142331662",
+        "duration_s": 170
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · PXC 8.4",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142331665",
+        "duration_s": 288
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · PBM external / Replica set and standalone / PBM external: replica set and standalone",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142331710",
+        "duration_s": 292
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · Percona Server 9.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142331885",
+        "duration_s": 480
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · Percona Server 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142331896",
+        "duration_s": 460
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · HA Proxy",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142331935",
+        "duration_s": 170
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · MySQL 8.4",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142331958",
+        "duration_s": 464
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · Percona Server 8.4",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142331974",
+        "duration_s": 507
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · PXC 9.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332034",
+        "duration_s": 298
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · PSMDB Arbiter 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332071",
+        "duration_s": 209
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · TLS PDPGSQL 16",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332134",
+        "duration_s": 190
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · MySQL 9.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332277",
+        "duration_s": 481
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · PD PostgreSQL 15",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332302",
+        "duration_s": 283
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · PD PostgreSQL 18",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332383",
+        "duration_s": 276
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · Percona Server 8.4",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332404",
+        "duration_s": 500
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · pmm-server container",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332446",
+        "duration_s": 336
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · Percona Server 5.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332472",
+        "duration_s": 463
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · PD PostgreSQL 17",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332481",
+        "duration_s": 301
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · pmm-client docker",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332588",
+        "duration_s": 366
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · PD PostgreSQL 14",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332592",
+        "duration_s": 311
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · Percona Server 9.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332602",
+        "duration_s": 466
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · Generic",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332616",
+        "duration_s": 377
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · PD PostgreSQL 14",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332618",
+        "duration_s": 317
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · PD PostgreSQL 17",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332630",
+        "duration_s": 306
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.10.0 · PSMDB Shard 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332729",
+        "duration_s": 393
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · MySQL 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332750",
+        "duration_s": 470
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · PSMDB Replica 6.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332760",
+        "duration_s": 774
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · PSMDB Arbiter 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332779",
+        "duration_s": 227
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · PSMDB Shard 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332788",
+        "duration_s": 447
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · PXC 5.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332791",
+        "duration_s": 276
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · PSMDB Shard 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332857",
+        "duration_s": 399
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · MySQL 9.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332880",
+        "duration_s": 463
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · help tests",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332894",
+        "duration_s": 155
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · PD PostgreSQL 14",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332896",
+        "duration_s": 380
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · PD PostgreSQL 16",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332903",
+        "duration_s": 328
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · Remove",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332947",
+        "duration_s": 211
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · MySQL 9.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142332994",
+        "duration_s": 461
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · Generic",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333032",
+        "duration_s": 226
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · PSMDB Replica 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333046",
+        "duration_s": 817
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · help tests",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333055",
+        "duration_s": 154
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · PD PostgreSQL 16",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333056",
+        "duration_s": 387
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · pmm-server container",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333059",
+        "duration_s": 399
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · PSMDB Arbiter 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333084",
+        "duration_s": 226
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · pmm-client docker",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333104",
+        "duration_s": 492
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · Remove",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333194",
+        "duration_s": 243
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · PD PostgreSQL 15",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333198",
+        "duration_s": 332
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · PSMDB Arbiter 8.3",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333209",
+        "duration_s": 236
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · PSMDB Replica 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333229",
+        "duration_s": 784
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · Percona Server 5.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333232",
+        "duration_s": 607
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · Generic",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333253",
+        "duration_s": 270
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · Percona Server 9.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333269",
+        "duration_s": 597
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · PD PostgreSQL 18",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333328",
+        "duration_s": 386
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · Valkey 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333357",
+        "duration_s": 235
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · MySQL 8.4",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333358",
+        "duration_s": 447
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · Percona Server 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333394",
+        "duration_s": 540
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · Percona Server 8.4",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333447",
+        "duration_s": 601
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · PD PostgreSQL 17",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333451",
+        "duration_s": 510
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · PXC 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333835",
+        "duration_s": 285
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · MySQL 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333889",
+        "duration_s": 432
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · PostgreSQL 17",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333947",
+        "duration_s": 267
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · PBM external / Sharded cluster / PBM external: sharded cluster",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142333969",
+        "duration_s": 485
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · PBM external / Replica set and standalone / PBM external: replica set and standalone",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334001",
+        "duration_s": 280
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · Valkey 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334030",
+        "duration_s": 202
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · TLS PDPGSQL 16",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334054",
+        "duration_s": 172
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · TLS PSMDB 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334072",
+        "duration_s": 287
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · External",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334081",
+        "duration_s": 164
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · PBM external / Arbiter / PBM external: arbiter",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334087",
+        "duration_s": 237
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.0 · PXC 9.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334102",
+        "duration_s": 265
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · PSMDB Replica 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334144",
+        "duration_s": 2064
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · Valkey 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334161",
+        "duration_s": 289
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · PSMDB Shard 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334167",
+        "duration_s": 465
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · PSMDB Shard 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334230",
+        "duration_s": 380
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · PSMDB Arbiter 8.3",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334348",
+        "duration_s": 234
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · External",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334401",
+        "duration_s": 188
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · PBM external / Arbiter / PBM external: arbiter",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334403",
+        "duration_s": 309
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · TLS PSMDB 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334457",
+        "duration_s": 209
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · PXC 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334462",
+        "duration_s": 331
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · PSMDB Replica 6.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334463",
+        "duration_s": 1858
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · Valkey 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334586",
+        "duration_s": 254
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · PXC 8.4",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334641",
+        "duration_s": 339
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · PXC 5.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334671",
+        "duration_s": 273
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · PBM external / Sharded cluster / PBM external: sharded cluster",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334690",
+        "duration_s": 757
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · PostgreSQL 17",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334712",
+        "duration_s": 471
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · PBM external / Replica set and standalone / PBM external: replica set and standalone",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334720",
+        "duration_s": 830
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · TLS PDPGSQL 16",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334772",
+        "duration_s": 210
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · PXC 9.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334777",
+        "duration_s": 341
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · PSMDB Shard 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334863",
+        "duration_s": 486
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · HA Proxy",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334882",
+        "duration_s": 166
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · PSMDB Arbiter 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334935",
+        "duration_s": 227
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · PSMDB Replica 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142334965",
+        "duration_s": 2031
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.11.0 · PSMDB Arbiter 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335057",
+        "duration_s": 215
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · HA Proxy",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335072",
+        "duration_s": 181
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · MySQL 9.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335162",
+        "duration_s": 561
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · Percona Server 5.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335220",
+        "duration_s": 821
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · PD PostgreSQL 18",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335280",
+        "duration_s": 483
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · MySQL 8.4",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335347",
+        "duration_s": 562
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · PD PostgreSQL 17",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335393",
+        "duration_s": 478
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · Valkey 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335427",
+        "duration_s": 278
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · TLS PDPGSQL 16",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335476",
+        "duration_s": 224
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · PSMDB Shard 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335562",
+        "duration_s": 399
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · Percona Server 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335567",
+        "duration_s": 593
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · PBM external / Replica set and standalone / PBM external: replica set and standalone",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335569",
+        "duration_s": 732
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · PostgreSQL 17",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335571",
+        "duration_s": 283
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · PD PostgreSQL 15",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335574",
+        "duration_s": 477
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · Percona Server 9.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335603",
+        "duration_s": 637
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · MySQL 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335608",
+        "duration_s": 563
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · PXC 9.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335671",
+        "duration_s": 325
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · PXC 8.4",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335678",
+        "duration_s": 342
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · PXC 5.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335687",
+        "duration_s": 310
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · PBM external / Sharded cluster / PBM external: sharded cluster",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335696",
+        "duration_s": 744
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · PSMDB Arbiter 8.3",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335786",
+        "duration_s": 242
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · Percona Server 8.4",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335833",
+        "duration_s": 633
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · Valkey 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335835",
+        "duration_s": 314
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · Remove",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335843",
+        "duration_s": 251
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · PSMDB Replica 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335869",
+        "duration_s": 2077
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · PXC 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335885",
+        "duration_s": 361
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · PSMDB Arbiter 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335925",
+        "duration_s": 188
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · PD PostgreSQL 14",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335986",
+        "duration_s": 492
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · Generic",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142335994",
+        "duration_s": 254
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · PSMDB Arbiter 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142336021",
+        "duration_s": 252
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · External",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142336064",
+        "duration_s": 197
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · PSMDB Replica 6.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142336065",
+        "duration_s": 2227
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · help tests",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142336121",
+        "duration_s": 128
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · PSMDB Replica 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142336134",
+        "duration_s": 2078
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · PBM external / Arbiter / PBM external: arbiter",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142336144",
+        "duration_s": 331
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · PD PostgreSQL 16",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142336148",
+        "duration_s": 448
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · pmm-client docker",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142336164",
+        "duration_s": 384
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · TLS PSMDB 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142336188",
+        "duration_s": 240
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.12.0 · pmm-server container",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142336323",
+        "duration_s": 574
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "Disconnect from PMM Server / e2e tests: @disconnect",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337117",
+        "duration_s": 1354
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · PXC 5.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337164",
+        "duration_s": 279
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · PSMDB Arbiter 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337204",
+        "duration_s": 204
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · Percona Server 8.4",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337214",
+        "duration_s": 413
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · Generic",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337249",
+        "duration_s": 1291
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "New Navigation UI tests / e2e tests: @new-navigation|@menu",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337264",
+        "duration_s": 543
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · PSMDB Replica 6.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337316",
+        "duration_s": 812
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · PD PostgreSQL 15",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337336",
+        "duration_s": 309
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · PXC 8.4",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337357",
+        "duration_s": 249
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · PD PostgreSQL 17",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337365",
+        "duration_s": 678
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · HA Proxy",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337374",
+        "duration_s": 124
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · pmm-client docker",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337421",
+        "duration_s": 367
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · TLS PDPGSQL 16",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337452",
+        "duration_s": 195
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "PS, PXC and Haproxy integration tests / e2e tests: @pmm-ps-pxc-haproxy-integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337496",
+        "duration_s": 962
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · PSMDB Replica 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337501",
+        "duration_s": 784
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · PostgreSQL 17",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337505",
+        "duration_s": 322
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · Valkey 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337510",
+        "duration_s": 203
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "MongoDB SSL tests / e2e tests: @ssl-mongo",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337511",
+        "duration_s": 345
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "PDPGSQL SSL tests / e2e tests: @ssl-postgres",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337553",
+        "duration_s": 440
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · MySQL 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337563",
+        "duration_s": 449
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · Valkey 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337617",
+        "duration_s": 418
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "MySQL SSL tests / e2e tests: @ssl-mysql",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337634",
+        "duration_s": 783
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · PXC 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337639",
+        "duration_s": 275
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · PSMDB Arbiter 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337658",
+        "duration_s": 214
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "Access control tests / e2e tests: @lbac",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337671",
+        "duration_s": 1118
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · PSMDB Shard 7.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337696",
+        "duration_s": 399
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · help tests",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337711",
+        "duration_s": 160
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · MySQL 8.4",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337712",
+        "duration_s": 483
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · PD PostgreSQL 14",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337731",
+        "duration_s": 324
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · Percona Server 9.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337748",
+        "duration_s": 473
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · PD PostgreSQL 16",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337763",
+        "duration_s": 278
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "Settings UI tests / e2e tests: @settings",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337787",
+        "duration_s": 282
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · PBM external / Sharded cluster / PBM external: sharded cluster",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337797",
+        "duration_s": 362
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "PSMDB integration tests / e2e tests: @pmm-psmdb-integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337816",
+        "duration_s": 585
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · PXC 9.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337873",
+        "duration_s": 263
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · PBM external / Replica set and standalone / PBM external: replica set and standalone",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337914",
+        "duration_s": 312
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · Percona Server 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337938",
+        "duration_s": 474
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · Percona Server 5.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337959",
+        "duration_s": 483
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · PD PostgreSQL 18",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337962",
+        "duration_s": 438
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · External",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142337973",
+        "duration_s": 182
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · PBM external / Arbiter / PBM external: arbiter",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142338076",
+        "duration_s": 273
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · TLS PSMDB 8.0",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142338104",
+        "duration_s": 221
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · PSMDB Replica 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142338150",
+        "duration_s": 804
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · PSMDB Shard 8.x",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142338460",
+        "duration_s": 398
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · PSMDB Arbiter 8.3",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142338544",
+        "duration_s": 193
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · pmm-server container",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142338666",
+        "duration_s": 385
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · MySQL 9.7",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142338776",
+        "duration_s": 385
+      },
+      {
+        "source": "github",
+        "group": "CLI Integration Compatibility",
+        "name": "3.9.1 · Remove",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142338784",
+        "duration_s": 202
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "Inventory|Image renderer tests / e2e tests: @inventory|@image-renderer",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142338802",
+        "duration_s": 1627
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "PSMDB integration tests / e2e tests: @pmm-psmdb-integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142345128",
+        "duration_s": 728
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "MongoDB SSL tests / e2e tests: @ssl-mongo",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142345153",
+        "duration_s": 328
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Exporters tests / e2e tests: @exporters",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142345162",
+        "duration_s": 260
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Backup Management Common and Locations UI tests / e2e tests: @bm-locations",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142345168",
+        "duration_s": 413
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / PBM alerting tests / e2e tests: @pbm-alerting",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142345205",
+        "duration_s": 414
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "PS, PXC and Haproxy integration tests / e2e tests: @pmm-ps-pxc-haproxy-integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142345215",
+        "duration_s": 2221
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Instances UI tests / e2e tests: @fb-instances",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142345301",
+        "duration_s": 551
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "New Navigation UI tests / e2e tests: @new-navigation|@menu",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142345311",
+        "duration_s": 684
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "Dashboards tests / e2e tests: @os-dashboards",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142345313",
+        "duration_s": 904
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / MongoDB Exporter tests / e2e tests: @mongodb-exporter",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142345319",
+        "duration_s": 802
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "Dashboards tests / e2e tests: @os-dashboards",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142345345",
+        "duration_s": 955
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Backup Management MongoDB UI tests / e2e tests: @bm-mongo",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142345372",
+        "duration_s": 1706
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "Access control tests / e2e tests: @lbac",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142345382",
+        "duration_s": 765
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / External PBM UI tests / e2e tests: @pbm-external",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142345394",
+        "duration_s": 352
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / MongoDB Search (mongot) dashboards tests / e2e tests: @pmm-mongot-integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142345421",
+        "duration_s": 1126
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "Inventory|Image renderer tests / e2e tests: @inventory|@image-renderer",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142345435",
+        "duration_s": 2161
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "Disconnect from PMM Server / e2e tests: @disconnect",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142345460",
+        "duration_s": 1341
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "PDPGSQL SSL tests / e2e tests: @ssl-postgres",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142345466",
+        "duration_s": 459
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Alerting tests / e2e tests: @alerting|@fb-alerting",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142345543",
+        "duration_s": 1018
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "MySQL SSL tests / e2e tests: @ssl-mysql",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142345646",
+        "duration_s": 1218
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "Settings UI tests / e2e tests: @settings",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142345657",
+        "duration_s": 288
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "GSSAPI Tests Matrix / Package Test - OL 9 / prepare",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142349988",
+        "duration_s": 7
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "GSSAPI Tests Matrix / Package Test - OL 8 / prepare",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142350015",
+        "duration_s": 8
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / PSMDB Replica UI tests / e2e tests: @pmm-psmdb-replica-integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142353498",
+        "duration_s": 247
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / PGSS UI tests / e2e tests: @pgss-pmm-integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142353509",
+        "duration_s": 577
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Settings tests / e2e tests: @fb-settings",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142353555",
+        "duration_s": 273
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Dump Tool UI tests / e2e tests: @dump",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142353584",
+        "duration_s": 234
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / User with changed password UI tests / e2e tests: @user-password",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142353601",
+        "duration_s": 249
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / User with changed password UI tests / podman e2e tests: @user-password",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142353611",
+        "duration_s": 1607
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / PSMDB Sharding UI tests / e2e tests: @pmm-psmdb-sharding-integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142353625",
+        "duration_s": 812
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Service Accounts tests / e2e tests: @service-account",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142353709",
+        "duration_s": 485
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / PSMDB slowOp profiler UI tests / e2e tests: @pmm-psmdb-slowop-integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142353804",
+        "duration_s": 500
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / PGSM UI tests / e2e tests: @pgsm-pmm-integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142353835",
+        "duration_s": 713
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / PGSS UI tests / e2e tests: @pgss-pmm-integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142358390",
+        "duration_s": 633
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / External PBM UI tests / e2e tests: @pbm-external",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142358396",
+        "duration_s": 368
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / PSMDB slowOp profiler UI tests / e2e tests: @pmm-psmdb-slowop-integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142358479",
+        "duration_s": 537
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Percona Server for MySQL UI integration tests / e2e tests: @pmm-ps-integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142358547",
+        "duration_s": 1342
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Backup Management MongoDB UI tests / e2e tests: @bm-mongo",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142358574",
+        "duration_s": 2729
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / MongoDB Search (mongot) dashboards tests / e2e tests: @pmm-mongot-integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142358603",
+        "duration_s": 1131
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Instances UI tests / e2e tests: @fb-instances",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142358683",
+        "duration_s": 826
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Service Accounts tests / e2e tests: @service-account",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142358836",
+        "duration_s": 402
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Telemetry tests / e2e tests: @advisor-telemetry|@server-telemetry",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142358858",
+        "duration_s": 740
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Exporters tests / e2e tests: @exporters",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142358910",
+        "duration_s": 333
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Encryption tests / e2e tests: @fb-encryption",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142358922",
+        "duration_s": 1218
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Advisors UI tests / e2e tests: @advisors",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142358950",
+        "duration_s": 652
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / MongoDB Exporter tests / e2e tests: @mongodb-exporter",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142359023",
+        "duration_s": 873
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Docker configuration tests / e2e tests: @docker-configuration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142359120",
+        "duration_s": 2649
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / User with changed password UI tests / e2e tests: @user-password",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142359123",
+        "duration_s": 250
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / RTA tests / e2e tests: @rta|@mysql-rta|@postgresql-rta",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142359161",
+        "duration_s": 1460
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Advisor checks on other databases / e2e tests: @advisor-databases",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142359196",
+        "duration_s": 444
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / PS UI Role based access control / e2e tests: @rbac",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142359236",
+        "duration_s": 538
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / PSMDB Arbiter Replica UI tests / e2e tests: @pmm-psmdb-arbiter-integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142359345",
+        "duration_s": 337
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Settings tests / e2e tests: @fb-settings",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142359383",
+        "duration_s": 378
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Backup Management Common and Locations UI tests / e2e tests: @bm-locations",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142359411",
+        "duration_s": 398
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / PGSM UI tests / e2e tests: @pgsm-pmm-integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142359417",
+        "duration_s": 915
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / PSMDB Replica UI tests / e2e tests: @pmm-psmdb-replica-integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142359469",
+        "duration_s": 363
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Nomad tests / e2e tests: @nomad",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142359491",
+        "duration_s": 370
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / PSMDB Sharding UI tests / e2e tests: @pmm-psmdb-sharding-integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142359516",
+        "duration_s": 1256
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Dump Tool UI tests / e2e tests: @dump",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142359523",
+        "duration_s": 281
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / User with changed password UI tests / podman e2e tests: @user-password",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142359538",
+        "duration_s": 2571
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / PCSM UI tests / e2e tests: @pmm-pcsm-psmdb-integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142359562",
+        "duration_s": 2851
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / PBM alerting tests / e2e tests: @pbm-alerting",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142359571",
+        "duration_s": 455
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Alerting tests / e2e tests: @alerting|@fb-alerting",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142359628",
+        "duration_s": 1347
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Advisor scheduling UI tests / e2e tests: @advisor-scheduling",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142359702",
+        "duration_s": 1045
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Advisor version checks / e2e tests: @advisor-versions",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142359761",
+        "duration_s": 744
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Advisors UI tests / e2e tests: @advisors",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142361210",
+        "duration_s": 572
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Docker configuration tests / e2e tests: @docker-configuration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142361270",
+        "duration_s": 2007
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Encryption tests / e2e tests: @fb-encryption",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142361314",
+        "duration_s": 925
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Advisor scheduling UI tests / e2e tests: @advisor-scheduling",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142361375",
+        "duration_s": 696
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Nomad tests / e2e tests: @nomad",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142361389",
+        "duration_s": 250
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / PS UI Role based access control / e2e tests: @rbac",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142361399",
+        "duration_s": 459
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Telemetry tests / e2e tests: @advisor-telemetry|@server-telemetry",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142361461",
+        "duration_s": 797
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Percona Server for MySQL UI integration tests / e2e tests: @pmm-ps-integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142361486",
+        "duration_s": 1196
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / PSMDB Arbiter Replica UI tests / e2e tests: @pmm-psmdb-arbiter-integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142361651",
+        "duration_s": 258
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / RTA tests / e2e tests: @rta|@mysql-rta|@postgresql-rta",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142361974",
+        "duration_s": 1180
+      },
+      {
+        "source": "github",
+        "group": "Upgrade",
+        "name": "3.8.0 · UI",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142417218",
+        "duration_s": 1271
+      },
+      {
+        "source": "github",
+        "group": "Upgrade",
+        "name": "3.8.1 · UI",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142417224",
+        "duration_s": 1309
+      },
+      {
+        "source": "github",
+        "group": "Upgrade",
+        "name": "3.11.0 · Docker",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142417232",
+        "duration_s": 1256
+      },
+      {
+        "source": "github",
+        "group": "Upgrade",
+        "name": "3.12.0 · Docker",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142417411",
+        "duration_s": 1278
+      },
+      {
+        "source": "github",
+        "group": "Upgrade",
+        "name": "3.9.0 · Docker",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142417419",
+        "duration_s": 1469
+      },
+      {
+        "source": "github",
+        "group": "Upgrade",
+        "name": "3.8.0 · Docker",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142417463",
+        "duration_s": 1534
+      },
+      {
+        "source": "github",
+        "group": "Upgrade",
+        "name": "3.9.1 · Docker",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142417512",
+        "duration_s": 1774
+      },
+      {
+        "source": "github",
+        "group": "Upgrade",
+        "name": "3.10.0 · Docker",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142417534",
+        "duration_s": 1249
+      },
+      {
+        "source": "github",
+        "group": "Upgrade",
+        "name": "3.8.1 · Docker",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142417547",
+        "duration_s": 1806
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol8-amd64 / pmm3-client_integration_auth_register",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473600",
+        "duration_s": 475
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol8-amd64 / pmm3-client_integration_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473625",
+        "duration_s": 459
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol8-arm64 / pmm3-client_integration_auth_config",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473626",
+        "duration_s": 401
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol8-arm64 / pmm3-client_integration_upgrade_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473643",
+        "duration_s": 526
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol8-amd64 / pmm3-client_integration_upgrade_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473655",
+        "duration_s": 354
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol8-arm64 / pmm3-client_integration_auth_register",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473670",
+        "duration_s": 367
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol8-amd64 / pmm3-client_integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473675",
+        "duration_s": 479
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol8-amd64 / pmm3-client_integration_upgrade_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473679",
+        "duration_s": 645
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol8-amd64 / pmm3-client_integration_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473681",
+        "duration_s": 448
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol9-arm64 / pmm3-client_integration_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473687",
+        "duration_s": 412
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol8-arm64 / pmm3-client_integration_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473691",
+        "duration_s": 411
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol8-amd64 / pmm3-client_integration_upgrade",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473692",
+        "duration_s": 682
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol8-amd64 / pmm3-client_integration_auth_config",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473693",
+        "duration_s": 317
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol9-amd64 / pmm3-client_integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473694",
+        "duration_s": 339
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol9-amd64 / pmm3-client_integration_upgrade_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473710",
+        "duration_s": 475
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol8-arm64 / pmm3-client_integration_upgrade_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473717",
+        "duration_s": 408
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol10-amd64 / pmm3-client_integration_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473719",
+        "duration_s": 264
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol10-amd64 / pmm3-client_integration_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473724",
+        "duration_s": 295
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol9-amd64 / pmm3-client_integration_auth_config",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473725",
+        "duration_s": 435
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol9-amd64 / pmm3-client_integration_auth_register",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473729",
+        "duration_s": 322
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol8-arm64 / pmm3-client_integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473733",
+        "duration_s": 348
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol8-arm64 / pmm3-client_integration_upgrade",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473736",
+        "duration_s": 533
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol9-amd64 / pmm3-client_integration_upgrade_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473738",
+        "duration_s": 556
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol9-amd64 / pmm3-client_integration_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473739",
+        "duration_s": 398
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol9-arm64 / pmm3-client_integration_upgrade",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473744",
+        "duration_s": 496
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol10-amd64 / pmm3-client_integration_auth_config",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473755",
+        "duration_s": 260
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol9-amd64 / pmm3-client_integration_upgrade",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473760",
+        "duration_s": 628
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol10-amd64 / pmm3-client_integration_upgrade_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473763",
+        "duration_s": 357
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "debian12-amd64 / pmm3-client_integration_auth_register",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473765",
+        "duration_s": 260
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol9-arm64 / pmm3-client_integration_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473769",
+        "duration_s": 361
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol9-arm64 / pmm3-client_integration_auth_register",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473776",
+        "duration_s": 420
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol8-arm64 / pmm3-client_integration_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473782",
+        "duration_s": 373
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol10-amd64 / pmm3-client_integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473791",
+        "duration_s": 307
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol10-arm64 / pmm3-client_integration_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473794",
+        "duration_s": 228
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol9-arm64 / pmm3-client_integration_upgrade_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473809",
+        "duration_s": 389
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol9-arm64 / pmm3-client_integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473811",
+        "duration_s": 357
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol9-arm64 / pmm3-client_integration_auth_config",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473812",
+        "duration_s": 352
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "debian12-amd64 / pmm3-client_integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473823",
+        "duration_s": 261
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol9-amd64 / pmm3-client_integration_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473828",
+        "duration_s": 448
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol10-arm64 / pmm3-client_integration_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473831",
+        "duration_s": 228
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol10-arm64 / pmm3-client_integration_auth_config",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473842",
+        "duration_s": 228
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol10-amd64 / pmm3-client_integration_upgrade_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473843",
+        "duration_s": 258
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol10-arm64 / pmm3-client_integration_upgrade_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473845",
+        "duration_s": 263
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol9-arm64 / pmm3-client_integration_upgrade_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473846",
+        "duration_s": 478
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol10-arm64 / pmm3-client_integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473850",
+        "duration_s": 225
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "debian12-arm64 / pmm3-client_integration_upgrade_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473862",
+        "duration_s": 281
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "debian12-amd64 / pmm3-client_integration_upgrade",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473872",
+        "duration_s": 288
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "debian12-amd64 / pmm3-client_integration_upgrade_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473893",
+        "duration_s": 278
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol10-amd64 / pmm3-client_integration_upgrade",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473896",
+        "duration_s": 376
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "debian12-arm64 / pmm3-client_integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473897",
+        "duration_s": 210
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "debian12-arm64 / pmm3-client_integration_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473906",
+        "duration_s": 233
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ol10-amd64 / pmm3-client_integration_auth_register",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473911",
+        "duration_s": 305
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "debian12-arm64 / pmm3-client_integration_auth_config",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473928",
+        "duration_s": 185
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "debian12-amd64 / pmm3-client_integration_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473946",
+        "duration_s": 216
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "debian12-arm64 / pmm3-client_integration_upgrade_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473957",
+        "duration_s": 229
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "debian12-amd64 / pmm3-client_integration_upgrade_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473958",
+        "duration_s": 270
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "debian12-amd64 / pmm3-client_integration_auth_config",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473962",
+        "duration_s": 243
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol10-arm64 / pmm3-client_integration_auth_register",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473963",
+        "duration_s": 249
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "debian12-amd64 / pmm3-client_integration_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142473987",
+        "duration_s": 252
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "debian12-arm64 / pmm3-client_integration_auth_register",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142474007",
+        "duration_s": 205
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "debian12-arm64 / pmm3-client_integration_upgrade",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142474042",
+        "duration_s": 305
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "debian12-arm64 / pmm3-client_integration_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142474048",
+        "duration_s": 187
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol10-arm64 / pmm3-client_integration_upgrade",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142474082",
+        "duration_s": 297
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ol10-arm64 / pmm3-client_integration_upgrade_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142474147",
+        "duration_s": 250
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "debian13-amd64 / pmm3-client_integration_auth_config",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142479956",
+        "duration_s": 287
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "debian13-amd64 / pmm3-client_integration_upgrade_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480027",
+        "duration_s": 301
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "debian13-amd64 / pmm3-client_integration_auth_register",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480028",
+        "duration_s": 298
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "debian13-amd64 / pmm3-client_integration_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480040",
+        "duration_s": 290
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "debian13-amd64 / pmm3-client_integration_upgrade",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480041",
+        "duration_s": 347
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "debian13-amd64 / pmm3-client_integration_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480046",
+        "duration_s": 1544
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "debian13-amd64 / pmm3-client_integration_upgrade_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480059",
+        "duration_s": 322
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "debian13-arm64 / pmm3-client_integration_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480066",
+        "duration_s": 287
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "debian13-arm64 / pmm3-client_integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480076",
+        "duration_s": 279
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "debian13-arm64 / pmm3-client_integration_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480082",
+        "duration_s": 227
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "debian13-arm64 / pmm3-client_integration_auth_config",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480107",
+        "duration_s": 289
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2204-amd64 / pmm3-client_integration_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480132",
+        "duration_s": 258
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2204-amd64 / pmm3-client_integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480135",
+        "duration_s": 263
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "debian13-arm64 / pmm3-client_integration_upgrade_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480154",
+        "duration_s": 275
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2204-amd64 / pmm3-client_integration_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480158",
+        "duration_s": 257
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2204-amd64 / pmm3-client_integration_auth_register",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480164",
+        "duration_s": 227
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "debian13-arm64 / pmm3-client_integration_upgrade",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480193",
+        "duration_s": 325
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2404-amd64 / pmm3-client_integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480202",
+        "duration_s": 309
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2404-amd64 / pmm3-client_integration_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480204",
+        "duration_s": 264
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2204-arm64 / pmm3-client_integration_auth_register",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480219",
+        "duration_s": 219
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2204-arm64 / pmm3-client_integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480224",
+        "duration_s": 221
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2204-arm64 / pmm3-client_integration_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480236",
+        "duration_s": 242
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "debian13-arm64 / pmm3-client_integration_upgrade_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480238",
+        "duration_s": 1420
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2204-arm64 / pmm3-client_integration_auth_config",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480244",
+        "duration_s": 273
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "debian13-arm64 / pmm3-client_integration_auth_register",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480249",
+        "duration_s": 271
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2204-arm64 / pmm3-client_integration_upgrade_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480254",
+        "duration_s": 300
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2204-arm64 / pmm3-client_integration_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480255",
+        "duration_s": 440
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2204-arm64 / pmm3-client_integration_upgrade",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480260",
+        "duration_s": 275
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2404-amd64 / pmm3-client_integration_upgrade_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480269",
+        "duration_s": 305
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2204-arm64 / pmm3-client_integration_upgrade_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480274",
+        "duration_s": 294
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2404-amd64 / pmm3-client_integration_upgrade",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480292",
+        "duration_s": 323
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2404-arm64 / pmm3-client_integration_auth_config",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480296",
+        "duration_s": 269
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2204-amd64 / pmm3-client_integration_upgrade",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480300",
+        "duration_s": 263
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2604-amd64 / pmm3-client_integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480307",
+        "duration_s": 260
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2204-amd64 / pmm3-client_integration_upgrade_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480321",
+        "duration_s": 222
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2404-arm64 / pmm3-client_integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480326",
+        "duration_s": 306
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2404-amd64 / pmm3-client_integration_auth_register",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480327",
+        "duration_s": 227
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2404-arm64 / pmm3-client_integration_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480339",
+        "duration_s": 242
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2404-amd64 / pmm3-client_integration_auth_config",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480340",
+        "duration_s": 208
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2204-amd64 / pmm3-client_integration_upgrade_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480342",
+        "duration_s": 366
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "debian13-amd64 / pmm3-client_integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480360",
+        "duration_s": 326
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2404-amd64 / pmm3-client_integration_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480368",
+        "duration_s": 298
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2404-arm64 / pmm3-client_integration_upgrade_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480381",
+        "duration_s": 260
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2604-amd64 / pmm3-client_integration_auth_config",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480388",
+        "duration_s": 227
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2604-amd64 / pmm3-client_integration_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480397",
+        "duration_s": 251
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2404-arm64 / pmm3-client_integration_auth_register",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480401",
+        "duration_s": 247
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2404-amd64 / pmm3-client_integration_upgrade_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480408",
+        "duration_s": 297
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2404-arm64 / pmm3-client_integration_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480416",
+        "duration_s": 252
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2404-arm64 / pmm3-client_integration_upgrade",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480417",
+        "duration_s": 249
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2604-amd64 / pmm3-client_integration_upgrade_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480421",
+        "duration_s": 308
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2604-amd64 / pmm3-client_integration_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480423",
+        "duration_s": 198
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2604-amd64 / pmm3-client_integration_auth_register",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480431",
+        "duration_s": 259
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2604-amd64 / pmm3-client_integration_upgrade_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480434",
+        "duration_s": 256
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2604-arm64 / pmm3-client_integration_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480472",
+        "duration_s": 265
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2404-arm64 / pmm3-client_integration_upgrade_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480473",
+        "duration_s": 266
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2604-arm64 / pmm3-client_integration_upgrade",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480491",
+        "duration_s": 273
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2204-amd64 / pmm3-client_integration_auth_config",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480519",
+        "duration_s": 237
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2604-arm64 / pmm3-client_integration",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480521",
+        "duration_s": 254
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2604-arm64 / pmm3-client_integration_auth_register",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480526",
+        "duration_s": 234
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2604-arm64 / pmm3-client_integration_upgrade_custom_path",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480561",
+        "duration_s": 240
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "ubuntu2604-amd64 / pmm3-client_integration_upgrade",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480569",
+        "duration_s": 240
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2604-arm64 / pmm3-client_integration_upgrade_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480570",
+        "duration_s": 281
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2604-arm64 / pmm3-client_integration_auth_config",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480582",
+        "duration_s": 216
+      },
+      {
+        "source": "github",
+        "group": "Package ARM",
+        "name": "ubuntu2604-arm64 / pmm3-client_integration_custom_port",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162142480632",
+        "duration_s": 210
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "GSSAPI Tests Matrix / Package Test - OL 9 / ol9-amd64 / pmm3-client_integration_tarball_gssapi",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162151747025",
+        "duration_s": 411
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "GSSAPI Tests Matrix / Package Test - OL 8 / ol8-amd64 / pmm3-client_integration_tarball_gssapi",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162151824162",
+        "duration_s": 385
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / PCSM UI tests",
+        "result": "skipped",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162182709697",
+        "duration_s": -1
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Advisor checks on other databases",
+        "result": "skipped",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162182710071",
+        "duration_s": -1
+      },
+      {
+        "source": "github",
+        "group": "E2E Tests",
+        "name": "FB E2E tests / Advisor version checks",
+        "result": "skipped",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162182710213",
+        "duration_s": -1
+      },
+      {
+        "source": "github",
+        "group": "Package AMD",
+        "name": "summary",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162182717511",
+        "duration_s": 3
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "GSSAPI Tests Matrix / Package Test - OL 8 / summary",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162183761359",
+        "duration_s": 3
+      },
+      {
+        "source": "github",
+        "group": "Integrations",
+        "name": "GSSAPI Tests Matrix / Package Test - OL 9 / summary",
+        "result": "success",
+        "url": "https://github.com/percona/pmm/actions/runs/52416724585/job/162183871878",
+        "duration_s": 3
+      },
+      {
+        "source": "jenkins",
+        "group": "HA, OpenShift & GSSAPI",
+        "name": "ha backup-restore",
+        "result": "success",
+        "url": "https://pmm.cd.percona.com/job/pmm3-ha-backup-restore-tests/100/",
+        "duration_s": null
+      },
+      {
+        "source": "jenkins",
+        "group": "HA, OpenShift & GSSAPI",
+        "name": "ha",
+        "result": "success",
+        "url": "https://pmm.cd.percona.com/job/pmm3-ha-tests/224/",
+        "duration_s": null
+      },
+      {
+        "source": "jenkins",
+        "group": "Nightly",
+        "name": "helm",
+        "result": "success",
+        "url": "https://pmm.cd.percona.com/job/pmm3-ui-tests-nightly-gha/1837/",
+        "duration_s": null
+      }
+    ],
+    "investigations": []
   }
 ]
