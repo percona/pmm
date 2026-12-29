@@ -1626,7 +1626,7 @@ func closedOmDB(t *testing.T) *reform.DB {
 	sqlDB, err := sql.Open("postgres", "host=127.0.0.1")
 	require.NoError(t, err)
 	require.NoError(t, sqlDB.Close())
-	return reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+	return reform.NewDB(sqlDB, postgresql.Dialect, sqlLogger(t))
 }
 
 // refuseOperationWrites makes the database refuse a configure's operation row on the event until the test ends.
