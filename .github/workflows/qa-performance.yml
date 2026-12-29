@@ -1,0 +1,145 @@
+---
+name: "QA Performance"
+
+on:
+  workflow_call:
+    inputs:
+      to_tag:
+        type: string
+        default: '3-dev-latest'
+    secrets:
+      LINODE_TOKEN:
+        required: true
+  workflow_dispatch:
+    inputs:
+      to_tag:
+        description: 'perconalab/pmm-server and pmm-client tag under test: 3-dev-latest, or a release candidate such as 3.13.0-rc for the big test'
+        default: '3-dev-latest'
+
+permissions:
+  contents: read
+
+jobs:
+  releases:
+    name: Find the last releases
+    if: ${{ contains(inputs.to_tag, '-rc') }}
+    uses: ./.github/workflows/qa-pmm-version-getter.yml
+
+  upgrade:
+    name: Upgrade under load
+    needs: releases
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 220
+    env:
+      PERF_RUN_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
+      PERF_DIR: perf-run
+      TO_TAG: ${{ inputs.to_tag }}
+      # A release candidate gets the size of the manual release test.
+      PERF_CLIENTS: ${{ contains(inputs.to_tag, '-rc') && '300' || '50' }}
+      PERF_SERVER_TYPE: ${{ contains(inputs.to_tag, '-rc') && 'g6-dedicated-16' || 'g6-dedicated-8' }}
+      LINODE_CLI_TOKEN: ${{ secrets.LINODE_TOKEN }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install linode-cli
+        run: pipx install linode-cli
+
+      - name: Pick the two releases before the release candidate
+        if: ${{ contains(inputs.to_tag, '-rc') }}
+        env:
+          RELEASES: ${{ needs.releases.outputs.version_matrix }}
+        run: |
+          version=${TO_TAG%%-rc*}
+          mapfile -t previous < <(jq -r --arg rc "$version" '.[], $rc' <<<"$RELEASES" | sort -Vu | grep -Fx -B2 "$version" | head -n -1)
+          [ "${#previous[@]}" -eq 2 ]
+          echo "Upgrade path: ${previous[0]} -> ${previous[1]} -> $TO_TAG"
+          echo "FROM_TAG=${previous[0]}" >>"$GITHUB_ENV"
+          echo "LAST_RELEASE=${previous[1]}" >>"$GITHUB_ENV"
+
+      - name: Start PMM Server
+        run: testing/performance/upgrade_under_load.sh server
+
+      - name: Connect the clients
+        run: testing/performance/upgrade_under_load.sh clients
+
+      - name: Measure the first version
+        run: testing/performance/upgrade_under_load.sh measure
+
+      - name: Upgrade to the last release
+        if: ${{ contains(inputs.to_tag, '-rc') }}
+        run: testing/performance/upgrade_under_load.sh upgrade percona "$LAST_RELEASE"
+
+      - name: Measure the last release
+        if: ${{ contains(inputs.to_tag, '-rc') }}
+        run: testing/performance/upgrade_under_load.sh measure
+
+      - name: Upgrade to the build under test
+        run: testing/performance/upgrade_under_load.sh upgrade perconalab "$TO_TAG"
+
+      - name: Measure the build under test
+        run: testing/performance/upgrade_under_load.sh measure
+
+      - name: Compare
+        run: testing/performance/upgrade_under_load.sh report
+
+      - name: Save PMM Server's logs and metrics
+        if: ${{ failure() }}
+        timeout-minutes: 15
+        run: testing/performance/upgrade_under_load.sh evidence
+
+      - name: Delete the VMs
+        if: ${{ always() }}
+        timeout-minutes: 5
+        run: testing/performance/upgrade_under_load.sh cleanup
+
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: performance-report
+          path: perf-run/perf-report-*.json
+          if-no-files-found: ignore
+
+      - name: Upload the logs and metrics
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: performance-evidence
+          path: perf-run/evidence
+          if-no-files-found: ignore
+
+  publish:
+    name: Publish the report
+    needs: upgrade
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # There is no report when the test stopped before the comparison.
+      - name: Download the report
+        id: report
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: performance-report
+
+      - name: Publish to GitHub Pages
+        if: ${{ steps.report.outcome == 'success' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          for report in perf-report-*.json; do
+            testing/pages/performance/ci/publish_report.sh "$report"
+          done

@@ -30,7 +30,6 @@
   .checks th, .checks td { padding:4px 8px; border-bottom:1px solid var(--line); }
   .checks .bad { color:var(--fail); font-weight:600; }
   a { color:inherit; } .muted { color:var(--muted); } .empty { padding:24px; text-align:center; color:var(--muted); }
-  .snaps { white-space:normal; min-width:260px; } .snaps a { margin-right:10px; }
   .filters { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; color:var(--muted); font-size:13px; }
   .filters button { font:inherit; padding:3px 10px; border:1px solid var(--line); border-radius:999px; background:var(--card); color:var(--fg); cursor:pointer; }
   .filters button.on { background:var(--fg); color:var(--bg); border-color:var(--fg); }
@@ -44,7 +43,7 @@
 </div></header>
 <main>
   <h1>PMM Performance Reports</h1>
-  <p class="sub">Each run upgrades a PMM server + clients against a dynamic baseline captured just before the upgrade. A check fails past a <span id="thr">10</span>% deviation. Humans verify via the shared PMM snapshots linked per run.</p>
+  <p class="sub">Each run upgrades a PMM server + clients against a dynamic baseline captured just before the upgrade. A CPU or memory check fails when it grows by more than <span id="thr">10</span>% (25% for the memory of pmm-managed). Click a run for its checks.</p>
 
   <div class="cards" id="cards"></div>
   <div class="chart"><canvas id="trend" height="110"></canvas><p class="empty" id="nochart" hidden>Trend chart unavailable (chart library did not load); the runs table below is complete.</p></div>
@@ -55,8 +54,8 @@
   </div>
   <div class="tablewrap">
     <table>
-      <thead><tr><th>Date</th><th>Run</th><th>Scale</th><th>Server</th><th>Client</th><th>Status</th><th>Max deviation</th><th>Snapshots</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="8" class="empty">Loading…</td></tr></tbody>
+      <thead><tr><th>Date</th><th>Run</th><th>Scale</th><th>Server</th><th>Client</th><th>Status</th><th>Largest growth</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="7" class="empty">Loading…</td></tr></tbody>
     </table>
   </div>
 </main>
@@ -67,24 +66,25 @@
 (async () => {
   const fmtDate = s => new Date(s).toISOString().replace('T',' ').slice(0,16) + 'Z';
   const pct = n => (n == null || Number.isNaN(n)) ? '—' : `${n > 0 ? '+' : ''}${Number(n).toFixed(1)}%`;
-  const maxDev = r => Math.max(...(r.checks || []).map(c => Math.abs(c.deviation_pct ?? 0)), 0);
+  const maxGrowth = r => Math.max(...(r.checks || []).map(c => c.deviation_pct ?? 0), 0);
+  const value = (v, unit) => v == null ? '—' : unit === 'bytes' ? `${(v / 1048576).toFixed(1)} MiB` : `${+v.toPrecision(3)} ${unit ?? ''}`;
 
   let runs = [];
   try { runs = await (await fetch('data/index.json', { cache: 'no-store' })).json(); } catch (e) { runs = []; }
   runs.sort((a, b) => new Date(a.date) - new Date(b.date));
   const rows = document.getElementById('rows');
-  if (!runs.length) { rows.innerHTML = '<tr><td colspan="8" class="empty">No runs published yet.</td></tr>'; return; }
+  if (!runs.length) { rows.innerHTML = '<tr><td colspan="7" class="empty">No runs published yet.</td></tr>'; return; }
   if (runs[0].deviation_threshold_pct != null) document.getElementById('thr').textContent = runs.at(-1).deviation_threshold_pct;
 
-  // Trend indicator per scale: compare the mean max-deviation of the last 5 runs
-  // to the 5 before them. Lower deviation = getting better. Five smooths out the
+  // Trend indicator per scale: compare the mean largest growth of the last 5 runs
+  // to the 5 before them. Lower growth = getting better. Five smooths out the
   // run-to-run noise that made 3-run windows flip verdicts.
   const WIN = 5;
   const byScale = {};
   for (const r of runs) (byScale[r.scale] ||= []).push(r);
   const cards = document.getElementById('cards');
   for (const [scale, list] of Object.entries(byScale)) {
-    const devs = list.map(maxDev);
+    const devs = list.map(maxGrowth);
     const recent = devs.slice(-WIN), prior = devs.slice(-2 * WIN, -WIN);
     const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
     const m1 = mean(recent), m0 = mean(prior);
@@ -97,7 +97,7 @@
     cards.insertAdjacentHTML('beforeend', `
       <div class="card"><div class="k">${scale} clients · ${list.length} run${list.length === 1 ? '' : 's'}</div>
       <div class="v ${cls}">${arrow} ${word}</div>
-      <div class="muted">last: ${pct(devs.at(-1))} max deviation · ${fails} of ${list.length} failing</div></div>`);
+      <div class="muted">last: ${pct(devs.at(-1))} largest growth · ${fails} of ${list.length} failing</div></div>`);
   }
 
   // Table filters: one button per scale plus a failing-only toggle.
@@ -121,7 +121,7 @@
   });
   document.getElementById('failsonly').addEventListener('change', applyFilters);
 
-  // Chart: max deviation over time, one line per scale. Optional — if the CDN is
+  // Chart: largest growth over time, one line per scale. Optional — if the CDN is
   // unreachable the cards and table below still render.
   const palette = ['#0969da', '#8250df', '#bf8700', '#1a7f37'];
   if (!window.Chart) { document.getElementById('nochart').hidden = false; } else try { new Chart(document.getElementById('trend'), {
@@ -129,13 +129,13 @@
     data: { datasets: Object.entries(byScale).map(([scale, list], i) => ({
       label: `${scale} clients`, borderColor: palette[i % palette.length], backgroundColor: palette[i % palette.length],
       tension: .25, pointRadius: 4,
-      data: list.map(r => ({ x: new Date(r.date).getTime(), y: +maxDev(r).toFixed(2), run: r })),
+      data: list.map(r => ({ x: new Date(r.date).getTime(), y: +maxGrowth(r).toFixed(2), run: r })),
     })) },
     options: {
       parsing: false, responsive: true,
       // linear epoch-ms axis: avoids the date-adapter the `time` scale requires
       scales: { x: { type: 'linear', ticks: { color: '#8b949e', callback: v => new Date(v).toISOString().slice(0, 10) } },
-                y: { title: { display: true, text: 'max deviation vs baseline (%)' }, ticks: { color: '#8b949e' }, beginAtZero: true } },
+                y: { title: { display: true, text: 'largest growth after the upgrade (%)' }, ticks: { color: '#8b949e' }, beginAtZero: true } },
       plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${pct(c.raw.y)} (${c.raw.run.run_id}, ${c.raw.run.status})` } } },
     },
   }); } catch (e) { console.warn('trend chart skipped:', e); document.getElementById('nochart').hidden = false; }
@@ -143,19 +143,18 @@
   // Runs table, newest first; click a row for its checks.
   rows.innerHTML = '';
   for (const r of [...runs].reverse()) {
-    const snaps = (r.snapshots || []).map(s => `<a href="${s.url}" target="_blank" rel="noopener">${s.dashboard}</a>`).join('') || '<span class="muted">—</span>';
     const server = r.server ? `${r.server.from ?? '?'} → ${r.server.to ?? '?'}` : '—';
     rows.insertAdjacentHTML('beforeend', `
       <tr class="run" data-id="${r.run_id}" data-scale="${r.scale ?? ''}" data-status="${r.status}">
         <td>${fmtDate(r.date)}</td><td><a href="reports/${r.run_id}.json">${r.run_id}</a></td><td>${r.scale ?? '—'}</td>
         <td>${server}</td><td>${r.client_version ?? '—'}</td>
         <td><span class="badge ${r.status === 'pass' ? 'pass' : 'fail'}">${r.status}</span></td>
-        <td>${pct(maxDev(r))}</td><td class="snaps">${snaps}</td>
+        <td>${pct(maxGrowth(r))}</td>
       </tr>
-      <tr class="detail" data-for="${r.run_id}" hidden><td colspan="8">
+      <tr class="detail" data-for="${r.run_id}" hidden><td colspan="7">
         ${r.summary ? `<p><b>${r.summary}</b></p>` : ''}
-        <table class="checks"><thead><tr><th>check</th><th>baseline</th><th>after</th><th>deviation</th><th>ok</th></tr></thead><tbody>
-        ${(r.checks || []).map(c => `<tr><td>${c.name}</td><td>${c.baseline ?? c.observed ?? '—'} ${c.unit ?? ''}</td><td>${c.after ?? '—'} ${c.unit ?? ''}</td>
+        <table class="checks"><thead><tr><th>check</th><th>baseline</th><th>after</th><th>change</th><th>ok</th></tr></thead><tbody>
+        ${(r.checks || []).map(c => `<tr><td>${c.name}</td><td>${value(c.baseline, c.unit)}</td><td>${value(c.after, c.unit)}</td>
           <td class="${c.ok === false ? 'bad' : ''}">${pct(c.deviation_pct)}</td><td>${c.ok === false ? '✗' : '✓'}</td></tr>`).join('')}
         </tbody></table>
       </td></tr>`);

@@ -38,6 +38,7 @@ Each test suite has its own dependency manifest, lint config and runner. **Read 
 | [qa-integration/](qa-integration/) | `pmm-framework` (bash CLI) that provisions PMM Clients and monitored DBs on prebaked images on the `pmm-qa` Docker network | [pmm-framework/README.md](qa-integration/pmm_qa/pmm-framework/README.md) · [lib/config.sh](qa-integration/pmm_qa/pmm-framework/lib/config.sh) · [ARCHITECTURE.md](qa-integration/pmm_qa/pmm-framework/ARCHITECTURE.md) |
 | [psmdb_pbm_auth/](psmdb_pbm_auth/) | Bats suites for PSMDB backup/restore through PMM and each authentication method, run by `qa-psmdb-pbm-full.yml` after pmm-framework sets up PSMDB | [README.md](psmdb_pbm_auth/README.md) |
 | [package/](package/) | Ansible playbooks for OS-level pmm-client install + upgrade (deb/rpm/tarball, auth modes, custom path/port, GSSAPI) | [pmm3-client_integration.yml](package/pmm3-client_integration.yml) |
+| [performance/](performance/) | Load tests on Linode: the nightly upgrade under load and the manual client batches | [README.md](performance/README.md) |
 | [k8s/](k8s/) | BATS helm-chart smoke + functional tests against a local Kubernetes cluster | [helm-test.bats](k8s/helm-test.bats) |
 | [scripts/](scripts/) | Ad-hoc Python helpers for manual / CI debugging (not part of any suite), and the lint dispatcher | [agent_status.py](scripts/agent_status.py) · [check_upgrade.py](scripts/check_upgrade.py) · [lint/](scripts/lint/) |
 | [.agents/](.agents/) | Agent workflow prompts and MCP configuration for LLM-assisted test development | [README.md](.agents/README.md) · [workflows/](.agents/workflows/) |
@@ -90,6 +91,7 @@ All CI runs are GitHub Actions workflows under [.github/workflows/](../.github/w
 - `qa-helm-tests.yml` — the only k8s entry point.
 - `qa-lint.yml` — lint gate over `testing/` and the `qa-*` workflows (see [Linting](#linting) below).
 - `qa-nightly-test-suite.yml` — every GitHub Actions suite in one dispatch, for a release candidate or for the dev build (see [External orchestration](#external-orchestration) below).
+- `qa-performance.yml` — upgrades PMM under load on Linode and compares CPU and memory, called by the nightly suite.
 - `qa-pmm-version-getter.yml` — reusable version-discovery helper.
 - `qa-build-package-test-images.yml` — builds the `package_tests` client images and publishes them to GHCR (daily, on a push to `main` touching `testing/package/docker/**`, or by hand from any branch).
 - `qa-build-prebaked-images.yml` — builds the pmm-framework database images and publishes them to GHCR from `main` (nightly, on a push touching `images/**`, or by hand); PRs only build and check. A Dockerfile change reaches CI only after it merges. See [ARCHITECTURE.md](qa-integration/pmm_qa/pmm-framework/ARCHITECTURE.md).
