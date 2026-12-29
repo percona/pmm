@@ -122,6 +122,8 @@ func (c *collector) post(t *testing.T, body []byte, header http.Header) int {
 		req.Header = make(http.Header)
 	}
 	req.Header.Set("Content-Type", "application/json")
+	// The collector closes an idle connection after a minute. A POST that reuses it just then fails with EOF.
+	req.Close = true
 	resp, err := http.DefaultClient.Do(req)
 	require.NoError(t, err)
 	defer resp.Body.Close()

@@ -59,6 +59,8 @@ func TestContractStorage(t *testing.T) {
 	db.Exec(t, "INSERT INTO "+db.Database+".logs (Timestamp, ResourceAttributes, Body) "+
 		"SELECT now(), map('pmm.node_id', if(number < 3, 'big', 'small')), 'x' FROM numbers(4)")
 	s := contractStorage(t, db, nil)
+	// A fresh ClickHouse creates system.query_log only at its first flush.
+	db.Exec(t, "SYSTEM FLUSH LOGS query_log")
 
 	require.NoError(t, s.checkTable(t.Context(), s.main))
 
@@ -108,6 +110,7 @@ func TestContractStorageRights(t *testing.T) {
 	t.Parallel()
 
 	db := oteltest.NewContractDB(t)
+	db.Exec(t, "SYSTEM FLUSH LOGS query_log") // see TestContractStorage
 	id := uuid.NewString()[:8]
 	limited := "limited_" + id
 	db.Exec(t, "CREATE USER "+limited+" IDENTIFIED BY 'x'")
