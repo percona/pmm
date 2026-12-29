@@ -41,7 +41,16 @@ pmmTest(
 );
 
 pmmTest.describe('Change a setting', () => {
+  let deployedValueFound = false;
+
+  pmmTest.beforeEach(async ({ operationsApi }) => {
+    deployedValueFound = !(await operationsApi.getSetting(scansKept.key)).has_override;
+    expect(deployedValueFound, `nothing overrides ${scansKept.key} before the test`).toBe(true);
+  });
+
   pmmTest.afterEach(async ({ operationsApi }) => {
+    if (!deployedValueFound) return;
+
     expect(
       (await operationsApi.resetSetting(scansKept.key)).has_override,
       `${scansKept.key} is back to its deployed value`,
@@ -51,14 +60,11 @@ pmmTest.describe('Change a setting', () => {
   pmmTest(
     'PMM-T00021 - Verify the form refuses a setting outside its range without saving it, a saved one persists marked overridden with its default, and Reset puts the default back @operations',
     async ({ operationsApi, operationsSettingsPage, page }) => {
-      const { default_value: defaultValue, has_override: overridden } = await operationsApi.getSetting(
-        scansKept.key,
-      );
+      const { default_value: defaultValue } = await operationsApi.getSetting(scansKept.key);
       const { label, unit } = operationsSettingsPage.scansKept;
       const field = operationsSettingsPage.builders.field(`${label} (${unit})`);
       const changed = String(Number(defaultValue) + 1);
 
-      expect(overridden, `nothing overrides ${label} before the test`).toBe(false);
       expect(Number(defaultValue), `the deployed ${label}`).toBeGreaterThan(0);
 
       await pmmTest.step(
@@ -87,17 +93,17 @@ pmmTest.describe('Change a setting', () => {
         await page.reload();
         await operationsSettingsPage.builders.tab('Advanced').click();
         await expect(field).toHaveValue(changed);
-        await expect(operationsSettingsPage.elements.overridden).toBeVisible();
+        await expect(operationsSettingsPage.elements.scansKeptOverridden).toBeVisible();
         await expect(
           operationsSettingsPage.builders.defaultValue(`${String(defaultValue)} ${unit}`),
         ).toBeVisible();
       });
 
       await pmmTest.step('Verify Reset puts the default back', async () => {
-        await operationsSettingsPage.buttons.reset.click();
+        await operationsSettingsPage.buttons.resetScansKept.click();
         await expect(operationsSettingsPage.builders.resetMessage(label)).toBeVisible();
         await expect(field).toHaveValue(String(defaultValue));
-        await expect(operationsSettingsPage.elements.overridden).toBeHidden();
+        await expect(operationsSettingsPage.elements.scansKeptOverridden).toBeHidden();
       });
     },
   );

@@ -79,10 +79,12 @@ pmmTest(
     operationsStack,
     page,
   }) => {
-    const [member, otherMember] = replicaSetMembers(operationsStack);
+    const members = replicaSetMembers(operationsStack);
+    const [member] = members;
+    const [otherMember] = members.filter(({ nodeId }) => nodeId !== member?.nodeId);
 
     expect(member, 'the stack has a replica set member').toBeDefined();
-    expect(otherMember, 'the stack has a second replica set member').toBeDefined();
+    expect(otherMember, 'the stack has a replica set member on a second node').toBeDefined();
 
     const scanId = await pmmTest.step(
       'Scan the member from its row once no other scan runs, and verify only its Scan and Scan all wait',
@@ -173,11 +175,13 @@ pmmTest(
 pmmTest(
   "PMM-T00016 - Verify a node's details on Nodes list the services PMM monitors on it, or say there are none @operations",
   async ({ operationsNodesPage, operationsSpareTarget, operationsStack, page }) => {
-    const [cluster] = operationsStack.clusters.filter((candidate) => candidate.kind === 'replicaset');
+    const [member] = replicaSetMembers(operationsStack);
 
-    expect(cluster?.members ?? [], 'the stack has a replica set with members').not.toHaveLength(0);
+    expect(member, 'the stack has a replica set member').toBeDefined();
 
-    const [member] = cluster.members;
+    const services = operationsStack.clusters
+      .flatMap((cluster) => cluster.members)
+      .filter(({ nodeId }) => nodeId === member.nodeId);
 
     await page.goto(operationsNodesPage.url);
 
@@ -185,10 +189,10 @@ pmmTest(
       "Verify a replica set member's details list its service with its port and version",
       async () => {
         await operationsNodesPage.builders.expandButton(member.nodeName).click();
-        await expect(operationsNodesPage.builders.servicesHeading(1)).toBeVisible();
+        await expect(operationsNodesPage.builders.servicesHeading(services.length)).toBeVisible();
         await expect(
           operationsNodesPage.builders.serviceDetail(member.serviceName, member.port),
-        ).toContainText(String(cluster.mongodbVersion));
+        ).toContainText(String(member.mongodbVersion));
         await operationsNodesPage.builders.expandButton(member.nodeName).click();
       },
     );

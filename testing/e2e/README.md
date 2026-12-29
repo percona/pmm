@@ -92,7 +92,8 @@ configuration, the mongod user and group and the default MongoDB directories), a
 Operations finds them empty again; `afterEach` does the same when the test stops early. The role tests create a Viewer and an
 Editor user, sign in as each, and delete them again. The Settings test changes one scan setting and resets it, the
 switch test turns Operations off and on again in PMM's settings, and the node removal test removes one empty target's
-entry until a scan brings it back; each `afterEach` puts its change back through the API.
+entry until a scan brings it back; each `afterEach` puts its change back through the API. These changes reach every other
+Operations test, so keep `WORKERS` at 1.
 
 PMM-T1482 (`@ia`) needs the `webhookd` container on the `pmm-qa` network beside PMM Server.
 It sits behind the `webhookd` compose profile, so a plain `docker compose up -d` skips it;

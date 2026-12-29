@@ -48,6 +48,12 @@ const clusterKinds: Record<string, OperationsCluster['kind']> = {
   CLUSTER_TYPE_SHARDED: 'sharded',
   CLUSTER_TYPE_STANDALONE: 'standalone',
 };
+const finishedScanStatuses = [
+  'RUN_STATUS_FAILED',
+  'RUN_STATUS_PARTIAL',
+  'RUN_STATUS_SKIPPED',
+  'RUN_STATUS_SUCCESS',
+];
 const memberStates = new Set<string>([
   'arbiter',
   'down',
@@ -187,8 +193,13 @@ export default class OperationsApi {
     return runs.filter((run) => run.replica_set_name.startsWith(replicaSetPrefix));
   };
 
+  // PMM Extensions can accept a scan, then skip it because another one holds the nodes.
   rescanHosts = async (nodeIds: string[]) => {
-    await this.waitForScan(await this.triggerScan(nodeIds));
+    await expect(async () => {
+      const scanId = await this.triggerScan(nodeIds);
+
+      expect(await this.waitForScan(scanId), `scan ${scanId}`).not.toEqual('RUN_STATUS_SKIPPED');
+    }).toPass({ intervals: [Timeouts.FIFTEEN_SECONDS], timeout: Timeouts.TEN_MINUTES });
 
     return await Promise.all(nodeIds.map(async (nodeId) => await this.getHost(nodeId)));
   };
@@ -213,8 +224,8 @@ export default class OperationsApi {
   runningInstalls = async (replicaSetPrefix: string) =>
     (await this.installs(replicaSetPrefix)).filter((run) => run.status === 'running');
 
-  // The clusters PMM's inventory names, without the fault nodes' own. A member's state and endpoint are what
-  // its replica set reports (mongodb_members_self), not what Fleet renders, falling back to the topology's state.
+  // The clusters the Operations topology groups PMM's MongoDB services into, without the fault nodes' own. A member's
+  // state and endpoint are what its replica set reports (mongodb_members_self), or else the topology's state.
   stack = async (
     nodes: GetNode[],
     services: GetService[],
@@ -267,33 +278,36 @@ export default class OperationsApi {
         nodeName: node.node_name,
         os: hosts.find((host) => host.node_id === node.node_id)?.observed?.os_id ?? null,
       }));
-    const clusters = [...new Set(mongodb.map((service) => service.cluster))]
-      .map((name) => {
-        const clusterServices = mongodb.filter((service) => service.cluster === name);
-        const seen = clusterServices.map((service) => topology.get(service.service_id));
-        const kind = clusterKinds[String(seen[0]?.cluster.type)];
+    const clusters = [...new Set([...topology.values()].map(({ cluster }) => cluster))]
+      .map((cluster) => {
+        const clusterServices = mongodb.filter(
+          (service) => topology.get(service.service_id)?.cluster === cluster,
+        );
+        const kind = clusterKinds[String(cluster.type)];
 
         return {
           kind,
-          members: clusterServices.map((service, index) => ({
+          members: clusterServices.map((service) => ({
             endpoint: reported.get(service.service_id)?.member_idx ?? null,
+            mongodbVersion: service.version || null,
             nodeId: service.node_id,
             nodeName: service.node_name,
             port: service.port,
             replicaSet: service.replication_set || null,
             role: memberRole(
-              seen[index]?.service ?? {},
+              topology.get(service.service_id)?.service ?? {},
               kind,
               reported.get(service.service_id)?.member_state,
             ),
             serviceId: service.service_id,
             serviceName: service.service_name,
           })),
-          mongodbVersion: clusterServices.find((service) => service.version)?.version ?? null,
-          name,
+          name: cluster.name,
         };
       })
-      .filter((cluster) => cluster.members.every(({ nodeId }) => !faultNodeIds.has(nodeId)));
+      .filter(
+        ({ members }) => members.length > 0 && members.every(({ nodeId }) => !faultNodeIds.has(nodeId)),
+      );
 
     return { clusters, faultNodes, installTargets };
   };
@@ -323,14 +337,16 @@ export default class OperationsApi {
     );
 
   waitForScan = async (scanId: string) => {
+    let status = '';
+
     await expect(async () => {
       const response = await this.request.get(`${apiEndpoints.operations.scans}/${scanId}`);
 
       expect(response.status(), await response.text()).toEqual(200);
-      expect(
-        ((await response.json()) as { run: { status: string } }).run.status,
-        `scan ${scanId}`,
-      ).not.toEqual('RUN_STATUS_RUNNING');
+      ({ status } = ((await response.json()) as { run: { status: string } }).run);
+      expect(finishedScanStatuses, `scan ${scanId}`).toContain(status);
     }).toPass({ intervals: [Timeouts.FIVE_SECONDS], timeout: Timeouts.TEN_MINUTES });
+
+    return status;
   };
 }

@@ -11,6 +11,8 @@ pmmTest.beforeEach(async ({ api, grafanaHelper }, testInfo) => {
 });
 
 pmmTest.afterEach(async ({ api }) => {
+  if (operationsFound !== true) return;
+
   await api.settingsApi.updateSettings({ enable_om: operationsFound });
   expect(
     (await api.settingsApi.getSettings()).settings.om_enabled,

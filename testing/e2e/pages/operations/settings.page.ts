@@ -4,7 +4,11 @@ export default class OperationsSettingsPage extends BasePage {
   readonly url = 'pmm-ui/operations/settings';
   readonly credentialFreeScanHelp =
     "Read each mongod's replica set state and running version without credentials. A MongoDB 8.1 or later server that requires a login doesn't report its running version. Turn off to collect only OS, process and installed version details.";
-  readonly scansKept = { label: 'Scans kept', unit: 'rows' };
+  readonly scansKept = {
+    help: 'How many scan rows to keep before the oldest are removed.',
+    label: 'Scans kept',
+    unit: 'rows',
+  };
   readonly fieldsByTab = {
     Advanced: [
       'Scan job timeout (seconds)',
@@ -31,6 +35,14 @@ export default class OperationsSettingsPage extends BasePage {
     },
   };
   readonly readOnlyText = "You don't have permission to change the configuration.";
+  // The innermost block holding both the field and its help: the other settings have the same badge and button.
+  private readonly scansKeptRow = this.page
+    .locator('div')
+    .filter({
+      has: this.page.getByLabel(`${this.scansKept.label} (${this.scansKept.unit})`, { exact: true }),
+      hasText: this.scansKept.help,
+    })
+    .last();
   builders = {
     defaultValue: (value: string) => this.page.getByText(`Default: ${value}`, { exact: true }),
     field: (label: string) => this.page.getByLabel(label, { exact: true }),
@@ -40,12 +52,14 @@ export default class OperationsSettingsPage extends BasePage {
       this.page.getByRole('tab', { exact: true, name }),
   };
   buttons = {
-    reset: this.page.getByRole('button', { name: 'Put this back to the value the deployment configured.' }),
+    resetScansKept: this.scansKeptRow.getByRole('button', {
+      name: 'Put this back to the value the deployment configured.',
+    }),
     save: this.page.getByRole('button', { exact: true, name: 'Save' }),
   };
   elements = {
-    overridden: this.page.getByText('overridden', { exact: true }),
     readOnlyNotice: this.page.getByTestId('om-config-read-only'),
+    scansKeptOverridden: this.scansKeptRow.getByText('overridden', { exact: true }),
     title: this.page.getByRole('heading', { exact: true, level: 1, name: 'Settings' }),
   };
   inputs = {};
