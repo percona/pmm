@@ -1,0 +1,127 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package otel
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
+)
+
+var testParams = ServerConfigParams{
+	ClickHouseAddr:    "127.0.0.1:9000",
+	Database:          "otel",
+	Username:          "otel_writer",
+	Password:          "otel_writer",
+	ReceiverEndpoint:  "127.0.0.1:4318",
+	TelemetryEndpoint: "127.0.0.1:4319",
+	QueueDir:          "/srv/otelcol/server-queue",
+	QueueBytes:        1 << 30,
+	LogsRetentionDays: 7,
+}
+
+// parsedConfig returns the rendered config as a YAML parser sees it.
+func parsedConfig(t *testing.T, p ServerConfigParams) map[string]any {
+	t.Helper()
+
+	b, err := ServerCollectorConfig(p)
+	require.NoError(t, err)
+	var res map[string]any
+	require.NoError(t, yaml.Unmarshal(b, &res))
+	return res
+}
+
+// lookup returns the value at the path of keys.
+func lookup(t *testing.T, cfg map[string]any, path ...string) any {
+	t.Helper()
+
+	var v any = cfg
+	for _, key := range path {
+		m, ok := v.(map[string]any)
+		require.True(t, ok, "no map above %s", key)
+		require.Contains(t, m, key)
+		v = m[key]
+	}
+	return v
+}
+
+func TestServerCollectorConfigGolden(t *testing.T) {
+	t.Parallel()
+
+	actual, err := ServerCollectorConfig(testParams)
+	require.NoError(t, err)
+	expected, err := os.ReadFile(filepath.Join("testdata", "server-config.golden.yaml"))
+	require.NoError(t, err)
+	assert.Equal(t, string(expected), string(actual))
+}
+
+func TestServerCollectorConfigEscapesSecrets(t *testing.T) {
+	t.Parallel()
+
+	p := testParams
+	p.Password = `p$a'"#ss${env:HOME}`
+	assert.Equal(t, `p$$a'"#ss$${env:HOME}`, lookup(t, parsedConfig(t, p), "exporters", "clickhouse", "password"))
+}
+
+func TestServerCollectorConfigHasNoGRPC(t *testing.T) {
+	t.Parallel()
+
+	protocols := lookup(t, parsedConfig(t, testParams), "receivers", "otlp", "protocols")
+	assert.Len(t, protocols, 1)
+	assert.Contains(t, protocols, "http")
+}
+
+func TestServerCollectorConfigLimitsRequestSize(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, 4194304, lookup(t, parsedConfig(t, testParams), "receivers", "otlp", "protocols", "http", "max_request_body_size"))
+}
+
+func TestServerCollectorConfigDelivery(t *testing.T) {
+	t.Parallel()
+
+	cfg := parsedConfig(t, testParams)
+	assert.Equal(t, false, lookup(t, cfg, "exporters", "clickhouse", "async_insert"))
+	assert.Equal(t, 0, lookup(t, cfg, "exporters", "clickhouse", "retry_on_failure", "max_elapsed_time"))
+	assert.Equal(t, "file_storage", lookup(t, cfg, "exporters", "clickhouse", "sending_queue", "storage"))
+	assert.Equal(t, "bytes", lookup(t, cfg, "exporters", "clickhouse", "sending_queue", "sizer"))
+	assert.Equal(t, "items", lookup(t, cfg, "exporters", "clickhouse", "sending_queue", "batch", "sizer"))
+	assert.Equal(t, []any{
+		"memory_limiter", "resource/identity", "transform/identity", "transform/timestamp", "filter/retention",
+		"transform/stringify", "transform/redact", "redaction/keys",
+	}, lookup(t, cfg, "service", "pipelines", "logs", "processors"))
+}
+
+func TestServerCollectorConfigTimestampWindow(t *testing.T) {
+	t.Parallel()
+
+	p := testParams
+	p.LogsRetentionDays = 3
+	cfg := parsedConfig(t, p)
+	assert.Equal(t, []any{`log.time < Now() - Duration("72h")`}, lookup(t, cfg, "processors", "filter/retention", "log_conditions"))
+
+	groups, ok := lookup(t, cfg, "processors", "transform/timestamp", "log_statements").([]any)
+	require.True(t, ok)
+	require.Len(t, groups, 1)
+	group, ok := groups[0].(map[string]any)
+	require.True(t, ok)
+	assert.Contains(t, group["statements"],
+		`set(attributes["pmm.original_timestamp"], String(time_unix_nano)) where time > Now() + Duration("24h")`)
+}

@@ -1,0 +1,395 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+// Package otel runs the OpenTelemetry Collector of PMM Server and looks after the logs it stores in ClickHouse.
+package otel
+
+import (
+	"fmt"
+	"net"
+	"strconv"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
+
+const (
+	logsTable = "logs"
+
+	maxRequestBodySize = 4 << 20
+	memoryLimitMiB     = 256
+	batchMaxRecords    = 10000
+
+	fileStorage = "file_storage"
+	otlp        = "otlp"
+	clickHouse  = "clickhouse"
+
+	memoryLimiter      = "memory_limiter"
+	resourceIdentity   = "resource/identity"
+	transformIdentity  = "transform/identity"
+	transformTimestamp = "transform/timestamp"
+	filterRetention    = "filter/retention"
+	transformStringify = "transform/stringify"
+	transformRedact    = "transform/redact"
+	redactionKeys      = "redaction/keys"
+)
+
+const (
+	// The name in front of a secret.
+	secretKey = `(?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|` +
+		`token|api[_-]?key|requirepass|masterauth)`
+	// A quoted value up to its closing quote, with escaped quotes in it.
+	inSingleQuotes = `(?:[^'\\]|\\.|'')*`
+	inDoubleQuotes = `(?:[^"\\]|\\.)*`
+
+	// The name of an attribute whose whole value is a secret. The words must be whole: between
+	// separators in any case, or a camelCase part, so that "bypass" and "compass" don't match.
+	secretAttribute = `(?i:(^|[._-])(pass|passwd|password|passphrase|pwd|secrets?|tokens?|api[._-]?key|authorization|cookies?|credentials?)($|[._-]))` +
+		`|(^|[a-z0-9])(Pass|Passwd|Password|Passphrase|Pwd|Secrets?|Tokens?|Api[._-]?Key|Authorization|Cookies?|Credentials?)($|[A-Z0-9._-])` +
+		`|^(pass|passwd|password|passphrase|pwd|secrets?|tokens?|api[._-]?key|authorization|cookies?|credentials?)[A-Z0-9]`
+)
+
+// redactions are the patterns that mask secrets in the text and in the attributes of a record, applied in this order.
+var redactions = []struct{ pattern, replacement string }{
+	{`(?i)(bearer\s+)[A-Za-z0-9._~+/=-]+`, `$1[REDACTED]`},
+	{`\b(?:glsa|pmmat)_[A-Za-z0-9_]+`, `[REDACTED]`},
+	{`(?i)(authorization\\?["']?\s*(?:=>|[:=])\s*(?:\[\s*)?\\?["']?)[^\s"',\]\\]+(?:\s+[^\s"',\]\\]+)?`, `$1[REDACTED]`},
+	{`(?i)(\b(?:set-)?cookie\\?["']?\s*(?:=>|[:=])\s*\\?["']?)[^"'\\]+`, `$1[REDACTED]`},
+	{`(?i)(` + secretKey + `\\"\s*(?:=>|[:=])\s*\\")[^"\\]*`, `$1[REDACTED]`},
+	{`(?i)(` + secretKey + `["']?\s*(?:=>|[:=])\s*\\?")` + inDoubleQuotes, `$1[REDACTED]`},
+	{`(?i)(` + secretKey + `["']?\s*(?:=>|[:=])\s*')` + inSingleQuotes, `$1[REDACTED]`},
+	{`(?i)(password\s*=\s*)[^\s&;,"'\[\\]+`, `$1[REDACTED]`},
+	// At least 4 characters, so that MySQL's "(using password: YES)" stays readable.
+	{`(?i)(` + secretKey + `["']?\s*(?:=>|[:=])\s*)[^\s"',&;)\[\\]{4,}`, `$1[REDACTED]`},
+	{`(://[^:/@\s]*:)[^@/\s]+@`, `$1[REDACTED]@`},
+	{`([^\s:]:)[^@\s]+(@(?:tcp|udp|unix)\()`, `$1[REDACTED]$2`},
+	{`(?i)(identified\s+(?:with\s+\S+\s+)?(?:by|as)\s+')` + inSingleQuotes, `$1[REDACTED]`},
+	{`(?i)(identified\s+(?:with\s+\S+\s+)?(?:by|as)\s+")` + inDoubleQuotes, `$1[REDACTED]`},
+	{`(?i)(\bpassword\s+E?')` + inSingleQuotes, `$1[REDACTED]`},
+	{`(?i)(\bpassword\s+\$[A-Za-z0-9_]*\$)[^$]*`, `$1[REDACTED]`},
+	{`(?i)(\bset\s+password\s+for\s[^=]*=\s*(?:password\s*\(\s*)?')` + inSingleQuotes, `$1[REDACTED]`},
+	{`(?i)(\b(?:requirepass|masterauth)\\?"?\s+\\?"?)[^\s"\\]+`, `$1[REDACTED]`},
+	{`(?i)("auth"\s+)"[^"]*"(?:\s+"[^"]*")?`, `$1[REDACTED]`},
+	{`(\bAUTH\s+)[^\s"]+(?:\s+[^\s"]+)?`, `$1[REDACTED]`},
+	{`(?i)(--?` + secretKey + `\s+["']?)[^\s"']+`, `$1[REDACTED]`},
+}
+
+// ServerConfigParams are the values that the config of the server collector depends on.
+type ServerConfigParams struct {
+	ClickHouseAddr string
+	Database       string
+	Username       string
+	Password       string
+
+	ReceiverEndpoint  string
+	TelemetryEndpoint string
+
+	// QueueDir keeps the accepted records on disk until ClickHouse has them, up to QueueBytes.
+	QueueDir   string
+	QueueBytes int64
+
+	LogsRetentionDays uint32
+}
+
+type collectorConfig struct {
+	Receivers  receivers      `yaml:"receivers"`
+	Processors map[string]any `yaml:"processors"`
+	Exporters  exporters      `yaml:"exporters"`
+	Extensions extensions     `yaml:"extensions"`
+	Service    service        `yaml:"service"`
+}
+
+type receivers struct {
+	OTLP struct {
+		Protocols struct {
+			HTTP httpProtocol `yaml:"http"`
+		} `yaml:"protocols"`
+	} `yaml:"otlp"`
+}
+
+type httpProtocol struct {
+	Endpoint           string `yaml:"endpoint"`
+	MaxRequestBodySize int    `yaml:"max_request_body_size"`
+	IncludeMetadata    bool   `yaml:"include_metadata"`
+}
+
+type memoryLimiterConfig struct {
+	CheckInterval string `yaml:"check_interval"`
+	LimitMiB      int    `yaml:"limit_mib"`
+}
+
+type resourceConfig struct {
+	Attributes []attributeAction `yaml:"attributes"`
+}
+
+type attributeAction struct {
+	Key         string `yaml:"key"`
+	FromContext string `yaml:"from_context,omitempty"`
+	Action      string `yaml:"action"`
+}
+
+type transformConfig struct {
+	ErrorMode     string           `yaml:"error_mode"`
+	LogStatements []statementGroup `yaml:"log_statements"`
+}
+
+type statementGroup struct {
+	Context    string   `yaml:"context"`
+	Statements []string `yaml:"statements"`
+}
+
+type filterConfig struct {
+	ErrorMode     string   `yaml:"error_mode"`
+	LogConditions []string `yaml:"log_conditions"`
+}
+
+type redactionConfig struct {
+	AllowAllKeys       bool     `yaml:"allow_all_keys"`
+	BlockedKeyPatterns []string `yaml:"blocked_key_patterns"`
+	Summary            string   `yaml:"summary"`
+}
+
+type exporters struct {
+	ClickHouse clickHouseExporter `yaml:"clickhouse"`
+}
+
+type clickHouseExporter struct {
+	Endpoint       string         `yaml:"endpoint"`
+	Database       string         `yaml:"database"`
+	Username       string         `yaml:"username"`
+	Password       string         `yaml:"password"`
+	LogsTableName  string         `yaml:"logs_table_name"`
+	CreateSchema   bool           `yaml:"create_schema"`
+	Timeout        string         `yaml:"timeout"`
+	AsyncInsert    bool           `yaml:"async_insert"`
+	RetryOnFailure retryOnFailure `yaml:"retry_on_failure"`
+	SendingQueue   sendingQueue   `yaml:"sending_queue"`
+}
+
+type retryOnFailure struct {
+	Enabled         bool   `yaml:"enabled"`
+	InitialInterval string `yaml:"initial_interval"`
+	MaxInterval     string `yaml:"max_interval"`
+	// 0 retries without a limit. It must be in the file: without the key the exporter gives up after its default.
+	MaxElapsedTime int `yaml:"max_elapsed_time"`
+}
+
+type sendingQueue struct {
+	Enabled   bool       `yaml:"enabled"`
+	Storage   string     `yaml:"storage"`
+	Sizer     string     `yaml:"sizer"`
+	QueueSize int64      `yaml:"queue_size"`
+	Batch     queueBatch `yaml:"batch"`
+}
+
+type queueBatch struct {
+	// Without its own sizer the batch inherits "bytes" from the queue.
+	Sizer        string `yaml:"sizer"`
+	MaxSize      int    `yaml:"max_size"`
+	FlushTimeout string `yaml:"flush_timeout"`
+}
+
+type extensions struct {
+	FileStorage fileStorageConfig `yaml:"file_storage"`
+}
+
+type fileStorageConfig struct {
+	Directory  string            `yaml:"directory"`
+	Compaction storageCompaction `yaml:"compaction"`
+	FSync      bool              `yaml:"fsync"`
+	Recreate   bool              `yaml:"recreate"`
+}
+
+type storageCompaction struct {
+	OnStart   bool   `yaml:"on_start"`
+	Directory string `yaml:"directory"`
+}
+
+type service struct {
+	Extensions []string `yaml:"extensions"`
+	Telemetry  struct {
+		Metrics telemetryMetrics `yaml:"metrics"`
+	} `yaml:"telemetry"`
+	Pipelines struct {
+		Logs pipeline `yaml:"logs"`
+	} `yaml:"pipelines"`
+}
+
+type telemetryMetrics struct {
+	Level   string            `yaml:"level"`
+	Readers []telemetryReader `yaml:"readers"`
+}
+
+type telemetryReader struct {
+	Pull struct {
+		Exporter struct {
+			Prometheus prometheusEndpoint `yaml:"prometheus"`
+		} `yaml:"exporter"`
+	} `yaml:"pull"`
+}
+
+type prometheusEndpoint struct {
+	Host string `yaml:"host"`
+	Port int    `yaml:"port"`
+}
+
+type pipeline struct {
+	Receivers  []string `yaml:"receivers"`
+	Processors []string `yaml:"processors"`
+	Exporters  []string `yaml:"exporters"`
+}
+
+// ServerCollectorConfig returns the config file of the collector that receives, cleans and stores the logs.
+func ServerCollectorConfig(p ServerConfigParams) ([]byte, error) {
+	telemetryHost, port, err := net.SplitHostPort(p.TelemetryEndpoint)
+	if err != nil {
+		return nil, fmt.Errorf("invalid telemetry endpoint: %w", err)
+	}
+	telemetryPort, err := strconv.Atoi(port)
+	if err != nil {
+		return nil, fmt.Errorf("invalid telemetry port: %w", err)
+	}
+
+	var cfg collectorConfig
+	cfg.Receivers.OTLP.Protocols.HTTP = httpProtocol{
+		Endpoint:           escapeConfmap(p.ReceiverEndpoint),
+		MaxRequestBodySize: maxRequestBodySize,
+		IncludeMetadata:    true,
+	}
+	cfg.Processors = processors(p.LogsRetentionDays)
+	cfg.Exporters.ClickHouse = clickHouseExporter{
+		Endpoint:      escapeConfmap("tcp://" + p.ClickHouseAddr + "?dial_timeout=10s"),
+		Database:      escapeConfmap(p.Database),
+		Username:      escapeConfmap(p.Username),
+		Password:      escapeConfmap(p.Password),
+		LogsTableName: logsTable,
+		Timeout:       "10s",
+		RetryOnFailure: retryOnFailure{
+			Enabled:         true,
+			InitialInterval: "5s",
+			MaxInterval:     "30s",
+		},
+		SendingQueue: sendingQueue{
+			Enabled:   true,
+			Storage:   fileStorage,
+			Sizer:     "bytes",
+			QueueSize: p.QueueBytes,
+			Batch:     queueBatch{Sizer: "items", MaxSize: batchMaxRecords, FlushTimeout: "5s"},
+		},
+	}
+	queueDir := escapeConfmap(p.QueueDir)
+	cfg.Extensions.FileStorage = fileStorageConfig{
+		Directory:  queueDir,
+		Compaction: storageCompaction{OnStart: true, Directory: queueDir},
+		FSync:      true,
+		Recreate:   true,
+	}
+	cfg.Service.Extensions = []string{fileStorage}
+	var reader telemetryReader
+	reader.Pull.Exporter.Prometheus = prometheusEndpoint{Host: escapeConfmap(telemetryHost), Port: telemetryPort}
+	cfg.Service.Telemetry.Metrics = telemetryMetrics{Level: "normal", Readers: []telemetryReader{reader}}
+	cfg.Service.Pipelines.Logs = pipeline{
+		Receivers: []string{otlp},
+		Processors: []string{
+			memoryLimiter, resourceIdentity, transformIdentity, transformTimestamp, filterRetention,
+			transformStringify, transformRedact, redactionKeys,
+		},
+		Exporters: []string{clickHouse},
+	}
+
+	b, err := yaml.Marshal(cfg)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal the collector config: %w", err)
+	}
+	return b, nil
+}
+
+func processors(logsRetentionDays uint32) map[string]any {
+	return map[string]any{
+		memoryLimiter: memoryLimiterConfig{CheckInterval: "1s", LimitMiB: memoryLimitMiB},
+
+		// A sender can't set these three. nginx puts the node of the sender's token into the header.
+		resourceIdentity: resourceConfig{Attributes: []attributeAction{
+			{Key: "pmm.token_node_id", Action: "delete"},
+			{Key: "pmm.sent_node_id", Action: "delete"},
+			{Key: "pmm.identity_verified", Action: "delete"},
+			{Key: "pmm.token_node_id", FromContext: "metadata.x-pmm-node-id", Action: "upsert"},
+		}},
+		transformIdentity: transform("resource",
+			`set(attributes["pmm.sent_node_id"], attributes["pmm.node_id"]) where attributes["pmm.token_node_id"] != nil `+
+				`and attributes["pmm.node_id"] != nil and attributes["pmm.node_id"] != attributes["pmm.token_node_id"]`,
+			`set(attributes["pmm.identity_verified"], "true") where attributes["pmm.token_node_id"] != nil and attributes["pmm.sent_node_id"] == nil`,
+			`set(attributes["pmm.identity_verified"], "false") where attributes["pmm.identity_verified"] == nil`,
+			`set(attributes["pmm.node_id"], attributes["pmm.token_node_id"]) where attributes["pmm.token_node_id"] != nil`,
+			`delete_key(attributes, "pmm.token_node_id")`,
+		),
+
+		// A record without a time gets the time the node read it. One from the future gets the current time and keeps its
+		// own in an attribute.
+		transformTimestamp: transform("log",
+			`delete_key(attributes, "pmm.original_timestamp")`,
+			`set(time, observed_time) where time_unix_nano == 0`,
+			`set(time, Now()) where time_unix_nano == 0`,
+			`set(attributes["pmm.original_timestamp"], String(time_unix_nano)) where time > Now() + Duration("24h")`,
+			`set(time, Now()) where attributes["pmm.original_timestamp"] != nil`,
+		),
+		filterRetention: filterConfig{
+			ErrorMode:     "ignore",
+			LogConditions: []string{fmt.Sprintf(`log.time < Now() - Duration("%dh")`, uint64(logsRetentionDays)*24)}, //nolint:mnd
+		},
+
+		// The redactions read only text, so maps and lists become their JSON text first.
+		transformStringify: transform("log",
+			`stringify_all(attributes)`,
+			`stringify_all(resource.attributes)`,
+			`set(body, String(body)) where IsMap(body) or IsList(body)`,
+		),
+		transformRedact: transform("log", redactStatements()...),
+		redactionKeys: redactionConfig{
+			AllowAllKeys:       true,
+			BlockedKeyPatterns: []string{escapeConfmap(secretAttribute)},
+			Summary:            "silent",
+		},
+	}
+}
+
+func redactStatements() []string {
+	targets := []string{
+		"replace_pattern(body",
+		`replace_all_patterns(attributes, "value"`,
+		`replace_all_patterns(resource.attributes, "value"`,
+	}
+	res := make([]string, 0, len(targets)*len(redactions))
+	for _, target := range targets {
+		for _, r := range redactions {
+			statement := target + ", " + strconv.Quote(r.pattern) + ", " + strconv.Quote(r.replacement) + ")"
+			res = append(res, escapeConfmap(statement))
+		}
+	}
+	return res
+}
+
+// transform returns a transform processor that goes on with the next statement when one fails.
+func transform(context string, statements ...string) transformConfig {
+	return transformConfig{
+		ErrorMode:     "ignore",
+		LogStatements: []statementGroup{{Context: context, Statements: statements}},
+	}
+}
+
+// escapeConfmap returns s with every dollar sign doubled, because the collector expands ${env:NAME} in its config.
+func escapeConfmap(s string) string {
+	return strings.ReplaceAll(s, "$", "$$")
+}

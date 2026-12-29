@@ -51,6 +51,12 @@ jobs:
       - name: Check the components
         run: build/otelcol/check-components.sh _build/otelcol
 
+      # The collector checks that the queue directory exists.
+      - name: Check the config that PMM Server generates
+        run: |
+          sudo mkdir -p /srv/otelcol/server-queue
+          _build/otelcol validate --config managed/services/otel/testdata/server-config.golden.yaml
+
       - name: Run govulncheck
         run: |
           go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
