@@ -143,8 +143,13 @@ func (c *Cleaner) Run(ctx context.Context) {
 		if err != nil {
 			text = strings.ReplaceAll(clickHouseError(err), "\n", "; ")
 		}
-		if text != "" && text != c.LastError() {
+		// The texts aren't compared, because a port or a connection ID in them changes each time.
+		failed := c.LastError() != ""
+		switch {
+		case text != "" && !failed:
 			c.l.Errorf("Failed to check the stored OpenTelemetry data, retrying: %s.", text)
+		case text == "" && failed:
+			c.l.Info("The check of the stored OpenTelemetry data works again.")
 		}
 		c.lastError.Store(&text)
 

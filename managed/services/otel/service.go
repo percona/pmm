@@ -91,19 +91,20 @@ func (s *Service) Run(ctx context.Context) {
 	ticker := time.NewTicker(reconcileInterval)
 	defer ticker.Stop()
 
-	var logged string
+	failed := false
 	for {
 		err := s.reconcile(ctx)
 		if ctx.Err() != nil {
 			return
 		}
+		// The texts aren't compared, because a port in them changes each time.
 		switch {
-		case err == nil:
-			logged = ""
-		case err.Error() != logged:
-			logged = err.Error()
+		case err != nil && !failed:
 			s.l.Errorf("Failed to update the OpenTelemetry Collector, retrying every %s: %s.", reconcileInterval, err)
+		case err == nil && failed:
+			s.l.Info("The update of the OpenTelemetry Collector works again.")
 		}
+		failed = err != nil
 
 		select {
 		case <-ctx.Done():

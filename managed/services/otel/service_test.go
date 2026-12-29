@@ -16,13 +16,17 @@
 package otel
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/sirupsen/logrus"
+	logtest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -328,4 +332,42 @@ func TestReconcileRequestsStateUpdateOnChange(t *testing.T) {
 	ts.state.On("RequestStateUpdate", mock.Anything, models.PMMServerAgentID).Once()
 	require.NoError(t, ts.reconcile(t.Context()))
 	ts.state.AssertNumberOfCalls(t, "RequestStateUpdate", 2)
+}
+
+func TestRunLogsAFailureOnce(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		ts := newTestService(t)
+		logger, hook := logtest.NewNullLogger()
+		ts.l = logrus.NewEntry(logger)
+		for _, text := range []string{"port 1", "port 2", ""} {
+			e := ts.sql.ExpectQuery("SELECT settings FROM settings")
+			if text == "" {
+				e.WillReturnRows(row(disabledRow))
+				continue
+			}
+			e.WillReturnError(errors.New(text))
+		}
+		ts.supervisord.On("UpdateOtelCollector", false).Return(true, nil).Once()
+
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan struct{})
+		go func() {
+			ts.Run(ctx)
+			close(done)
+		}()
+		time.Sleep(2*reconcileInterval + time.Second)
+		cancel()
+		<-done
+
+		messages := make([]string, 0, 2)
+		for _, e := range hook.AllEntries() {
+			messages = append(messages, e.Message)
+		}
+		assert.Equal(t, []string{
+			"Failed to update the OpenTelemetry Collector, retrying every 30s: failed to select settings: port 1.",
+			"The update of the OpenTelemetry Collector works again.",
+		}, messages)
+	})
 }

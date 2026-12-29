@@ -28,6 +28,8 @@ import (
 	"github.com/ClickHouse/clickhouse-go/v2"
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/prometheus/client_golang/prometheus/testutil"
+	"github.com/sirupsen/logrus"
+	logtest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/reform.v1"
@@ -511,6 +513,48 @@ func TestCleanerWaitsForFirstProbeAnswer(t *testing.T) {
 		synctest.Wait()
 		assert.Equal(t, []time.Duration{20 * time.Second, 20*time.Second + 2*time.Minute}, passes)
 		assert.Empty(t, tc.LastError())
+	})
+}
+
+// The text of an error can hold a port or a connection ID, so it is another one on each pass.
+func TestCleanerLogsAFailureOnce(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		tc := newTestCleaner(t, 1)
+		logger, hook := logtest.NewNullLogger()
+		tc.l = logrus.NewEntry(logger)
+		for _, text := range []string{"port 1", "port 2", "", "port 3"} {
+			e := tc.pg.ExpectQuery("SELECT settings FROM settings")
+			if text == "" {
+				e.WillReturnRows(row(disabledRow))
+				continue
+			}
+			e.WillReturnError(errors.New(text))
+		}
+
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan struct{})
+		go func() {
+			tc.Run(ctx)
+			close(done)
+		}()
+		// Two passes 10 seconds apart, one that succeeds, and one 2 minutes later.
+		time.Sleep(15 * time.Second)
+		assert.Equal(t, "failed to select settings: port 2", tc.LastError())
+		time.Sleep(2*time.Minute + 10*time.Second)
+		cancel()
+		<-done
+
+		messages := make([]string, 0, 3)
+		for _, e := range hook.AllEntries() {
+			messages = append(messages, e.Message)
+		}
+		assert.Equal(t, []string{
+			"Failed to check the stored OpenTelemetry data, retrying: failed to select settings: port 1.",
+			"The check of the stored OpenTelemetry data works again.",
+			"Failed to check the stored OpenTelemetry data, retrying: failed to select settings: port 3.",
+		}, messages)
 	})
 }
 
