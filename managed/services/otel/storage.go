@@ -82,6 +82,8 @@ func NewStorage(p StorageParams) (*Storage, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The system tables need no database, and a replica can lack the one in the address.
+	u.Path = "/default"
 	for node := range strings.SplitSeq(p.Nodes, ",") {
 		node = strings.TrimSpace(node)
 		if node == "" {

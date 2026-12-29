@@ -89,6 +89,21 @@ func TestContractStorage(t *testing.T) {
 	assert.Empty(t, strs(t, db, "SELECT Body FROM "+db.Database+".logs"))
 }
 
+// TestContractStorageOfAReplicaWithoutTheQANDatabase checks that the replicas need no database for the system tables.
+func TestContractStorageOfAReplicaWithoutTheQANDatabase(t *testing.T) {
+	t.Parallel()
+
+	db := oteltest.NewContractDB(t)
+	s := contractStorage(t, db, func(p *StorageParams) {
+		p.URL.Path = "/missing_" + uuid.NewString()[:8]
+		p.Nodes = p.URL.Hostname()
+	})
+	_, err := s.stored(t.Context())
+	require.NoError(t, err)
+	_, err = s.diskBytes(t.Context())
+	require.NoError(t, err)
+}
+
 func TestContractStorageRights(t *testing.T) {
 	t.Parallel()
 
