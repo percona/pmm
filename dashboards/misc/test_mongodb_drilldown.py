@@ -37,8 +37,16 @@ SERVICE_TIMELINES = [('MongoDB_Router_Summary', 1174)]
 
 # Grids and timelines whose members are joined to their own exporter's service_name: query A holds the
 # members PMM matched to a service, query B the rest. Each entry names the member label and the replica set label.
-ENCODED_GRIDS = [('MongoDB_Backup_Details', 12, 'host', 'replica_set')]
-SPLIT_TIMELINES = [('MongoDB_Backup_Details', 2, 'host', 'replica_set')]
+ENCODED_GRIDS = [
+    ('MongoDB_Backup_Details', 12, 'host', 'replica_set'),
+    ('MongoDB_Cluster_Summary', 1310, 'member_idx', 'rs_nm'),
+    ('MongoDB_Cluster_Summary', 1306, 'member_idx', 'rs_nm'),
+]
+SPLIT_TIMELINES = [
+    ('MongoDB_Backup_Details', 2, 'host', 'replica_set'),
+    ('MongoDB_Cluster_Summary', 1281, 'member_idx', 'rs_nm'),
+    ('MongoDB_ReplSet_Summary', 1587, 'member_idx', 'rs_nm'),
+]
 
 GLOBAL_REGEX = '/^([^|]+)\\|/'
 SERVICE_OVERRIDE_REGEX = '/^[^|]+\\|([^|]+)\\|/'
@@ -97,6 +105,55 @@ def polystat_resolve(p, cell_name):
             return display, url
     url = options['globalClickthrough'].replace('${__cell_name}', quote(cell_name, safe="-_.!~*'()"))
     return display, url
+
+
+POLYSTAT_NO_DATA_COLOR = '#808080'
+
+
+def threshold_color(thresholds, value, default):
+    """Port of polystat's getThresholdLevelForValue, returning the colour."""
+    if value is None:
+        return POLYSTAT_NO_DATA_COLOR
+    if not thresholds:
+        return default
+    state, color = -1, default
+    if value >= thresholds[-1]['value']:
+        state, color = thresholds[-1]['state'], thresholds[-1]['color']
+    if len(thresholds) == 1:
+        return color
+    for upper, lower in zip(reversed(thresholds), list(reversed(thresholds))[1:]):
+        if lower['value'] <= value < upper['value'] and state < lower['state']:
+            state, color = lower['state'], lower['color']
+    return thresholds[0]['color'] if state == -1 else color
+
+
+def mapping_for(p, value):
+    """The result of the first value mapping that matches value, as Grafana picks it, or None."""
+    for m in p['fieldConfig']['defaults'].get('mappings') or []:
+        o = m['options']
+        if m['type'] == 'value':
+            hit = next((r for k, r in o.items() if value is not None and float(k) == value), None)
+        elif m['type'] == 'range':
+            hit = o['result'] if value is not None and o['from'] <= value <= o['to'] else None
+        elif m['type'] == 'special' and o['match'] == 'null':
+            hit = o['result'] if value is None else None
+        else:
+            raise AssertionError('unhandled mapping %r' % m)
+        if hit and hit.get('text'):
+            return hit
+    return None
+
+
+def polystat_color(p, value, through_override):
+    """A cell's colour for value, as polystat paints it with or without a matching override (whose thresholds are [])."""
+    o = p['options']
+    fill, thresholds = o['globalFillColor'], o.get('globalThresholdsConfig') or []
+    mapped = mapping_for(p, value)
+    if through_override:
+        color = threshold_color(thresholds, value, fill)
+        return (mapped.get('color') or fill) if mapped else color
+    color = (mapped.get('color') or fill) if mapped else fill
+    return threshold_color(thresholds, value, fill) if thresholds else color
 
 
 def all_uids():
@@ -171,12 +228,33 @@ class TestEncodedGrids(unittest.TestCase):
                 ('rs103:27017||cl1|rs1', 'rs103:27017',
                  GRID_TO_REPLSET_BY_CAPTURE.replace('${1}', 'cl1').replace('${2}', 'rs1')),
             ],
+            ('MongoDB_Cluster_Summary', 1310): [
+                ('rs101:27017|rs101|cl1|rs1', 'rs101:27017',
+                 GRID_TO_INSTANCE_BY_CAPTURE.replace('${1}', 'rs101')),
+                ('rs101:27017||cl1|rs1', 'rs101:27017',
+                 GRID_TO_REPLSET_BY_CAPTURE.replace('${1}', 'cl1').replace('${2}', 'rs1')),
+            ],
         }
         for (name, panel_id), examples in cases.items():
             p = panel(load(name), panel_id)
             for cell_name, display, url in examples:
                 with self.subTest(dashboard=name, panel=panel_id, cell=cell_name):
                     self.assertEqual(polystat_resolve(p, cell_name), (display, url))
+
+    def test_overrides_keep_cell_colours(self):
+        for name, panel_id, _, _ in ENCODED_GRIDS:
+            p = panel(load(name), panel_id)
+            thresholds = p['options'].get('globalThresholdsConfig') or []
+            # Without global thresholds, polystat leaves a null cell's colour unset, so null is compared only with them.
+            values = ([None] if thresholds else []) + [-1] + [t['value'] for t in thresholds]
+            for m in p['fieldConfig']['defaults'].get('mappings') or []:
+                if m['type'] == 'value':
+                    values += [float(k) for k in m['options']]
+                elif m['type'] == 'range':
+                    values += [m['options']['from'], m['options']['to']]
+            for value in values:
+                with self.subTest(dashboard=name, panel=panel_id, value=value):
+                    self.assertEqual(polystat_color(p, value, True), polystat_color(p, value, False))
 
     def test_overrides_keep_panel_formatting(self):
         for name, panel_id, _, _ in ENCODED_GRIDS:

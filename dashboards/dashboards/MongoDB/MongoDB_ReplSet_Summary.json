@@ -3776,7 +3776,44 @@
                             },
                             "unit": "short"
                         },
-                        "overrides": []
+                        "overrides": [
+                            {
+                                "matcher": {
+                                    "id": "byFrameRefID",
+                                    "options": "A"
+                                },
+                                "properties": [
+                                    {
+                                        "id": "links",
+                                        "value": [
+                                            {
+                                                "targetBlank": true,
+                                                "title": "MongoDB Instance Summary",
+                                                "url": "/graph/d/mongodb-instance-summary/mongodb-instance-summary?var-service_name=${__field.labels.service_name:percentencode}&${__url_time_range}"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "matcher": {
+                                    "id": "byFrameRefID",
+                                    "options": "B"
+                                },
+                                "properties": [
+                                    {
+                                        "id": "links",
+                                        "value": [
+                                            {
+                                                "targetBlank": true,
+                                                "title": "MongoDB ReplSet Summary",
+                                                "url": "/graph/d/mongodb-replicaset-summary/mongodb-replset-summary?var-cluster=${__field.labels.cluster:percentencode}&var-rs_nm=${__field.labels.rs_nm:percentencode}&${__url_time_range}"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
                     },
                     "gridPos": {
                         "h": 6,
@@ -3805,11 +3842,19 @@
                     "targets": [
                         {
                             "editorMode": "code",
-                            "expr": "min by (member_idx) (mongodb_rs_members_state{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$rs_nm\", service_name=~\"$service_name\"})",
+                            "expr": "(min by (cluster, rs_nm, member_idx) (mongodb_rs_members_state{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$rs_nm\", service_name=~\"$service_name\"})) + on (cluster, member_idx) group_left (service_name) (0 * topk by (cluster, member_idx) (1, label_replace(max by (cluster, name, service_name) (max_over_time(mongodb_mongod_replset_my_name{environment=~\"$environment\", cluster=~\"$cluster\"}[$__range] @ end())), \"member_idx\", \"$1\", \"name\", \"(.+)\")))",
                             "interval": "$interval",
-                            "legendFormat": "{{set}}",
+                            "legendFormat": "{{member_idx}}",
                             "range": true,
                             "refId": "A"
+                        },
+                        {
+                            "editorMode": "code",
+                            "expr": "(min by (cluster, rs_nm, member_idx) (mongodb_rs_members_state{environment=~\"$environment\", cluster=~\"$cluster\", rs_nm=~\"$rs_nm\", service_name=~\"$service_name\"})) unless on (cluster, member_idx) topk by (cluster, member_idx) (1, label_replace(max by (cluster, name, service_name) (max_over_time(mongodb_mongod_replset_my_name{environment=~\"$environment\", cluster=~\"$cluster\"}[$__range] @ end())), \"member_idx\", \"$1\", \"name\", \"(.+)\"))",
+                            "interval": "$interval",
+                            "legendFormat": "{{member_idx}}",
+                            "range": true,
+                            "refId": "B"
                         }
                     ],
                     "title": "Member States",
