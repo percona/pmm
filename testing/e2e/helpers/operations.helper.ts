@@ -1,7 +1,9 @@
 import Api from '@api/api';
 import OperationsApi from '@api/operations.api';
 import CliHelper from '@helpers/cli.helper';
+import PostgresqlHelper from '@helpers/postgresql.helper';
 import { OperationsNode } from '@interfaces/operations';
+import { serverContainer } from '@testdata/datasourceProxy';
 
 const removeInstallScript = [
   '[ -f /etc/mongod.om-bootstrap ] || exit 0',
@@ -21,6 +23,7 @@ export default class OperationsHelper {
     private readonly api: Api,
     private readonly cliHelper: CliHelper,
     private readonly operationsApi: OperationsApi,
+    private readonly postgresqlHelper: PostgresqlHelper,
   ) {}
 
   // The container behind each node: the Nomad client PMM Extensions runs the node's jobs on.
@@ -52,4 +55,14 @@ export default class OperationsHelper {
       await this.api.grafanaApi.deleteServiceAccount(id);
     }
   };
+
+  // Reads no credential column: CliHelper.execute logs what psql prints.
+  storedCredentialRows = (runId: string) =>
+    Number(
+      this.postgresqlHelper.query(
+        serverContainer,
+        `SELECT count(*) FROM om_bootstrap_secrets WHERE run_id = '${runId}'`,
+        'pmm-managed',
+      ),
+    );
 }

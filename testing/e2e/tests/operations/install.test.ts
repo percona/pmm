@@ -65,7 +65,9 @@ for (const [fault, expected] of Object.entries(operationsInstallFaults)) {
 pmmTest(
   'PMM-T00009 - Verify aborting an install rolls back what it installed and frees the node @operations',
   async ({
+    operationsApi,
     operationsAutomationsPage,
+    operationsHelper,
     operationsInstallPage,
     operationsInstallTarget,
     operationsNodesPage,
@@ -75,6 +77,17 @@ pmmTest(
 
     await operationsInstallPage.open(operationsInstallTarget.nodeId);
     await operationsInstallPage.install(replicaSetName);
+
+    const installs = await operationsApi.installs(replicaSetName);
+
+    expect(
+      installs.map((run) => run.replica_set_name),
+      'the install PMM started',
+    ).toEqual([replicaSetName]);
+    expect(
+      operationsHelper.storedCredentialRows(installs[0].run_id),
+      'stored credentials of the running install',
+    ).toBe(1);
 
     await pmmTest.step('Abort the install while it installs packages', async () => {
       await expect(
@@ -101,6 +114,13 @@ pmmTest(
         ),
       ).toBeVisible();
     });
+
+    await expect(() => {
+      expect(
+        operationsHelper.storedCredentialRows(installs[0].run_id),
+        'stored credentials of the rolled-back install',
+      ).toBe(0);
+    }).toPass({ intervals: [Timeouts.FIVE_SECONDS], timeout: Timeouts.ONE_MINUTE });
 
     await pmmTest.step('Verify the node is free to install on again', async () => {
       await page.goto(operationsNodesPage.url);
@@ -378,8 +398,17 @@ for (const [shape, installShape] of Object.entries(operationsInstallShapes)) {
         await operationsInstallPage.open(...operationsInstallTargets.map(({ nodeId }) => nodeId));
 
         const administrator = await operationsInstallPage.install(replicaSetName, port);
+        const installs = await operationsApi.installs(replicaSetName);
 
         expect(administrator.password, 'the generated administrator password').not.toBe('');
+        expect(
+          installs.map((run) => run.replica_set_name),
+          'the install PMM started',
+        ).toEqual([replicaSetName]);
+        expect(
+          operationsHelper.storedCredentialRows(installs[0].run_id),
+          'stored credentials of the running install',
+        ).toBe(1);
 
         await pmmTest.step('Verify the install succeeds', async () => {
           await expect(
@@ -402,6 +431,13 @@ for (const [shape, installShape] of Object.entries(operationsInstallShapes)) {
             )
             .toEqual(operationsInstallTargets.map(({ nodeName }) => `${nodeName}-mongod:${port}`).sort());
         });
+
+        await expect(() => {
+          expect(
+            operationsHelper.storedCredentialRows(installs[0].run_id),
+            'stored credentials of the registered install',
+          ).toBe(0);
+        }).toPass({ intervals: [Timeouts.FIVE_SECONDS], timeout: Timeouts.ONE_MINUTE });
 
         await pmmTest.step(
           'Verify the administrator sees one primary and every other member secondary',
