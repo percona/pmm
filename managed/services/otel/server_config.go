@@ -59,7 +59,7 @@ const (
 		`|^(pass|passwd|password|passphrase|pwd|secrets?|tokens?|api[._-]?key|authorization|cookies?|credentials?)[A-Z0-9]`
 )
 
-// redactions are the patterns that mask secrets in the text and in the attributes of a record, applied in this order.
+// redactions are the patterns that mask secrets in a text, applied in this order.
 var redactions = []struct{ pattern, replacement string }{
 	// Before the tokens: it masks the scheme and the token together.
 	{`(?i)(authorization\\?["']?\s*(?:=>|[:=])\s*(?:\[\s*)?\\?["']?)[^\s"',\]\\]+(?:\s+[^\s"',\]\\]+)?`, `$1[REDACTED]`},
@@ -351,12 +351,28 @@ func processors(logsRetentionDays uint32) map[string]any {
 		},
 
 		// The redactions read only text, so maps and lists become their JSON text first.
-		transformStringify: transform("log",
-			`stringify_all(log.attributes)`,
-			`stringify_all(resource.attributes)`,
-			`set(log.body, String(log.body)) where IsMap(log.body) or IsList(log.body)`,
-		),
-		transformRedact: transform("log", redactStatements()...),
+		transformStringify: transformConfig{ErrorMode: "ignore", LogStatements: []statementGroup{
+			{Context: "scope", Statements: []string{`stringify_all(scope.attributes)`}},
+			{Context: "log", Statements: []string{
+				`stringify_all(log.attributes)`,
+				`stringify_all(resource.attributes)`,
+				`set(log.body, String(log.body)) where IsMap(log.body) or IsList(log.body)`,
+			}},
+		}},
+		transformRedact: transformConfig{ErrorMode: "ignore", LogStatements: []statementGroup{
+			{Context: "scope", Statements: redactStatements(
+				`replace_all_patterns(scope.attributes, "value"`,
+				"replace_pattern(scope.name",
+				"replace_pattern(scope.version",
+			)},
+			{Context: "log", Statements: redactStatements(
+				"replace_pattern(log.body",
+				"replace_pattern(log.event_name",
+				"replace_pattern(log.severity_text",
+				`replace_all_patterns(log.attributes, "value"`,
+				`replace_all_patterns(resource.attributes, "value"`,
+			)},
+		}},
 		redactionKeys: redactionConfig{
 			AllowAllKeys:       true,
 			BlockedKeyPatterns: []string{escapeConfmap(secretAttribute)},
@@ -365,12 +381,8 @@ func processors(logsRetentionDays uint32) map[string]any {
 	}
 }
 
-func redactStatements() []string {
-	targets := []string{
-		"replace_pattern(log.body",
-		`replace_all_patterns(log.attributes, "value"`,
-		`replace_all_patterns(resource.attributes, "value"`,
-	}
+// redactStatements returns the redactions for each target, which is the beginning of a statement.
+func redactStatements(targets ...string) []string {
 	res := make([]string, 0, len(targets)*len(redactions))
 	for _, target := range targets {
 		for _, r := range redactions {

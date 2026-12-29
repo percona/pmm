@@ -462,6 +462,45 @@ func TestContractRedactionAndSchema(t *testing.T) {
 	require.ErrorIs(t, dial(t, "127.0.0.1:4317"), syscall.ECONNREFUSED)
 }
 
+// TestContractRedactionOfOtherFields sends the same secrets in the fields that the other test leaves out.
+func TestContractRedactionOfOtherFields(t *testing.T) {
+	t.Parallel()
+
+	db := oteltest.NewContractDB(t)
+	c := startCollector(t, contractParams(t, db))
+
+	id := "contract-" + uuid.NewString()
+	body := fmt.Sprintf(`{"resourceLogs":[{
+		"scopeLogs":[{
+			"scope":{"name":"app password=hunter2","version":"1 password=hunter2","attributes":[
+				{"key":"db.password","value":{"stringValue":"hunter2"}},
+				{"key":"map","value":{"kvlistValue":{"values":[{"key":"password","value":{"stringValue":"hunter2"}}]}}},
+				{"key":"plain","value":{"stringValue":"kept"}},
+				{"key":"text","value":{"stringValue":"Authorization: Bearer hunter2"}}]},
+			"logRecords":[
+				{"timeUnixNano":"%[1]d","severityText":"INFO password=hunter2","eventName":"event password=hunter2",
+				 "body":{"stringValue":"%[2]s"}}]}]}]}`, time.Now().UnixNano(), id)
+	require.Equal(t, http.StatusOK, c.post(t, []byte(body), nil))
+	requireStored(t, db, []string{id}, 30*time.Second)
+	table := db.Database + ".logs"
+
+	var scopeName, scopeVersion, severityText, eventName string
+	var scope map[string]string
+	require.NoError(t, db.Admin.QueryRowContext(t.Context(), "SELECT ScopeName, ScopeVersion, SeverityText, EventName, "+
+		"ScopeAttributes FROM "+table+" WHERE Body = ?", id).
+		Scan(&scopeName, &scopeVersion, &severityText, &eventName, &scope))
+	assert.Equal(t, "app password=[REDACTED]", scopeName)
+	assert.Equal(t, "1 password=[REDACTED]", scopeVersion)
+	assert.Equal(t, "INFO password=[REDACTED]", severityText)
+	assert.Equal(t, "event password=[REDACTED]", eventName)
+	assert.Equal(t, map[string]string{
+		"db.password": "****",
+		"map":         `{"password":"[REDACTED]"}`,
+		"plain":       "kept",
+		"text":        "Authorization: [REDACTED]",
+	}, scope)
+}
+
 func TestContractNodeIdentity(t *testing.T) {
 	t.Parallel()
 

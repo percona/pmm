@@ -90,7 +90,7 @@ This doesn't change metrics or QAN data. The collector stores the logs that are 
 
 ## Masked secrets
 
-The collector replaces passwords and tokens with `[REDACTED]` before it stores a log line. It looks for known forms in the text and in the attributes of each record:
+The collector replaces passwords and tokens with `[REDACTED]` before it stores a log line. It looks for known forms in the text of the line, its severity and its event name, in the name and version of the scope, and in all attributes:
 
 - **Names with a value**: `password=...`, `"token": "..."`, `api_key: ...`, `AWS_SECRET_ACCESS_KEY=...`, `--password ...`
 - **Connection strings**: `postgres://user:...@host/db`, `user:...@tcp(host:3306)/db`
@@ -109,6 +109,8 @@ The collector doesn't mask the following data:
 - Passwords that follow a short option, such as `mysql -p...`
 - Values shorter than four characters without quotes, such as `password: abc`
 - Values in SQL statements that aren't listed here, such as `INSERT INTO users VALUES (...)`
+- Binary values, which PMM stores as Base64 text
+- Names of attributes, and schema URLs
 - Personal data, such as email addresses and card numbers
 
 The collector can also mask too much. For example, it stores `--password is required` as `--password [REDACTED] required`.
