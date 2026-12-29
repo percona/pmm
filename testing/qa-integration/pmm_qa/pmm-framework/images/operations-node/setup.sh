@@ -10,7 +10,7 @@ readonly OPERATIONS_DB_FAULTS=(db-auth db-down)
 
 # A scan connects to a node at its name, so each registers under its container name, without the shard.
 setup_operations_nodes() {
-  local client rocky ubuntu faults fault psmdb_image='' tarball='' i
+  local client rocky ubuntu faults fault psmdb_image='' tarball='' earlier_ids i
   local -a nodes=() db_nodes=() fault_list=() earlier=()
   local -A seen=()
   client=$(resolved_client_version OPERATIONS_NODES DB_CONFIG)
@@ -40,9 +40,9 @@ setup_operations_nodes() {
       continue
     fi
     seen[$fault]=1
-    if [[ " ${OPERATIONS_DB_FAULTS[*]} " == *" $fault "* ]]; then
+    if grep -qxF -- "$fault" < <(printf '%s\n' "${OPERATIONS_DB_FAULTS[@]}"); then
       db_nodes+=("operations-fault-$fault")
-    elif [[ " ${OPERATIONS_HOST_FAULTS[*]} " == *" $fault "* ]]; then
+    elif grep -qxF -- "$fault" < <(printf '%s\n' "${OPERATIONS_HOST_FAULTS[@]}"); then
       nodes+=("operations-fault-$fault")
     else
       die "OPERATIONS_NODES has no fault '$fault'. FAULTS is all, none, or faults joined by + from:" \
@@ -65,7 +65,8 @@ setup_operations_nodes() {
   ensure_pmm_network
   nodes+=("${db_nodes[@]}")
   # Also those of an earlier run that started more targets or faults.
-  mapfile -t earlier < <(docker ps -aq --filter label=pmm-qa.engine=operations-nodes)
+  earlier_ids=$(docker ps -aq --filter label=pmm-qa.engine=operations-nodes) || die 'docker ps failed.'
+  [[ -z $earlier_ids ]] || mapfile -t earlier <<<"$earlier_ids"
   # Tests pick nodes by their labels in PMM, so a node whose container goes must leave the inventory too.
   for i in "${earlier[@]}"; do
     docker exec "$i" pmm-admin unregister --force >/dev/null 2>&1 ||

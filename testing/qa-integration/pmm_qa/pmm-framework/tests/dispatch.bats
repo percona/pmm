@@ -94,6 +94,7 @@ stub_prebaked_docker() {
         ;;
       *information_schema.engines* | *'testdb.testdb WHERE'*) printf '1\n' ;;
       'ps -aq --filter label=pmm-qa.engine=operations-nodes')
+        [[ ${OPERATIONS_EARLIER:-} != unlistable ]] || return 1
         [[ -z ${OPERATIONS_EARLIER:-} ]] || tr ' ' '\n' <<<"$OPERATIONS_EARLIER"
         ;;
       'exec '*'-gone pmm-admin unregister --force') return 1 ;;
@@ -1542,6 +1543,9 @@ EOF
   parse_database_spec 'operations_nodes,FAULTS=crash+nosuch'
   run dispatch_setup
   [[ $status -ne 0 && $output == *"OPERATIONS_NODES has no fault 'nosuch'."* ]]
+  parse_database_spec 'operations_nodes,FAULTS=crash hang'
+  run dispatch_setup
+  [[ $status -ne 0 && $output == *"OPERATIONS_NODES has no fault 'crash hang'."* ]]
   parse_database_spec 'operations_nodes,UBUNTU_TARGETS=10'
   run dispatch_setup
   [[ $status -ne 0 && $output == *"OPERATIONS_NODES UBUNTU_TARGETS must be a number from 0 to 9, got '10'."* ]]
@@ -1552,4 +1556,13 @@ EOF
   run dispatch_setup
   [[ $status -ne 0 && $output == *"use a tarball CLIENT_VERSION, not 'pmm3-rc'."* ]]
   ! grep -q '^run ' "$DOCKER_CALLS" || false
+}
+
+@test "OPERATIONS_NODES stops before removing anything when it cannot list an earlier run's nodes" {
+  stub_prebaked_docker
+  OPERATIONS_EARLIER=unlistable
+  parse_database_spec 'operations_nodes,UBUNTU_TARGETS=0,FAULTS=none'
+  run dispatch_setup
+  [[ $status -ne 0 && $output == *'docker ps failed.'* ]]
+  ! grep -Eq '^(rm|run) ' "$DOCKER_CALLS" || false
 }
