@@ -24,6 +24,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/percona/pmm/managed/models"
 )
@@ -180,4 +181,49 @@ func TestPbmReaderOffWithoutFacts(t *testing.T) {
 	r := newPbmReaderTest(t)
 	r.scheduler.reader = nil
 	assert.Empty(t, r.tickReader(t))
+}
+
+func TestPbmReaderIsAskedAtOnceAfterAFailure(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		kind   string
+		status models.OmStepStatus
+		ago    time.Duration
+		want   bool
+	}{
+		"of a backup":               {kind: backupRunKind, status: models.OmStepFailed, want: true},
+		"of a delete":               {kind: backupDeleteKind, status: models.OmStepFailed, want: true},
+		"of a restore":              {kind: restoreRunKind, status: models.OmStepFailed, want: true},
+		"not before the last read":  {kind: backupRunKind, status: models.OmStepFailed, ago: time.Minute},
+		"not after one that worked": {kind: backupRunKind, status: models.OmStepSucceeded},
+		"not of an install":         {kind: pbmInstallKind, status: models.OmStepFailed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newPbmReaderTest(t)
+			r.answers(time.Now(), 0, 1, 2)
+			asked := func() string {
+				r.requester.pbmReaders = nil
+				r.scheduler.Tick(t.Context())
+				return r.requester.pbmReaders[r.clusterID]
+			}
+			require.NotEmpty(t, asked())
+			for _, clusterID := range []string{lockCluster(t, r.scheduler.db.Querier), r.clusterID} {
+				replicaSet := &models.OmReplicaSet{ID: uuid.NewString(), ClusterID: clusterID, Name: "backed-up", Role: models.OmReplicaSetRolePlain}
+				require.NoError(t, r.scheduler.db.Insert(replicaSet))
+				op := &models.OmOperation{
+					ID: uuid.NewString(), Kind: tc.kind, KindVersion: 1, ClusterID: &clusterID, Status: models.OmOperationFailed, Version: 1,
+					ParamsRevision: 1, Trigger: models.OmTriggerUser, Principal: []byte(`{}`),
+					Params: encodeJSON(pbmParams{ReplicaSetID: replicaSet.ID}), ErrorFields: []byte("{}"),
+				}
+				require.NoError(t, r.scheduler.db.Insert(op))
+				require.Empty(t, asked(), "nothing ended on the cluster yet")
+				step := insertStepResult(t, r.scheduler.db, op, backupObserveStep, tc.status, pbmStepRef{})
+				_, err := r.scheduler.db.Exec("UPDATE om_operation_steps SET finished_at = $1 WHERE id = $2", time.Now().Add(-tc.ago), step)
+				require.NoError(t, err)
+			}
+			assert.Equal(t, tc.want, asked() != "")
+			assert.Empty(t, asked(), "one read is enough")
+		})
+	}
 }

@@ -95,5 +95,6 @@ type serviceUserRunner interface {
 // backupStateScanner is the subset of the om_inventory scan client the backup-agent refresh step uses.
 type backupStateScanner interface {
 	startClusterScan(ctx context.Context, clusterID, profile, idempotencyKey, pbmReader string) (*scanRun, error)
+	startPbmScan(ctx context.Context, clusterID, idempotencyKey, reader string) (*scanRun, error)
 	getScanRun(ctx context.Context, runID string) (*scanRun, error)
 }

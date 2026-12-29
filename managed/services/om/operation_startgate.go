@@ -204,6 +204,16 @@ func restartDeadline(tx *reform.TX, operationID string, deadline time.Duration) 
 	return nil
 }
 
+// extendDeadline leaves a running operation at least the given time, never less than it had.
+func extendDeadline(q *reform.Querier, operationID string, atLeast time.Duration) error {
+	deadline := deadlineFromNow(atLeast)
+	_, err := q.Exec("UPDATE om_operations SET deadline_at = $1 WHERE id = $2 AND deadline_at < $1", deadline, operationID)
+	if err != nil {
+		return fmt.Errorf("failed to extend the deadline of operation %s: %w", operationID, err)
+	}
+	return nil
+}
+
 // queueAfterConflict CASes an operation to queued after a lock conflict aborted its start-gate
 // transaction, because the rollback alone only restores the pre-CAS status.
 func queueAfterConflict(ctx context.Context, db *reform.DB, operationID string, from models.OmOperationStatus, seenVersion int32) error {

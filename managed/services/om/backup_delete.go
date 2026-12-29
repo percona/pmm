@@ -103,11 +103,13 @@ func BackupDeleteKind() OperationKind {
 	}
 }
 
-// backupDeleteSteps checks the backup in PBM's list, deletes it, then reads PBM until it no longer lists it.
+// backupDeleteSteps checks the backup in PBM's list, deletes it, reads PBM until the backup is gone, then reads the backup
+// state again.
 func backupDeleteSteps(op *models.OmOperation) []StepPlan {
 	params := pbmParamsOf(op)
 	return []StepPlan{
 		pbmRunStep(params, backupDeleteCheckStep), pbmRunStep(params, backupDeleteStep), pbmRunStep(params, backupDeleteVerifyStep),
+		pbmRunStep(params, pbmRefreshStep),
 	}
 }
 

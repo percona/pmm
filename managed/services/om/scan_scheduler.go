@@ -22,6 +22,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/lib/pq"
 	"github.com/sirupsen/logrus"
 	"gopkg.in/reform.v1"
 
@@ -56,7 +57,7 @@ type ScanScheduler struct {
 	stateUpdater agentStateUpdater
 
 	// pbmAsked holds the last read of each cluster's backup state that was asked for; the next one waits for
-	// pbmReadInterval; only Tick uses it.
+	// pbmReadInterval or for a backup operation that fails; only Tick uses it.
 	pbmAsked map[string]*pbmAsk
 
 	// backupsReconciled is the time of the backup read each cluster's records were last reconciled with; only Tick uses it.
@@ -158,10 +159,24 @@ func (s *ScanScheduler) Tick(ctx context.Context) {
 // nextPbmAsk returns the read of a cluster's backup state to ask for now, or nil when none is due or no member can read it.
 func (s *ScanScheduler) nextPbmAsk(ctx context.Context, clusterID string) *pbmAsk {
 	last := s.pbmAsked[clusterID]
-	if s.reader == nil || (last != nil && time.Since(last.at) < pbmReadInterval) {
+	if s.reader == nil || (last != nil && time.Since(last.at) < pbmReadInterval && !s.pbmWorkEndedEarly(clusterID, last.at)) {
 		return nil
 	}
 	return s.choosePbmReader(ctx, clusterID, last)
+}
+
+// pbmWorkEndedEarly reports whether a step of a backup, delete or restore of a cluster failed after a time; such an operation
+// did not read the backup state again itself.
+func (s *ScanScheduler) pbmWorkEndedEarly(clusterID string, after time.Time) bool {
+	var ended bool
+	err := s.db.QueryRow("SELECT EXISTS (SELECT 1 FROM om_operations o JOIN om_operation_steps s ON s.operation_id = o.id "+
+		"WHERE o.cluster_id = $1 AND o.kind = ANY($2) AND s.status = $3 AND s.finished_at > $4)",
+		clusterID, pq.Array(pbmSummaryRefreshKinds), models.OmStepFailed, after).Scan(&ended)
+	if err != nil {
+		s.l.WithField("cluster_id", clusterID).WithError(err).Warn("failed to read whether a backup operation failed")
+		return false
+	}
+	return ended
 }
 
 // pbmReaderMember is a member that can read its cluster's backup state, and when it last answered a scan.

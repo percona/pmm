@@ -16,6 +16,7 @@
 package om
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -256,11 +257,37 @@ type restoreRunTest struct {
 	backupRun
 
 	sim     *restoreSim
+	scanner *restoreScanner
 	runner  *Runner
 	svc     *Service
 	updater *fakeStateUpdater
 	// agentID is a monitoring agent of the first member that logs in to MongoDB.
 	agentID string
+}
+
+// restoreScanner answers the reads of the backup state that a restore asks for, and notes whether writes were blocked then.
+type restoreScanner struct {
+	backupStateScanner
+
+	t       *testing.T
+	r       *restoreRunTest
+	readers []string
+	blocked []bool
+	status  string
+	err     error
+}
+
+func (s *restoreScanner) startPbmScan(_ context.Context, clusterID, key, reader string) (*scanRun, error) {
+	assert.Equal(s.t, s.r.clusterID, clusterID)
+	s.readers, s.blocked = append(s.readers, reader), append(s.blocked, s.r.blocked(s.t))
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &scanRun{RunID: key, Status: scanRunRunning, StartedAt: time.Now()}, nil
+}
+
+func (s *restoreScanner) getScanRun(_ context.Context, runID string) (*scanRun, error) {
+	return &scanRun{RunID: runID, Status: cmp.Or(s.status, scanRunSuccess)}, nil
 }
 
 // newRestoreRun is a restore at its beginning, on hosts where it goes well.
@@ -287,7 +314,8 @@ func newRestoreRun(t *testing.T) *restoreRunTest {
 	})
 	require.NoError(t, err)
 	r.agentID = agent.AgentID
-	r.executor.backup, r.executor.stateUpdater = r.sim, r.updater
+	r.scanner = &restoreScanner{t: t, r: r}
+	r.executor.backup, r.executor.stateUpdater, r.executor.scans = r.sim, r.updater, r.scanner
 	registry := NewOperationRegistry()
 	for _, kind := range []OperationKind{RestoreRunKind(), AllowWritesKind()} {
 		require.NoError(t, registry.Register(kind))
@@ -599,6 +627,7 @@ func TestRestoreRunGoesWell(t *testing.T) {
 			assert.True(t, restore.DataDropped)
 			assert.Nil(t, restore.AgentsOff)
 			assert.Equal(t, []string{restoreWarningAccounts}, warningCodes(r.progress(t).Warnings))
+			assert.Equal(t, []bool{false}, r.scanner.blocked, "the backup state is read once, after writes are allowed again")
 
 			var users []string
 			for _, req := range r.sim.requests {
@@ -662,6 +691,24 @@ func (s stoppingExecutor) Run(ctx context.Context, plan StepPlan, idempotencyKey
 		return "", nil, errors.New("PMM stopped")
 	}
 	return kind, result, nil
+}
+
+func TestRestoreRunWithoutANewReading(t *testing.T) {
+	t.Parallel()
+	for name, scanner := range map[string]restoreScanner{
+		"as PMM Extensions is away": {err: errConnectionReset},
+		"as the scan failed":        {status: scanRunFailed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newRestoreRun(t)
+			r.scanner.err, r.scanner.status = scanner.err, scanner.status
+			r.drive(t, models.OmOperationSucceeded)
+			assert.Len(t, r.scanner.readers, 1)
+			assert.Equal(t, models.OmRestoreDone, r.restore(t).State)
+			assert.False(t, attentionUp(t, r.db, r.clusterID, AttentionRestoreIncomplete))
+		})
+	}
 }
 
 func TestRestoreRunStops(t *testing.T) {

@@ -453,7 +453,8 @@ applied, and when a fresh cluster read shows PBM busy or its storage unusable.
 - **Steps**: `backup_preflight` reads `pbm status` and fails when PBM cannot take a backup now;
   `backup_start` starts it; `backup_observe` reads it until PBM ends it, every 15 s for 2 min,
   every minute to 30 min, then every 5 min; `backup_manifest` records its namespaces and
-  indexes. Each read goes through a secondary first and rotates over the members.
+  indexes; `refresh_backup_state` brings the cluster's summary up to date and never fails. The
+  other steps read through a secondary first and rotate over the members.
 - **The start is not idempotent.** The step stores that it sends before it does, and a send with no
   answer is repeated under its key to the same member. One that never left PMM is no send. An
   outcome that does not prove that PBM started nothing makes the start *lost*, and so does any
@@ -520,6 +521,22 @@ The operation returns the reason as `failure_reason`; `operation_timed_out` stan
 In the other steps a read fails its step only after five failed reads in a row, or on a reason that
 reading again does not change.
 
+### `refresh_backup_state`, the last step
+
+After an install, an uninstall or a configure this step waits for a new reading and fails without one. As the last step of a
+`backup.run`, a `backup.delete` and a `restore.run` it only brings the cluster's summary up to date (its backups, the last one,
+what runs, point-in-time recovery), as the work before it is done:
+
+- It scans the cluster's backup state alone, through the member that read it last, else a secondary, so one host is read once
+  per operation and no member is scanned.
+- It never fails. It ends without a reading, and logs why, when PMM Extensions does not answer, when the scan failed, and after a
+  minute (`pbmSummaryRefreshWait`). The next managed read brings the state then.
+- It gives the operation at least `pbmDeadline` from its start, so one that took nearly all its time does not run out of it here.
+- An operation that began before its kind had this step gets it too, since the runner takes the steps from the kind.
+
+A backup, delete or restore that fails does not get there. The scan scheduler then reads the cluster's backup state with its next
+scan instead of up to five minutes later, as PBM lists a failed backup too.
+
 ### `backup.delete`: remove one backup
 
 `DeleteBackup` takes PMM's id of the backup and records a `backup.delete` that holds the record
@@ -560,6 +577,7 @@ The steps:
   through members that are still the cluster's and fails with `backup_record_changed` when none is
   left, which does not say whether the backup is gone: after an abandon, the next scan shows
   whether PBM still lists it.
+- **`refresh_backup_state`** brings the cluster's summary up to date and never fails.
 - `OnSucceeded` marks the record deleted; `OnTerminal` frees it. These and `OnFailed` give the record the
   warning `delete_sent` when a send may have reached PBM, that is unless PMM Extensions reported that the
   host step deleted nothing. The list of backups does not say whether files of such a backup are gone, or
@@ -795,6 +813,8 @@ rules, as pure functions) and `restore_monitoring.go`.
   names in `namespaces_at_risk`, the warning `data_not_confirmed` names them, however well the names of the cluster match; when
   the list is not known, the warning is `renames_unknown`.
 - **`restore_guard_off`** turns monitoring on and lifts the block if it is PMM's.
+- **`refresh_backup_state`** brings the cluster's summary up to date and never fails. It is the last step, so the block does not
+  last longer for it.
 
 The warning `clients_during_restore` and the clients that `GetRestore` returns leave out a client without a user while PMM's
 block was on for the whole restore, as such a client cannot write then and PBM's own connections can be among them. When there was

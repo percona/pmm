@@ -96,12 +96,13 @@ func restorePhrase(op *models.OmOperation) string {
 	return fmt.Sprintf("RESTORE %s %.8s", pbmParamsOf(op).ClusterName, op.ID)
 }
 
-// restoreRunSteps repeats the check, guards the cluster, restores it, and lets PMM and the applications in again.
+// restoreRunSteps repeats the check, guards the cluster, restores it, lets PMM and the applications in again, then reads the
+// backup state again, which no write block waits for.
 func restoreRunSteps(op *models.OmOperation) []StepPlan {
 	params := pbmParamsOf(op)
 	steps := []string{
 		restoreInventoryStep, restorePreflightStep, restoreReadyStep, restoreGuardOnStep, restoreStartStep, restoreObserveStep,
-		restoreUsersStep, restoreVerifyStep, restoreGuardOffStep,
+		restoreUsersStep, restoreVerifyStep, restoreGuardOffStep, pbmRefreshStep,
 	}
 	plans := make([]StepPlan, 0, len(steps))
 	for _, step := range steps {

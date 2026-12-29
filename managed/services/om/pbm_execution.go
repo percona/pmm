@@ -666,6 +666,9 @@ func (e *pbmStepExecutor) Run(ctx context.Context, plan StepPlan, idempotencyKey
 	case pbmConfigApplyStep:
 		return e.runApplyStep(ctx, step.ID, idempotencyKey, step.Epoch, params, ref)
 	case pbmRefreshStep:
+		if slices.Contains(pbmSummaryRefreshKinds, e.op.Kind) {
+			return e.runSummaryRefresh(ctx, idempotencyKey, params, ref)
+		}
 		return e.runRefreshStep(ctx, idempotencyKey, params, ref)
 	case backupPreflightStep:
 		return e.runBackupPreflightStep(ctx, idempotencyKey, step.Epoch, params, ref)
