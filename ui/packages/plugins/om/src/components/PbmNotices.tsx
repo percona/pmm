@@ -21,6 +21,7 @@ import { clusterBlockedHosts, ElevationFix } from './ElevationFix';
 import {
   ownValue,
   PBM_REASON_CONFIG_UNKNOWN,
+  PBM_REASON_AGENTS_NOT_OK,
   PBM_REASON_MEMBERS_UNREAD,
   pbmConfigureAbandonOnly,
 } from '../constants';
@@ -238,9 +239,11 @@ const configureNotice = (
   ) {
     return { ...notice, hint: 'Abandon it, then configure PBM again.' };
   }
-  return notice && configure.state === 'checking' && unread
-    ? { ...notice, severity: 'warning' }
-    : notice;
+  const waits =
+    (configure.state === 'checking' && unread) ||
+    (configure.state === 'applying' &&
+      configure.reason === PBM_REASON_AGENTS_NOT_OK);
+  return notice && waits ? { ...notice, severity: 'warning' } : notice;
 };
 
 /** How far a cluster's backup settings are applied, with the control that opens its configure when it has one. */

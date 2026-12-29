@@ -28033,6 +28033,10 @@ func (m *Operation) validate(all bool) error {
 		// no validation rules for SupersededBy
 	}
 
+	if m.WaitingDetail != nil {
+		// no validation rules for WaitingDetail
+	}
+
 	if len(errors) > 0 {
 		return OperationMultiError(errors)
 	}

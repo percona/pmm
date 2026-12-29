@@ -338,7 +338,7 @@ func (r *restoreRunTest) plan(t *testing.T, op *models.OmOperation) {
 	require.NoError(t, r.db.Insert(&models.OmRestore{
 		OperationID: op.ID, ClusterID: r.clusterID, BackupID: params.Check.BackupID, BackupName: params.Check.Name, State: models.OmRestorePlanned,
 	}))
-	r.op = op
+	r.op, r.reader.check = op, restoreRunProfile
 }
 
 // another plans one more restore of the same backup, after the first ended.

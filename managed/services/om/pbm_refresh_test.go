@@ -773,7 +773,22 @@ func TestPbmTimeoutFailure(t *testing.T) {
 		})
 	}
 
+	t.Run("names the backup agents a configure still waited for", func(t *testing.T) {
+		t.Parallel()
+		db := parallelTestDB(t)
+		op := timedOut(t, db, pbmConfigureKind, models.OmStepUnknown)
+		_, err := db.Exec("UPDATE om_operation_steps SET result = $1 WHERE operation_id = $2",
+			encodeJSON(pbmStepRef{Nodes: []string{"node-b:27018"}}), op.ID)
+		require.NoError(t, err)
+		cause := pbmFailureOf(db.Querier, logrus.WithField("test", t.Name()), op)
+		assert.Equal(t, pbmReasonAgentsNotOk, cause.reason)
+		require.NotNil(t, cause.detail)
+		assert.Equal(t, "PBM was configured, but PBM last reported that pbm-agent is not ok on node-b:27018; check that mongod and pbm-agent run there or, "+
+			"if a host is gone for good, remove that host from the replica set, then resume", *cause.detail)
+	})
+
 	refreshQuery := "SELECT (SELECT status FROM om_operation_steps WHERE operation_id = $1 AND step = $2 ORDER BY attempt DESC LIMIT 1), " +
+		"(SELECT result FROM om_operation_steps WHERE operation_id = $1 AND step = $2 ORDER BY attempt DESC LIMIT 1), " +
 		"(SELECT status FROM om_operation_steps WHERE operation_id = $1 AND step = $3 ORDER BY dispatched_at DESC NULLS LAST, attempt DESC LIMIT 1)"
 	timedOutOp := &models.OmOperation{
 		ID: "op-1", Kind: pbmInstallKind, Status: models.OmOperationFailed, ErrorCode: new(reasonOperationTimedOut),
@@ -798,7 +813,7 @@ func TestPbmTimeoutFailure(t *testing.T) {
 	t.Run("nothing, and no log, when no refresh step ran", func(t *testing.T) {
 		db, mock := mockDB(t)
 		mock.ExpectQuery(regexp.QuoteMeta(refreshQuery)).WithArgs("op-1", pbmRefreshStep, pbmConfigApplyStep).
-			WillReturnRows(sqlmock.NewRows([]string{"refresh", "apply"}).AddRow(nil, nil))
+			WillReturnRows(sqlmock.NewRows([]string{"refresh", "result", "apply"}).AddRow(nil, nil, nil))
 		logger, hook := logrustest.NewNullLogger()
 
 		detail, host := pbmFailure(db.Querier, logrus.NewEntry(logger), timedOutOp)

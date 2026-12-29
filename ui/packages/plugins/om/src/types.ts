@@ -949,6 +949,8 @@ export interface OmOperation {
   failure_reason?: string | null;
   /** The operation that replaced this abandoned one. */
   superseded_by?: string | null;
+  /** What an unfinished operation waits for and what to do about it; a release names no host here, its report does in `unread_hosts`. */
+  waiting_detail?: string | null;
 }
 
 /** One dispatch within an operation, from `GET /v1/om/operations/{id}`. */
@@ -1058,8 +1060,10 @@ export interface OmReleaseReport {
   uncleaned_hosts: string[];
   /** The hosts the release removed the key from. */
   removed_hosts: string[];
-  /** The hosts from which the release could not remove the key. */
+  /** The hosts from which the release could not remove the key, or for which its check did not pass. */
   failed_hosts?: string[];
+  /** The hosts that hold the key and whose members have not answered the check, or had not when it ended. */
+  unread_hosts?: string[];
 }
 
 /** What can be done with a storage key PMM placed on hosts. */
@@ -1850,6 +1854,7 @@ export type OmPbmConfigureReason =
   | 'storage_unreachable'
   | 'resync_not_finished'
   | 'config_not_applied'
+  | 'agents_not_ok'
   | 'state_not_refreshed'
   | 'agent_not_running'
   | 'agent_context_unsupported'

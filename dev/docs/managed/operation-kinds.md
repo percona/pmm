@@ -312,6 +312,24 @@ describes the code behind it.
   status, is followed by another, at most every 30 s. A read that cannot tell whether PBM
   initialized the storage (`pbm.cluster.storage_not_initialized` null) neither settles the
   refresh nor starts or ends a storage error.
+- **A member that is down** holds the refresh back, also one that has no service in PMM: PBM lists its
+  agent as not ok while the member is in the replica set, and PMM cannot tell a host that is gone from
+  one that still works with the replaced key. The refresh keeps those hosts on its step. It fails with
+  `agents_not_ok`, naming them, when its 10 minutes end. Once the agent runs again, or the member has
+  left the replica set and `pbm status`, a resume scans afresh and succeeds.
+- **What it waits for**: `GetOperation` returns `waiting_detail`: while `checking`, for every kind in
+  `pbmAgentKinds`, the text of `members_unread` below; while a configure's refresh waits, the hosts of
+  `agents_not_ok`. A release whose check takes longer than a minute says that no data-bearing member
+  has answered, that one that holds the storage key has not, that the scans cannot be read, or that
+  PMM still works out the steps. It names no host, as the text speaks of a storage key; an
+  administrator reads the holders that have not answered as `unread_hosts` in the release report,
+  once any member of the cluster has answered, or when there is only one holder. Nothing is read from
+  PMM Extensions during a check's first minute. When a read fails, the last text and the last
+  `unread_hosts` stand for 30 seconds. A check that runs out of time (`operation_timed_out`) stores what
+  it last waited for, a release's without a host, and `error_detail` says it. The release report works
+  out `unread_hosts` for such a check too, and for a release cancelled after a minute of checking: the
+  holders that had not answered. As nothing ran, its `failed_hosts` holds only a host the check names, or every
+  holder when none of their pmm-agents is connected (`no_agent_connected`).
 - **The storage key on the members** (`pbm_storage_key`): a typed key reaches PBM through
   pbm-agent's environment on each member, never through PBM's configuration. The trigger seals
   what the operation does (`planStorageKeys`):
@@ -526,7 +544,8 @@ describes the code behind it.
 
   | State | Reasons |
   |-------|---------|
-  | `checking` | `members_unread`: members with no check reading since the check began, resumed or returned to `checking`, within 5 min, once a check scan begun since has ended; with none read for 2 min, those members whether or not a scan ended |
+  | `checking` | `members_unread`, from 1 min after the check began, resumed or returned to `checking`: members with no check reading since then and within 5 min; while none of several members has a reading since, which a scan that read nobody leaves too, only that no data-bearing member has answered; the only member is named |
+  | `applying` | `agents_not_ok`: hosts whose backup agents were not ok in the last read PBM answered, once it has waited 1 min |
   | `applied` | `members_unread`: members the configure could not read and no scan has read since; `storage_key_missing`, `storage_key_not_running` |
   | `pending_apply` | `config_unknown`: a configure since the last succeeded one may have reached PBM and never succeeded, with other settings than the applied ones; `storage_change_unfinished`; `storage_key_replaced`: the applied key is not in PMM any more |
   | `cannot_apply` | `storage_not_set`, `credentials_not_set`, `typed_keys_closed`, `not_managed`, `storage_invalid`, `not_renderable`, `storage_path_shared` |
@@ -535,7 +554,7 @@ describes the code behind it.
   | `failed`, `pbm_storage_key` | `storage_key_refused`, `storage_unreachable`, `storage_key_overridden`, `storage_key_leftover`, `put_back_failed`, `write_failed`, `systemd_too_old`, `pbm_busy`, `restore_waiting`, `agent_not_restarted`, `step_running`, `superseded`, `key_ref_missing`, `storage_key_invalid`, `typed_keys_closed`, `no_credentials`, `no_connection`, `no_tmpfs`, `no_mongosh`, `privilege`, `target_unavailable`, `no_outcome`, `invalid_result`, `step_lost` |
   | `failed`, `pbm_config_apply` | `pbm_busy`, `config_refused`, `masked_value`, `resync_refused`, `resync_unknown`, `settings_changed`, `storage_path_shared`, `typed_keys_closed`, `no_connection`, `no_tmpfs`, `no_mongosh`, `privilege`, `target_unavailable`, `no_agent_connected`, `no_outcome`, `invalid_result`, `step_lost` |
   | `failed`, `pbm_fs_check` | `agent_not_running`, `agent_context_unsupported`, `storage_dir_missing`, `storage_dir_not_writable`, `storage_marker_exists`, `storage_not_shared`, `storage_not_readable`, `storage_owner_mismatch`, `storage_check_timed_out`, `storage_check_failed`, `storage_check_mixed`, `storage_members_unchecked`, `storage_directory_not_sealed`, `no_tmpfs`, `privilege`, `target_unavailable`, `no_outcome`, `invalid_result`, `step_lost` |
-  | `failed`, `refresh_backup_state` | `storage_unreachable`, `resync_not_finished`, `config_not_applied`, `state_not_refreshed` |
+  | `failed`, `refresh_backup_state` | `storage_unreachable`, `resync_not_finished`, `config_not_applied`, `agents_not_ok`, `state_not_refreshed` |
   | `failed`, otherwise | `operation_timed_out`; `failed` or `blocked` when PMM has no text for the failed step's reason |
 
 ### `pbm.uninstall`: the backup agent leaves
@@ -1386,7 +1405,8 @@ evidence, or any history API response. Convert a host/Extensions error to a stab
 allowlisted structured fields at ingress, and apply the same at every sink, in logs and in
 telemetry. `GetOperation`'s report is **redacted for viewers** (admin sees detail). An
 operation's `error_detail` is pmm-managed's own text for the code its failed step stored,
-or for the refresh step a backup-agent operation timed out in, naming at most member
+for what a check that ran out of time last waited for, or for the refresh step a backup-agent
+operation timed out in, naming at most member
 hosts, a backup agent's host:port or agent counts, and no text from PMM Extensions reaches
 it; the member's host is its own field, `error_member_host`.
 

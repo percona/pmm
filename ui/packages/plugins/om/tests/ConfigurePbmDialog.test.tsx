@@ -1376,33 +1376,44 @@ describe('ConfigurePbmDialog', () => {
   });
 
   it('names the members the check has not read while it checks', () => {
-    const detail =
+    const waiting_detail =
       'PMM has not read the members on node02 yet; check that their pmm-agents are connected';
     useOmOperation.mockReturnValue({
-      data: operation({ status: 'checking', version: 1 }),
+      data: operation({ status: 'checking', version: 1, waiting_detail }),
     });
+    // A summary whose last read failed carries no text.
     useClusterPbmSummaries.mockReturnValue({
       ...READ,
       data: [
         {
           ...summary,
-          configure: {
-            state: 'checking',
-            operation_id: 'op-cfg',
-            reason: 'members_unread',
-            detail,
-          },
+          configure: { state: 'checking', operation_id: 'op-cfg' },
         },
       ],
     });
     open('op-cfg');
     expect(screen.getByText('Checking the members…')).toBeInTheDocument();
-    expect(screen.getByTestId('om-pbm-configure-unread')).toHaveTextContent(
-      detail
+    expect(screen.getByTestId('om-pbm-configure-waiting')).toHaveTextContent(
+      waiting_detail
     );
     expect(
       screen.getByRole('button', { name: 'Cancel change' })
     ).toBeInTheDocument();
+  });
+
+  it('names the hosts whose backup agents hold it back while it runs', () => {
+    const waiting_detail =
+      'PBM last reported that pbm-agent is not ok on node02:27017; check that mongod and pbm-agent run there or, if a host is gone for good, remove that host from the replica set';
+    useOmOperation.mockReturnValue({
+      data: operation({ status: 'running', version: 5, waiting_detail }, [
+        step('pbm_config_apply', 'succeeded'),
+        step('refresh_backup_state', 'unknown'),
+      ]),
+    });
+    open('op-cfg');
+    expect(screen.getByTestId('om-pbm-configure-waiting')).toHaveTextContent(
+      waiting_detail
+    );
   });
 
   it("says nothing of another configure's unread members", () => {
@@ -1425,6 +1436,7 @@ describe('ConfigurePbmDialog', () => {
     });
     open('op-cfg');
     expect(screen.queryByTestId('om-pbm-configure-unread')).toBeNull();
+    expect(screen.queryByTestId('om-pbm-configure-waiting')).toBeNull();
   });
 
   it('says which members a configure that succeeded could not read, as no failure', () => {

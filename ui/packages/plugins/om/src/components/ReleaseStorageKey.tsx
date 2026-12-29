@@ -79,13 +79,24 @@ export const KeptStorageKeyText = ({
 export const StorageKeyResultText = ({
   report,
   finished,
+  started,
 }: {
   report: OmReleaseReport;
   finished: boolean;
+  /** Whether the release got past its check, so that it may have changed a host. */
+  started: boolean;
 }) => {
   const hosts = report.storage_key?.hosts ?? [];
   const left = hosts.filter((host) => !report.removed_hosts.includes(host));
   const lines: string[] = [];
+  if (!started && left.length > 0) {
+    lines.push(
+      `This release changed nothing on the hosts. The storage key is or may still be on ${left.join(', ')}.`
+    );
+  }
+  if (report.unread_hosts?.length) {
+    lines.push(`PMM got no answer from ${report.unread_hosts.join(', ')}.`);
+  }
   if (report.removed_hosts.length > 0) {
     lines.push(
       `The storage key was removed from ${report.removed_hosts.join(', ')}.`
@@ -93,10 +104,12 @@ export const StorageKeyResultText = ({
   }
   if (report.failed_hosts?.length) {
     lines.push(
-      `PMM could not remove the storage key from ${report.failed_hosts.join(', ')}.`
+      started
+        ? `PMM could not remove the storage key from ${report.failed_hosts.join(', ')}.`
+        : `The check did not pass for ${report.failed_hosts.join(', ')}.`
     );
   }
-  if (left.length > 0) {
+  if (started && left.length > 0) {
     lines.push(
       report.keep_storage_key && finished
         ? `The storage key stays on ${left.join(', ')}.`

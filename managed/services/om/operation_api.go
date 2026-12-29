@@ -47,7 +47,7 @@ func (s *Service) ListOperations(_ context.Context, req *omv1.ListOperationsRequ
 }
 
 // GetOperation returns one operation and its dispatched steps.
-func (s *Service) GetOperation(_ context.Context, req *omv1.GetOperationRequest) (*omv1.GetOperationResponse, error) {
+func (s *Service) GetOperation(ctx context.Context, req *omv1.GetOperationRequest) (*omv1.GetOperationResponse, error) {
 	op, steps, err := getOperation(s.db.Querier, req.GetOperationId())
 	if err != nil {
 		return nil, operationReadError(err)
@@ -56,7 +56,12 @@ func (s *Service) GetOperation(_ context.Context, req *omv1.GetOperationRequest)
 	for i := range steps {
 		out[i] = operationStepToProto(steps[i])
 	}
-	return &omv1.GetOperationResponse{Operation: operationToProto(s.db.Querier, s.l, op), Steps: out}, nil
+	operation := operationToProto(s.db.Querier, s.l, op)
+	waiting := s.waitingFor(ctx, op).text(op.Kind)
+	if waiting != "" {
+		operation.WaitingDetail = &waiting
+	}
+	return &omv1.GetOperationResponse{Operation: operation, Steps: out}, nil
 }
 
 // ConfirmOperation releases an operation awaiting confirmation to run, fencing on the reviewed version.

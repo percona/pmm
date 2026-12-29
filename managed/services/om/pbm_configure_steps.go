@@ -44,6 +44,7 @@ const (
 	pbmReasonStorageUnreachable = "storage_unreachable"
 	pbmReasonResyncNotFinished  = "resync_not_finished"
 	pbmReasonConfigNotApplied   = "config_not_applied"
+	pbmReasonAgentsNotOk        = "agents_not_ok"
 )
 
 // pbmSettleDelay is how long after the apply the first scan waits, a little over PBM's 15 s storage check.
@@ -319,6 +320,7 @@ type pbmSettlement struct {
 	resync               bool
 	storageNodes         []string
 	storageError         bool
+	notOkNodes           []string
 	notInitialized       bool
 	initializationUnread bool
 	unread               []string
@@ -372,6 +374,8 @@ func pbmSettled(facts map[string]any, applied models.AcceptedBackupConfig) pbmSe
 			if node := agentNode(agent.Host); node != "" {
 				out.storageNodes = append(out.storageNodes, node)
 			}
+		} else if node := agentNode(agent.Host); !agent.Ok && node != "" {
+			out.notOkNodes = append(out.notOkNodes, node)
 		}
 		healthy = healthy && agent.Ok && !agent.StorageError
 	}
@@ -395,6 +399,9 @@ func (e *pbmStepExecutor) settle(
 	}
 	reading.ended = ended
 	why := pbmConfigureSettled(reading, params.Configure.Desired)
+	if factString(reading.cluster, factPbmClusterState) == pbmStateRead {
+		ref.Nodes = why.notOkNodes
+	}
 	switch {
 	case why.settled:
 		ref.Unread = pbmHostsOf(params, why.unread)

@@ -297,6 +297,11 @@ const RestoreCheckDialog = ({
           ) : (
             <LinearProgress aria-label="Starting the check" />
           )}
+          {!trigger.isPending && operation?.waiting_detail && (
+            <Alert severity="warning" data-testid="om-restore-waiting">
+              {operation.waiting_detail}
+            </Alert>
+          )}
         </Stack>
       )}
       {failed && (
@@ -741,6 +746,11 @@ const RestoreOperationDialog = ({
             PMM checks every member. Nothing is changed.
           </Typography>
           <LinearProgress aria-label="Checking the members" />
+          {operation?.waiting_detail && (
+            <Alert severity="warning" data-testid="om-restore-waiting">
+              {operation.waiting_detail}
+            </Alert>
+          )}
         </Stack>
       )}
       {awaiting && !canMutate && (

@@ -18,6 +18,8 @@ package om
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -27,13 +29,28 @@ import (
 	"github.com/percona/pmm/managed/models"
 )
 
+// scanProfiles are the profiles PMM Extensions collects facts under; it refuses any other.
+var scanProfiles = []string{
+	scanProfileManaged, scanProfileImportCheck, scanProfileInstallCheck, scanProfileUninstallCheck, "pbm.install_check", "pbm.uninstall_check",
+	"pbm.configure_check", "backup.run_check", "backup.delete_check", "restore.check_check", "restore.run_check",
+}
+
+// fakeFactReader answers for each subject under the managed profile and under check, or under every one of scanProfiles without it.
 type fakeFactReader struct {
+	check string
 	facts map[string]map[string]any
 	at    map[string]time.Time
 	errs  map[string]error
 }
 
-func (f *fakeFactReader) Observation(_ context.Context, _, subjectKey, _ string) (map[string]any, time.Time, error) {
+func (f *fakeFactReader) Observation(_ context.Context, _, subjectKey, profile string) (map[string]any, time.Time, error) {
+	known := slices.Contains(scanProfiles, profile)
+	if f.check != "" {
+		known = profile == f.check || profile == scanProfileManaged
+	}
+	if !known {
+		return nil, time.Time{}, fmt.Errorf("no facts are collected under profile '%s'", profile)
+	}
 	return f.facts[subjectKey], f.at[subjectKey], f.errs[subjectKey]
 }
 

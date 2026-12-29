@@ -1981,6 +1981,24 @@ describe('BackupSettingsDialog for an admin, with a configure', () => {
     expect(within(notice).getByRole('button', { name: 'Show' })).toBeEnabled();
   });
 
+  it('names the hosts whose backup agents hold a running configure back', async () => {
+    const detail =
+      'PBM last reported that pbm-agent is not ok on node02:27017; check that mongod and pbm-agent run there or, if a host is gone for good, remove that host from the replica set';
+    fixture = { storage: OWN_S3 };
+    renderDialog('operations', {
+      state: 'applying',
+      operation_id: 'op-cfg',
+      reason: 'agents_not_ok',
+      detail,
+    });
+
+    const notice = await screen.findByTestId('om-pbm-configure-notice');
+    expect(notice).toHaveClass('MuiAlert-standardWarning');
+    expect(screen.getByTestId('om-pbm-configure-reason')).toHaveTextContent(
+      detail
+    );
+  });
+
   it('says applied settings are not yet read on some members, as no failure', async () => {
     fixture = { storage: OWN_S3 };
     renderDialog('operations', {

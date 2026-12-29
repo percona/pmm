@@ -5890,8 +5890,10 @@ type GetReleaseReportResponse struct {
 	UncleanedHosts []string `protobuf:"bytes,5,rep,name=uncleaned_hosts,json=uncleanedHosts,proto3" json:"uncleaned_hosts,omitempty"`
 	// The hosts the release removed the key from.
 	RemovedHosts []string `protobuf:"bytes,6,rep,name=removed_hosts,json=removedHosts,proto3" json:"removed_hosts,omitempty"`
-	// The hosts from which the release could not remove the key.
-	FailedHosts   []string `protobuf:"bytes,7,rep,name=failed_hosts,json=failedHosts,proto3" json:"failed_hosts,omitempty"`
+	// The hosts from which the release could not remove the key, or for which its check did not pass.
+	FailedHosts []string `protobuf:"bytes,7,rep,name=failed_hosts,json=failedHosts,proto3" json:"failed_hosts,omitempty"`
+	// The hosts that hold the key and whose members have not answered the check, or had not when it ended.
+	UnreadHosts   []string `protobuf:"bytes,8,rep,name=unread_hosts,json=unreadHosts,proto3" json:"unread_hosts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5971,6 +5973,13 @@ func (x *GetReleaseReportResponse) GetRemovedHosts() []string {
 func (x *GetReleaseReportResponse) GetFailedHosts() []string {
 	if x != nil {
 		return x.FailedHosts
+	}
+	return nil
+}
+
+func (x *GetReleaseReportResponse) GetUnreadHosts() []string {
+	if x != nil {
+		return x.UnreadHosts
 	}
 	return nil
 }
@@ -15611,7 +15620,9 @@ type Operation struct {
 	// The code of why a backup-agent operation did not succeed.
 	FailureReason *string `protobuf:"bytes,23,opt,name=failure_reason,json=failureReason,proto3,oneof" json:"failure_reason,omitempty"`
 	// The operation that replaced this abandoned one; unset otherwise.
-	SupersededBy  *string `protobuf:"bytes,24,opt,name=superseded_by,json=supersededBy,proto3,oneof" json:"superseded_by,omitempty"`
+	SupersededBy *string `protobuf:"bytes,24,opt,name=superseded_by,json=supersededBy,proto3,oneof" json:"superseded_by,omitempty"`
+	// What an unfinished operation waits for; only GetOperation sets it.
+	WaitingDetail *string `protobuf:"bytes,25,opt,name=waiting_detail,json=waitingDetail,proto3,oneof" json:"waiting_detail,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -15810,6 +15821,13 @@ func (x *Operation) GetFailureReason() string {
 func (x *Operation) GetSupersededBy() string {
 	if x != nil && x.SupersededBy != nil {
 		return *x.SupersededBy
+	}
+	return ""
+}
+
+func (x *Operation) GetWaitingDetail() string {
+	if x != nil && x.WaitingDetail != nil {
+		return *x.WaitingDetail
 	}
 	return ""
 }
@@ -17099,7 +17117,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\foperation_id\x18\x02 \x01(\tH\x00R\voperationId\x88\x01\x01B\x0f\n" +
 	"\r_operation_id\"E\n" +
 	"\x17GetReleaseReportRequest\x12*\n" +
-	"\foperation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\voperationId\"\xb2\x02\n" +
+	"\foperation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\voperationId\"\xd5\x02\n" +
 	"\x18GetReleaseReportResponse\x12!\n" +
 	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12\x1d\n" +
 	"\n" +
@@ -17109,7 +17127,8 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"storageKey\x12'\n" +
 	"\x0funcleaned_hosts\x18\x05 \x03(\tR\x0euncleanedHosts\x12#\n" +
 	"\rremoved_hosts\x18\x06 \x03(\tR\fremovedHosts\x12!\n" +
-	"\ffailed_hosts\x18\a \x03(\tR\vfailedHosts\"D\n" +
+	"\ffailed_hosts\x18\a \x03(\tR\vfailedHosts\x12!\n" +
+	"\funread_hosts\x18\b \x03(\tR\vunreadHosts\"D\n" +
 	"\x1aTriggerElevationFixRequest\x12&\n" +
 	"\n" +
 	"cluster_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\tclusterId\"@\n" +
@@ -17972,7 +17991,8 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x14DeleteProjectRequest\x12&\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\tprojectId\"\x17\n" +
-	"\x15DeleteProjectResponse\"\xce\t\n" +
+	"\x15DeleteProjectResponse\"\x8d\n" +
+	"\n" +
 	"\tOperation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12!\n" +
@@ -18006,7 +18026,8 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x11error_member_host\x18\x16 \x01(\tH\bR\x0ferrorMemberHost\x88\x01\x01\x12*\n" +
 	"\x0efailure_reason\x18\x17 \x01(\tH\tR\rfailureReason\x88\x01\x01\x12(\n" +
 	"\rsuperseded_by\x18\x18 \x01(\tH\n" +
-	"R\fsupersededBy\x88\x01\x01B\r\n" +
+	"R\fsupersededBy\x88\x01\x01\x12*\n" +
+	"\x0ewaiting_detail\x18\x19 \x01(\tH\vR\rwaitingDetail\x88\x01\x01B\r\n" +
 	"\v_cluster_idB\x16\n" +
 	"\x14_parent_operation_idB\x10\n" +
 	"\x0e_report_digestB\r\n" +
@@ -18017,7 +18038,8 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\r_error_detailB\x14\n" +
 	"\x12_error_member_hostB\x11\n" +
 	"\x0f_failure_reasonB\x10\n" +
-	"\x0e_superseded_by\"U\n" +
+	"\x0e_superseded_byB\x11\n" +
+	"\x0f_waiting_detail\"U\n" +
 	"\fResidualHost\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x121\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x19.om.v1.ResidualHostStatusR\x06status\"\x8e\x03\n" +

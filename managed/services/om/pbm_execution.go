@@ -131,6 +131,9 @@ var pbmReasonTexts = map[string]string{
 	"privilege":                      "pmm-agent cannot run the step as root",
 	hostStepRefusalTargetUnavailable: "pmm-agent is not connected",
 	"not_primary":                    "no member was the primary when the step ran",
+	pbmReasonClusterUnreadable:       "PMM could not reach the cluster's primary; check that mongod runs on the members, then resume",
+	restoreFindingNoPrimary:          "the replica set has no primary; check that mongod runs on the members, then resume",
+	pbmReasonLoginFailed:             "the backup agent's user could not log in to the cluster",
 	"unauthorized":                   "the automation user lacks the privilege to manage users",
 	pbmReasonAgentsNotReady:          "not every backup agent reported healthy",
 	pbmReasonNoAgentConnected:        "no member's pmm-agent is connected",
@@ -455,6 +458,15 @@ func pbmFailureOf(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) pb
 		cause.detail = &detail
 		return cause
 	}
+	wait := checkTimeoutWait(op)
+	if wait != nil && slices.Contains(pbmAgentKinds, op.Kind) {
+		detail := wait.pbmCheckTimeoutText()
+		if op.Kind == restoreRunKind {
+			detail = "nothing was restored: " + detail
+		}
+		cause.detail = &detail
+		return cause
+	}
 	if *op.ErrorCode == reasonOperationTimedOut && op.Kind == backupRunKind {
 		cause.detail = backupTimeoutFailure(q, l, op)
 		return cause
@@ -464,9 +476,9 @@ func pbmFailureOf(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) pb
 		return cause
 	}
 	if *op.ErrorCode == reasonOperationTimedOut {
-		cause.detail = pbmTimeoutFailure(q, l, op)
-		if cause.detail != nil {
-			cause.reason = pbmReasonStateNotRefreshed
+		reason, detail := pbmTimeoutFailure(q, l, op)
+		if detail != nil {
+			cause.reason, cause.detail = reason, detail
 		}
 		return cause
 	}
@@ -533,8 +545,7 @@ var pbmConfigureCheckReasons = []string{
 	pbmReasonSystemdTooOld, pbmReasonSystemdUnknown,
 }
 
-// pbmCheckFailureDetail returns the text of such a readiness block, naming the member a storage key file check
-// failed on or whose pmm-agent is not connected.
+// pbmCheckFailureDetail returns the text of such a readiness block, naming the member it is about.
 func pbmCheckFailureDetail(op *models.OmOperation, params pbmParams) string {
 	var fields checkFailureFields
 	err := json.Unmarshal(op.ErrorFields, &fields)
@@ -542,7 +553,7 @@ func pbmCheckFailureDetail(op *models.OmOperation, params pbmParams) string {
 		fields = checkFailureFields{}
 	}
 	switch *op.ErrorCode {
-	case pbmReasonKeyFileTooOpen, hostStepRefusalTargetUnavailable, pbmReasonSystemdTooOld, pbmReasonSystemdUnknown:
+	case pbmReasonAgentMissing, pbmReasonKeyFileTooOpen, hostStepRefusalTargetUnavailable, pbmReasonSystemdTooOld, pbmReasonSystemdUnknown:
 	case pbmReasonVersionMismatch:
 		return pbmVersionMismatchDetail(params, fields.Versions)
 	case pbmReasonNoAgentConnected:
@@ -554,6 +565,12 @@ func pbmCheckFailureDetail(op *models.OmOperation, params pbmParams) string {
 	member, ok := pbmMemberByID(params, fields.Path)
 	if ok {
 		where = member.Host
+	}
+	if *op.ErrorCode == pbmReasonAgentMissing {
+		if !ok {
+			return pbmReasonTexts[pbmReasonAgentMissing]
+		}
+		return fmt.Sprintf("the member on %s has no running backup agent installed by PMM; start pbm-agent there, then try again", where)
 	}
 	if *op.ErrorCode == pbmReasonSystemdTooOld {
 		return "on " + where + ", " + pbmSystemdTooOldText
@@ -590,30 +607,37 @@ func pbmKnownReason(reason string) bool {
 	_, ok := pbmReasonTexts[reason]
 	return ok || slices.Contains(pbmFsCheckReasons, reason) || slices.Contains([]string{
 		pbmReasonAgentStale, pbmReasonAgentUnconnected, pbmReasonAgentVersion, pbmReasonAgentsMissing,
-		pbmReasonStateNotRefreshed, pbmReasonStorageUnreachable, pbmReasonVersionTooOld,
+		pbmReasonStateNotRefreshed, pbmReasonStorageUnreachable, pbmReasonVersionTooOld, pbmReasonAgentsNotOk,
 	}, reason)
 }
 
-// pbmTimeoutFailure returns the refresh step's text for an operation that timed out while that step had not
-// succeeded after the newest step that changes PBM's settings did; nil when it timed out in an earlier step or the steps cannot be read.
-func pbmTimeoutFailure(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) *string {
+// pbmTimeoutFailure returns the refresh step's reason and text for an operation that timed out while that step had not
+// succeeded after the newest step that changes PBM's settings did; no text when it timed out in an earlier step or the steps cannot be read.
+func pbmTimeoutFailure(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) (string, *string) {
 	var refresh, apply sql.NullString
+	var result []byte
 	err := q.QueryRow(
 		"SELECT (SELECT status FROM om_operation_steps WHERE operation_id = $1 AND step = $2 ORDER BY attempt DESC LIMIT 1), "+
+			"(SELECT result FROM om_operation_steps WHERE operation_id = $1 AND step = $2 ORDER BY attempt DESC LIMIT 1), "+
 			"(SELECT status FROM om_operation_steps WHERE operation_id = $1 AND step = $3 ORDER BY dispatched_at DESC NULLS LAST, attempt DESC LIMIT 1)",
-		op.ID, pbmRefreshStep, pbmChangeStep(pbmParamsOf(op))).Scan(&refresh, &apply)
+		op.ID, pbmRefreshStep, pbmChangeStep(pbmParamsOf(op))).Scan(&refresh, &result, &apply)
 	if err != nil {
 		l.WithField("operation_id", op.ID).WithError(err).Warn("failed to read the refresh step of a timed-out operation")
-		return nil
+		return "", nil
 	}
 	if !refresh.Valid || refresh.String == string(models.OmStepSucceeded) {
-		return nil
+		return "", nil
 	}
 	if apply.Valid && apply.String != string(models.OmStepSucceeded) {
-		return nil
+		return "", nil
 	}
-	detail := pbmReasonDetail(pbmStepRef{Reason: pbmReasonStateNotRefreshed}, op.Kind, pbmParams{})
-	return &detail
+	ref := pbmStepRef{Reason: pbmReasonStateNotRefreshed}
+	nodes := pbmNotOkNodes(op, result)
+	if len(nodes) > 0 {
+		ref = pbmStepRef{Reason: pbmReasonAgentsNotOk, Nodes: nodes}
+	}
+	detail := pbmReasonDetail(ref, op.Kind, pbmParams{})
+	return ref.Reason, &detail
 }
 
 // pbmReasonDetail returns pmm-managed's text for a step's reason, naming only the fields the reason carries and the
@@ -656,6 +680,8 @@ func pbmReasonDetail(ref pbmStepRef, kind string, params pbmParams) string {
 			return pbmStorageNotInitializedText
 		}
 		return pbmStorageUnreachable(ref.Nodes)
+	case pbmReasonAgentsNotOk:
+		return "PBM was configured, but " + pbmAgentsNotOkText(ref.Nodes) + ", then resume"
 	case pbmReasonConfigNotApplied:
 		if !pbmAppliesConfig(params) {
 			return "PBM's configuration on the cluster is not the one PMM applied, and a change of the storage key alone does not write it; " +

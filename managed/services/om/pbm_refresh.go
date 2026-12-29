@@ -140,6 +140,8 @@ func (e *pbmStepExecutor) refreshFailed(ref pbmStepRef, cause error) (StepResult
 	ref.Reason = pbmReasonStateNotRefreshed
 	if ref.Resync {
 		ref.Reason = pbmReasonResyncNotFinished
+	} else if len(ref.Nodes) > 0 {
+		ref.Reason = pbmReasonAgentsNotOk
 	}
 	return pbmStepResult(StepResultFailed, ref)
 }

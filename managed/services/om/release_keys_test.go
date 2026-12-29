@@ -50,7 +50,7 @@ func newKeyRelease(t *testing.T, db *reform.DB, scope models.OmSettingSource) ke
 	t.Helper()
 	fixture := newPbmCluster(t, db)
 	svc, _ := pbmTriggerService(t, db, pbmHostBody)
-	reader := &fakeFactReader{facts: map[string]map[string]any{}, at: map[string]time.Time{}, errs: map[string]error{}}
+	reader := &fakeFactReader{check: "pbm.uninstall_check", facts: map[string]map[string]any{}, at: map[string]time.Time{}, errs: map[string]error{}}
 	svc.pbmFactReader = reader
 	reg := models.NewOmSettingsRegistry()
 	require.NoError(t, registerBackupSettings(reg, true))
@@ -410,6 +410,9 @@ func TestReleaseCheckNamesTheHostsToAdminsOnly(t *testing.T) {
 		hosts      []string
 	}{
 		pbmReasonNoAgentConnected: {
+			"", "Cannot remove the storage key from a host: it is not connected. Bring it back and resume" + keep, pbmTestHosts,
+		},
+		hostStepRefusalTargetUnavailable: {
 			r.memberIDs[1], "Cannot remove the storage key from a host: it is not connected. Bring it back and resume" + keep, []string{"node-b"},
 		},
 		elevationReasonSudoLimited: {
@@ -417,12 +420,12 @@ func TestReleaseCheckNamesTheHostsToAdminsOnly(t *testing.T) {
 			[]string{"node-a"},
 		},
 		elevationReasonCannotElevate: {
-			"", "Cannot remove the storage key from a host: pmm-agent cannot run commands as root there. Correct that and resume" + keep, pbmTestHosts,
+			"", "Cannot remove the storage key from a host: pmm-agent cannot run commands as root there. Correct that and resume" + keep, nil,
 		},
 		reasonOperationTimedOut: {
-			"", "The check before the release did not end in time. Resume to check again" + keep, pbmTestHosts,
+			"", "The check before the release did not end in time. Resume to check again" + keep, nil,
 		},
-		"checks_failed": {"", "The check before the release did not pass. Resume to check again" + keep, pbmTestHosts},
+		"checks_failed": {"", "The check before the release did not pass. Resume to check again" + keep, nil},
 	} {
 		op.ErrorCode, op.ErrorFields = &code, encodeJSON(checkFailureFields{Path: tc.path})
 		cause := releaseFailureOf(db.Querier, logrus.WithField("test", t.Name()), op)

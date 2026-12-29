@@ -399,7 +399,7 @@ export const ConfigurePbmDialog = ({
       void refetchOperation();
     }
   }, [movedOnAt, refetchOperation]);
-  // The members the check, or the applied configure, has not read, as the server names them.
+  // The members the applied configure has not read, as the server names them.
   const unread =
     operation &&
     configure?.operation_id === operation.id &&
@@ -547,9 +547,12 @@ export const ConfigurePbmDialog = ({
                       : 'Applying the configuration…'}
               </Typography>
               {(checking || fsChecking) && <LinearProgress />}
-              {checking && unread && configure?.state === 'checking' && (
-                <Alert severity="warning" data-testid="om-pbm-configure-unread">
-                  {unread}
+              {operation?.waiting_detail && (
+                <Alert
+                  severity="warning"
+                  data-testid="om-pbm-configure-waiting"
+                >
+                  {operation.waiting_detail}
                 </Alert>
               )}
             </Stack>

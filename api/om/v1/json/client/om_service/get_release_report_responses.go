@@ -433,8 +433,11 @@ type GetReleaseReportOKBody struct {
 	// The hosts the release removed the key from.
 	RemovedHosts []string `json:"removed_hosts"`
 
-	// The hosts from which the release could not remove the key.
+	// The hosts from which the release could not remove the key, or for which its check did not pass.
 	FailedHosts []string `json:"failed_hosts"`
+
+	// The hosts that hold the key and whose members have not answered the check, or had not when it ended.
+	UnreadHosts []string `json:"unread_hosts"`
 
 	// storage key
 	StorageKey *GetReleaseReportOKBodyStorageKey `json:"storage_key,omitempty"`

@@ -404,7 +404,8 @@ export function useReleasePlan(clusterId: string) {
 export function useReleaseReport(
   operationId: string | null,
   enabled: boolean,
-  operationVersion?: number
+  operationVersion?: number,
+  poll = false
 ) {
   return useQuery<OmReleaseReport>({
     queryKey: [
@@ -414,6 +415,7 @@ export function useReleaseReport(
       operationVersion,
     ],
     enabled: enabled && Boolean(operationId),
+    refetchInterval: poll ? OPERATION_POLL_MS : false,
     queryFn: () =>
       request<OmReleaseReport>(
         `/releaseReports/${encodeURIComponent(operationId ?? '')}`

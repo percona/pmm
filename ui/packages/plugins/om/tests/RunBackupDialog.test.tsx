@@ -105,6 +105,25 @@ describe('RunBackupDialog before a backup', () => {
     expect(button('Cancel backup')).toBeEnabled();
   });
 
+  it('names the hosts that the check of the members waits for', async () => {
+    const waiting_detail =
+      'PMM has not read the members on node02 yet; check that their pmm-agents are connected';
+    server.settings = [
+      ...server.settings,
+      setting('backup.storage', { type: 's3', s3: { bucket: 'prod' } }),
+    ];
+    server.onWrite = () => {
+      server.operations = [anOperation({ status: 'checking', waiting_detail })];
+      return { operation_id: 'op-1' };
+    };
+    open();
+    await screen.findByText('Storage: S3 bucket prod');
+    fireEvent.click(button('Back up now'));
+    expect(await screen.findByTestId('om-backup-waiting')).toHaveTextContent(
+      waiting_detail
+    );
+  });
+
   it('asks which rule keeps the backup and says when it goes', async () => {
     server.answers = {
       [SCHEDULE_PATH]: aSchedule(),

@@ -46,12 +46,15 @@ type RuleResult struct {
 	Path    string
 	// Versions are the versions found on the subjects a version rule blocks on, by subject key; empty for an unknown one.
 	Versions map[string]string
+	// Wait is what a check that ran out of time last waited for, nil for any other verdict.
+	Wait *operationWait
 }
 
 // checkFailureFields is what a failed check stores of its verdict beside the reason.
 type checkFailureFields struct {
 	Path     string            `json:"path,omitempty"`
 	Versions map[string]string `json:"versions,omitempty"`
+	Wait     *operationWait    `json:"wait,omitempty"`
 }
 
 // BlockingRule evaluates one precondition against the facts and accepted state.

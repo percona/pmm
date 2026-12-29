@@ -87,6 +87,10 @@ type Service struct {
 	// pbmFactReader reads a cluster's and members' backup facts for ListClusterPbmSummaries; nil leaves the read off.
 	pbmFactReader factObservationReader
 
+	// waiting keeps what an operation was last found to wait for, and unreadHosts the hosts a release's check last did.
+	waiting     lastReads[operationWait]
+	unreadHosts lastReads[[]string]
+
 	// tick overrides refreshInterval; only tests set it.
 	tick time.Duration
 
@@ -298,7 +302,7 @@ func (s *Service) WithOperationRunner(extensionsURL, token string) *Service {
 	s.operationRunner = NewRunner(
 		s.db, l, s.operationRegistry,
 		checks, executors, newCheckScans(requester), s,
-	).WithLeader(s.ha, "").WithVerifier(newImportVerifier(s.db, s.actions))
+	).WithLeader(s.ha, "").WithVerifier(newImportVerifier(s.db, s.actions)).WithWaits(s.waitingFor)
 	if s.agents != nil {
 		s.operationRunner.WithAgents(s.pmmAgentConnectedByNode)
 	}

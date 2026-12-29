@@ -114,6 +114,7 @@ describe('BackupBadge', () => {
     ['settings_changed', 'Apply failed', 'MuiChip-colorError'],
     ['storage_unreachable', 'Storage error', 'MuiChip-colorError'],
     ['state_not_refreshed', 'Not verified', 'MuiChip-colorWarning'],
+    ['agents_not_ok', 'Not verified', 'MuiChip-colorWarning'],
     ['resync_not_finished', 'Not verified', 'MuiChip-colorWarning'],
     ['resync_refused', 'Not verified', 'MuiChip-colorWarning'],
     ['resync_unknown', 'Not verified', 'MuiChip-colorWarning'],

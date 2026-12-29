@@ -158,7 +158,7 @@ func (s *Service) ConfirmUninstallLivePlan(ctx context.Context, req *omv1.Confir
 // a member with no owned-package fact as the plan sealed it.
 func (s *Service) resealLivePackages(ctx context.Context, params uninstallParams) (uninstallParams, error) {
 	for i, member := range params.Members {
-		facts, _, err := s.uninstallFactReader.Observation(ctx, subjectKindMember, member.MemberID, uninstallKind+"_check")
+		facts, _, err := s.uninstallFactReader.Observation(ctx, subjectKindMember, member.MemberID, scanProfileUninstallCheck)
 		if err != nil {
 			return uninstallParams{}, status.Errorf(codes.Internal, "failed to read the live facts of member %s: %s", member.MemberID, err)
 		}

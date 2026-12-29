@@ -318,7 +318,7 @@ func failChecking(ctx context.Context, db *reform.DB, op *models.OmOperation, bl
 		_, err := tx.Exec(
 			"UPDATE om_operations SET status = 'failed', error_code = $1, version = version + 1, finished_at = now(), "+
 				"error_fields = $5 WHERE id = $2 AND status = $3 AND version = $4",
-			block.Reason, op.ID, string(op.Status), op.Version, encodeJSON(checkFailureFields{Path: block.Path, Versions: block.Versions}))
+			block.Reason, op.ID, string(op.Status), op.Version, encodeJSON(checkFailureFields{Path: block.Path, Versions: block.Versions, Wait: block.Wait}))
 		return err
 	})
 	if err != nil {

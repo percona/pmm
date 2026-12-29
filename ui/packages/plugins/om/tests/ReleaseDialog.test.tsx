@@ -458,10 +458,32 @@ describe('ReleaseDialog', () => {
     ).toBeInTheDocument();
   });
 
+  it('says what the check waits for and names the hosts from the report', () => {
+    const waiting_detail =
+      'Cannot remove the storage key yet: a member has not answered.';
+    useOmOperation.mockReturnValue({
+      data: operation({ status: 'checking', waiting_detail }),
+    });
+    giveReport({ storage_key: hostKey, unread_hosts: ['b', 'c'] });
+    open();
+    const waiting = screen.getByTestId('om-release-waiting');
+    expect(waiting).toHaveTextContent(waiting_detail);
+    expect(waiting).toHaveTextContent('PMM waits for b, c.');
+    expect(useReleaseReport).toHaveBeenLastCalledWith('op-1', true, 4, true);
+  });
+
+  it('shows only that it prepares while a check has nothing to say', () => {
+    useOmOperation.mockReturnValue({ data: operation({ status: 'checking' }) });
+    open();
+    expect(screen.queryByTestId('om-release-waiting')).toBeNull();
+    expect(useReleaseReport).toHaveBeenLastCalledWith('op-1', false, 4, false);
+  });
+
   it('says why a release failed and who may still hold the key', () => {
     useOmOperation.mockReturnValue({
       data: operation({
         status: 'failed',
+        started_at: '2026-12-02T10:05:00Z',
         error_detail: 'The storage key may still be on a host: no answer.',
       }),
     });
@@ -481,5 +503,56 @@ describe('ReleaseDialog', () => {
         'The storage key was removed from a. PMM could not remove the storage key from b. b, c may still hold the storage key.'
       )
     ).toBeInTheDocument();
+  });
+
+  it('says that nothing was changed and who did not answer when the check ran out of time', () => {
+    useOmOperation.mockReturnValue({
+      data: operation({ status: 'failed', error_code: 'operation_timed_out' }),
+    });
+    giveReport({ storage_key: hostKey, unread_hosts: ['b'] });
+    open();
+    expect(
+      screen.getByText(
+        'This release changed nothing on the hosts. The storage key is or may still be on a, b, c. PMM got no answer from b.'
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('names the host for which the check did not pass', () => {
+    useOmOperation.mockReturnValue({ data: operation({ status: 'failed' }) });
+    giveReport({ storage_key: hostKey, failed_hosts: ['b'] });
+    open();
+    expect(
+      screen.getByText(
+        'This release changed nothing on the hosts. The storage key is or may still be on a, b, c. The check did not pass for b.'
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('says that nothing was changed when the release was cancelled before it ran', () => {
+    useOmOperation.mockReturnValue({
+      data: operation({ status: 'cancelled' }),
+    });
+    giveReport({ storage_key: hostKey, unread_hosts: ['b'] });
+    open();
+    expect(useReleaseReport).toHaveBeenLastCalledWith('op-1', true, 4, false);
+    expect(
+      screen.getByText(
+        'This release changed nothing on the hosts. The storage key is or may still be on a, b, c. PMM got no answer from b.'
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('claims nothing about the hosts of a release that was cancelled while it ran', () => {
+    useOmOperation.mockReturnValue({
+      data: operation({
+        status: 'cancelled',
+        started_at: '2026-12-02T10:05:00Z',
+      }),
+    });
+    giveReport({ storage_key: hostKey });
+    open();
+    expect(useReleaseReport).toHaveBeenLastCalledWith('op-1', false, 4, false);
+    expect(screen.queryByText(/storage key/)).toBeNull();
   });
 });

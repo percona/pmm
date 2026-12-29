@@ -104,6 +104,9 @@ export const ReleaseDialog = ({
   const running =
     status === 'running' || status === 'queued' || status === 'cancelling';
   const failed = status === 'failed';
+  const cancelledUnstarted = status === 'cancelled' && !operation?.started_at;
+  const waitingDetail =
+    status === 'checking' ? operation?.waiting_detail : undefined;
   const terminal =
     status === 'succeeded' ||
     failed ||
@@ -117,8 +120,13 @@ export const ReleaseDialog = ({
     refetch: refetchReport,
   } = useReleaseReport(
     operationId,
-    awaiting || status === 'succeeded' || failed,
-    operation?.version
+    awaiting ||
+      status === 'succeeded' ||
+      failed ||
+      cancelledUnstarted ||
+      Boolean(waitingDetail),
+    operation?.version,
+    Boolean(waitingDetail)
   );
   const storageKey = plan.data?.storage_key ?? report?.storage_key;
   const choosing = !operationId && Boolean(storageKey) && !trigger.isPending;
@@ -213,12 +221,16 @@ export const ReleaseDialog = ({
                   ? `The release did not finish. ${operation.error_detail}`
                   : 'The release did not finish. Its automation user may still be present. Resume to retry it, or abandon it.'
                 : `The release is ${status?.replace('_', ' ')}.`}
-            {(status === 'succeeded' || failed) && report && (
-              <StorageKeyResultText
-                report={report}
-                finished={status === 'succeeded'}
-              />
-            )}
+            {(status === 'succeeded' || failed || cancelledUnstarted) &&
+              report && (
+                <StorageKeyResultText
+                  report={report}
+                  finished={status === 'succeeded'}
+                  started={
+                    status === 'succeeded' || Boolean(operation?.started_at)
+                  }
+                />
+              )}
           </Alert>
         )}
 
@@ -279,6 +291,17 @@ export const ReleaseDialog = ({
               <CircularProgress aria-label="Preparing the release" />
             </Stack>
           )}
+
+        {waitingDetail && (
+          <Alert severity="warning" data-testid="om-release-waiting">
+            {waitingDetail}
+            {Boolean(report?.unread_hosts?.length) && (
+              <Typography variant="body2" sx={{ mt: 1 }}>
+                PMM waits for {report?.unread_hosts?.join(', ')}.
+              </Typography>
+            )}
+          </Alert>
+        )}
 
         {awaiting && (
           <Stack spacing={1.5}>

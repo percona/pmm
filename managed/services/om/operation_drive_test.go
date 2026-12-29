@@ -412,6 +412,7 @@ func TestRunnerRescansACheckThatEndedPartial(t *testing.T) {
 	reg := NewOperationRegistry()
 	require.NoError(t, reg.Register(kind))
 	reader := &fakeFactReader{
+		check: "test_check",
 		facts: map[string]map[string]any{"member-a": readyFacts(), "member-b": readyFacts()},
 		at:    map[string]time.Time{"member-a": time.Now(), "member-b": time.Now().Add(-time.Hour)},
 	}

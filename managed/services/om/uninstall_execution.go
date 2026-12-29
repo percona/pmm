@@ -343,7 +343,7 @@ func storedSubmissionID(step *models.OmOperationStep) (string, error) {
 // measuredElevation reads the member's current uninstall_check elevation capability, returning none when
 // no fresh fact is present so the route's privilege gate refuses rather than assumes root.
 func (e *uninstallStepExecutor) measuredElevation(ctx context.Context, memberID string) (string, error) {
-	facts, _, err := e.reader.Observation(ctx, subjectKindMember, memberID, e.op.Kind+"_check")
+	facts, _, err := e.reader.Observation(ctx, subjectKindMember, memberID, checkProfile(e.op))
 	if err != nil {
 		return "", fmt.Errorf("uninstall %s: failed to read the elevation of member %s: %w", e.op.ID, memberID, err)
 	}

@@ -616,6 +616,9 @@ type ListOperationsOKBodyOperationsItems0 struct {
 
 	// The operation that replaced this abandoned one; unset otherwise.
 	SupersededBy *string `json:"superseded_by,omitempty"`
+
+	// What an unfinished operation waits for; only GetOperation sets it.
+	WaitingDetail *string `json:"waiting_detail,omitempty"`
 }
 
 // Validate validates this list operations OK body operations items0

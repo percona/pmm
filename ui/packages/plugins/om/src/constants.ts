@@ -231,6 +231,7 @@ const PBM_CONFIGURE_FAILURE: Partial<
   resync_unknown: 'unverified',
   resync_not_finished: 'unverified',
   state_not_refreshed: 'unverified',
+  agents_not_ok: 'unverified',
   config_not_applied: 'differs',
 };
 
@@ -282,6 +283,9 @@ const PBM_CONFIGURE_FAILED_CHIP: Record<PbmConfigureFailure, PbmConfigureChip> =
 
 /** The reason a checking or applied configure names members PMM has not read. */
 export const PBM_REASON_MEMBERS_UNREAD = 'members_unread';
+
+/** The reason an applying configure names hosts whose backup agents are not ok. */
+export const PBM_REASON_AGENTS_NOT_OK = 'agents_not_ok';
 
 /** The reason settings wait to be applied while PMM does not know which ones PBM has. */
 export const PBM_REASON_CONFIG_UNKNOWN = 'config_unknown';

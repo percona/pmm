@@ -88,7 +88,7 @@ func newPbmRun(t *testing.T, db *reform.DB, kind string) pbmRun {
 	run := pbmRun{
 		pbmCluster: fixture, op: op, dbops: newMockServiceUserRunner(t), backup: newMockPbmHostStepRunner(t),
 		scans:    newMockBackupStateScanner(t),
-		reader:   &fakeFactReader{facts: map[string]map[string]any{}, at: map[string]time.Time{}},
+		reader:   &fakeFactReader{check: checkProfile(op), facts: map[string]map[string]any{}, at: map[string]time.Time{}},
 		password: string(secret.Payload),
 	}
 	for _, memberID := range fixture.memberIDs {

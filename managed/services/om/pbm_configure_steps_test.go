@@ -556,6 +556,80 @@ func TestPbmConfigureSettle(t *testing.T) {
 		assert.Equal(t, StepResultTimedOut, result)
 	})
 
+	t.Run("an agent that is not ok is named while the refresh waits and when the wait ends", func(t *testing.T) {
+		db := parallelTestDB(t)
+		run := newConfigureRun(t, db, canarySecretAccessKey)
+		applied(t, db, run, time.Now().Add(-12*time.Minute))
+		read(run, settled(run, agent("node-a:27018", true, false), agent("node-gone:27018", false, false), arbiter))
+		requested := time.Now().Add(-pbmStorageCheckWait - time.Second)
+		result, ref := refresh(t, db, run, requested, scanRunSuccess)
+		assert.Equal(t, StepResultTimedOut, result)
+		assert.Empty(t, ref.Reason)
+		require.Equal(t, []string{"node-gone:27018"}, ref.Nodes)
+
+		waiting := func(now time.Time) string {
+			storeResult(t, db, run.runPlan(-1, pbmRefreshStep).idempotencyKey(run.op.ID, 1), encodeJSON(ref))
+			wait, err := pbmWaitingOf(t.Context(), db.Querier, nil, run.op, now)
+			require.NoError(t, err)
+			if wait.Reason != "" {
+				assert.Equal(t, pbmReasonAgentsNotOk, wait.Reason)
+			}
+			return wait.text(run.op.Kind)
+		}
+		assert.Empty(t, waiting(requested.Add(pbmStorageCheckWait-time.Second)), "an agent PMM restarted has time to come back")
+		assert.Equal(t, "PBM last reported that pbm-agent is not ok on node-gone:27018; check that mongod and pbm-agent run there or, if a host is gone for good, "+
+			"remove that host from the replica set", waiting(time.Now()))
+	})
+
+	for name, tc := range map[string]struct {
+		cluster func(run configureRun) map[string]any
+		state   string
+		reason  string
+		nodes   []string
+	}{
+		"by the last read": {
+			cluster: func(run configureRun) map[string]any {
+				return settled(run, agent("node-a:27018", true, false), agent("node-gone:27018", false, false))
+			},
+			state: scanRunSuccess, reason: pbmReasonAgentsNotOk, nodes: []string{"node-gone:27018"},
+		},
+		"by the read before, when the last scan still runs": {
+			state: scanRunRunning, reason: pbmReasonAgentsNotOk, nodes: []string{"node-before:27018"},
+		},
+		"by the read before, when the last scan could not read PBM": {
+			cluster: func(configureRun) map[string]any { return map[string]any{factPbmClusterState: "error"} },
+			state:   scanRunSuccess, reason: pbmReasonAgentsNotOk, nodes: []string{"node-before:27018"},
+		},
+		"not when the agents came back": {
+			cluster: func(run configureRun) map[string]any {
+				cluster := settled(run)
+				cluster[factPbmClusterStorageNotInitialized] = nil
+				return cluster
+			},
+			state: scanRunSuccess, reason: pbmReasonStateNotRefreshed,
+		},
+		"not while an agent has a storage error": {
+			cluster: func(run configureRun) map[string]any {
+				return settled(run, agent("node-a:27018", true, false), agent("node-b:27018", false, true))
+			},
+			state: scanRunSuccess, reason: pbmReasonStateNotRefreshed,
+		},
+	} {
+		t.Run("a refresh that ran out of time names the agents that are not ok, "+name, func(t *testing.T) {
+			db := parallelTestDB(t)
+			run := newConfigureRun(t, db, canarySecretAccessKey)
+			applied(t, db, run, time.Now().Add(-30*time.Second))
+			if tc.cluster != nil {
+				read(run, tc.cluster(run))
+			}
+			requested := time.Now().Add(-pbmSettleWait - time.Second)
+			result, ref := refreshFrom(t, db, run, pbmStepRef{RequestedAt: &requested, Nodes: []string{"node-before:27018"}}, tc.state)
+			assert.Equal(t, StepResultFailed, result)
+			assert.Equal(t, tc.reason, ref.Reason)
+			assert.Equal(t, tc.nodes, ref.Nodes)
+		})
+	}
+
 	t.Run("a storage error on its first read scans again", func(t *testing.T) {
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
