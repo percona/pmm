@@ -17,7 +17,9 @@ package supervisord
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -207,6 +209,29 @@ func TestDevContainer(t *testing.T) {
 		err = s.UpdateConfiguration(settings)
 		require.NoError(t, err)
 	})
+
+	t.Run("AutostartToggle", func(t *testing.T) {
+		s := New("/etc/supervisord.d", &models.Params{HAParams: &models.HAParams{}})
+		_, statErr := os.Stat(s.configDir)
+		if s.supervisorctlPath == "" || statErr != nil {
+			t.Skip("supervisord is not installed, skipping")
+		}
+
+		const program = "t-otel-toggle"
+		defer func() {
+			require.NoError(t, os.Remove(filepath.Join(s.configDir, program+".ini")))
+			_, err := s.supervisorctl(context.Background(), "update")
+			require.NoError(t, err)
+		}()
+
+		for _, autostart := range []bool{true, false, true} {
+			cfg := fmt.Sprintf("[program:%s]\ncommand = /usr/bin/sleep 600\nautostart = %t\nstartsecs = 0\n", program, autostart)
+			changed, err := s.saveConfigAndReload(program, []byte(cfg))
+			require.NoError(t, err)
+			assert.True(t, changed)
+			assert.Equal(t, new(autostart), s.ProgramState(t.Context(), program))
+		}
+	})
 }
 
 func TestProgramRunning(t *testing.T) {
@@ -246,11 +271,11 @@ func TestSupervisorctlCancellation(t *testing.T) {
 }
 
 // fakeSupervisorctl returns the path to a script that prints the given `supervisorctl status`
-// output and exits with the given code.
+// output and exits with the given code. It appends its arguments to the file next to it, see supervisorctlCalls.
 func fakeSupervisorctl(t *testing.T, output string, exitCode int) string {
 	t.Helper()
 
-	script := "#!/bin/sh\n"
+	script := "#!/bin/sh\necho \"$*\" >> \"$0.calls\"\n"
 	if output != "" {
 		script += fmt.Sprintf("printf '%%s\\n' '%s'\n", output)
 	}
@@ -259,6 +284,19 @@ func fakeSupervisorctl(t *testing.T, output string, exitCode int) string {
 	path := filepath.Join(t.TempDir(), "supervisorctl")
 	require.NoError(t, os.WriteFile(path, []byte(script), 0o700))
 	return path
+}
+
+// supervisorctlCalls returns the calls that the script of fakeSupervisorctl got since the last time, one per line.
+func supervisorctlCalls(t *testing.T, path string) string {
+	t.Helper()
+
+	b, err := os.ReadFile(path + ".calls")
+	if errors.Is(err, fs.ErrNotExist) {
+		return ""
+	}
+	require.NoError(t, err)
+	require.NoError(t, os.Remove(path+".calls"))
+	return string(b)
 }
 
 // Not parallel: on Linux, exec of a fake script fails with ETXTBSY while another test is writing one.
@@ -290,6 +328,104 @@ func TestProgramRunningStatuses(t *testing.T) {
 			assert.Equal(t, tc.running, s.ProgramRunning(t.Context(), "program"))
 		})
 	}
+}
+
+// Not parallel, as TestProgramRunningStatuses.
+func TestProgramStatus(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		output   string
+		exitCode int
+		status   string
+	}{
+		{"running", "otel-collector                   RUNNING   pid 87, uptime 0:02:44", 0, "RUNNING"},
+		{"backoff", "otel-collector                   BACKOFF   Exited too quickly (process log may have details)", 0, "BACKOFF"},
+		{"stopped", "otel-collector                   STOPPED   Aug 26 06:51 AM", 3, "STOPPED"},
+		{"no output", "", 4, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := &Service{
+				supervisorctlPath: fakeSupervisorctl(t, tc.output, tc.exitCode),
+				l:                 logrus.WithField("component", "supervisord-test"),
+			}
+			assert.Equal(t, tc.status, s.ProgramStatus(t.Context(), "otel-collector"))
+			assert.Equal(t, "status otel-collector\n", supervisorctlCalls(t, s.supervisorctlPath))
+		})
+	}
+}
+
+func TestConfigOtelCollectorAutostart(t *testing.T) {
+	t.Parallel()
+
+	for run, line := range map[bool]string{true: "autostart = true\n", false: "autostart = false\n"} {
+		b, err := marshalOtelCollectorConfig(run)
+		require.NoError(t, err)
+		assert.Contains(t, string(b), line)
+	}
+}
+
+// Not parallel, as TestProgramRunningStatuses.
+func TestUpdateOtelCollector(t *testing.T) {
+	const reloaded = "reread\nupdate otel-collector\n"
+
+	s := &Service{
+		configDir:         t.TempDir(),
+		supervisorctlPath: fakeSupervisorctl(t, "", 0),
+		l:                 logrus.WithField("component", "supervisord-test"),
+	}
+	config := filepath.Join(s.configDir, "otel-collector.ini")
+
+	changed, err := s.UpdateOtelCollector(true)
+	require.NoError(t, err)
+	assert.True(t, changed)
+	b, err := os.ReadFile(config)
+	require.NoError(t, err)
+	assert.Contains(t, string(b), "autostart = true\n")
+	assert.Equal(t, reloaded, supervisorctlCalls(t, s.supervisorctlPath))
+
+	changed, err = s.UpdateOtelCollector(true)
+	require.NoError(t, err)
+	assert.False(t, changed)
+	assert.Empty(t, supervisorctlCalls(t, s.supervisorctlPath))
+
+	changed, err = s.UpdateOtelCollector(false)
+	require.NoError(t, err)
+	assert.True(t, changed)
+	b, err = os.ReadFile(config)
+	require.NoError(t, err)
+	assert.Contains(t, string(b), "autostart = false\n")
+	assert.Equal(t, reloaded, supervisorctlCalls(t, s.supervisorctlPath))
+}
+
+// A file that supervisord didn't load must not look like an applied one to the next call.
+// Not parallel, as TestProgramRunningStatuses.
+func TestUpdateOtelCollectorRetriesAfterError(t *testing.T) {
+	s := &Service{
+		configDir:         t.TempDir(),
+		supervisorctlPath: fakeSupervisorctl(t, "", 1),
+		l:                 logrus.WithField("component", "supervisord-test"),
+	}
+	changed, err := s.UpdateOtelCollector(true)
+	require.EqualError(t, err, s.supervisorctlPath+" update otel-collector failed: exit status 1")
+	assert.False(t, changed)
+
+	s.supervisorctlPath = fakeSupervisorctl(t, "", 0)
+	changed, err = s.UpdateOtelCollector(true)
+	require.NoError(t, err)
+	assert.True(t, changed)
+	assert.Equal(t, "reread\nupdate otel-collector\n", supervisorctlCalls(t, s.supervisorctlPath))
+}
+
+// Not parallel, as TestProgramRunningStatuses.
+func TestUpdateConfigurationSkipsOtelCollector(t *testing.T) {
+	vmParams, err := models.NewVictoriaMetricsParams(models.BasePrometheusConfigPath, models.VMBaseURL)
+	require.NoError(t, err)
+	s := New(t.TempDir(), &models.Params{VMParams: vmParams, PGParams: &models.PGParams{}, HAParams: &models.HAParams{}})
+	s.supervisorctlPath = fakeSupervisorctl(t, "", 0)
+
+	require.NoError(t, s.UpdateConfiguration(&models.Settings{DataRetention: 30 * 24 * time.Hour}))
+	assert.FileExists(t, filepath.Join(s.configDir, "qan-api2.ini"))
+	assert.NoFileExists(t, filepath.Join(s.configDir, "otel-collector.ini"))
 }
 
 func vmConfigs(t *testing.T, vmURL string, fileExists bool) map[string]string {
