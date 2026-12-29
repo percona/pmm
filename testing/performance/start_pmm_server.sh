@@ -78,8 +78,10 @@ firewall_id=$(linode-cli firewalls create --json --label "pmm-perf-$PERF_RUN_ID"
 
 # readyz answers before the StackScript's password change lands, so wait for the login itself.
 code=000
+curl_password=${PMM_SERVER_PASSWORD//\\/\\\\}
+curl_password=${curl_password//\"/\\\"}
 for _ in $(seq 60); do
-  code=$(printf 'user = "admin:%s"\n' "$PMM_SERVER_PASSWORD" \
+  code=$(printf 'user = "admin:%s"\n' "$curl_password" \
     | curl -sk -m 10 -o /dev/null -w '%{http_code}' --config - "https://${pmm_ip}/v1/server/version" || true)
   [ "$code" = 200 ] && break
   sleep 15

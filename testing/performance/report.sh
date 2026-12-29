@@ -15,10 +15,11 @@ pmm() { # curl args...; the password goes on stdin, never argv
     | curl -ksSf -m 120 --retry 3 --retry-all-errors --config - "$@"
 }
 # One sample every 15s: pmm-managed's memory swings by 25% within minutes, and sparse samples alias it.
+# A window with gaps gives no values, so its check fails: a client that stopped reporting must not pass on the rest.
 window() { # promql end -> [value, ...] of the window that ends there
   pmm -G "$url/prometheus/api/v1/query_range" --data-urlencode "query=$1" \
     --data-urlencode "start=$(($2 - w))" --data-urlencode "end=$2" --data-urlencode step=15 \
-    | jq -c '[.data.result[0].values[]?[1] | tonumber]'
+    | jq -c --argjson full $((w / 15 + 1)) '[.data.result[0].values[]?[1] | tonumber] | if length < 0.9 * $full then [] else . end'
 }
 qan_services() { # end -> services with QAN data in the window that ends there
   pmm -X POST -H 'Content-Type: application/json' "$url/v1/qan/metrics:getFilters" \
@@ -49,8 +50,8 @@ add() { # name unit gate baseline-values after-values
     --argjson clients "$PERF_CLIENTS" --argjson limit "$THRESHOLD_PCT" '
     def avg: if length == 0 then null else add / length end;
     ($b | avg) as $ba | ($a | avg) as $aa
-    | (if ($g | startswith("growth")) and $ba != null and $aa != null and $ba > 0 then (($aa - $ba) / $ba * 1000 | round / 10) else null end) as $dev
-    | . + [{name:$n, unit:$u, baseline:$ba, after:$aa, deviation_pct:$dev,
+    | (if ($g | startswith("growth")) and $ba != null and $aa != null and $ba > 0 then ($aa - $ba) / $ba * 100 else null end) as $dev
+    | . + [{name:$n, unit:$u, baseline:$ba, after:$aa, deviation_pct:($dev | if . then . * 10 | round / 10 else . end),
         ok:(if $ba == null or $aa == null then false
             elif $g == "all" then (($b + $a) | min) >= $clients
             else $dev != null and $dev <= ($g | split(":")[1] // $limit | tonumber) end)}]' <<<"$checks")

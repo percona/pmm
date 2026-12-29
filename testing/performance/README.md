@@ -108,12 +108,12 @@ PMM_PERF_TAG=pmm-qa-perf-run:myrun-01 ./teardown_perf_linodes.sh    # delete jus
 ```
 
 Teardown deletes only instances tagged `pmm-qa-perf` (this harness's own tag),
-never the account-wide `pmm-qa-ephemeral`, and then the `pmm-perf-*` firewalls those
-instances leave with nothing attached.
+never the account-wide `pmm-qa-ephemeral`, and then every `pmm-perf-*` firewall with nothing
+attached, also one that another run left.
 
 ## Reports (GitHub Pages)
 
-Each upgrade under load publishes its report to the `gh-pages` branch under `performance/`, which GitHub Pages serves at
+On `main`, each upgrade under load that reaches the comparison publishes its report to the `gh-pages` branch under `performance/`, which GitHub Pages serves at
 https://percona.github.io/pmm/performance/ as a trend dashboard (per-scale indicator,
 deviation chart, runs table). The report schema lives in that branch's `README.md`.
 

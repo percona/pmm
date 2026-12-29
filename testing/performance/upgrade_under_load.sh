@@ -78,6 +78,7 @@ wait_all() { # pids; fails when one of them failed
 }
 
 step_server() {
+  rm -rf "${PERF_DIR:?}"/{state,key,key.pub,known_hosts,evidence} "$PERF_DIR"/perf-report-*.json
   PMM_SERVER_PASSWORD="Pmm-$(openssl rand -hex 12)-Z9"
   [ -z "${GITHUB_ACTIONS:-}" ] || echo "::add-mask::$PMM_SERVER_PASSWORD"
   save PMM_SERVER_PASSWORD "$PMM_SERVER_PASSWORD"

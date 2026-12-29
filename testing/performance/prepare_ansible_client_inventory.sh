@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the Ansible inventory for one provisioned batch, selected by its
-# pmm-qa-perf-run:<PERF_RUN_ID> tag (not by label, which is account-wide).
+# pmm-qa-perf-run:<PERF_RUN_ID> tag and the clients' sp_fb_ label: the PMM Server shares the tag.
 set -Eeuo pipefail
 
 INVENTORY="inventory_client_container2"
@@ -22,7 +22,7 @@ list_all() {
   done
 }
 
-hosts="$(list_all | jq -r --arg tag "$RUN_TAG" 'select(.tags | index($tag)) | .ipv4[0] // empty')"
+hosts="$(list_all | jq -r --arg tag "$RUN_TAG" 'select((.tags | index($tag)) and (.label | startswith("sp_fb_"))) | .ipv4[0] // empty')"
 
 # Build into a temp file and validate before replacing the inventory, so a
 # no-match run can't destroy a good inventory from another batch.
