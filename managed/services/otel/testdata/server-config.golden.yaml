@@ -34,64 +34,64 @@ processors:
         log_statements:
             - context: resource
               statements:
-                - set(attributes["pmm.sent_node_id"], attributes["pmm.node_id"]) where attributes["pmm.token_node_id"] != nil and attributes["pmm.node_id"] != nil and attributes["pmm.node_id"] != attributes["pmm.token_node_id"]
-                - set(attributes["pmm.identity_verified"], "true") where attributes["pmm.token_node_id"] != nil and attributes["pmm.sent_node_id"] == nil
-                - set(attributes["pmm.identity_verified"], "false") where attributes["pmm.identity_verified"] == nil
-                - set(attributes["pmm.node_id"], attributes["pmm.token_node_id"]) where attributes["pmm.token_node_id"] != nil
-                - delete_key(attributes, "pmm.token_node_id")
+                - set(resource.attributes["pmm.sent_node_id"], resource.attributes["pmm.node_id"]) where resource.attributes["pmm.token_node_id"] != nil and resource.attributes["pmm.node_id"] != nil and resource.attributes["pmm.node_id"] != resource.attributes["pmm.token_node_id"]
+                - set(resource.attributes["pmm.identity_verified"], "true") where resource.attributes["pmm.token_node_id"] != nil and resource.attributes["pmm.sent_node_id"] == nil
+                - set(resource.attributes["pmm.identity_verified"], "false") where resource.attributes["pmm.identity_verified"] == nil
+                - set(resource.attributes["pmm.node_id"], resource.attributes["pmm.token_node_id"]) where resource.attributes["pmm.token_node_id"] != nil
+                - delete_key(resource.attributes, "pmm.token_node_id")
     transform/redact:
         error_mode: ignore
         log_statements:
             - context: log
               statements:
-                - replace_pattern(body, "(?i)(bearer\\s+)[A-Za-z0-9._~+/=-]+", "$$1[REDACTED]")
-                - replace_pattern(body, "\\b(?:glsa|pmmat)_[A-Za-z0-9_]+", "[REDACTED]")
-                - replace_pattern(body, "(?i)(authorization\\\\?[\"']?\\s*(?:=>|[:=])\\s*(?:\\[\\s*)?\\\\?[\"']?)[^\\s\"',\\]\\\\]+(?:\\s+[^\\s\"',\\]\\\\]+)?", "$$1[REDACTED]")
-                - replace_pattern(body, "(?i)(\\b(?:set-)?cookie\\\\?[\"']?\\s*(?:=>|[:=])\\s*\\\\?[\"']?)[^\"'\\\\]+", "$$1[REDACTED]")
-                - replace_pattern(body, "(?i)((?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)\\\\\"\\s*(?:=>|[:=])\\s*\\\\\")[^\"\\\\]*", "$$1[REDACTED]")
-                - replace_pattern(body, "(?i)((?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)[\"']?\\s*(?:=>|[:=])\\s*\\\\?\")(?:[^\"\\\\]|\\\\.)*", "$$1[REDACTED]")
-                - replace_pattern(body, "(?i)((?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)[\"']?\\s*(?:=>|[:=])\\s*')(?:[^'\\\\]|\\\\.|'')*", "$$1[REDACTED]")
-                - replace_pattern(body, "(?i)(password\\s*=\\s*)[^\\s&;,\"'\\[\\\\]+", "$$1[REDACTED]")
-                - replace_pattern(body, "(?i)((?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)[\"']?\\s*(?:=>|[:=])\\s*)[^\\s\"',&;)\\[\\\\]{4,}", "$$1[REDACTED]")
-                - replace_pattern(body, "(://[^:/@\\s]*:)[^@/\\s]+@", "$$1[REDACTED]@")
-                - replace_pattern(body, "([^\\s:]:)[^@\\s]+(@(?:tcp|udp|unix)\\()", "$$1[REDACTED]$$2")
-                - replace_pattern(body, "(?i)(identified\\s+(?:with\\s+\\S+\\s+)?(?:by|as)\\s+')(?:[^'\\\\]|\\\\.|'')*", "$$1[REDACTED]")
-                - replace_pattern(body, "(?i)(identified\\s+(?:with\\s+\\S+\\s+)?(?:by|as)\\s+\")(?:[^\"\\\\]|\\\\.)*", "$$1[REDACTED]")
-                - replace_pattern(body, "(?i)(\\bpassword\\s+E?')(?:[^'\\\\]|\\\\.|'')*", "$$1[REDACTED]")
-                - replace_pattern(body, "(?i)(\\bpassword\\s+\\$$[A-Za-z0-9_]*\\$$)[^$$]*", "$$1[REDACTED]")
-                - replace_pattern(body, "(?i)(\\bset\\s+password\\s+for\\s[^=]*=\\s*(?:password\\s*\\(\\s*)?')(?:[^'\\\\]|\\\\.|'')*", "$$1[REDACTED]")
-                - replace_pattern(body, "(?i)(\\b(?:requirepass|masterauth)\\\\?\"?\\s+\\\\?\"?)[^\\s\"\\\\]+", "$$1[REDACTED]")
-                - replace_pattern(body, "(?i)(\"auth\"\\s+)\"[^\"]*\"(?:\\s+\"[^\"]*\")?", "$$1[REDACTED]")
-                - replace_pattern(body, "(\\bAUTH\\s+)[^\\s\"]+(?:\\s+[^\\s\"]+)?", "$$1[REDACTED]")
-                - replace_pattern(body, "(?i)(--?(?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)\\s+[\"']?)[^\\s\"']+", "$$1[REDACTED]")
-                - replace_all_patterns(attributes, "value", "(?i)(bearer\\s+)[A-Za-z0-9._~+/=-]+", "$$1[REDACTED]")
-                - replace_all_patterns(attributes, "value", "\\b(?:glsa|pmmat)_[A-Za-z0-9_]+", "[REDACTED]")
-                - replace_all_patterns(attributes, "value", "(?i)(authorization\\\\?[\"']?\\s*(?:=>|[:=])\\s*(?:\\[\\s*)?\\\\?[\"']?)[^\\s\"',\\]\\\\]+(?:\\s+[^\\s\"',\\]\\\\]+)?", "$$1[REDACTED]")
-                - replace_all_patterns(attributes, "value", "(?i)(\\b(?:set-)?cookie\\\\?[\"']?\\s*(?:=>|[:=])\\s*\\\\?[\"']?)[^\"'\\\\]+", "$$1[REDACTED]")
-                - replace_all_patterns(attributes, "value", "(?i)((?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)\\\\\"\\s*(?:=>|[:=])\\s*\\\\\")[^\"\\\\]*", "$$1[REDACTED]")
-                - replace_all_patterns(attributes, "value", "(?i)((?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)[\"']?\\s*(?:=>|[:=])\\s*\\\\?\")(?:[^\"\\\\]|\\\\.)*", "$$1[REDACTED]")
-                - replace_all_patterns(attributes, "value", "(?i)((?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)[\"']?\\s*(?:=>|[:=])\\s*')(?:[^'\\\\]|\\\\.|'')*", "$$1[REDACTED]")
-                - replace_all_patterns(attributes, "value", "(?i)(password\\s*=\\s*)[^\\s&;,\"'\\[\\\\]+", "$$1[REDACTED]")
-                - replace_all_patterns(attributes, "value", "(?i)((?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)[\"']?\\s*(?:=>|[:=])\\s*)[^\\s\"',&;)\\[\\\\]{4,}", "$$1[REDACTED]")
-                - replace_all_patterns(attributes, "value", "(://[^:/@\\s]*:)[^@/\\s]+@", "$$1[REDACTED]@")
-                - replace_all_patterns(attributes, "value", "([^\\s:]:)[^@\\s]+(@(?:tcp|udp|unix)\\()", "$$1[REDACTED]$$2")
-                - replace_all_patterns(attributes, "value", "(?i)(identified\\s+(?:with\\s+\\S+\\s+)?(?:by|as)\\s+')(?:[^'\\\\]|\\\\.|'')*", "$$1[REDACTED]")
-                - replace_all_patterns(attributes, "value", "(?i)(identified\\s+(?:with\\s+\\S+\\s+)?(?:by|as)\\s+\")(?:[^\"\\\\]|\\\\.)*", "$$1[REDACTED]")
-                - replace_all_patterns(attributes, "value", "(?i)(\\bpassword\\s+E?')(?:[^'\\\\]|\\\\.|'')*", "$$1[REDACTED]")
-                - replace_all_patterns(attributes, "value", "(?i)(\\bpassword\\s+\\$$[A-Za-z0-9_]*\\$$)[^$$]*", "$$1[REDACTED]")
-                - replace_all_patterns(attributes, "value", "(?i)(\\bset\\s+password\\s+for\\s[^=]*=\\s*(?:password\\s*\\(\\s*)?')(?:[^'\\\\]|\\\\.|'')*", "$$1[REDACTED]")
-                - replace_all_patterns(attributes, "value", "(?i)(\\b(?:requirepass|masterauth)\\\\?\"?\\s+\\\\?\"?)[^\\s\"\\\\]+", "$$1[REDACTED]")
-                - replace_all_patterns(attributes, "value", "(?i)(\"auth\"\\s+)\"[^\"]*\"(?:\\s+\"[^\"]*\")?", "$$1[REDACTED]")
-                - replace_all_patterns(attributes, "value", "(\\bAUTH\\s+)[^\\s\"]+(?:\\s+[^\\s\"]+)?", "$$1[REDACTED]")
-                - replace_all_patterns(attributes, "value", "(?i)(--?(?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)\\s+[\"']?)[^\\s\"']+", "$$1[REDACTED]")
+                - replace_pattern(log.body, "(?i)(authorization\\\\?[\"']?\\s*(?:=>|[:=])\\s*(?:\\[\\s*)?\\\\?[\"']?)[^\\s\"',\\]\\\\]+(?:\\s+[^\\s\"',\\]\\\\]+)?", "$$1[REDACTED]")
+                - replace_pattern(log.body, "(?i)(bearer\\s+)[A-Za-z0-9._~+/=-]+", "$$1[REDACTED]")
+                - replace_pattern(log.body, "\\b(?:glsa|pmmat)_[A-Za-z0-9_]+", "[REDACTED]")
+                - replace_pattern(log.body, "(?i)(\\b(?:set-)?cookie\\\\?[\"']?\\s*(?:=>|[:=])\\s*\\\\?[\"']?)[^\"'\\\\]+", "$$1[REDACTED]")
+                - replace_pattern(log.body, "(?i)((?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)\\\\\"\\s*(?:=>|[:=])\\s*\\\\\")[^\"\\\\]*", "$$1[REDACTED]")
+                - replace_pattern(log.body, "(?i)((?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)[\"']?\\s*(?:=>|[:=])\\s*\\\\?\")(?:[^\"\\\\]|\\\\.)*", "$$1[REDACTED]")
+                - replace_pattern(log.body, "(?i)((?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)[\"']?\\s*(?:=>|[:=])\\s*')(?:[^'\\\\]|\\\\.|'')*", "$$1[REDACTED]")
+                - replace_pattern(log.body, "(?i)(password\\s*=\\s*)[^\\s&;,\"'\\[\\\\>][^\\s&;,\"'\\[\\\\]*", "$$1[REDACTED]")
+                - replace_pattern(log.body, "(?i)((?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)[\"']?\\s*(?:=>|[:=])\\s*)[^\\s\"',&;)\\[\\\\]{4,}", "$$1[REDACTED]")
+                - replace_pattern(log.body, "(://[^:/@\\s]*:)[^@/\\s]+@", "$$1[REDACTED]@")
+                - replace_pattern(log.body, "([^\\s:]:)[^@\\s]+(@(?:tcp|udp|unix)\\()", "$$1[REDACTED]$$2")
+                - replace_pattern(log.body, "(?i)(identified\\s+(?:with\\s+\\S+\\s+)?(?:by|as)\\s+')(?:[^'\\\\]|\\\\.|'')*", "$$1[REDACTED]")
+                - replace_pattern(log.body, "(?i)(identified\\s+(?:with\\s+\\S+\\s+)?(?:by|as)\\s+\")(?:[^\"\\\\]|\\\\.)*", "$$1[REDACTED]")
+                - replace_pattern(log.body, "(?i)(\\bpassword\\s+E?')(?:[^'\\\\]|\\\\.|'')*", "$$1[REDACTED]")
+                - replace_pattern(log.body, "(?i)(\\bpassword\\s+\\$$[A-Za-z0-9_]*\\$$)[^$$]*", "$$1[REDACTED]")
+                - replace_pattern(log.body, "(?i)(\\bset\\s+password\\s+for\\s[^=]*=\\s*(?:password\\s*\\(\\s*)?')(?:[^'\\\\]|\\\\.|'')*", "$$1[REDACTED]")
+                - replace_pattern(log.body, "(?i)(\\b(?:requirepass|masterauth)\\\\?\"?\\s+\\\\?\"?)[^\\s\"\\\\]+", "$$1[REDACTED]")
+                - replace_pattern(log.body, "(?i)(\"auth\"\\s+)\"[^\"]*\"(?:\\s+\"[^\"]*\")?", "$$1[REDACTED]")
+                - replace_pattern(log.body, "(\\bAUTH\\s+)[^\\s\"]+(?:\\s+[^\\s\"]+)?", "$$1[REDACTED]")
+                - replace_pattern(log.body, "(?i)(--?(?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)\\s+[\"']?)[^\\s\"']+", "$$1[REDACTED]")
+                - replace_all_patterns(log.attributes, "value", "(?i)(authorization\\\\?[\"']?\\s*(?:=>|[:=])\\s*(?:\\[\\s*)?\\\\?[\"']?)[^\\s\"',\\]\\\\]+(?:\\s+[^\\s\"',\\]\\\\]+)?", "$$1[REDACTED]")
+                - replace_all_patterns(log.attributes, "value", "(?i)(bearer\\s+)[A-Za-z0-9._~+/=-]+", "$$1[REDACTED]")
+                - replace_all_patterns(log.attributes, "value", "\\b(?:glsa|pmmat)_[A-Za-z0-9_]+", "[REDACTED]")
+                - replace_all_patterns(log.attributes, "value", "(?i)(\\b(?:set-)?cookie\\\\?[\"']?\\s*(?:=>|[:=])\\s*\\\\?[\"']?)[^\"'\\\\]+", "$$1[REDACTED]")
+                - replace_all_patterns(log.attributes, "value", "(?i)((?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)\\\\\"\\s*(?:=>|[:=])\\s*\\\\\")[^\"\\\\]*", "$$1[REDACTED]")
+                - replace_all_patterns(log.attributes, "value", "(?i)((?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)[\"']?\\s*(?:=>|[:=])\\s*\\\\?\")(?:[^\"\\\\]|\\\\.)*", "$$1[REDACTED]")
+                - replace_all_patterns(log.attributes, "value", "(?i)((?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)[\"']?\\s*(?:=>|[:=])\\s*')(?:[^'\\\\]|\\\\.|'')*", "$$1[REDACTED]")
+                - replace_all_patterns(log.attributes, "value", "(?i)(password\\s*=\\s*)[^\\s&;,\"'\\[\\\\>][^\\s&;,\"'\\[\\\\]*", "$$1[REDACTED]")
+                - replace_all_patterns(log.attributes, "value", "(?i)((?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)[\"']?\\s*(?:=>|[:=])\\s*)[^\\s\"',&;)\\[\\\\]{4,}", "$$1[REDACTED]")
+                - replace_all_patterns(log.attributes, "value", "(://[^:/@\\s]*:)[^@/\\s]+@", "$$1[REDACTED]@")
+                - replace_all_patterns(log.attributes, "value", "([^\\s:]:)[^@\\s]+(@(?:tcp|udp|unix)\\()", "$$1[REDACTED]$$2")
+                - replace_all_patterns(log.attributes, "value", "(?i)(identified\\s+(?:with\\s+\\S+\\s+)?(?:by|as)\\s+')(?:[^'\\\\]|\\\\.|'')*", "$$1[REDACTED]")
+                - replace_all_patterns(log.attributes, "value", "(?i)(identified\\s+(?:with\\s+\\S+\\s+)?(?:by|as)\\s+\")(?:[^\"\\\\]|\\\\.)*", "$$1[REDACTED]")
+                - replace_all_patterns(log.attributes, "value", "(?i)(\\bpassword\\s+E?')(?:[^'\\\\]|\\\\.|'')*", "$$1[REDACTED]")
+                - replace_all_patterns(log.attributes, "value", "(?i)(\\bpassword\\s+\\$$[A-Za-z0-9_]*\\$$)[^$$]*", "$$1[REDACTED]")
+                - replace_all_patterns(log.attributes, "value", "(?i)(\\bset\\s+password\\s+for\\s[^=]*=\\s*(?:password\\s*\\(\\s*)?')(?:[^'\\\\]|\\\\.|'')*", "$$1[REDACTED]")
+                - replace_all_patterns(log.attributes, "value", "(?i)(\\b(?:requirepass|masterauth)\\\\?\"?\\s+\\\\?\"?)[^\\s\"\\\\]+", "$$1[REDACTED]")
+                - replace_all_patterns(log.attributes, "value", "(?i)(\"auth\"\\s+)\"[^\"]*\"(?:\\s+\"[^\"]*\")?", "$$1[REDACTED]")
+                - replace_all_patterns(log.attributes, "value", "(\\bAUTH\\s+)[^\\s\"]+(?:\\s+[^\\s\"]+)?", "$$1[REDACTED]")
+                - replace_all_patterns(log.attributes, "value", "(?i)(--?(?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)\\s+[\"']?)[^\\s\"']+", "$$1[REDACTED]")
+                - replace_all_patterns(resource.attributes, "value", "(?i)(authorization\\\\?[\"']?\\s*(?:=>|[:=])\\s*(?:\\[\\s*)?\\\\?[\"']?)[^\\s\"',\\]\\\\]+(?:\\s+[^\\s\"',\\]\\\\]+)?", "$$1[REDACTED]")
                 - replace_all_patterns(resource.attributes, "value", "(?i)(bearer\\s+)[A-Za-z0-9._~+/=-]+", "$$1[REDACTED]")
                 - replace_all_patterns(resource.attributes, "value", "\\b(?:glsa|pmmat)_[A-Za-z0-9_]+", "[REDACTED]")
-                - replace_all_patterns(resource.attributes, "value", "(?i)(authorization\\\\?[\"']?\\s*(?:=>|[:=])\\s*(?:\\[\\s*)?\\\\?[\"']?)[^\\s\"',\\]\\\\]+(?:\\s+[^\\s\"',\\]\\\\]+)?", "$$1[REDACTED]")
                 - replace_all_patterns(resource.attributes, "value", "(?i)(\\b(?:set-)?cookie\\\\?[\"']?\\s*(?:=>|[:=])\\s*\\\\?[\"']?)[^\"'\\\\]+", "$$1[REDACTED]")
                 - replace_all_patterns(resource.attributes, "value", "(?i)((?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)\\\\\"\\s*(?:=>|[:=])\\s*\\\\\")[^\"\\\\]*", "$$1[REDACTED]")
                 - replace_all_patterns(resource.attributes, "value", "(?i)((?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)[\"']?\\s*(?:=>|[:=])\\s*\\\\?\")(?:[^\"\\\\]|\\\\.)*", "$$1[REDACTED]")
                 - replace_all_patterns(resource.attributes, "value", "(?i)((?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)[\"']?\\s*(?:=>|[:=])\\s*')(?:[^'\\\\]|\\\\.|'')*", "$$1[REDACTED]")
-                - replace_all_patterns(resource.attributes, "value", "(?i)(password\\s*=\\s*)[^\\s&;,\"'\\[\\\\]+", "$$1[REDACTED]")
+                - replace_all_patterns(resource.attributes, "value", "(?i)(password\\s*=\\s*)[^\\s&;,\"'\\[\\\\>][^\\s&;,\"'\\[\\\\]*", "$$1[REDACTED]")
                 - replace_all_patterns(resource.attributes, "value", "(?i)((?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|token|api[_-]?key|requirepass|masterauth)[\"']?\\s*(?:=>|[:=])\\s*)[^\\s\"',&;)\\[\\\\]{4,}", "$$1[REDACTED]")
                 - replace_all_patterns(resource.attributes, "value", "(://[^:/@\\s]*:)[^@/\\s]+@", "$$1[REDACTED]@")
                 - replace_all_patterns(resource.attributes, "value", "([^\\s:]:)[^@\\s]+(@(?:tcp|udp|unix)\\()", "$$1[REDACTED]$$2")
@@ -109,19 +109,19 @@ processors:
         log_statements:
             - context: log
               statements:
-                - stringify_all(attributes)
+                - stringify_all(log.attributes)
                 - stringify_all(resource.attributes)
-                - set(body, String(body)) where IsMap(body) or IsList(body)
+                - set(log.body, String(log.body)) where IsMap(log.body) or IsList(log.body)
     transform/timestamp:
         error_mode: ignore
         log_statements:
             - context: log
               statements:
-                - delete_key(attributes, "pmm.original_timestamp")
-                - set(time, observed_time) where time_unix_nano == 0
-                - set(time, Now()) where time_unix_nano == 0
-                - set(attributes["pmm.original_timestamp"], String(time_unix_nano)) where time > Now() + Duration("24h")
-                - set(time, Now()) where attributes["pmm.original_timestamp"] != nil
+                - delete_key(log.attributes, "pmm.original_timestamp")
+                - set(log.time, log.observed_time) where log.time_unix_nano == 0
+                - set(log.time, Now()) where log.time_unix_nano == 0
+                - set(log.attributes["pmm.original_timestamp"], String(log.time_unix_nano)) where log.time > Now() + Duration("24h")
+                - set(log.time, Now()) where log.attributes["pmm.original_timestamp"] != nil
 exporters:
     clickhouse:
         endpoint: tcp://127.0.0.1:9000?dial_timeout=10s

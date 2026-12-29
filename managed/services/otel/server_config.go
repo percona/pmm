@@ -63,14 +63,15 @@ const (
 
 // redactions are the patterns that mask secrets in the text and in the attributes of a record, applied in this order.
 var redactions = []struct{ pattern, replacement string }{
+	// Before the tokens: it masks the scheme and the token together.
+	{`(?i)(authorization\\?["']?\s*(?:=>|[:=])\s*(?:\[\s*)?\\?["']?)[^\s"',\]\\]+(?:\s+[^\s"',\]\\]+)?`, `$1[REDACTED]`},
 	{`(?i)(bearer\s+)[A-Za-z0-9._~+/=-]+`, `$1[REDACTED]`},
 	{`\b(?:glsa|pmmat)_[A-Za-z0-9_]+`, `[REDACTED]`},
-	{`(?i)(authorization\\?["']?\s*(?:=>|[:=])\s*(?:\[\s*)?\\?["']?)[^\s"',\]\\]+(?:\s+[^\s"',\]\\]+)?`, `$1[REDACTED]`},
 	{`(?i)(\b(?:set-)?cookie\\?["']?\s*(?:=>|[:=])\s*\\?["']?)[^"'\\]+`, `$1[REDACTED]`},
 	{`(?i)(` + secretKey + `\\"\s*(?:=>|[:=])\s*\\")[^"\\]*`, `$1[REDACTED]`},
 	{`(?i)(` + secretKey + `["']?\s*(?:=>|[:=])\s*\\?")` + inDoubleQuotes, `$1[REDACTED]`},
 	{`(?i)(` + secretKey + `["']?\s*(?:=>|[:=])\s*')` + inSingleQuotes, `$1[REDACTED]`},
-	{`(?i)(password\s*=\s*)[^\s&;,"'\[\\]+`, `$1[REDACTED]`},
+	{`(?i)(password\s*=\s*)[^\s&;,"'\[\\>][^\s&;,"'\[\\]*`, `$1[REDACTED]`},
 	// At least 4 characters, so that MySQL's "(using password: YES)" stays readable.
 	{`(?i)(` + secretKey + `["']?\s*(?:=>|[:=])\s*)[^\s"',&;)\[\\]{4,}`, `$1[REDACTED]`},
 	{`(://[^:/@\s]*:)[^@/\s]+@`, `$1[REDACTED]@`},
@@ -328,22 +329,23 @@ func processors(logsRetentionDays uint32) map[string]any {
 			{Key: "pmm.token_node_id", FromContext: "metadata.x-pmm-node-id", Action: "upsert"},
 		}},
 		transformIdentity: transform("resource",
-			`set(attributes["pmm.sent_node_id"], attributes["pmm.node_id"]) where attributes["pmm.token_node_id"] != nil `+
-				`and attributes["pmm.node_id"] != nil and attributes["pmm.node_id"] != attributes["pmm.token_node_id"]`,
-			`set(attributes["pmm.identity_verified"], "true") where attributes["pmm.token_node_id"] != nil and attributes["pmm.sent_node_id"] == nil`,
-			`set(attributes["pmm.identity_verified"], "false") where attributes["pmm.identity_verified"] == nil`,
-			`set(attributes["pmm.node_id"], attributes["pmm.token_node_id"]) where attributes["pmm.token_node_id"] != nil`,
-			`delete_key(attributes, "pmm.token_node_id")`,
+			`set(resource.attributes["pmm.sent_node_id"], resource.attributes["pmm.node_id"]) where resource.attributes["pmm.token_node_id"] != nil `+
+				`and resource.attributes["pmm.node_id"] != nil and resource.attributes["pmm.node_id"] != resource.attributes["pmm.token_node_id"]`,
+			`set(resource.attributes["pmm.identity_verified"], "true") where resource.attributes["pmm.token_node_id"] != nil `+
+				`and resource.attributes["pmm.sent_node_id"] == nil`,
+			`set(resource.attributes["pmm.identity_verified"], "false") where resource.attributes["pmm.identity_verified"] == nil`,
+			`set(resource.attributes["pmm.node_id"], resource.attributes["pmm.token_node_id"]) where resource.attributes["pmm.token_node_id"] != nil`,
+			`delete_key(resource.attributes, "pmm.token_node_id")`,
 		),
 
 		// A record without a time gets the time the node read it. One from the future gets the current time and keeps its
 		// own in an attribute.
 		transformTimestamp: transform("log",
-			`delete_key(attributes, "pmm.original_timestamp")`,
-			`set(time, observed_time) where time_unix_nano == 0`,
-			`set(time, Now()) where time_unix_nano == 0`,
-			`set(attributes["pmm.original_timestamp"], String(time_unix_nano)) where time > Now() + Duration("24h")`,
-			`set(time, Now()) where attributes["pmm.original_timestamp"] != nil`,
+			`delete_key(log.attributes, "pmm.original_timestamp")`,
+			`set(log.time, log.observed_time) where log.time_unix_nano == 0`,
+			`set(log.time, Now()) where log.time_unix_nano == 0`,
+			`set(log.attributes["pmm.original_timestamp"], String(log.time_unix_nano)) where log.time > Now() + Duration("24h")`,
+			`set(log.time, Now()) where log.attributes["pmm.original_timestamp"] != nil`,
 		),
 		filterRetention: filterConfig{
 			ErrorMode:     "ignore",
@@ -352,9 +354,9 @@ func processors(logsRetentionDays uint32) map[string]any {
 
 		// The redactions read only text, so maps and lists become their JSON text first.
 		transformStringify: transform("log",
-			`stringify_all(attributes)`,
+			`stringify_all(log.attributes)`,
 			`stringify_all(resource.attributes)`,
-			`set(body, String(body)) where IsMap(body) or IsList(body)`,
+			`set(log.body, String(log.body)) where IsMap(log.body) or IsList(log.body)`,
 		),
 		transformRedact: transform("log", redactStatements()...),
 		redactionKeys: redactionConfig{
@@ -367,8 +369,8 @@ func processors(logsRetentionDays uint32) map[string]any {
 
 func redactStatements() []string {
 	targets := []string{
-		"replace_pattern(body",
-		`replace_all_patterns(attributes, "value"`,
+		"replace_pattern(log.body",
+		`replace_all_patterns(log.attributes, "value"`,
 		`replace_all_patterns(resource.attributes, "value"`,
 	}
 	res := make([]string, 0, len(targets)*len(redactions))

@@ -1,0 +1,82 @@
+# Every line below is sent as the text of a record, as an attribute and as a resource attribute.
+# The secret of the first section is always hunter2.
+
+# must-mask
+{"password": "hunter2"}
+{"password":"hunter2","user":"x"}
+root:hunter2@tcp(db1:3306)/app
+user:hunter2@unix(/tmp/mysql.sock)/app
+postgres://u:hunter2@h:5432/db
+mongodb+srv://u:hunter2@h/db
+https://user:hunter2@host/path
+PGPASSWORD=hunter2 psql
+mysql --password=hunter2
+Authorization: Bearer hunter2
+Authorization: Basic hunter2==
+{"Authorization":["Bearer hunter2"]}
+"authorization": [ "Basic hunter2" ]
+map[Accept:[*/*] Authorization:[Basic hunter2]]
+Cookie: grafana_session=hunter2; other=hunter2
+Set-Cookie: grafana_session=hunter2; Path=/
+CREATE USER a IDENTIFIED BY 'hunter2'
+CREATE USER a IDENTIFIED BY "hunter2"
+CREATE USER a IDENTIFIED WITH caching_sha2_password AS 'hunter2'
+CREATE USER a IDENTIFIED BY 'it\'hunter2'
+CREATE USER a IDENTIFIED BY 'it''hunter2'
+ALTER ROLE a PASSWORD 'hunter2'
+CREATE ROLE a ENCRYPTED PASSWORD 'hunter2'
+ALTER ROLE a PASSWORD E'x\'hunter2'
+ALTER ROLE a PASSWORD $$hunter2$$
+ALTER ROLE a PASSWORD $t$hunter2$t$
+SET PASSWORD = 'hunter2'
+SET PASSWORD FOR 'a'@'h' = 'hunter2'
+SET PASSWORD FOR 'a'@'h' = PASSWORD('hunter2')
+CONFIG SET requirepass hunter2
+requirepass "hunter2"
+AUTH hunter2
+AUTH default hunter2
+"AUTH" "default" "hunter2"
+glsa_hunter2
+pmmat_hunter2
+password: "a b hunter2"
+password='a b hunter2'
+password=\"hunter2\"
+{\"password\":\"hunter2\"}
+AWS_SECRET_ACCESS_KEY=hunter2
+--secret-key=hunter2
+password => 'hunter2'
+{"secret_key":"hunter2"}
+"access_key": "hunter2"
+secretAccessKey: hunter2
+--password hunter2
+--secret-key hunter2
+pmm-admin config --server-url=https://admin:hunter2@pmm:443
+
+# must-keep
+Access denied for user 'u'@'h' (using password: YES)
+Access denied for user 'u'@'h' (using password: NO)
+checkpoint complete: wrote 12 buffers
+token bucket refilled
+password authentication failed for user "bob"
+user bob authenticated with method scram-sha-256
+Authentication succeeded for principal admin
+127.0.0.1:3306 connected from 10.0.0.1:5555 @tcp
+cookie store cleaned
+The password hash 'mysql_native_password' doesn't have the expected format
+Plugin mysql_native_password reported: deprecated
+SELECT id FROM tokens WHERE id = 5
+Duplicate entry 5 for key secret_idx
+primary key: id
+KEY access_key_idx (a)
+foreign key=fk_orders
+token => ok
+see the secret-key page
+^anchor$ costs $5 ${env:HOME}
+
+# known-gaps
+the password is hunter2
+mysql -u root -phunter2
+password: abc
+INSERT INTO users (name, password) VALUES ('bob', 'hunter2')
+SELECT * FROM customers WHERE email = 'bob@example.com'
+card 4111 1111 1111 1111 was declined

@@ -8,6 +8,10 @@ on:
     paths: &paths
       - ".github/workflows/otelcol.yml"
       - "build/otelcol/**"
+      - "build/ansible/roles/clickhouse/files/**"
+      - "managed/services/otel/**"
+      - "qan-api2/migrations/**"
+      - "qan-api2/Makefile"
       - "go.mod"
 
   pull_request:
@@ -56,6 +60,16 @@ jobs:
         run: |
           sudo mkdir -p /srv/otelcol/server-queue
           _build/otelcol validate --config managed/services/otel/testdata/server-config.golden.yaml
+
+      - name: Test the collector with ClickHouse
+        run: |
+          make -C qan-api2 start-clickhouse
+          set -o pipefail
+          PMM_OTEL_CONTRACT_BINARY="$PWD/_build/otelcol" \
+          PMM_OTEL_CONTRACT_CLICKHOUSE="clickhouse://default:clickhouse@127.0.0.1:19000/default" \
+            go test -count=1 -timeout 30m -v -run '^TestContract' ./managed/services/otel/ | tee contract.log
+          # A skipped test would hide a wrong setup.
+          ! grep -q -- '--- SKIP' contract.log
 
       - name: Run govulncheck
         run: |

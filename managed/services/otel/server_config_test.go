@@ -18,6 +18,8 @@ package otel
 import (
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -123,5 +125,57 @@ func TestServerCollectorConfigTimestampWindow(t *testing.T) {
 	group, ok := groups[0].(map[string]any)
 	require.True(t, ok)
 	assert.Contains(t, group["statements"],
-		`set(attributes["pmm.original_timestamp"], String(time_unix_nano)) where time > Now() + Duration("24h")`)
+		`set(log.attributes["pmm.original_timestamp"], String(log.time_unix_nano)) where log.time > Now() + Duration("24h")`)
+}
+
+// corpus returns the lines of a section of the redaction corpus.
+func corpus(t *testing.T, section string) []string {
+	t.Helper()
+
+	b, err := os.ReadFile(filepath.Join("testdata", "redaction-corpus.txt"))
+	require.NoError(t, err)
+	var res []string
+	var in bool
+	for line := range strings.Lines(string(b)) {
+		line = strings.TrimSuffix(line, "\n")
+		switch {
+		case strings.HasPrefix(line, "# "):
+			in = line == "# "+section
+		case in && line != "":
+			res = append(res, line)
+		}
+	}
+	require.NotEmpty(t, res)
+	return res
+}
+
+// The collector uses Go's regexp too, so this finds a wrong pattern without a collector.
+func TestRedactions(t *testing.T) {
+	t.Parallel()
+
+	redact := func(s string) string {
+		for _, r := range redactions {
+			s = regexp.MustCompile(r.pattern).ReplaceAllString(s, r.replacement)
+		}
+		return s
+	}
+
+	for line, want := range map[string]string{
+		"Authorization: Bearer hunter2 password=hunter2 glsa_abc_123 ok": "Authorization: [REDACTED] password=[REDACTED] [REDACTED] ok",
+		"Authorization: glsa_abc_123":                                    "Authorization: [REDACTED]",
+		`{"token":"hunter2","user":"bob"}`:                               `{"token":"[REDACTED]","user":"bob"}`,
+		"password => 'hunter2'":                                          "password => '[REDACTED]'",
+		"root:hunter2@tcp(db1:3306)/app":                                 "root:[REDACTED]@tcp(db1:3306)/app",
+		"ALTER ROLE a PASSWORD $t$hunter2$t$ VALID UNTIL 'infinity'":     "ALTER ROLE a PASSWORD $t$[REDACTED]$t$ VALID UNTIL 'infinity'",
+	} {
+		assert.Equal(t, want, redact(line))
+	}
+	for _, line := range corpus(t, "must-mask") {
+		masked := redact(line)
+		assert.NotContains(t, masked, "hunter2", line)
+		assert.Contains(t, masked, "[REDACTED]", line)
+	}
+	for _, line := range append(corpus(t, "must-keep"), corpus(t, "known-gaps")...) {
+		assert.Equal(t, line, redact(line))
+	}
 }
