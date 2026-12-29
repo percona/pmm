@@ -161,7 +161,16 @@ The built-in ClickHouse needs no preparation. On an external ClickHouse, prepare
     GRANT CREATE DATABASE, CREATE TABLE, ALTER TABLE, SHOW, SELECT, INSERT ON otel.* TO <username>;
     ```
 
-    If this user must not create databases, leave out `CREATE DATABASE`, and create the database yourself with `CREATE DATABASE otel;`.
+    If this user must not create databases, leave out `CREATE DATABASE`, and create the database yourself:
+
+    - On a single ClickHouse server, run `CREATE DATABASE otel;`.
+    - For a [PMM HA Cluster](../../install-pmm/install-HA-clustered.md) with your own ClickHouse, all replicas must share one database. Generate a UUID with `SELECT generateUUIDv4();`, then run this statement on every replica with the same UUID:
+
+        ```sql
+        CREATE DATABASE otel UUID '<uuid>' ENGINE = Replicated('/clickhouse/databases/{uuid}', '{shard}', '{replica}');
+        ```
+
+    If you already use a database named `otel` for something else, set `PMM_CLICKHOUSE_OTEL_DATABASE` to a different name, and use that name in all statements on this page. In a PMM HA Cluster, PMM Server doesn't change a database that isn't its own: it logs an error in `qan-api2.log` and stores no logs.
 
     If the database is missing or a privilege isn't granted, PMM Server logs the error in `qan-api2.log` and tries again every minute. QAN keeps working.
 
