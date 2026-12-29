@@ -414,11 +414,13 @@ describes the code behind it.
   - `KEPT` is a key that a release left on purpose, with who confirmed that release. One that is a
     host's replaced key is `DO_NOT_REVOKE`.
   - A member whose scan cannot be read is not known; it does not fail the list. `only_unmanaged`
-    reads no scan and judges managed clusters by PMM's records alone; it also names a key of an
-    unmanaged cluster that no host has any more, as no cluster's settings show it.
+    judges managed clusters by PMM's records alone; it also names a key of an unmanaged cluster that
+    no host has any more, as no cluster's settings show it. It reads the scans of the managed clusters
+    that got the key, under any id, before it says `REVOKE`.
   - `ConfirmStorageKeyReplaced` records that a person replaced the key at the storage provider. It
     is refused for a key PMM still has, one a managed cluster has applied, and while a configure is
     open on a managed cluster that got it, each under any id of the key, and counts for all its ids.
+    Another id of the key is still compared with an answered one that a host may have.
     With `secret_changed` it is for the named id alone: the provider changed the secret and kept the
     access key id, so the key in use is another one. That is refused when the provider is AWS, which
     never changes the secret of a key, or when PMM does not know the provider.

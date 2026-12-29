@@ -303,8 +303,8 @@ func insertLegacyTestData(t *testing.T, db *sql.DB, c *encryption.Cipher, tlsCa,
 	return err
 }
 
-// TestEncryptionRotationWaitsForEveryOmSecret checks that rotation does not
-// go on while a table of OM secrets still needs the retired key.
+// TestEncryptionRotationWaitsForEveryOmSecret checks for each table of OM
+// secrets that rotation does not go on while the table needs the retired key.
 func TestEncryptionRotationWaitsForEveryOmSecret(t *testing.T) {
 	keyPath := filepath.Join(t.TempDir(), "encryption.key")
 	t.Setenv(encryption.CustomEncryptionKeyPathEnvVar, keyPath)
@@ -315,32 +315,31 @@ func TestEncryptionRotationWaitsForEveryOmSecret(t *testing.T) {
 	})
 	q := reform.NewDB(db, postgresql.Dialect, nil).Querier
 	provider := encryption.NewFileKeyProvider(keyPath)
-	oldCipher, err := encryption.LoadCipher(provider)
+	cipher, err := encryption.LoadCipher(provider)
 	require.NoError(t, err)
-	encryption.SetDefaultCipher(oldCipher)
+	encryption.SetDefaultCipher(cipher)
 
-	keyRef := "3f0e5f64-5717-4562-b3fc-2c963f66afa6"
-	require.NoError(t, q.Insert(&models.OmStorageKeyID{KeyRef: keyRef, AccessKeyID: "kept"}))
-	_, err = encryption.AddNewPrimaryKey(provider)
-	require.NoError(t, err)
-	newCipher, err := encryption.LoadCipher(provider)
-	require.NoError(t, err)
-	encryption.SetDefaultCipher(newCipher)
+	const id = "3f0e5f64-5717-4562-b3fc-2c963f66afa6"
+	for _, row := range []reform.Record{
+		&models.OmStorageKeyID{KeyRef: id, AccessKeyID: "kept"},
+		&models.OmSecret{ID: id, Purpose: "setting", Discriminator: new("test"), Payload: "secret"},
+	} {
+		require.NoError(t, q.Insert(row))
+		_, err = encryption.AddNewPrimaryKey(provider)
+		require.NoError(t, err)
+		cipher, err = encryption.LoadCipher(provider)
+		require.NoError(t, err)
+		encryption.SetDefaultCipher(cipher)
 
-	refs, err := models.OmStorageKeyIDsNeedingReencryption(q, newCipher)
-	require.NoError(t, err)
-	assert.Equal(t, []string{keyRef}, refs)
-	secrets, err := models.OmSecretsNeedingReencryption(q, newCipher)
-	require.NoError(t, err)
-	assert.Empty(t, secrets)
-
-	waited := make(chan error, 1)
-	go func() { waited <- waitForReencryption(q, newCipher) }()
-	select {
-	case err := <-waited:
-		t.Fatalf("the wait ended before the migration: %v", err)
-	case <-time.After(sweepInterval / 4):
+		waited := make(chan error, 1)
+		go func() { waited <- waitForReencryption(q, cipher) }()
+		select {
+		case err := <-waited:
+			t.Fatalf("the wait for %s ended before the migration: %v", row.Table().Name(), err)
+		case <-time.After(sweepInterval / 4):
+		}
+		require.NoError(t, models.MigrateEncryption(q))
+		require.NoError(t, <-waited)
+		require.NoError(t, q.Delete(row))
 	}
-	require.NoError(t, models.MigrateEncryption(q))
-	require.NoError(t, <-waited)
 }

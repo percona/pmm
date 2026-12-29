@@ -364,7 +364,7 @@ export const UnmanagedStorageKeys = () => {
           onHosts > 0 &&
             `${onHosts} backup storage ${pluralize(onHosts, 'key')} PMM placed may still be on hosts it does not manage.`,
           gone > 0 &&
-            `PMM no longer has ${gone} backup storage ${pluralize(gone, 'key')} of clusters it does not manage any more. See whether to revoke ${gone === 1 ? 'it' : 'them'}.`,
+            `PMM no longer has ${gone} backup storage ${pluralize(gone, 'key')} of clusters it does not manage. See whether to revoke ${gone === 1 ? 'it' : 'them'}.`,
         ]
           .filter(Boolean)
           .join(' ')}

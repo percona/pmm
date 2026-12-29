@@ -224,6 +224,15 @@ func TestSameStorageKeyOnAReleasedCluster(t *testing.T) {
 	assert.False(t, notice.Clusters[0].Managed)
 	assert.NotContains(t, storageKeyNotices(t, f.first.svc, &omv1.ListStorageKeysRequest{OnlyUnmanaged: true}), f.oldRef,
 		"the released cluster's own id of the key tells it")
+	swap := func(first, second models.OmClusterStatus) {
+		t.Helper()
+		_, err := db.Exec("UPDATE om_clusters SET status = CASE WHEN id = $1 THEN $2 ELSE $3 END", f.first.clusterID, first, second)
+		require.NoError(t, err)
+	}
+	swap(models.OmClusterMonitored, models.OmClusterManaged)
+	assert.NotContains(t, storageKeyNotices(t, f.first.svc, &omv1.ListStorageKeysRequest{OnlyUnmanaged: true}), f.oldRef,
+		"only a managed cluster has the key, under another id")
+	swap(models.OmClusterManaged, models.OmClusterMonitored)
 
 	require.NoError(t, f.confirmReplaced(t, f.oldRef))
 	refs := keptKeyIDs(t, db)
@@ -371,8 +380,8 @@ func TestConfirmStorageKeySecretChanged(t *testing.T) {
 
 	require.NoError(t, confirm())
 	var answered []string
-	require.NoError(t, db.QueryRow("SELECT array_agg(key_ref::text) FROM om_storage_key_answers").Scan(pq.Array(&answered)))
-	assert.Equal(t, []string{keys.oldRef}, answered, "the answer is for one secret of the key")
+	require.NoError(t, db.QueryRow("SELECT array_agg(key_ref::text || ' ' || secret_changed) FROM om_storage_key_answers").Scan(pq.Array(&answered)))
+	assert.Equal(t, []string{keys.oldRef + " true"}, answered, "the answer is for one secret of the key")
 	notice = storageKeyNotices(t, f.svc, &omv1.ListStorageKeysRequest{})[keys.oldRef]
 	require.NotNil(t, notice, "a host may still have it")
 	assert.NotNil(t, notice.AnsweredBy)
@@ -397,16 +406,21 @@ func TestConfirmStorageKeySecretChangedWhileItIsApplied(t *testing.T) {
 
 func TestStorageKeyProvider(t *testing.T) {
 	t.Parallel()
-	for endpoint, want := range map[string]string{
-		"":                                     "",
-		"https://s3.eu-west-1.amazonaws.com":   "",
-		"https://MinIO.example.com":            "minio.example.com:443",
-		"https://minio.example.com:443/":       "minio.example.com:443",
-		"http://minio.example.com":             "minio.example.com:80",
-		"http://minio.example.com:9000":        "minio.example.com:9000",
-		"https://[2001:db8::1]:9000":           "[2001:db8::1]:9000",
-		"https://amazonaws.com.example.com":    "amazonaws.com.example.com:443",
-		"https://minio.example.com:not-a-port": "https://minio.example.com:not-a-port",
+	for endpoint, want := range map[string]*string{
+		"":                                       new(""),
+		"https://s3.eu-west-1.amazonaws.com":     new(""),
+		"https://s3.eu-west-1.amazonaws.com.":    new(""),
+		"https://s3.dualstack.eu-west-1.api.aws": new(""),
+		"https://s3.cn-north-1.amazonaws.com.cn": new("amazonaws.com.cn"),
+		"https://s3.dualstack.cn-north-1.api.amazonwebservices.com.cn": new("amazonaws.com.cn"),
+		"https://MinIO.example.com":                                    new("minio.example.com:443"),
+		"https://minio.example.com.:443/":                              new("minio.example.com:443"),
+		"http://minio.example.com":                                     new("minio.example.com:80"),
+		"http://minio.example.com:9000":                                new("minio.example.com:9000"),
+		"https://[2001:db8::1]:9000":                                   new("[2001:db8::1]:9000"),
+		"https://amazonaws.com.example.com":                            new("amazonaws.com.example.com:443"),
+		"https://minio.example.com:not-a-port":                         nil,
+		"minio.example.com":                                            nil,
 	} {
 		assert.Equal(t, want, storageKeyProvider(endpoint), endpoint)
 	}
@@ -446,6 +460,14 @@ func TestStorageKeyIDsAddTo(t *testing.T) {
 		"an unknown key that a person replaced": {
 			ids: storageKeyIDs{known: known(minio)}, others: map[string]*placedKey{unknown: {answeredBy: new("admin")}},
 		},
+		"the same key that a person replaced, on hosts": {
+			ids:    storageKeyIDs{known: known(minio)},
+			others: map[string]*placedKey{"other": {answeredBy: new("admin"), items: map[string][]storageKeyItem{"c-1": {{}}}}}, want: placedKey{same: []string{"other"}},
+		},
+		"the same key whose secret was changed": {
+			ids:    storageKeyIDs{known: known(minio)},
+			others: map[string]*placedKey{"other": {answeredBy: new("admin"), secretChanged: true, items: map[string][]storageKeyItem{"c-1": {{}}}}},
+		},
 	} {
 		placed := map[string]*placedKey{own: {}}
 		for ref, key := range tc.others {
@@ -455,7 +477,7 @@ func TestStorageKeyIDsAddTo(t *testing.T) {
 		tc.want.secretCanChange = true
 		assert.Equal(t, tc.want, *placed[own], name)
 	}
-	for name, endpoint := range map[string]*string{"AWS": new(""), "an unknown provider": nil} {
+	for name, endpoint := range map[string]*string{"AWS": new(""), "AWS in China": new(awsChina), "an unknown provider": nil} {
 		placed := map[string]*placedKey{own: {}, "other": {}}
 		storageKeyIDs{known: map[string]storageKeyIdentity{own: {"one", endpoint}}, stored: stored}.addTo(placed)
 		assert.False(t, placed[own].secretCanChange, name)

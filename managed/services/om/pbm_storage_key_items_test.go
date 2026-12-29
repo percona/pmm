@@ -420,7 +420,7 @@ func TestPbmUninstallStepClosesStorageKeyItems(t *testing.T) {
 	putStorageKey(t, db, run.op, pbmParamsOf(run.op).Members[0], replaced)
 	for _, ref := range []string{otherKeyRef, replaced} {
 		require.NoError(t, db.Insert(&models.OmStorageKeyID{KeyRef: ref, AccessKeyID: "kept"}))
-		_, err := db.Exec("INSERT INTO om_storage_key_answers (key_ref, answered_by, answered_at) VALUES ($1, 'admin', now())", ref)
+		_, err := db.Exec("INSERT INTO om_storage_key_answers (key_ref, answered_by, answered_at, secret_changed) VALUES ($1, 'admin', now(), false)", ref)
 		require.NoError(t, err)
 	}
 	plan := run.runPlan(0, pbmUninstallStep)

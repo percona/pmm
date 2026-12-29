@@ -49,6 +49,8 @@ type placedKey struct {
 	// maybeSame and maybeStored are the same for keys that may be the same one, as far as PMM can compare them.
 	maybeSame   []string
 	maybeStored bool
+	// secretChanged says that the person who answered said so of the key's secret alone.
+	secretChanged bool
 	// secretCanChange says that the key's provider is not AWS, where a key never gets another secret.
 	secretCanChange bool
 	// clusterIDs are the clusters whose hosts got the key.
@@ -134,7 +136,7 @@ func placedStorageKeys(q *reform.Querier, l *logrus.Entry, store storageKeyStore
 func readStorageKeyAnswers(q *reform.Querier, placed map[string]*placedKey) error {
 	refs := slices.Collect(maps.Keys(placed))
 	rows, err := q.Query(
-		"SELECT key_ref, answered_by, answered_at FROM om_storage_key_answers WHERE key_ref::text = ANY($1)", pq.Array(refs))
+		"SELECT key_ref, answered_by, answered_at, secret_changed FROM om_storage_key_answers WHERE key_ref::text = ANY($1)", pq.Array(refs))
 	if err != nil {
 		return fmt.Errorf("failed to read what is known of the storage keys: %w", err)
 	}
@@ -143,11 +145,12 @@ func readStorageKeyAnswers(q *reform.Querier, placed map[string]*placedKey) erro
 		var ref string
 		var by *string
 		var at *time.Time
-		err = rows.Scan(&ref, &by, &at)
+		var secretChanged bool
+		err = rows.Scan(&ref, &by, &at, &secretChanged)
 		if err != nil {
 			return fmt.Errorf("failed to read what is known of the storage keys: %w", err)
 		}
-		placed[ref].answeredBy, placed[ref].answeredAt = by, at
+		placed[ref].answeredBy, placed[ref].answeredAt, placed[ref].secretChanged = by, at, secretChanged
 	}
 	return rows.Err()
 }
@@ -466,7 +469,7 @@ func (p *placedKey) addSameKey(
 }
 
 // notice returns what a person should know about the key, or nil when there is nothing; with onlyUnmanaged not of a key that only
-// hosts of managed clusters may have.
+// hosts of managed clusters may have, or that none has under this id while it is in use under another.
 func (p *placedKey) notice(
 	placed map[string]*placedKey, readCluster func(string) (*keyCluster, error), onlyUnmanaged bool,
 ) (*omv1.StorageKeyNotice, error) {
@@ -492,9 +495,10 @@ func (p *placedKey) notice(
 	}
 	notice.Status = p.status(notice.Clusters)
 	if !p.exists && p.answeredBy == nil {
+		gone := len(notice.Clusters) == 0
 		var err error
 		notice, err = p.addSameKey(notice, placed, readCluster)
-		if err != nil || notice == nil {
+		if err != nil || notice == nil || (onlyUnmanaged && gone && notice.SameKeyInUse) {
 			return nil, err
 		}
 	}
@@ -519,6 +523,21 @@ func oneNoticePerKey(notices []*omv1.StorageKeyNotice, placed map[string]*placed
 	return out
 }
 
+// keyClusterReader returns a function that reads each cluster once.
+func (s *Service) keyClusterReader(ctx context.Context, store storageKeyStore, withScans bool, now time.Time) func(string) (*keyCluster, error) {
+	clusters := map[string]*keyCluster{}
+	return func(clusterID string) (*keyCluster, error) {
+		if clusters[clusterID] == nil {
+			cluster, err := s.readKeyCluster(ctx, store, clusterID, withScans, now)
+			if err != nil {
+				return nil, enactError(err)
+			}
+			clusters[clusterID] = cluster
+		}
+		return clusters[clusterID], nil
+	}
+}
+
 // ListStorageKeys returns where the typed storage keys are that a person should know about, to admins only.
 func (s *Service) ListStorageKeys(ctx context.Context, req *omv1.ListStorageKeysRequest) (*omv1.ListStorageKeysResponse, error) {
 	store, err := readStorageKeyStore(s.db.Querier)
@@ -535,16 +554,10 @@ func (s *Service) ListStorageKeys(ctx context.Context, req *omv1.ListStorageKeys
 	}
 	unmanaged := func(clusterID string) bool { return !slices.Contains(managed, clusterID) }
 	now := time.Now()
-	clusters := map[string]*keyCluster{}
-	readCluster := func(clusterID string) (*keyCluster, error) {
-		if clusters[clusterID] == nil {
-			cluster, err := s.readKeyCluster(ctx, store, clusterID, !req.GetOnlyUnmanaged(), now)
-			if err != nil {
-				return nil, enactError(err)
-			}
-			clusters[clusterID] = cluster
-		}
-		return clusters[clusterID], nil
+	readScanned := s.keyClusterReader(ctx, store, true, now)
+	readCluster := readScanned
+	if req.GetOnlyUnmanaged() {
+		readCluster = s.keyClusterReader(ctx, store, false, now)
 	}
 	resp := &omv1.ListStorageKeysResponse{}
 	for _, key := range placed {
@@ -555,6 +568,10 @@ func (s *Service) ListStorageKeys(ctx context.Context, req *omv1.ListStorageKeys
 			continue
 		}
 		notice, err := key.notice(placed, readCluster, req.GetOnlyUnmanaged())
+		if err == nil && req.GetOnlyUnmanaged() && notice.GetStatus() == omv1.StorageKeyStatus_STORAGE_KEY_STATUS_REVOKE {
+			// The records alone do not tell that a key can be revoked.
+			notice, err = key.notice(placed, readScanned, true)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -621,8 +638,8 @@ func (s *Service) ConfirmStorageKeyReplaced(
 		if key.sameStored && !req.GetSecretChanged() {
 			return status.Error(codes.FailedPrecondition, "PMM still has the same storage key in its backup settings; type another one there first")
 		}
-		_, err = tx.Exec("INSERT INTO om_storage_key_answers (key_ref, answered_by, answered_at) SELECT r.ref::uuid, $2, $3 FROM unnest($1::text[]) AS r(ref) "+
-			"ON CONFLICT DO NOTHING", pq.Array(refs), operationPrincipal, models.Now())
+		_, err = tx.Exec("INSERT INTO om_storage_key_answers (key_ref, answered_by, answered_at, secret_changed) SELECT r.ref::uuid, $2, $3, $4 "+
+			"FROM unnest($1::text[]) AS r(ref) ON CONFLICT DO NOTHING", pq.Array(refs), operationPrincipal, models.Now(), req.GetSecretChanged())
 		if err != nil {
 			return fmt.Errorf("failed to record that the storage key is replaced: %w", err)
 		}

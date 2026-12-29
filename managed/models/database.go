@@ -2191,12 +2191,15 @@ END $$`,
 )`,
 	},
 	{
-		// Operations for MongoDB: the encrypted access key ids of storage keys on hosts, to find one key typed more than once.
+		// Operations for MongoDB: the encrypted access key ids of storage keys on hosts, to find one key typed more than once, and
+		// whether an admin replaced a key's secret alone.
 		`CREATE TABLE om_storage_key_ids (
   key_ref UUID PRIMARY KEY,
   access_key_id TEXT NOT NULL,
   endpoint TEXT
 )`,
+		`ALTER TABLE om_storage_key_answers ADD COLUMN secret_changed BOOLEAN NOT NULL DEFAULT false`,
+		`ALTER TABLE om_storage_key_answers ALTER COLUMN secret_changed DROP DEFAULT`,
 	},
 }
 

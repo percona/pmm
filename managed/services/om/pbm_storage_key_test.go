@@ -220,7 +220,7 @@ func TestPbmStorageKeyStep(t *testing.T) {
 		require.NoError(t, db.Insert(&models.OmStorageKeyID{KeyRef: unanswered, AccessKeyID: "unanswered"}))
 		require.NoError(t, db.Insert(&models.OmStorageKeyID{KeyRef: pending, AccessKeyID: "pending"}))
 		require.NoError(t, db.Insert(&models.OmStorageKeyID{KeyRef: neverSent, AccessKeyID: "never sent"}))
-		_, err = db.Exec("INSERT INTO om_storage_key_answers (key_ref, answered_by, answered_at) VALUES ($1, 'admin', now()), ($2, 'admin', now())",
+		_, err = db.Exec("INSERT INTO om_storage_key_answers (key_ref, answered_by, answered_at, secret_changed) VALUES ($1, 'admin', now(), false), ($2, 'admin', now(), false)",
 			otherKeyRef, pending)
 		require.NoError(t, err)
 		run.setKeyPlan(t, db, &pbmKeyPlan{Action: storageKeyRemove, Members: run.memberIDs})

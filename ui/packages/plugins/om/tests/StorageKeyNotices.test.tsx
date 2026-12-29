@@ -339,7 +339,7 @@ describe('UnmanagedStorageKeys', () => {
     const { unmount } = show(<UnmanagedStorageKeys />);
     const banner = await screen.findByRole('alert');
     expect(banner).toHaveTextContent(
-      '1 backup storage key PMM placed may still be on hosts it does not manage. PMM no longer has 2 backup storage keys of clusters it does not manage any more. See whether to revoke them.'
+      '1 backup storage key PMM placed may still be on hosts it does not manage. PMM no longer has 2 backup storage keys of clusters it does not manage. See whether to revoke them.'
     );
     expect(banner).toHaveClass('MuiAlert-colorWarning');
     unmount();

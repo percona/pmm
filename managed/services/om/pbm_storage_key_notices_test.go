@@ -16,6 +16,7 @@
 package om
 
 import (
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -336,6 +337,36 @@ func TestListStorageKeysOfUnmanagedClustersOnly(t *testing.T) {
 	notice = storageKeyNotices(t, r.svc, req)[r.keyRef]
 	assert.Equal(t, keyRevoke, notice.GetStatus(), "no cluster's settings show the key any more")
 	assert.Empty(t, notice.GetClusters())
+}
+
+func TestListStorageKeysOfUnmanagedClustersReadsScans(t *testing.T) {
+	t.Parallel()
+	db := parallelTestDB(t)
+	f, reader, first := newKeyFixture(t, db)
+	insertStepResult(t, db, first, pbmStorageKeyStep, models.OmStepSucceeded, pbmStepRef{})
+	oldRef := pbmParamsOf(first).Keys.KeyRef
+	keyRelease{}.otherCluster(t, db, addMongoDBMember(t, db, "released", "10.0.1.9", "c1", "rs0").NodeID, models.OmClusterMonitored, oldRef)
+	var otherID string
+	require.NoError(t, db.QueryRow("UPDATE om_operations SET params = params || jsonb_build_object('replica_set_id', (SELECT id FROM om_replica_sets rs "+
+		"WHERE rs.cluster_id = om_operations.cluster_id), 'keys', jsonb_build_object('action', 'put', 'key_ref', $1::text)) WHERE cluster_id <> $2 RETURNING id",
+		oldRef, f.clusterID).Scan(&otherID))
+	other, _, err := getOperation(db.Querier, otherID)
+	require.NoError(t, err)
+	insertStepResult(t, db, other, pbmStorageKeyStep, models.OmStepSucceeded, pbmStepRef{})
+	_, err = db.Exec("UPDATE om_owned_items SET state = $1 WHERE cluster_id <> $2", models.OmOwnedRemoved, f.clusterID)
+	require.NoError(t, err)
+	op := f.configure(t, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto, Credentials: otherCredentials("NEW")})
+	f.applyConfigure(t, reader, op)
+	req := &omv1.ListStorageKeysRequest{OnlyUnmanaged: true}
+	require.Equal(t, keyRevoke, storageKeyNotices(t, f.svc, req)[oldRef].GetStatus(), "every record and no scan names another key")
+
+	reader.facts[f.memberIDs[0]], reader.at[f.memberIDs[0]] = keyInPlace(oldRef), time.Now().Add(time.Minute)
+	assert.NotContains(t, storageKeyNotices(t, f.svc, req), oldRef, "the scan of a managed host found the key")
+	assert.Equal(t, keyDoNotRevoke, storageKeyNotices(t, f.svc, &omv1.ListStorageKeysRequest{ClusterId: &f.clusterID})[oldRef].GetStatus())
+	reader.facts[f.memberIDs[0]] = keyInPlace(pbmParamsOf(op).Keys.KeyRef)
+	assert.Equal(t, keyRevoke, storageKeyNotices(t, f.svc, req)[oldRef].GetStatus())
+	reader.errs[f.memberIDs[0]] = errors.New("no answer")
+	assert.NotContains(t, storageKeyNotices(t, f.svc, req), oldRef, "a managed host cannot be read")
 }
 
 func TestConfirmStorageKeyReplacedValidates(t *testing.T) {

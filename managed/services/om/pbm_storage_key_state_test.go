@@ -292,10 +292,16 @@ func TestReconcileStorageKeys(t *testing.T) {
 		r := newKeyReconcile(t)
 		r.otherCluster(t, r.db, r.nodeIDs[1], models.OmClusterMonitored, otherKeyRef)
 		require.NoError(t, r.db.Insert(&models.OmStorageKeyID{KeyRef: otherKeyRef, AccessKeyID: "replaced"}))
-		_, err := r.db.Exec("INSERT INTO om_storage_key_answers (key_ref, answered_by, answered_at) VALUES ($1, 'admin', now())", otherKeyRef)
+		_, err := r.db.Exec("INSERT INTO om_storage_key_answers (key_ref, answered_by, answered_at, secret_changed) VALUES ($1, 'admin', now(), false)", otherKeyRef)
 		require.NoError(t, err)
 		r.tick(t, 0, none)
 		assert.NotContains(t, keptKeyIDs(t, r.db), otherKeyRef, "no host has the replaced key any more")
+
+		require.NoError(t, r.db.Insert(&models.OmStorageKeyID{KeyRef: otherKeyRef, AccessKeyID: "replaced"}))
+		_, err = r.db.Exec("UPDATE om_owned_items SET updated_at = now() - interval '1 year'")
+		require.NoError(t, err)
+		r.scheduler.Tick(t.Context())
+		assert.NotContains(t, keptKeyIDs(t, r.db), otherKeyRef, "also when no host is to be read")
 		var live int
 		require.NoError(t, r.db.QueryRow("SELECT count(*) FROM om_owned_items WHERE purpose = $1 AND state <> 'removed'", storageKeyItemPurpose).Scan(&live))
 		assert.Zero(t, live)

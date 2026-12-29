@@ -69,20 +69,36 @@ func (k storageKeyIdentity) mayBe(other storageKeyIdentity) (bool, bool) {
 	return true, k.endpoint != nil && other.endpoint != nil && *k.endpoint == *other.endpoint
 }
 
-// storageKeyProvider returns the address that tells one storage provider from another, empty for AWS.
-func storageKeyProvider(endpoint string) string {
+// awsChina is the provider of AWS in China, whose keys are none of the other AWS regions.
+const awsChina = "amazonaws.com.cn"
+
+// awsDomains are the domains of AWS endpoints, with the provider each is.
+var awsDomains = map[string]string{
+	".amazonaws.com": "", ".api.aws": "", ".amazonaws.com.cn": awsChina, ".api.amazonwebservices.com.cn": awsChina,
+}
+
+// storageKeyProvider returns the address that tells one storage provider from another, empty for AWS and nil when it cannot be read.
+func storageKeyProvider(endpoint string) *string {
+	if endpoint == "" {
+		return new("")
+	}
 	address, err := url.Parse(endpoint)
 	if err != nil {
-		return endpoint
+		return nil
 	}
-	host, port := strings.ToLower(address.Hostname()), address.Port()
-	if host == "" || strings.HasSuffix(host, ".amazonaws.com") {
-		return ""
+	host, port := strings.TrimSuffix(strings.ToLower(address.Hostname()), "."), address.Port()
+	for domain, provider := range awsDomains {
+		if strings.HasSuffix(host, domain) {
+			return new(provider)
+		}
 	}
 	if port == "" {
 		port = map[string]string{"http": "80", "https": "443"}[strings.ToLower(address.Scheme)]
 	}
-	return net.JoinHostPort(host, port)
+	if host == "" || port == "" {
+		return nil
+	}
+	return new(net.JoinHostPort(host, port))
 }
 
 // storedStorageKeys selects the storage keys PMM has with their endpoint, which is of the storage a proposed key came with or of the
@@ -194,7 +210,7 @@ func scanStoredKey(rows *sql.Rows) (string, storageKeyIdentity, error) {
 	var key storageKeyIdentity
 	key.accessKeyID, err = accessKeyIDOf(payload)
 	if known {
-		key.endpoint = new(storageKeyProvider(endpoint))
+		key.endpoint = storageKeyProvider(endpoint)
 	}
 	return ref, key, err
 }
@@ -211,12 +227,12 @@ func scanKeptKey(rows *sql.Rows) (string, storageKeyIdentity, error) {
 }
 
 // addTo adds to each placed key whether PMM has it and, when not, which others are the same key and which may be; one that a person
-// said is replaced is of no concern to another.
+// said is replaced counts only while a host may have it with the same secret.
 func (ids storageKeyIDs) addTo(placed map[string]*placedKey) {
 	refs := map[string]bool{}
 	maps.Copy(refs, ids.stored)
 	for ref, key := range placed {
-		if key.answeredBy == nil {
+		if key.answeredBy == nil || (len(key.items) > 0 && !key.secretChanged) {
 			refs[ref] = true
 		}
 	}
@@ -226,7 +242,7 @@ func (ids storageKeyIDs) addTo(placed map[string]*placedKey) {
 			continue
 		}
 		own, known := ids.known[ref]
-		key.secretCanChange = known && own.endpoint != nil && *own.endpoint != ""
+		key.secretCanChange = known && own.endpoint != nil && *own.endpoint != "" && *own.endpoint != awsChina
 		for _, other := range slices.Sorted(maps.Keys(refs)) {
 			if other == ref {
 				continue
