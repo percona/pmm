@@ -64,6 +64,8 @@ const memberStates = new Set<string>([
   'startup',
   'startup2',
 ]);
+// PMM names a cluster after its replica set when the services carry no cluster label.
+const clusterName = (service: GetService) => service.cluster || service.replication_set;
 
 const memberRole = (
   service: TopologyService,
@@ -224,8 +226,8 @@ export default class OperationsApi {
   runningInstalls = async (replicaSetPrefix: string) =>
     (await this.installs(replicaSetPrefix)).filter((run) => run.status === 'running');
 
-  // The clusters the Operations topology groups PMM's MongoDB services into, without the fault nodes' own. A member's
-  // state and endpoint are what its replica set reports (mongodb_members_self), or else the topology's state.
+  // The clusters PMM's inventory names, without the fault nodes' own. A member's state and endpoint are what
+  // its replica set reports (mongodb_members_self), not what Fleet renders, falling back to the topology's state.
   stack = async (
     nodes: GetNode[],
     services: GetService[],
@@ -278,16 +280,15 @@ export default class OperationsApi {
         nodeName: node.node_name,
         os: hosts.find((host) => host.node_id === node.node_id)?.observed?.os_id ?? null,
       }));
-    const clusters = [...new Set([...topology.values()].map(({ cluster }) => cluster))]
-      .map((cluster) => {
-        const clusterServices = mongodb.filter(
-          (service) => topology.get(service.service_id)?.cluster === cluster,
-        );
-        const kind = clusterKinds[String(cluster.type)];
+    const clusters = [...new Set(mongodb.map((service) => clusterName(service)))]
+      .map((name) => {
+        const clusterServices = mongodb.filter((service) => clusterName(service) === name);
+        const seen = clusterServices.map((service) => topology.get(service.service_id));
+        const kind = clusterKinds[String(seen[0]?.cluster.type)];
 
         return {
           kind,
-          members: clusterServices.map((service) => ({
+          members: clusterServices.map((service, index) => ({
             endpoint: reported.get(service.service_id)?.member_idx ?? null,
             mongodbVersion: service.version || null,
             nodeId: service.node_id,
@@ -295,19 +296,17 @@ export default class OperationsApi {
             port: service.port,
             replicaSet: service.replication_set || null,
             role: memberRole(
-              topology.get(service.service_id)?.service ?? {},
+              seen[index]?.service ?? {},
               kind,
               reported.get(service.service_id)?.member_state,
             ),
             serviceId: service.service_id,
             serviceName: service.service_name,
           })),
-          name: cluster.name,
+          name,
         };
       })
-      .filter(
-        ({ members }) => members.length > 0 && members.every(({ nodeId }) => !faultNodeIds.has(nodeId)),
-      );
+      .filter((cluster) => cluster.members.every(({ nodeId }) => !faultNodeIds.has(nodeId)));
 
     return { clusters, faultNodes, installTargets };
   };
