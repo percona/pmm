@@ -1,0 +1,261 @@
+// Copyright (C) 2023 Percona LLC
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package logoperators
+
+import (
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// releaseInWork names the testdata file that must equal the operator table. After a release, copy the file under the
+// name of the next one and leave the released file as it is: older agents check presets with that table.
+const releaseInWork = "3.14.0"
+
+func TestCheckRejects(t *testing.T) {
+	const yamlFeatures = "anchors, aliases, merge keys and tags are not allowed"
+	for name, tc := range map[string]struct{ yaml, want string }{
+		"unknown op":        {"- type: router\n", "operator 0: type 'router' is not allowed"},
+		"file":              {"- type: file\n  path: /tmp/x\n", "operator 0: type 'file' is not allowed"},
+		"file output":       {"- type: file_output\n  path: /tmp/x\n", "operator 0: type 'file_output' is not allowed"},
+		"stdout output":     {"- type: stdout\n", "operator 0: type 'stdout' is not allowed"},
+		"container":         {"- type: container\n", "operator 0: type 'container' is not allowed"},
+		"retain":            {"- type: retain\n  fields: [attributes.x]\n", "operator 0: type 'retain' is not allowed"},
+		"second op":         {"- type: noop\n- type: stdout\n", "operator 1: type 'stdout' is not allowed"},
+		"unknown key":       {"- type: add\n  field: body.x\n  value: y\n  write_to: z\n", "operator 0: key 'write_to' is not allowed for type 'add'"},
+		"key in other case": {"- type: move\n  from: body.x\n  To: body.y\n", "operator 0: key 'To' is not allowed for type 'move'"},
+		"key with a path":   {"- type: noop\n  'timestamp::parse_from': resource.x\n", "operator 0: key 'timestamp::parse_from' is not allowed for type 'noop'"},
+		"unknown nested key": {
+			"- type: json_parser\n  timestamp:\n    parse_from: body.x\n    foo: bar\n",
+			"operator 0: key 'timestamp.foo' is not allowed for type 'json_parser'",
+		},
+		"source_identifier": {
+			"- type: recombine\n  combine_field: body\n  is_first_entry: 'true'\n  source_identifier: attributes.x\n",
+			"operator 0: key 'source_identifier' is not allowed for type 'recombine'",
+		},
+		"max_log_size": {
+			"- type: recombine\n  combine_field: body\n  is_first_entry: 'true'\n  max_log_size: 1GiB\n",
+			"operator 0: key 'max_log_size' is not allowed for type 'recombine'",
+		},
+		"max_batch_size": {
+			"- type: recombine\n  combine_field: body\n  is_first_entry: 'true'\n  max_batch_size: 0\n",
+			"operator 0: key 'max_batch_size' is not allowed for type 'recombine'",
+		},
+
+		"expr add":           {"- type: add\n  field: body.x\n  value: EXPR(body.y)\n", "operator 0: 'EXPR(' is not allowed in 'EXPR(body.y)'"},
+		"expr in a list":     {"- type: add\n  field: body.x\n  value: [a, {b: EXPR(body.y)}]\n", "operator 0: 'EXPR(' is not allowed in 'EXPR(body.y)'"},
+		"expr in a map key":  {"- type: add\n  field: body.x\n  value: {EXPR(body.y): a}\n", "operator 0: 'EXPR(' is not allowed in 'EXPR(body.y)'"},
+		"env in expr":        {"- type: recombine\n  combine_field: body\n  is_first_entry: env(\"HOME\") == \"\"\n", "operator 0: 'env(' is not allowed in 'env(\"HOME\") == \"\"'"},
+		"env with space":     {"- type: recombine\n  combine_field: body\n  is_first_entry: env (\"HOME\") == \"\"\n", "operator 0: 'env (' is not allowed in 'env (\"HOME\") == \"\"'"},
+		"os_env_func":        {"- type: recombine\n  combine_field: body\n  is_last_entry: os_env_func(\"HOME\") == \"\"\n", "operator 0: 'os_env_func' is not allowed in 'os_env_func(\"HOME\") == \"\"'"},
+		"env expansion":      {"- type: add\n  field: body.x\n  value: ${env:PMM_AGENT_SERVER_PASSWORD}\n", "operator 0: '${' is not allowed in '${env:PMM_AGENT_SERVER_PASSWORD}'"},
+		"expansion in a key": {"- type: severity_parser\n  parse_from: body.x\n  mapping: {'${/etc/hostname}': x}\n", "operator 0: '${' is not allowed in '${/etc/hostname}'"},
+		"expansion in regex": {"- type: regex_parser\n  regex: '${file:/etc/hostname}'\n", "operator 0: '${' is not allowed in '${file:/etc/hostname}'"},
+		"expression list":    {"- type: noop\n  if: ['true']\n", "operator 0: key 'if' must be text"},
+
+		"to resource":          {"- type: move\n  from: body.x\n  to: resource.x\n", "operator 0: field 'resource.x' must be under body or attributes"},
+		"to $resource":         {"- type: move\n  from: body.x\n  to: $resource.x\n", "operator 0: field '$resource.x' must be under body or attributes"},
+		"to $$resource":        {"- type: move\n  from: body.x\n  to: $$resource.x\n", "operator 0: field '$$resource.x' must be under body or attributes"},
+		"to $body":             {"- type: move\n  from: body.x\n  to: $body.x\n", "operator 0: field '$body.x' must be under body or attributes"},
+		"from resource":        {"- type: copy\n  from: resource[\"pmm.node_id\"]\n  to: attributes.x\n", "operator 0: field 'resource[\"pmm.node_id\"]' must be under body or attributes"},
+		"resource in quotes":   {"- type: remove\n  field: \"resource['x']\"\n", "operator 0: field 'resource['x']' must be under body or attributes"},
+		"resource in brackets": {"- type: remove\n  field: \"['resource']['x']\"\n", "operator 0: field '['resource']['x']' must be under body or attributes"},
+		"all of resource":      {"- type: remove\n  field: resource\n", "operator 0: field 'resource' must be under body or attributes"},
+		"parse_to resource":    {"- type: json_parser\n  parse_to: resource\n", "operator 0: field 'resource' must be under body or attributes"},
+		"all attributes":       {"- type: remove\n  field: attributes\n", "operator 0: field 'attributes' must name a key"},
+		"all, in brackets":     {"- type: remove\n  field: \"['attributes']\"\n", "operator 0: field '['attributes']' must name a key"},
+		"empty field":          {"- type: remove\n  field: ''\n", "operator 0: field '' must be under body or attributes"},
+		"unclosed field":       {"- type: remove\n  field: attributes['x\n", "operator 0: field 'attributes['x' is not valid"},
+		"field list":           {"- type: remove\n  field: [attributes.x]\n", "operator 0: key 'field' must be text"},
+		"nested field":         {"- type: regex_parser\n  regex: '(?P<t>.*)'\n  timestamp:\n    parse_from: resource.t\n    layout: '%Y'\n", "operator 0: field 'resource.t' must be under body or attributes"},
+		"deeper nested field":  {"- type: json_parser\n  trace:\n    span_id:\n      parse_from: resource.t\n", "operator 0: field 'resource.t' must be under body or attributes"},
+		"block is text":        {"- type: json_parser\n  timestamp: x\n", "operator 0: key 'timestamp' must be a map"},
+		"remove file key":      {"- type: remove\n  field: attributes[\"log.file.path_resolved\"]\n", "operator 0: field 'attributes[\"log.file.path_resolved\"]' is set by pmm-agent"},
+		"add file key":         {"- type: add\n  field: attributes[\"log.file.path\"]\n  value: x\n", "operator 0: field 'attributes[\"log.file.path\"]' is set by pmm-agent"},
+		"file key, quotes":     {"- type: remove\n  field: \"attributes['log.file.path']\"\n", "operator 0: field 'attributes['log.file.path']' is set by pmm-agent"},
+		"file key, brackets":   {"- type: remove\n  field: \"['attributes']['log.file.path']\"\n", "operator 0: field '['attributes']['log.file.path']' is set by pmm-agent"},
+		"file key, dots":       {"- type: remove\n  field: attributes.log.file.path\n", "operator 0: field 'attributes.log.file.path' is set by pmm-agent"},
+		"file key, mixed":      {"- type: remove\n  field: attributes.log[\"file.path\"]\n", "operator 0: field 'attributes.log[\"file.path\"]' is set by pmm-agent"},
+
+		"file key in a header":   {"- type: csv_parser\n  header: 'log.file.path|b'\n  delimiter: '|'\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
+		"header is a list":       {"- type: csv_parser\n  header: [a, b]\n", "operator 0: key 'header' must be text"},
+		"header_attribute":       {"- type: csv_parser\n  header_attribute: h\n", "operator 0: key 'header_attribute' is not allowed for type 'csv_parser'"},
+		"file key in a value":    {"- type: add\n  field: attributes.x\n  value: {log.file.path: y}\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
+		"file key deep in there": {"- type: add\n  field: attributes.x\n  value: [{a: {log.file.name: y}}]\n", "operator 0: 'log.file.' is not allowed in 'log.file.name'"},
+		"file key after ::":      {"- type: add\n  field: attributes.x\n  value: {'y::log.file.path': z}\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
+		"file key after : and :": {"- type: add\n  field: attributes.x\n  value: {'y:': {':log.file.path': z}}\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
+
+		"file key in a nested field":  {"- type: add\n  field: attributes.x['log.file.path']\n  value: y\n- type: flatten\n  field: attributes.x\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
+		"file key in a nested move":   {"- type: move\n  from: body\n  to: attributes.x[\"log.file.name\"]\n- type: flatten\n  field: attributes.x\n", "operator 0: 'log.file.' is not allowed in 'log.file.name'"},
+		"file key in a nested copy":   {"- type: copy\n  from: body\n  to: attributes['x']['log.file.path']\n- type: flatten\n  field: attributes.x\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
+		"file key deeper in a field":  {"- type: json_parser\n  parse_to: attributes.x.y['log.file.path'].z\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
+		"file key in body":            {"- type: copy\n  from: body.a\n  to: body['log.file.path']\n- type: move\n  from: body\n  to: attributes.x\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
+		"file key in a nested body":   {"- type: add\n  field: body.x['log.file.path']\n  value: y\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
+		"file key in the last column": {"- type: csv_parser\n  header: 'b,log.file.path'\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
+		"file key, header_delimiter":  {"- type: csv_parser\n  header: bxlog.file.path\n  header_delimiter: x\n  delimiter: ';'\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
+		"file key, null delimiters":   {"- type: csv_parser\n  header: 'b,log.file.path'\n  header_delimiter: null\n  delimiter: ~\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
+		"file key, empty delimiter":   {"- type: csv_parser\n  header: 'b;log.file.path'\n  header_delimiter: ''\n  delimiter: ';'\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
+
+		"anchor":           {"- type: add\n  field: body.x\n  value: &a y\n", yamlFeatures},
+		"alias":            {"- &a\n  type: noop\n- *a\n", yamlFeatures},
+		"merge key":        {"- type: noop\n  <<: {id: x}\n", yamlFeatures},
+		"tag":              {"- type: !!str file\n", yamlFeatures},
+		"custom tag":       {"- type: add\n  field: body.x\n  value: !foo y\n", yamlFeatures},
+		"duplicate key":    {"- type: noop\n  id: a\n  id: b\n", "operator 0: key 'id' is set twice"},
+		"duplicate type":   {"- type: noop\n  type: stdout\n", "operator 0: key 'type' is set twice"},
+		"nested duplicate": {"- type: add\n  field: body.x\n  value: {a: 1, a: 2}\n", "operator 0: key 'a' is set twice"},
+		"two documents":    {"- type: noop\n---\n- type: stdout\n", "only one YAML document is allowed"},
+
+		"empty":       {"", "no operators"},
+		"empty list":  {"[]\n", "no operators"},
+		"null":        {"null\n", "no operators"},
+		"not a list":  {"type: noop\n", "the operators must be a YAML list"},
+		"not a map":   {"- noop\n", "operator 0: must be a map with a 'type'"},
+		"no type":     {"- id: x\n", "operator 0: must be a map with a 'type'"},
+		"type a list": {"- type: [noop]\n", "operator 0: must be a map with a 'type'"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			require.EqualError(t, Check(tc.yaml, Custom), tc.want)
+		})
+	}
+
+	t.Run("invalid YAML", func(t *testing.T) {
+		require.ErrorContains(t, Check("- type: [unclosed", Custom), "the operators are not valid YAML: ")
+	})
+}
+
+// Each of these expressions reads an environment variable in the collector 0.167.0, except where a comment says that it
+// does not compile there.
+func TestCheckRejectsEnvironment(t *testing.T) {
+	for _, expr := range []string{
+		`env("HOME")=="V"`,
+		`env ("HOME")=="V"`,
+		"env\u00a0(\"HOME\")==\"V\"",
+		"env\v(\"HOME\")==\"V\"",
+		"env\u2003(\"HOME\")==\"V\"",
+		"env\u0085(\"HOME\")==\"V\"",
+		`env/*x*/("HOME")=="V"`,
+		"env//x\n(\"HOME\")==\"V\"",
+		// Does not compile.
+		"env#x\n(\"HOME\")==\"V\"",
+		`"HOME"|env()=="V"`,
+		`("HOME" | env())=="V"`,
+		// Does not compile.
+		`(env)("HOME")=="V"`,
+		`let f=os_env_func; f("HOME")=="V"`,
+		`$env.os_env_func("HOME")=="V"`,
+		`$env?.os_env_func("HOME")=="V"`,
+		`let m=$env; let f=m["os_env"+"_func"]; f("HOME")=="V"`,
+		`let f=$env["\x6fs_env_func"]; f("HOME")=="V"`,
+		`any(["os_env_func"], let f=$env[#]; f("HOME")=="V")`,
+		`{"a":os_env_func}.a("HOME")=="V"`,
+	} {
+		t.Run(expr, func(t *testing.T) {
+			// strconv.Quote writes a YAML double-quoted string, except for \v and the like that both know.
+			for _, operators := range []string{
+				"- type: noop\n  if: " + strconv.Quote(expr) + "\n",
+				"- type: filter\n  expr: " + strconv.Quote(expr) + "\n",
+				"- type: router\n  routes:\n    - expr: " + strconv.Quote(expr) + "\n      output: x\n",
+			} {
+				require.ErrorContains(t, Check(operators, Node), "operator 0: '")
+				require.ErrorContains(t, Check(operators, Node), "' is not allowed in '")
+			}
+		})
+	}
+}
+
+func TestCheckNodeLevel(t *testing.T) {
+	filter := "- type: filter\n  expr: 'body matches \"^GET \"'\n"
+	require.NoError(t, Check(filter, Node))
+	require.EqualError(t, Check(filter, Custom), "operator 0: type 'filter' is not allowed")
+	require.EqualError(t, Check("- type: filter\n  expr: 'env(\"HOME\") != \"\"'\n", Node), "operator 0: 'env(' is not allowed in 'env(\"HOME\") != \"\"'")
+	require.EqualError(t, Check("- type: filter\n  expr: 'os_env_func (\"HOME\") != \"\"'\n", Node),
+		"operator 0: 'os_env_func' is not allowed in 'os_env_func (\"HOME\") != \"\"'")
+	require.NoError(t, Check("- type: filter\n  expr: 'body contains \"getenv(\"'\n", Node))
+	require.EqualError(t, Check("- type: file\n  path: /tmp/x\n", Node), "operator 0: type 'file' is not allowed")
+
+	require.NoError(t, Check("- type: router\n  routes:\n    - expr: 'body == \"\"'\n      output: [a, b]\n  default: c\n", Node))
+	require.EqualError(t, Check("- type: router\n  routes:\n    - expr: 'true'\n      output: a\n      attributes: {log.file.path: x}\n", Node),
+		"operator 0: key 'routes.attributes' is not allowed for type 'router'")
+	require.EqualError(t, Check("- type: router\n  routes: {expr: 'true'}\n", Node), "operator 0: key 'routes' must be a list")
+	require.EqualError(t, Check("- type: router\n  routes: [x]\n", Node), "operator 0: key 'routes' must be a list of maps")
+}
+
+func TestCheckAcceptsLiteralBraces(t *testing.T) {
+	require.NoError(t, Check("- type: add\n  field: body.x\n  value: '{{ .server_auth_b64 }}'\n", Custom))
+}
+
+func TestCheckAccepts(t *testing.T) {
+	for name, operators := range map[string]string{
+		"parse_to attributes": "- type: json_parser\n  parse_to: attributes\n",
+		"parse_to body":       "- type: json_parser\n  parse_to: body\n",
+		"drop_field":          "- type: json_parser\n  parse_from: body.x\n  drop_field: true\n",
+		"text with getenv(":   "- type: noop\n  if: 'body contains \"getenv(\"'\n",
+		"attribute env":       "- type: noop\n  if: 'attributes.env == \"prod\"'\n",
+		"env as a key":        "- type: noop\n  if: 'attributes[\"env\"] in [\"a\"]'\n",
+		"env( in a regex":     "- type: regex_parser\n  regex: '^/opt/env/(?P<x>.*)$'\n",
+		"field in brackets":   "- type: remove\n  field: \"['attributes']['a.b']\"\n",
+		"attribute log":       "- type: remove\n  field: attributes.log\n",
+		"attribute log.files": "- type: remove\n  field: attributes[\"log.files\"]\n",
+		"nested blocks": "- type: regex_parser\n  id: x\n  if: 'body != nil'\n  on_error: send_quiet\n  regex: '(?P<t>.*)'\n  body: attributes.message\n" +
+			"  timestamp: {parse_from: attributes.t, layout_type: gotime, layout: '2006', location: Europe/Prague, drop_field: true}\n" +
+			"  severity: {parse_from: attributes.s, preset: none, overwrite_text: true, mapping: {error: [a, 5xx, {min: 1, max: 2}]}}\n",
+		"csv header":          "- type: csv_parser\n  header: a,log.level\n",
+		"file key as a value": "- type: add\n  field: attributes.x\n  value: {a: log.file.path}\n",
+		"column dialog.file":  "- type: csv_parser\n  header: 'dialog.file.name,b'\n",
+		"key catalog.file":    "- type: add\n  field: attributes.x\n  value: {catalog.file.id: 1}\n",
+		"key with ::":         "- type: add\n  field: attributes.x\n  value: {'a::dialog.file.name': 1}\n",
+		"field dialog.file":   "- type: remove\n  field: attributes.x['dialog.file.name']\n",
+		"recombine":           "- type: recombine\n  combine_field: body\n  is_first_entry: 'body matches \"^x\"'\n  force_flush_period: 5s\n",
+		"JSON":                `[{"type":"noop"}]`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			require.NoError(t, Check(operators, Custom))
+			require.NoError(t, Check(operators, Node))
+		})
+	}
+}
+
+func TestEscapeDollars(t *testing.T) {
+	assert.Equal(t, "a$$b $${file:/etc/hostname} $$$$", EscapeDollars("a$b ${file:/etc/hostname} $$"))
+}
+
+// The table of a released version never changes: an older pmm-agent checks the presets with it (D99 of the OTEL spec).
+func TestTableOfRelease(t *testing.T) {
+	b, err := os.ReadFile("testdata/" + releaseInWork + ".txt")
+	require.NoError(t, err)
+
+	table := make([]string, 0, len(operatorTypes))
+	for typ, op := range operatorTypes {
+		table = append(table, typ)
+		table = append(table, keyPaths(typ, op.keys)...)
+	}
+	slices.Sort(table)
+	assert.Equal(t, strings.Fields(string(b)), table)
+}
+
+func keyPaths(prefix string, keys map[string]key) []string {
+	res := make([]string, 0, len(keys))
+	for name, k := range keys {
+		res = append(res, prefix+"."+name)
+		res = append(res, keyPaths(prefix+"."+name, k.keys)...)
+	}
+	return res
+}
