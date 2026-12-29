@@ -80,6 +80,26 @@ The list of backups shows only the first two warnings, not that PMM could not te
 
 To see the names of the collections, open the actions menu in the backup's row and click **Show collections at risk**. To avoid these warnings, don't rename or drop collections while a backup runs. This includes jobs that build a collection under a temporary name and then rename it.
 
+## Documents that expire
+
+MongoDB deletes documents automatically if their collection has a time to live (TTL) index or was created with `expireAfterSeconds`. A restore brings these documents back as they were in the backup. MongoDB then deletes the ones that expired since the backup, usually within about a minute after PMM allows writes again. If PMM can't block writes, or if the collection is in the `admin` database, MongoDB can delete them while the restore still runs. If PMM knows that the backup has such collections, the report, the confirmation, and the result name some of them.
+
+PMM doesn't give this warning if its record of the backup is missing or lacks the indexes and options of a collection.
+
+If you need the expired documents, prevent MongoDB from deleting them before you export them:
+{.power-number}
+
+1. Before you confirm the restore, connect to every member that holds data as a user with the `root` role who already existed when the backup was taken, and run the following command:
+
+    ```javascript
+    db.adminCommand({ setParameter: 1, ttlMonitorEnabled: false })
+    ```
+
+2. Restore the backup, then export the documents that you need.
+3. Run the same command with `true` on every one of these members. After the restore, the user has the password from the backup. Until then, MongoDB deletes no expired documents on the cluster.
+
+A restart of MongoDB also turns the deletion on again.
+
 ## Write block
 
 PMM switches a write block on before the restore starts and off again after a restore that succeeds. The block usually starts about a minute after you confirm, because PMM checks the cluster once more first. What applications write until then can be lost or stay in the cluster, so stop them before you confirm. While the block is on, the writes that it holds back fail with the error `UserWritesBlocked`. Applications can still read, but what they read during the restore is incomplete.

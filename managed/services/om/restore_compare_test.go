@@ -28,7 +28,7 @@ import (
 const comparedNamespaces = `[
 	{"ns": "admin.notes", "type": "collection", "options": {"other_options": [], "capped": false}, "indexes": [{"name": "_id_", "other_options": [], "key": [{"field": "_id", "order": 1}]}]},
 	{"ns": "shop.metrics", "type": "timeseries", "options": {"other_options": [], "timeseries": {"time_field": "ts", "meta_field": "host",
-		"granularity": "seconds", "bucket_max_span_seconds": 3600}, "expire_after_seconds": 86400}, "indexes": []},
+		"granularity": "seconds", "bucket_max_span_seconds": 3600}}, "indexes": []},
 	{"ns": "shop.orders", "type": "collection", "options": {"other_options": [], "capped": false}, "indexes": [
 		{"name": "_id_", "other_options": [], "key": [{"field": "_id", "order": 1}]},
 		{"name": "customer_1_at_-1", "other_options": [], "key": [{"field": "customer", "order": 1}, {"field": "at", "order": -1}]}]},
@@ -391,9 +391,9 @@ func TestCompareWithBackup(t *testing.T) {
 			differs: true,
 		},
 		"a time series collection's buckets are compared": {
-			change: func(_ *backupContents, cluster *clusterInventory) {
+			change: func(backup *backupContents, cluster *clusterInventory) {
 				cluster.Namespaces[1].Options.Timeseries.BucketMaxSpanSeconds = new(int64(86400))
-				cluster.Namespaces[1].Options.ExpireAfterSeconds = nil
+				backup.Namespaces[1].Options.ExpireAfterSeconds = new(int64(86400))
 			},
 			want: backupComparison{DatabasesDropped: dropped, OptionsDiffer: []namespaceDifference{
 				{Namespace: "shop.metrics", Fields: []string{"timeseries", "expire_after_seconds"}},

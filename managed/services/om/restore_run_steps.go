@@ -1809,6 +1809,10 @@ func (r *restoreRun) verify(ctx context.Context) (StepResultKind, error) {
 		r.p.warn(restoreWarningUnconfirmed, fmt.Sprintf("the data of %s could not be confirmed, as collections were renamed while the "+
 			"backup ran; check that it is complete", pbmNamedHosts(*risks.AtRisk)))
 	}
+	expiring := expiringNamespaces(contents)
+	if len(expiring) > 0 {
+		r.p.warn(restoreFindingExpire, restoreExpireText(expiring))
+	}
 	unexplained := comparison.unexplained()
 	switch {
 	case unexplained.differs():
@@ -1839,6 +1843,7 @@ const (
 // restoreVerifyWarnings are the warnings a repeated comparison replaces.
 var restoreVerifyWarnings = []string{
 	restoreWarningAccounts, restoreWarningUncertain, restoreWarningIncomplete, restoreWarningUnconfirmed, restoreFindingRenamesUnknown,
+	restoreFindingExpire,
 }
 
 // leaveOutOwn takes the users and roles that PMM itself keeps there out of both sides.

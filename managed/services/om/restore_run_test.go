@@ -2099,6 +2099,37 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 		assert.NotContains(t, results, "shop.")
 	})
 
+	t.Run("documents that expire do not fail it, and it ends with a warning", func(t *testing.T) {
+		t.Parallel()
+		r := newRestoreRun(t)
+		expiring := strings.Replace(comparedNamespaces, `"bucket_max_span_seconds": 3600}`, `"bucket_max_span_seconds": 3600}, "expire_after_seconds": 60`, 1)
+		_, err := r.db.Exec("UPDATE om_backup_manifests SET manifest = $1", expiring)
+		require.NoError(t, err)
+		r.sim.inventory = testInventory(t)
+		r.sim.inventory.Namespaces = decodeNamespaces(t, expiring)
+		r.drive(t, models.OmOperationSucceeded)
+		warnings := r.progress(t).Warnings
+		require.Equal(t, []string{restoreWarningAccounts, restoreFindingExpire}, warningCodes(warnings))
+		assert.Equal(t, "documents in shop.metrics expire; MongoDB deletes the ones that expired since the backup, usually within about a minute "+
+			"after writes are allowed again, or already during the restore where they are not blocked", warnings[1].Text)
+	})
+
+	t.Run("a repeated comparison drops the warning of documents that expire", func(t *testing.T) {
+		t.Parallel()
+		r := newRestoreRun(t)
+		_, err := r.db.Exec("UPDATE om_backup_manifests SET manifest = $1",
+			strings.Replace(comparedNamespaces, `"bucket_max_span_seconds": 3600}`, `"bucket_max_span_seconds": 3600}, "expire_after_seconds": 60`, 1))
+		require.NoError(t, err)
+		failed := r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, "restore_check_failed", failed.GetFailureReason())
+		assert.Contains(t, warningCodes(r.progress(t).Warnings), restoreFindingExpire)
+		_, err = r.db.Exec("UPDATE om_backup_manifests SET manifest = $1", comparedNamespaces)
+		require.NoError(t, err)
+		require.NoError(t, r.resume(t))
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Equal(t, []string{restoreWarningAccounts}, warningCodes(r.progress(t).Warnings))
+	})
+
 	t.Run("renames that are not known are shown before it and it ends with a warning", func(t *testing.T) {
 		t.Parallel()
 		for name, statement := range map[string]string{
@@ -2679,21 +2710,21 @@ func TestRunRestore(t *testing.T) {
 		assertStatus(t, err, codes.FailedPrecondition, "cluster "+f.clusterID+" is busy with restore.run operation "+operationID)
 	})
 
-	for _, code := range []string{"write_block_unavailable", "write_block_partial", "write_block_unknown"} {
+	for _, code := range []string{"write_block_unavailable", "write_block_partial", "write_block_unknown", "documents_expire"} {
 		t.Run("tells the person who confirms of a "+code, func(t *testing.T) {
 			t.Parallel()
 			db := parallelTestDB(t)
 			f, _ := readyRestore(t, db, current, current)
 			backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
 			checkID := checked(t, db, f, backup.ID, time.Now().UTC(), report(func(r *omv1.GetRestoreCheckResponse) {
-				r.Findings = []*omv1.RestoreFinding{{Code: "clients_connected", Text: "clients"}, {Code: code, Text: "no block"}}
+				r.Findings = []*omv1.RestoreFinding{{Code: "clients_connected", Text: "clients"}, {Code: code, Text: "sealed"}}
 			}))
 			operationID, err := run(t, f, backup.ID, checkID)
 			require.NoError(t, err)
 			resp, err := f.svc.GetRestore(t.Context(), &omv1.GetRestoreRequest{OperationId: operationID})
 			require.NoError(t, err)
 			require.Equal(t, []string{"stop_applications", "users_go_back", code}, noticeCodes(resp)[:3])
-			assert.Equal(t, "no block", resp.Notices[2].Text)
+			assert.Equal(t, "sealed", resp.Notices[2].Text)
 		})
 	}
 

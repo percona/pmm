@@ -599,7 +599,7 @@ else is a finding with a code, a text and whether it blocks a restore:
 | | Codes |
 |-|-------|
 | Blocking | `not_configured`, `pbm_busy`, `pbm_resync_stalled`, `pbm_delete_stalled`, `pbm_restore_stalled`, `pbm_operation_stalled`, `storage_error`, `storage_not_initialized`, `agents_not_ready`, `pbm_agent_outdated`, `pbm_too_old`, `pbm_version_unknown`, `pbm_versions_differ`, `backup_gone`, `backup_incompatible`, `backup_in_error`, `backup_not_restorable`, `backup_type_unsupported`, `replica_set_missing`, `fcv_differs`, `fcv_changing`, `no_primary`, `member_down`, `storage_differs`, `cluster_databases_cut`, `reading_incomplete` |
-| Warning | `storage_unchecked`, `versions_unknown`, `mongodb_major_differs`, `selective_unknown`, `namespaces_missing`, `ddl_during_backup`, `ddl_unknown`, `namespaces_at_risk`, `restore_may_stop`, `renames_unknown`, `restore_may_stop_unknown`, `structure_changes_after`, `structure_changes_unknown`, `account_changes_after`, `account_changes_unknown`, `cluster_changed_during_read`, `no_manifest`, `truncated`, `clients_connected`, `clients_unknown`, `write_block_unavailable`, `write_block_partial`, `write_block_unknown`, `restores_nothing_newer` |
+| Warning | `storage_unchecked`, `versions_unknown`, `mongodb_major_differs`, `selective_unknown`, `namespaces_missing`, `ddl_during_backup`, `ddl_unknown`, `namespaces_at_risk`, `restore_may_stop`, `renames_unknown`, `restore_may_stop_unknown`, `structure_changes_after`, `structure_changes_unknown`, `account_changes_after`, `account_changes_unknown`, `cluster_changed_during_read`, `no_manifest`, `truncated`, `clients_connected`, `clients_unknown`, `write_block_unavailable`, `write_block_partial`, `write_block_unknown`, `restores_nothing_newer`, `documents_expire` |
 
 - **Versions.** Another feature compatibility version blocks: PBM would restore and only mark it, PMM
   does not. Another major version only warns, unless PMM does not know whether both sides are at the
@@ -610,6 +610,11 @@ else is a finding with a code, a text and whether it blocks a restore:
   enforce authentication, a client that logs in may write past the block: `write_block_partial`, or `write_block_unknown` when
   PMM Extensions could not read, or did not say, whether it does. `RunRestore` seals the finding, and `GetRestore` repeats it among the notices to
   confirm. None is there when PMM can block writes.
+- **Documents that expire** give `documents_expire` when the manifest lists an index or a collection with `expireAfterSeconds`. The
+  write block holds the TTL monitor back, except in `admin`, and the first pass after the block deletes what expired since the
+  backup. Without a block, that happens already during the restore. PMM does not switch the TTL monitor.
+  `RunRestore` seals the finding as a notice to confirm, and `restore_verify` leaves it as a warning. Where the manifest has no
+  options and indexes, PMM cannot tell and says nothing of it.
 - **The storage** PBM uses, as the last managed scan read it, is compared with the applied one, since
   PBM restores from its own. A reading older than the settings, or stale, gives `storage_unchecked`,
   whose text says which it is; `storage_read_at` says when the reading was made.
