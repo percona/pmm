@@ -1,6 +1,5 @@
 #!/bin/bash
 # Linode StackScript: install Docker and run PMM Server for a perf run.
-# Tuned for a box that stays up for days, not one CI job.
 #
 #<UDF name="hostname" label="The hostname for the new Linode.">
 # HOSTNAME=
@@ -28,8 +27,7 @@ chmod 600 /swapfile
 mkswap /swapfile
 swapon /swapfile
 
-# A perf run measures this box for days; background apt work would land in the
-# middle of a benchmark and can restart services under it.
+# Background apt work would land in the middle of a measurement and can restart services under it.
 systemctl disable --now unattended-upgrades apt-daily.timer apt-daily-upgrade.timer 2>/dev/null || true
 
 curl -fsSL https://get.docker.com | sh

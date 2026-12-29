@@ -20,8 +20,15 @@ permissions:
   contents: read
 
 jobs:
+  releases:
+    name: Find the last releases
+    if: ${{ contains(inputs.to_tag, '-rc') }}
+    uses: ./.github/workflows/qa-pmm-version-getter.yml
+
   upgrade:
     name: Upgrade under load
+    needs: releases
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 220
     env:
@@ -43,12 +50,13 @@ jobs:
       - name: Install linode-cli
         run: pipx install linode-cli
 
-      - name: Find the two releases before the release candidate
+      - name: Pick the two releases before the release candidate
         if: ${{ contains(inputs.to_tag, '-rc') }}
+        env:
+          RELEASES: ${{ needs.releases.outputs.version_matrix }}
         run: |
           version=${TO_TAG%%-rc*}
-          releases=$(git ls-remote --tags --refs origin 'v3.*' | sed -nE 's,.*refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$,\1,p')
-          mapfile -t previous < <(printf '%s\n' "$releases" "$version" | sort -Vu | grep -Fx -B2 "$version" | head -n -1)
+          mapfile -t previous < <(jq -r --arg rc "$version" '.[], $rc' <<<"$RELEASES" | sort -Vu | grep -Fx -B2 "$version" | head -n -1)
           [ "${#previous[@]}" -eq 2 ]
           echo "Upgrade path: ${previous[0]} -> ${previous[1]} -> $TO_TAG"
           echo "FROM_TAG=${previous[0]}" >>"$GITHUB_ENV"
