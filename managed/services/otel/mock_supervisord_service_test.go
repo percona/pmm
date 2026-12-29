@@ -69,6 +69,24 @@ func (_m *mockSupervisordService) RestartSupervisedService(ctx context.Context, 
 	return r0
 }
 
+// StopSupervisedService provides a mock function with given fields: serviceName
+func (_m *mockSupervisordService) StopSupervisedService(serviceName string) error {
+	ret := _m.Called(serviceName)
+
+	if len(ret) == 0 {
+		panic("no return value specified for StopSupervisedService")
+	}
+
+	var r0 error
+	if rf, ok := ret.Get(0).(func(string) error); ok {
+		r0 = rf(serviceName)
+	} else {
+		r0 = ret.Error(0)
+	}
+
+	return r0
+}
+
 // UpdateOtelCollector provides a mock function with given fields: run
 func (_m *mockSupervisordService) UpdateOtelCollector(run bool) (bool, error) {
 	ret := _m.Called(run)

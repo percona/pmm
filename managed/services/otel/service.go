@@ -189,7 +189,12 @@ func (s *Service) apply(ctx context.Context, settings *models.Settings) (bool, e
 	if changed || !run {
 		// A changed program starts with the config that is there.
 		s.restartNeeded = false
+	}
+	switch {
+	case changed:
 		return run, nil
+	case !run:
+		return false, s.stopRunning(ctx)
 	}
 
 	if !s.restartNeeded {
@@ -205,6 +210,20 @@ func (s *Service) apply(ctx context.Context, settings *models.Settings) (bool, e
 	}
 	s.restartNeeded = false
 	return run, nil
+}
+
+// stopRunning stops a collector that somebody started by hand, such as with "supervisorctl start all".
+func (s *Service) stopRunning(ctx context.Context) error {
+	running := s.supervisord.ProgramState(ctx, collectorProgram)
+	if running == nil || !*running {
+		return nil
+	}
+	s.l.Info("The OpenTelemetry Collector runs while it must be off, stopping it.")
+	err := s.supervisord.StopSupervisedService(collectorProgram)
+	if err != nil {
+		return fmt.Errorf("failed to stop the collector: %w", err)
+	}
+	return nil
 }
 
 func (s *Service) shouldRun(ctx context.Context, settings *models.Settings) (bool, error) {

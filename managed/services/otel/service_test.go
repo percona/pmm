@@ -199,6 +199,38 @@ func TestUpdateConfigurationDisabled(t *testing.T) {
 	assert.NoFileExists(t, ts.configPath)
 }
 
+// "supervisorctl start all" starts the program even when autostart is off.
+func TestUpdateConfigurationStopsAProgramStartedByHand(t *testing.T) {
+	t.Parallel()
+
+	settings := enabledSettings()
+	settings.Otel.CollectorEnabled = new(false)
+	for name, running := range map[string]*bool{"Running": new(true), "Stopped": new(false), "Unknown": nil} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			ts := newTestService(t)
+			ts.supervisord.On("UpdateOtelCollector", false).Return(false, nil).Once()
+			ts.supervisord.On("ProgramState", mock.Anything, "otel-collector").Return(running).Once()
+			if running != nil && *running {
+				ts.supervisord.On("StopSupervisedService", "otel-collector").Return(nil).Once()
+			}
+			require.NoError(t, ts.UpdateConfiguration(t.Context(), settings))
+		})
+	}
+
+	t.Run("Paused", func(t *testing.T) {
+		t.Parallel()
+
+		ts := newTestService(t)
+		ts.expectState(models.OtelPausedByDatasource, true)
+		ts.supervisord.On("UpdateOtelCollector", false).Return(false, nil).Once()
+		ts.supervisord.On("ProgramState", mock.Anything, "otel-collector").Return(new(true)).Once()
+		ts.supervisord.On("StopSupervisedService", "otel-collector").Return(errors.New("no supervisord")).Once()
+		require.EqualError(t, ts.UpdateConfiguration(t.Context(), enabledSettings()), "failed to stop the collector: no supervisord")
+	})
+}
+
 func TestUpdateConfigurationWaitsWhilePaused(t *testing.T) {
 	t.Parallel()
 
@@ -273,6 +305,7 @@ func TestReconcileRequestsStateUpdateOnChange(t *testing.T) {
 
 	ts.expectSettings(disabledRow)
 	ts.supervisord.On("UpdateOtelCollector", false).Return(false, nil).Once()
+	ts.supervisord.On("ProgramState", mock.Anything, "otel-collector").Return(new(false)).Once()
 	require.NoError(t, ts.reconcile(t.Context()))
 	ts.state.AssertNotCalled(t, "RequestStateUpdate", mock.Anything, mock.Anything)
 

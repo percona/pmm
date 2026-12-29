@@ -21,6 +21,7 @@ import "context"
 type supervisordService interface {
 	UpdateOtelCollector(run bool) (bool, error)
 	RestartSupervisedService(ctx context.Context, serviceName string) error
+	StopSupervisedService(serviceName string) error
 	ProgramState(ctx context.Context, program string) *bool
 	ProgramStatus(ctx context.Context, program string) string
 }
