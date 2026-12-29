@@ -849,17 +849,20 @@ func TestSummaryRefreshNeverFails(t *testing.T) {
 	scan := func(state string) *scanRun { return &scanRun{RunID: "scan-1", Status: state, StartedAt: started} }
 	for name, tc := range map[string]struct {
 		noMember bool
-		startErr error
+		// startErr fails the request and getErr the look at the scan, both until the wait is over.
+		startErr, getErr, readErr error
 		// ends is how the scan ends, after the time waited.
 		ends   *scanRun
-		getErr error
 		waited time.Duration
+		state  string
 		cause  string
 	}{
 		"while PMM Extensions is away":      {startErr: errConnectionReset, cause: "connection reset"},
 		"when PMM Extensions goes away":     {getErr: errConnectionReset, cause: "connection reset"},
+		"when the reading cannot be read":   {ends: scan(scanRunSuccess), readErr: errConnectionReset, cause: "connection reset"},
 		"when the scan failed":              {ends: scan(scanRunFailed), cause: "scan scan-1 is failed with no reading collected since it started"},
 		"when the scan takes too long":      {ends: scan(scanRunRunning), waited: pbmSummaryRefreshWait, cause: "scan scan-1 is running with no reading collected since it started"},
+		"when the scan could not read PBM":  {ends: scan(scanRunSuccess), state: pbmStateUnreadable, cause: "scan scan-1 could not read PBM"},
 		"when no member can read the state": {noMember: true, cause: "no member can read the backup state"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -876,22 +879,69 @@ func TestSummaryRefreshNeverFails(t *testing.T) {
 				run.op.Params = encodeJSON(params)
 			}
 			key := run.begin(t, refresh.Step)
-			if !tc.noMember {
-				run.scans.On("startPbmScan", mock.Anything, run.clusterID, key, pbmTestHosts[1]).Return(scan(scanRunRunning), tc.startErr).Once()
+			waited := func(d time.Duration) {
+				run.change(t, key, func(ref *pbmStepRef) { ref.RequestedAt = new(ref.RequestedAt.Add(-d)) })
 			}
-			kind, _ := run.tick(t, refresh.Step, key)
+			asked := 1
+			if tc.startErr != nil {
+				asked = 3
+			}
+			if !tc.noMember {
+				run.scans.On("startPbmScan", mock.Anything, run.clusterID, key, pbmTestHosts[1]).Return(scan(scanRunRunning), tc.startErr).Times(asked)
+			}
+			kind, ref := run.tick(t, refresh.Step, key)
 			if tc.ends != nil || tc.getErr != nil {
 				require.Equal(t, StepResultTimedOut, kind)
-				run.change(t, key, func(ref *pbmStepRef) { ref.RequestedAt = new(ref.RequestedAt.Add(-tc.waited)) })
-				run.scans.On("getScanRun", mock.Anything, "scan-1").Return(tc.ends, tc.getErr).Once()
-				kind, _ = run.tick(t, refresh.Step, key)
+				asked = 1
+				if tc.getErr != nil || tc.readErr != nil {
+					asked = 3
+				}
+				run.scans.On("getScanRun", mock.Anything, "scan-1").Return(tc.ends, tc.getErr).Times(asked)
+				run.reader.errs = map[string]error{run.clusterID: tc.readErr}
+				if tc.state != "" {
+					run.backupsRead(started, 1, 1)
+					run.reader.facts[run.clusterID][factPbmClusterState] = tc.state
+				}
+				waited(tc.waited)
+				kind, ref = run.tick(t, refresh.Step, key)
+			}
+			if tc.startErr != nil || tc.getErr != nil || tc.readErr != nil {
+				for _, d := range []time.Duration{pbmSummaryRefreshWait / 2, pbmSummaryRefreshWait / 2} {
+					require.Equal(t, StepResultTimedOut, kind, "it tries again")
+					assert.Empty(t, ref.Reason)
+					waited(d)
+					kind, ref = run.tick(t, refresh.Step, key)
+				}
 			}
 			assert.Equal(t, StepResultOk, kind)
+			assert.Equal(t, pbmReasonStateNotRefreshed, ref.Reason)
 			require.Len(t, hook.AllEntries(), 1)
 			assert.Equal(t, logrus.WarnLevel, hook.LastEntry().Level)
 			assert.EqualError(t, hook.LastEntry().Data[logrus.ErrorKey].(error), tc.cause)
 		})
 	}
+}
+
+func TestSummaryRefreshAsksAgain(t *testing.T) {
+	t.Parallel()
+	started := time.Now().UTC()
+	run, refresh, _ := newSummaryRefresh(t, BackupRunKind(), time.Hour)
+	run.backupsRead(started.Add(-time.Minute), 1, 1)
+	key := run.begin(t, refresh.Step)
+	run.scans.On("startPbmScan", mock.Anything, run.clusterID, key, pbmTestHosts[1]).Return(nil, errConnectionReset).Once()
+	kind, _ := run.tick(t, refresh.Step, key)
+	require.Equal(t, StepResultTimedOut, kind)
+
+	run.scans.On("startPbmScan", mock.Anything, run.clusterID, key, pbmTestHosts[1]).
+		Return(&scanRun{RunID: "scan-1", Status: scanRunRunning, StartedAt: started}, nil).Once()
+	kind, _ = run.tick(t, refresh.Step, key)
+	require.Equal(t, StepResultTimedOut, kind)
+
+	run.backupsRead(started, 1, 2)
+	run.scans.On("getScanRun", mock.Anything, "scan-1").Return(&scanRun{RunID: "scan-1", Status: scanRunSuccess}, nil).Once()
+	kind, ref := run.tick(t, refresh.Step, key)
+	assert.Equal(t, StepResultOk, kind)
+	assert.Empty(t, ref.Reason)
 }
 
 func TestSummaryRefreshLeftByAShutdown(t *testing.T) {
@@ -905,24 +955,32 @@ func TestSummaryRefreshLeftByAShutdown(t *testing.T) {
 	require.ErrorIs(t, err, context.Canceled, "the next leader asks again under the same key")
 }
 
-func TestSummaryRefreshHasTime(t *testing.T) {
+func TestSummaryRefreshHasNoDeadline(t *testing.T) {
 	t.Parallel()
-	for name, tc := range map[string]struct{ left, want time.Duration }{
-		"when the operation is nearly out of it": {left: time.Second, want: pbmDeadline},
-		"and never less than the operation had":  {left: 5 * time.Hour, want: 5 * time.Hour},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			run, refresh, _ := newSummaryRefresh(t, BackupRunKind(), tc.left)
-			key := run.begin(t, refresh.Step)
-			run.scans.On("startPbmScan", mock.Anything, run.clusterID, key, pbmTestHosts[1]).
-				Return(&scanRun{RunID: "scan-1", Status: scanRunRunning, StartedAt: time.Now()}, nil).Once()
-			run.tick(t, refresh.Step, key)
-			op, _, err := getOperation(run.db.Querier, run.op.ID)
-			require.NoError(t, err)
-			assert.WithinDuration(t, time.Now().Add(tc.want), *op.DeadlineAt, time.Minute)
-		})
+	run, refresh, epoch := newSummaryRefresh(t, BackupRunKind(), -time.Second)
+	runner := NewRunner(run.db, run.executor.l, NewOperationRegistry(), nil, nil, nil, nil)
+	key := run.begin(t, refresh.Step)
+	run.scans.On("startPbmScan", mock.Anything, run.clusterID, key, pbmTestHosts[1]).Return(nil, errConnectionReset).Twice()
+	for range 2 {
+		run.tick(t, refresh.Step, key)
+		runner.failExpired(t.Context(), epoch)
+		op, _, err := getOperation(run.db.Querier, run.op.ID)
+		require.NoError(t, err)
+		assert.Equal(t, models.OmOperationRunning, op.Status)
+		assert.Nil(t, op.DeadlineAt)
+		// A resume gives the operation a deadline again.
+		_, err = run.db.Exec("UPDATE om_operations SET deadline_at = now() WHERE id = $1", run.op.ID)
+		require.NoError(t, err)
 	}
+}
+
+func TestSummaryRefreshNeedsTheDeadlineCleared(t *testing.T) {
+	t.Parallel()
+	db, mock := mockDB(t)
+	failNext(mock, "UPDATE om_operations SET deadline_at = NULL")
+	executor := &pbmStepExecutor{db: db, op: &models.OmOperation{ID: "op-1", DeadlineAt: new(time.Now())}}
+	_, _, err := executor.runSummaryRefresh(t.Context(), "key", pbmParams{}, pbmStepRef{})
+	require.ErrorContains(t, err, "failed to clear the deadline of operation op-1")
 }
 
 func TestSummaryReader(t *testing.T) {

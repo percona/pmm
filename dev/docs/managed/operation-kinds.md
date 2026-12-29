@@ -529,13 +529,15 @@ what runs, point-in-time recovery), as the work before it is done:
 
 - It scans the cluster's backup state alone, through the member that read it last, else a secondary, so one host is read once
   per operation and no member is scanned.
-- It never fails. It ends without a reading, and logs why, when PMM Extensions does not answer, when the scan failed, and after a
-  minute (`pbmSummaryRefreshWait`). The next managed read brings the state then.
-- It gives the operation at least `pbmDeadline` from its start, so one that took nearly all its time does not run out of it here.
+- It never fails. A call that fails is made again for a minute (`pbmSummaryRefreshWait`), the scan request under the same key.
+  The step ends without a reading, and logs why, after that minute, when the scan failed, and when the scan could not read PBM
+  (`unreadable`). Its result then has the reason `state_not_refreshed`.
+- It clears the operation's deadline, as it ends by itself, so one that took nearly all its time does not run out of it here.
 - An operation that began before its kind had this step gets it too, since the runner takes the steps from the kind.
 
-A backup, delete or restore that fails does not get there. The scan scheduler then reads the cluster's backup state with its next
-scan instead of up to five minutes later, as PBM lists a failed backup too.
+A backup, delete or restore that fails or runs out of time does not get there. After one of these, or a refresh without a reading,
+the scan scheduler reads the cluster's backup state with its next scan instead of up to five minutes later
+(`pbmWorkEndedUnread`), as PBM lists a failed backup too.
 
 ### `backup.delete`: remove one backup
 
@@ -941,7 +943,8 @@ and marks `missing` those a complete read no longer lists. A read is complete wh
 and PBM is not reading its storage anew; one no newer than the record was last seen, or than two
 minutes after PMM learned of the backup, marks nothing.
 
-One member reads the state for the cluster every five minutes (`choosePbmReader`), and stays the reader while its reads work. The
+One member reads the state for the cluster every five minutes (`choosePbmReader`), and also when a backup-agent operation ends (see
+[`refresh_backup_state`](#refresh_backup_state-the-last-step)). It stays the reader while its reads work. The
 next member that answered the last scan takes over when a read failed, when the reader missed the last scan that others answered,
 or when it brought no read although a member has answered since. While no member answers, the reader stays.
 

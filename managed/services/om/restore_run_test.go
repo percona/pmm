@@ -274,14 +274,15 @@ type restoreScanner struct {
 	readers []string
 	blocked []bool
 	status  string
-	err     error
+	// away is how many requests fail first.
+	away int
 }
 
 func (s *restoreScanner) startPbmScan(_ context.Context, clusterID, key, reader string) (*scanRun, error) {
 	assert.Equal(s.t, s.r.clusterID, clusterID)
 	s.readers, s.blocked = append(s.readers, reader), append(s.blocked, s.r.blocked(s.t))
-	if s.err != nil {
-		return nil, s.err
+	if len(s.readers) <= s.away {
+		return nil, errConnectionReset
 	}
 	return &scanRun{RunID: key, Status: scanRunRunning, StartedAt: time.Now()}, nil
 }
@@ -696,15 +697,15 @@ func (s stoppingExecutor) Run(ctx context.Context, plan StepPlan, idempotencyKey
 func TestRestoreRunWithoutANewReading(t *testing.T) {
 	t.Parallel()
 	for name, scanner := range map[string]restoreScanner{
-		"as PMM Extensions is away": {err: errConnectionReset},
-		"as the scan failed":        {status: scanRunFailed},
+		"as the scan failed": {status: scanRunFailed},
+		"as the scan failed after PMM Extensions was away": {away: 2, status: scanRunFailed},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			r := newRestoreRun(t)
-			r.scanner.err, r.scanner.status = scanner.err, scanner.status
+			r.scanner.away, r.scanner.status = scanner.away, scanner.status
 			r.drive(t, models.OmOperationSucceeded)
-			assert.Len(t, r.scanner.readers, 1)
+			assert.Len(t, r.scanner.readers, scanner.away+1)
 			assert.Equal(t, models.OmRestoreDone, r.restore(t).State)
 			assert.False(t, attentionUp(t, r.db, r.clusterID, AttentionRestoreIncomplete))
 		})

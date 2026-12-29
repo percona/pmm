@@ -16,6 +16,7 @@
 package om
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 	"testing"
@@ -23,6 +24,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
+	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -183,20 +185,32 @@ func TestPbmReaderOffWithoutFacts(t *testing.T) {
 	assert.Empty(t, r.tickReader(t))
 }
 
-func TestPbmReaderIsAskedAtOnceAfterAFailure(t *testing.T) {
+func TestPbmReaderIsAskedAtOnceAfterWorkThatEndedUnread(t *testing.T) {
 	t.Parallel()
+	unread, second := pbmStepRef{Reason: pbmReasonStateNotRefreshed}, time.Second
 	for name, tc := range map[string]struct {
 		kind   string
+		step   string
 		status models.OmStepStatus
-		ago    time.Duration
-		want   bool
+		ref    pbmStepRef
+		// failedWith is the operation's error code, and ended, deadline and finished lie so long after the last read.
+		failedWith                string
+		ended, deadline, finished time.Duration
+		want                      bool
 	}{
-		"of a backup":               {kind: backupRunKind, status: models.OmStepFailed, want: true},
-		"of a delete":               {kind: backupDeleteKind, status: models.OmStepFailed, want: true},
-		"of a restore":              {kind: restoreRunKind, status: models.OmStepFailed, want: true},
-		"not before the last read":  {kind: backupRunKind, status: models.OmStepFailed, ago: time.Minute},
-		"not after one that worked": {kind: backupRunKind, status: models.OmStepSucceeded},
-		"not of an install":         {kind: pbmInstallKind, status: models.OmStepFailed},
+		"a backup that failed":               {kind: backupRunKind, status: models.OmStepFailed, ended: second, want: true},
+		"a delete that failed":               {kind: backupDeleteKind, status: models.OmStepFailed, ended: second, want: true},
+		"a restore that failed":              {kind: restoreRunKind, status: models.OmStepFailed, ended: second, want: true},
+		"one that was abandoned since":       {kind: backupRunKind, status: models.OmStepFailed, ended: second, finished: 2 * second, want: true},
+		"one that failed before the read":    {kind: backupRunKind, status: models.OmStepFailed, ended: -second},
+		"one that worked":                    {kind: backupRunKind, status: models.OmStepSucceeded, ended: second},
+		"one that is running":                {kind: backupRunKind, status: models.OmStepUnknown, ended: second, deadline: second},
+		"an install that failed":             {kind: pbmInstallKind, status: models.OmStepFailed, ended: second},
+		"a refresh without a reading":        {kind: backupRunKind, step: pbmRefreshStep, status: models.OmStepSucceeded, ref: unread, ended: second, finished: second, want: true},
+		"a refresh with a reading":           {kind: backupRunKind, step: pbmRefreshStep, status: models.OmStepSucceeded, ended: second, finished: second},
+		"a refresh whose operation is over":  {kind: backupRunKind, step: pbmRefreshStep, status: models.OmStepSucceeded, ref: unread, ended: -second, finished: -second},
+		"one that ran out of time":           {kind: backupRunKind, status: models.OmStepUnknown, failedWith: reasonOperationTimedOut, ended: -time.Hour, deadline: second, want: true},
+		"one that ran out of time before it": {kind: backupRunKind, status: models.OmStepUnknown, failedWith: reasonOperationTimedOut, ended: -time.Hour, deadline: -second},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -208,7 +222,11 @@ func TestPbmReaderIsAskedAtOnceAfterAFailure(t *testing.T) {
 				return r.requester.pbmReaders[r.clusterID]
 			}
 			require.NotEmpty(t, asked())
+			// The read was a minute ago, so that what follows it has passed.
+			r.scheduler.pbmAsked[r.clusterID].at = time.Now().Add(-time.Minute)
+			readAt := r.scheduler.pbmAsked[r.clusterID].at
 			for _, clusterID := range []string{lockCluster(t, r.scheduler.db.Querier), r.clusterID} {
+				require.Empty(t, asked(), "nothing ended on the cluster yet")
 				replicaSet := &models.OmReplicaSet{ID: uuid.NewString(), ClusterID: clusterID, Name: "backed-up", Role: models.OmReplicaSetRolePlain}
 				require.NoError(t, r.scheduler.db.Insert(replicaSet))
 				op := &models.OmOperation{
@@ -216,14 +234,34 @@ func TestPbmReaderIsAskedAtOnceAfterAFailure(t *testing.T) {
 					ParamsRevision: 1, Trigger: models.OmTriggerUser, Principal: []byte(`{}`),
 					Params: encodeJSON(pbmParams{ReplicaSetID: replicaSet.ID}), ErrorFields: []byte("{}"),
 				}
+				if tc.failedWith != "" {
+					op.ErrorCode = &tc.failedWith
+				}
+				if tc.deadline != 0 {
+					op.DeadlineAt = new(readAt.Add(tc.deadline))
+				}
+				if tc.finished != 0 {
+					op.FinishedAt = new(readAt.Add(tc.finished))
+				}
 				require.NoError(t, r.scheduler.db.Insert(op))
-				require.Empty(t, asked(), "nothing ended on the cluster yet")
-				step := insertStepResult(t, r.scheduler.db, op, backupObserveStep, tc.status, pbmStepRef{})
-				_, err := r.scheduler.db.Exec("UPDATE om_operation_steps SET finished_at = $1 WHERE id = $2", time.Now().Add(-tc.ago), step)
+				step := insertStepResult(t, r.scheduler.db, op, cmp.Or(tc.step, backupObserveStep), tc.status, tc.ref)
+				_, err := r.scheduler.db.Exec("UPDATE om_operation_steps SET finished_at = $1 WHERE id = $2", readAt.Add(tc.ended), step)
 				require.NoError(t, err)
 			}
 			assert.Equal(t, tc.want, asked() != "")
 			assert.Empty(t, asked(), "one read is enough")
 		})
 	}
+}
+
+func TestPbmReaderWaitsWhenTheOperationsCannotBeRead(t *testing.T) {
+	t.Parallel()
+	db, mock := mockDB(t)
+	failNextQuery(mock, pbmWorkEndedUnreadQuery)
+	logger, hook := logrustest.NewNullLogger()
+	scheduler := NewScanScheduler(db, logrus.NewEntry(logger), nil).WithReader(&fakeFactReader{})
+	scheduler.pbmAsked["cluster-1"] = &pbmAsk{at: time.Now()}
+	assert.Nil(t, scheduler.nextPbmAsk(t.Context(), "cluster-1"))
+	require.Len(t, hook.AllEntries(), 1)
+	assert.Equal(t, "failed to read whether a backup operation ended without a new reading", hook.LastEntry().Message)
 }

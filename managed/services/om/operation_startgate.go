@@ -204,12 +204,11 @@ func restartDeadline(tx *reform.TX, operationID string, deadline time.Duration) 
 	return nil
 }
 
-// extendDeadline leaves a running operation at least the given time, never less than it had.
-func extendDeadline(q *reform.Querier, operationID string, atLeast time.Duration) error {
-	deadline := deadlineFromNow(atLeast)
-	_, err := q.Exec("UPDATE om_operations SET deadline_at = $1 WHERE id = $2 AND deadline_at < $1", deadline, operationID)
+// clearDeadline leaves an operation without a deadline, for a last step that ends by itself.
+func clearDeadline(q *reform.Querier, operationID string) error {
+	_, err := q.Exec("UPDATE om_operations SET deadline_at = NULL WHERE id = $1", operationID)
 	if err != nil {
-		return fmt.Errorf("failed to extend the deadline of operation %s: %w", operationID, err)
+		return fmt.Errorf("failed to clear the deadline of operation %s: %w", operationID, err)
 	}
 	return nil
 }

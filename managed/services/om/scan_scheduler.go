@@ -37,6 +37,14 @@ type clusterScanRequester interface {
 	RequestClusterScan(ctx context.Context, clusterID, profile, idempotencyKey, pbmReader string) error
 }
 
+// pbmWorkEndedUnreadQuery finds an operation that pbmWorkEndedUnread looks for; one that failed has no end until it is abandoned,
+// and one that timed out leaves its step unknown.
+const pbmWorkEndedUnreadQuery = "SELECT EXISTS (SELECT 1 FROM om_operations o " +
+	"LEFT JOIN om_operation_steps s ON s.operation_id = o.id AND s.finished_at > $3 " +
+	"AND (s.status = $5 OR (s.status = $6 AND s.step = $7 AND s.result->>'reason' = $8)) " +
+	"WHERE o.cluster_id = $1 AND o.kind = ANY($2) AND (o.finished_at IS NULL OR o.finished_at > $3) " +
+	"AND (s.id IS NOT NULL OR (o.error_code = $4 AND o.deadline_at > $3)))"
+
 // metricsFactReader reads the current exporter-metric facts for services, keyed by service id, so the
 // accepted state baselines fcv and replica-set config from metrics rather than a privileged scan.
 type metricsFactReader interface {
@@ -57,7 +65,7 @@ type ScanScheduler struct {
 	stateUpdater agentStateUpdater
 
 	// pbmAsked holds the last read of each cluster's backup state that was asked for; the next one waits for
-	// pbmReadInterval or for a backup operation that fails; only Tick uses it.
+	// pbmReadInterval or for a backup operation that ends without a reading; only Tick uses it.
 	pbmAsked map[string]*pbmAsk
 
 	// backupsReconciled is the time of the backup read each cluster's records were last reconciled with; only Tick uses it.
@@ -159,24 +167,23 @@ func (s *ScanScheduler) Tick(ctx context.Context) {
 // nextPbmAsk returns the read of a cluster's backup state to ask for now, or nil when none is due or no member can read it.
 func (s *ScanScheduler) nextPbmAsk(ctx context.Context, clusterID string) *pbmAsk {
 	last := s.pbmAsked[clusterID]
-	if s.reader == nil || (last != nil && time.Since(last.at) < pbmReadInterval && !s.pbmWorkEndedEarly(clusterID, last.at)) {
+	if s.reader == nil || (last != nil && time.Since(last.at) < pbmReadInterval && !s.pbmWorkEndedUnread(clusterID, last.at)) {
 		return nil
 	}
 	return s.choosePbmReader(ctx, clusterID, last)
 }
 
-// pbmWorkEndedEarly reports whether a step of a backup, delete or restore of a cluster failed after a time; such an operation
-// did not read the backup state again itself.
-func (s *ScanScheduler) pbmWorkEndedEarly(clusterID string, after time.Time) bool {
-	var ended bool
-	err := s.db.QueryRow("SELECT EXISTS (SELECT 1 FROM om_operations o JOIN om_operation_steps s ON s.operation_id = o.id "+
-		"WHERE o.cluster_id = $1 AND o.kind = ANY($2) AND s.status = $3 AND s.finished_at > $4)",
-		clusterID, pq.Array(pbmSummaryRefreshKinds), models.OmStepFailed, after).Scan(&ended)
+// pbmWorkEndedUnread reports whether a backup, delete or restore of a cluster ended after a time without a new reading of the
+// backup state: a step failed, the operation timed out, or its last step got none.
+func (s *ScanScheduler) pbmWorkEndedUnread(clusterID string, after time.Time) bool {
+	var unread bool
+	err := s.db.QueryRow(pbmWorkEndedUnreadQuery, clusterID, pq.Array(pbmSummaryRefreshKinds), after, reasonOperationTimedOut,
+		models.OmStepFailed, models.OmStepSucceeded, pbmRefreshStep, pbmReasonStateNotRefreshed).Scan(&unread)
 	if err != nil {
-		s.l.WithField("cluster_id", clusterID).WithError(err).Warn("failed to read whether a backup operation failed")
+		s.l.WithField("cluster_id", clusterID).WithError(err).Warn("failed to read whether a backup operation ended without a new reading")
 		return false
 	}
-	return ended
+	return unread
 }
 
 // pbmReaderMember is a member that can read its cluster's backup state, and when it last answered a scan.
