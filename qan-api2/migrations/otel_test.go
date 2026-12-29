@@ -284,7 +284,7 @@ func TestUpOtelAppliesTheMissingMigrationsInOrder(t *testing.T) {
 	conn, err := sql.Open("clickhouse", dsn)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, conn.Close()) })
-	dst, err := chmigrate.WithInstance(conn, &chmigrate.Config{MigrationsTable: otelMigrationsTable})
+	dst, err := chmigrate.WithInstance(conn, &chmigrate.Config{MigrationsTable: OtelMigrationsTable})
 	require.NoError(t, err)
 
 	files := map[string]string{
@@ -319,6 +319,6 @@ func TestUpOtelAppliesTheMissingMigrationsInOrder(t *testing.T) {
 	assert.False(t, dirty)
 
 	var rows int
-	require.NoError(t, db.Get(&rows, "SELECT count() FROM "+otelMigrationsTable))
+	require.NoError(t, db.Get(&rows, "SELECT count() FROM "+OtelMigrationsTable))
 	assert.Equal(t, 7, rows, "a call with nothing to do must write nothing")
 }

@@ -51,6 +51,7 @@ import (
 	"google.golang.org/grpc/reflection"
 
 	qanv1 "github.com/percona/pmm/api/qan/v1"
+	"github.com/percona/pmm/qan-api2/migrations"
 	"github.com/percona/pmm/qan-api2/models"
 	aservice "github.com/percona/pmm/qan-api2/services/analytics"
 	rservice "github.com/percona/pmm/qan-api2/services/receiver"
@@ -475,7 +476,7 @@ func main() {
 		})
 	})
 
-	otelDB := replicatedDB{name: *clickhouseOtelDatabaseF, rowsTable: "logs"}
+	otelDB := replicatedDB{name: *clickhouseOtelDatabaseF, rowsTable: "logs", ownTable: migrations.OtelMigrationsTable}
 	databasesChecked := make(chan struct{}, 1)
 	// Not in wg: its migrations can't be canceled, and a ClickHouse that doesn't answer must not hold up the shutdown.
 	go runOtelSetupLoop(ctx, logrus.WithField("component", "otel-db"), otelSetupRetryInterval, databasesChecked, func(ctx context.Context) error {

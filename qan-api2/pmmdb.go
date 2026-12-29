@@ -53,7 +53,12 @@ type chNode struct {
 // replicatedDB is a database that every node holds one copy of; rowsTable decides which copy to keep, see keptUUID.
 type replicatedDB struct {
 	name, rowsTable string
+	// ownTable is a table that only PMM's own database has. When set, a database that isn't PMM's stays untouched.
+	ownTable string
 }
+
+// errNotPMMs means that a user created a database with this name. PMM must neither drop it nor write to it.
+var errNotPMMs = errors.New("the database isn't PMM's: it must use the Replicated engine, and be empty or created by PMM")
 
 // pmmCopy is one node's copy of a replicatedDB: its UUID ("" when the node has none) and the row count of its rowsTable.
 type pmmCopy struct {
@@ -61,6 +66,8 @@ type pmmCopy struct {
 	rows uint64
 	// hasTable tells an empty rowsTable from a missing one.
 	hasTable bool
+	// foreign means that the database isn't PMM's; nothing else is read then.
+	foreign bool
 }
 
 // openNodes opens a connection pool per host in the comma-separated list, with dsn's credentials.
@@ -112,10 +119,37 @@ func keptUUID(copies []pmmCopy) string {
 	return best.uuid
 }
 
+// checkOwner returns errNotPMMs when the existing database db on conn isn't PMM's.
+func checkOwner(ctx context.Context, conn *sqlx.DB, db replicatedDB) error {
+	if db.ownTable == "" {
+		return nil
+	}
+	var ours uint8
+	const query = "SELECT engine = 'Replicated' AND (SELECT count() = 0 OR countIf(name = ?) > 0 FROM system.tables WHERE database = ?) " +
+		"FROM system.databases WHERE name = ?"
+	err := conn.GetContext(ctx, &ours, query, db.ownTable, db.name, db.name)
+	if err != nil {
+		return err
+	}
+	if ours == 0 {
+		return errNotPMMs
+	}
+	return nil
+}
+
 func readCopy(ctx context.Context, node chNode, db replicatedDB) (pmmCopy, error) {
 	var c pmmCopy
 	err := node.db.GetContext(ctx, &c.uuid, "SELECT toString(uuid) FROM system.databases WHERE name = ?", db.name)
 	if errors.Is(err, sql.ErrNoRows) {
+		return c, nil
+	}
+	if err != nil {
+		return c, err
+	}
+
+	err = checkOwner(ctx, node.db, db)
+	if errors.Is(err, errNotPMMs) {
+		c.foreign = true
 		return c, nil
 	}
 	if err != nil {
@@ -133,6 +167,7 @@ func readCopy(ctx context.Context, node chNode, db replicatedDB) (pmmCopy, error
 
 // fixPmm brings every node onto one copy of db: it creates db where it is missing and, with canDrop
 // (the HA leader only), replaces every other copy with the one with the most rows. See PMM-15785.
+// When any node has a database that isn't PMM's, it changes nothing and returns errNotPMMs.
 func fixPmm(ctx context.Context, nodes []chNode, db replicatedDB, canDrop bool) error {
 	l := logrus.WithField("component", "pmm-db")
 	copies := make([]pmmCopy, len(nodes))
@@ -156,6 +191,12 @@ func fixPmm(ctx context.Context, nodes []chNode, db replicatedDB, canDrop bool) 
 			return fmt.Errorf("read %s on %s after create: %w", db.name, nodes[0].host, err)
 		}
 		kept = copies[0].uuid
+	}
+
+	for i, c := range copies {
+		if c.foreign {
+			return fmt.Errorf("%s on %s, changing nothing: %w", db.name, nodes[i].host, errNotPMMs)
+		}
 	}
 
 	keeper := nodes[slices.IndexFunc(copies, func(c pmmCopy) bool { return c.uuid == kept })]
@@ -188,6 +229,11 @@ func replaceCopy(ctx context.Context, target, keeper chNode, db replicatedDB, id
 		}
 		if k.uuid != id {
 			return fmt.Errorf("the kept copy on %s changed to '%s', not dropping", keeper.host, k.uuid)
+		}
+		// A user may have filled an empty database since then, too.
+		err = checkOwner(ctx, target.db, db)
+		if err != nil {
+			return fmt.Errorf("not dropping: %w", err)
 		}
 		_, err = target.db.ExecContext(ctx, "DROP DATABASE "+db.name+" SYNC")
 		if err != nil {
@@ -263,7 +309,11 @@ func fixAll(ctx context.Context, l *logrus.Entry, nodes []chNode, dbs []replicat
 	for _, db := range dbs {
 		err := fixPmm(ctx, nodes, db, true)
 		if err != nil {
-			l.WithError(err).Warnf("Skipped the %s database check.", db.name)
+			level := logrus.WarnLevel
+			if errors.Is(err, errNotPMMs) {
+				level = logrus.ErrorLevel // it stays until a user acts
+			}
+			l.WithError(err).Logf(level, "Skipped the %s database check.", db.name)
 		}
 	}
 }

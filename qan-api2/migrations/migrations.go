@@ -25,7 +25,9 @@ const (
 	metricsEngineSimple           = "MergeTree"
 	metricsEngineCluster          = "ReplicatedMergeTree"
 	schemaMigrationsEngineCluster = "ReplicatedMergeTree ORDER BY version"
-	otelMigrationsTable           = "otel_schema_migrations"
+
+	// OtelMigrationsTable records the migrations of the otel database. The first run creates it before any other table.
+	OtelMigrationsTable = "otel_schema_migrations"
 )
 
 //go:embed sql/*.sql
@@ -99,7 +101,7 @@ func Run(dsn string, templateData map[string]any, isCluster bool, clusterName st
 // RunOtel applies the migrations of the otel database, which must exist. The caller retries it every minute, so it logs
 // nothing and continues after a failed migration.
 func RunOtel(dsn string, templateData map[string]any, isCluster bool, clusterName string) error {
-	c := chain{files: otelFS, dir: "otel/sql", table: otelMigrationsTable, level: logrus.DebugLevel, up: upOtel}
+	c := chain{files: otelFS, dir: "otel/sql", table: OtelMigrationsTable, level: logrus.DebugLevel, up: upOtel}
 	return c.run(dsn, templateData, isCluster, clusterName)
 }
 
@@ -224,7 +226,7 @@ func applyOtel(conn *sql.DB, src source.Driver, dst database.Driver, version uin
 }
 
 func setOtelVersion(conn *sql.DB, version uint, dirty bool) error {
-	_, err := conn.ExecContext(context.Background(), "INSERT INTO "+otelMigrationsTable+" (version, dirty, sequence) VALUES (?, ?, ?)",
+	_, err := conn.ExecContext(context.Background(), "INSERT INTO "+OtelMigrationsTable+" (version, dirty, sequence) VALUES (?, ?, ?)",
 		int64(version), dirty, time.Now().UnixNano())
 	if err != nil {
 		return fmt.Errorf("failed to write migration version %d: %w", version, err)

@@ -61,6 +61,26 @@ func TestSetupOtelDBCreatesAndMigrates(t *testing.T) {
 	assert.Equal(t, []string{"logs", "otel_schema_migrations"}, tables)
 }
 
+// In PMM HA, the migrations would mark the database as PMM's, and the next repair could drop it.
+func TestSetupOtelDBKeepsADatabaseThatIsNotPMMs(t *testing.T) {
+	t.Parallel()
+
+	const db = "otel_setup_foreign_test"
+	node := testNode(t, db)
+	for _, q := range []string{"CREATE DATABASE " + db, "CREATE TABLE " + db + ".otel_logs (x UInt8) ENGINE = Memory"} {
+		_, err := node.db.ExecContext(t.Context(), q)
+		require.NoError(t, err, q)
+	}
+
+	err := setupOtelDB(t.Context(), otelTestDSN(t, "default"), otelTestDB(db), false, "", []chNode{node})
+	require.ErrorIs(t, err, errNotPMMs)
+
+	var tables []string
+	err = node.db.SelectContext(t.Context(), &tables, "SELECT name FROM system.tables WHERE database = ?", db)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"otel_logs"}, tables)
+}
+
 // An external ClickHouse, whose user first may not create a database.
 func TestSetupOtelDBAfterTheRightIsGranted(t *testing.T) {
 	t.Parallel()

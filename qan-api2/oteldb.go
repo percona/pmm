@@ -18,6 +18,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/url"
 	"time"
 
@@ -50,7 +51,14 @@ func setupOtelDB(ctx context.Context, dsn string, db replicatedDB, isCluster boo
 	case err != nil:
 		return err
 	default:
+		if len(nodes) > 0 {
+			// The migrations would mark the database as PMM's, and then a repair could drop it.
+			err = checkOwner(ctx, conn, db)
+		}
 		conn.Close() //nolint:errcheck,gosec
+		if err != nil {
+			return fmt.Errorf("%s: %w", db.name, err)
+		}
 	}
 
 	return migrations.RunOtel(dsn, map[string]any{"engine": migrations.GetEngine(isCluster)}, isCluster, clusterName)
