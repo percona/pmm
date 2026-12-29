@@ -40,7 +40,7 @@ func settingsService(t *testing.T) *Service {
 	t.Helper()
 	sqlDB := testdb.OpenParallel(t)
 	t.Cleanup(func() { assert.NoError(t, sqlDB.Close()) })
-	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+	db := reform.NewDB(sqlDB, postgresql.Dialect, sqlLogger(t))
 
 	reg := models.NewOmSettingsRegistry()
 	require.NoError(t, reg.Register(models.OmSettingDef{

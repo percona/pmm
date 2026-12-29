@@ -213,6 +213,15 @@ func restartDeadline(tx *reform.TX, operationID string, deadline time.Duration) 
 	return nil
 }
 
+// clearDeadline leaves an operation without a deadline, for a last step that ends by itself.
+func clearDeadline(q *reform.Querier, operationID string) error {
+	_, err := q.Exec("UPDATE om_operations SET deadline_at = NULL WHERE id = $1", operationID)
+	if err != nil {
+		return fmt.Errorf("failed to clear the deadline of operation %s: %w", operationID, err)
+	}
+	return nil
+}
+
 // queueAfterConflict CASes an operation to queued after a lock conflict aborted its start-gate
 // transaction, because the rollback alone only restores the pre-CAS status.
 func queueAfterConflict(

@@ -18,14 +18,23 @@ package om
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 	"time"
 )
 
 // pbmRefreshWait bounds how long the refresh step waits for a reading collected after its scan request.
 const pbmRefreshWait = 5 * time.Minute
 
-// pbmReasonStateNotRefreshed ends a refresh step that got no fresh reading in time.
+// pbmSummaryRefreshWait bounds how long an operation that is otherwise done waits for the new reading of the backup state.
+const pbmSummaryRefreshWait = time.Minute
+
+// pbmSummaryRefreshKinds are the kinds that change what PBM lists or runs, whose refresh step reads the cluster's backup state
+// alone and never fails them.
+var pbmSummaryRefreshKinds = []string{backupRunKind, backupDeleteKind, restoreRunKind}
+
+// pbmReasonStateNotRefreshed ends a refresh step that got no fresh reading.
 const pbmReasonStateNotRefreshed = "state_not_refreshed"
 
 // runRefreshStep scans the cluster and succeeds once the stepped members, and after an install the cluster's backup
@@ -100,6 +109,89 @@ func (e *pbmStepExecutor) runRefreshStep(ctx context.Context, idempotencyKey str
 		return e.refreshPending(ref, waited, cause)
 	}
 	return e.refreshPending(ref, waited, fmt.Errorf("scan %s is %s with no reading collected since it started", run.RunID, run.Status))
+}
+
+// runSummaryRefresh reads the cluster's backup state again through one member, so that its summary counts what the operation
+// did; it never fails, and ends without a reading when the scan brings none or pbmSummaryRefreshWait is over.
+func (e *pbmStepExecutor) runSummaryRefresh(ctx context.Context, idempotencyKey string, params pbmParams, ref pbmStepRef) (StepResultKind, []byte, error) {
+	if e.op.DeadlineAt != nil {
+		// The work is done and this step ends by itself, so the operation must not run out of time here.
+		err := clearDeadline(e.db.Querier, e.op.ID)
+		if err != nil {
+			return "", nil, err
+		}
+	}
+	now := time.Now()
+	if ref.RequestedAt == nil {
+		ref.RequestedAt, ref.Reader = &now, e.summaryReader(ctx, params)
+	}
+	if ref.Reader == "" {
+		return e.summaryNotRefreshed(ctx, ref, errors.New("no member can read the backup state"))
+	}
+	waited := now.Sub(*ref.RequestedAt) >= pbmSummaryRefreshWait
+	if ref.RunID == "" {
+		run, err := e.scans.startPbmScan(ctx, params.ClusterID, idempotencyKey, ref.Reader)
+		if err != nil {
+			return e.summaryPending(ctx, ref, waited, err)
+		}
+		ref.RunID, ref.ScanStartedAt = run.RunID, &run.StartedAt
+		return pbmStepResult(StepResultTimedOut, ref)
+	}
+	run, err := e.scans.getScanRun(ctx, ref.RunID)
+	if err != nil {
+		return e.summaryPending(ctx, ref, waited, err)
+	}
+	if run.Status == scanRunRunning && !waited {
+		return pbmStepResult(StepResultTimedOut, ref)
+	}
+	facts, collectedAt, err := e.reader.Observation(ctx, subjectKindCluster, params.ClusterID, scanProfileManaged)
+	if err != nil {
+		return e.summaryPending(ctx, ref, waited, err)
+	}
+	if len(facts) == 0 || collectedAt.Before(*ref.ScanStartedAt) {
+		return e.summaryNotRefreshed(ctx, ref, fmt.Errorf("scan %s is %s with no reading collected since it started", run.RunID, run.Status))
+	}
+	if factString(facts, factPbmClusterState) == pbmStateUnreadable {
+		return e.summaryNotRefreshed(ctx, ref, fmt.Errorf("scan %s could not read PBM", run.RunID))
+	}
+	return pbmStepResult(StepResultOk, ref)
+}
+
+// summaryReader returns the host of the stepped member that last read the cluster's backup state, else of a secondary, or empty
+// when there is none.
+func (e *pbmStepExecutor) summaryReader(ctx context.Context, params pbmParams) string {
+	facts, _, err := e.reader.Observation(ctx, subjectKindCluster, params.ClusterID, scanProfileManaged)
+	if err == nil && factString(facts, factPbmClusterState) == pbmStateRead {
+		last := factString(facts, factPbmClusterReader)
+		if slices.ContainsFunc(params.Members, func(member pbmMember) bool { return member.HostStep && member.Host == last }) {
+			return last
+		}
+	}
+	targets := e.stepTargets(ctx, params)
+	if len(targets) == 0 {
+		return ""
+	}
+	return params.Members[targets[0]].Host
+}
+
+// summaryPending keeps the refresh waiting on cause, or ends it without a reading once the wait is over.
+func (e *pbmStepExecutor) summaryPending(ctx context.Context, ref pbmStepRef, waited bool, cause error) (StepResultKind, []byte, error) {
+	if waited || ctx.Err() != nil {
+		return e.summaryNotRefreshed(ctx, ref, cause)
+	}
+	e.l.WithField("operation_id", e.op.ID).WithError(cause).Debug("the backup state is not read again yet")
+	return pbmStepResult(StepResultTimedOut, ref)
+}
+
+// summaryNotRefreshed ends the refresh without a reading, with the reason that makes the scan scheduler read the state at its next
+// tick; an executor that is shutting down leaves the step to the next one.
+func (e *pbmStepExecutor) summaryNotRefreshed(ctx context.Context, ref pbmStepRef, cause error) (StepResultKind, []byte, error) {
+	if ctx.Err() != nil {
+		return "", nil, ctx.Err()
+	}
+	e.l.WithField("operation_id", e.op.ID).WithError(cause).Warn("the backup state was not read again; the next managed scan reads it")
+	ref.Reason = pbmReasonStateNotRefreshed
+	return pbmStepResult(StepResultOk, ref)
 }
 
 // refreshSubjects returns the stepped members to read again and, after an install or a configure, the member whose

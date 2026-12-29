@@ -1379,6 +1379,16 @@ func TestRestoreCompareStep(t *testing.T) {
 			text: "collections were renamed or dropped while the backup ran (shop.a), so the restore can fail after the current data is deleted; " +
 				"choose another backup",
 		},
+		"documents that expire": {
+			change: func(manifest *models.OmBackupManifest) {
+				manifest.Manifest = []byte(strings.NewReplacer(`"bucket_max_span_seconds": 3600}`, `"bucket_max_span_seconds": 3600}, "expire_after_seconds": 0`,
+					`{"name": "loc",`, `{"name": "loc", "expire_after_seconds": 60,`).Replace(comparedNamespaces))
+			},
+			code: "documents_expire",
+			text: "documents in shop.metrics, zażółć.a.b.c expire; MongoDB deletes the ones that expired since the backup, usually within about a " +
+				"minute after writes are allowed again, or already during the restore where they are not blocked; to keep them, turn off " +
+				"MongoDB's TTL monitor before the restore",
+		},
 		"renames that are not known": {
 			change: func(manifest *models.OmBackupManifest) { manifest.NamespacesAtRisk = nil },
 			code:   "renames_unknown",

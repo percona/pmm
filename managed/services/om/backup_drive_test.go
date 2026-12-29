@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
 	omv1 "github.com/percona/pmm/api/om/v1"
@@ -129,6 +130,10 @@ func TestBackupRunDriven(t *testing.T) {
 
 	_, err = svc.ResumeOperation(t.Context(), &omv1.ResumeOperationRequest{OperationId: run.op.ID, Version: failed.Version})
 	require.NoError(t, err)
+	scan := &scanRun{RunID: "scan-1", Status: scanRunSuccess, StartedAt: now}
+	run.scans.On("startPbmScan", mock.Anything, run.clusterID, run.runPlan(-1, pbmRefreshStep).idempotencyKey(run.op.ID, 1), pbmTestHosts[1]).
+		Return(scan, nil).Once()
+	run.scans.On("getScanRun", mock.Anything, "scan-1").Run(func(mock.Arguments) { run.backupsRead(now, 1, 2) }).Return(scan, nil).Once()
 	done := drive(models.OmOperationSucceeded, nil)
 	assert.Nil(t, done.FailureReason)
 

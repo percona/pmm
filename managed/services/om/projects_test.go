@@ -36,7 +36,7 @@ func projectsService(t *testing.T) *Service {
 	t.Helper()
 	sqlDB := testdb.OpenParallel(t)
 	t.Cleanup(func() { assert.NoError(t, sqlDB.Close()) })
-	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+	db := reform.NewDB(sqlDB, postgresql.Dialect, sqlLogger(t))
 	return &Service{db: db, l: logrus.WithField("test", t.Name())}
 }
 

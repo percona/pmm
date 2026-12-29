@@ -505,7 +505,7 @@ type GetRestoreOKBody struct {
 	// Format: date-time
 	SentAt *strfmt.DateTime `json:"sent_at,omitempty"`
 
-	// The host whose answer to the running step is overdue, empty when none.
+	// The host PMM gets no answer from, empty when none.
 	UnansweredHost string `json:"unanswered_host,omitempty"`
 
 	// Since when PMM waits for that answer.

@@ -71,7 +71,8 @@ func BackupRunKind() OperationKind {
 	}
 }
 
-// backupRunSteps checks PBM is ready, starts the backup, watches it to its end, then records its namespaces.
+// backupRunSteps checks PBM is ready, starts the backup, watches it to its end, records its namespaces, then reads the backup
+// state again.
 func backupRunSteps(op *models.OmOperation) []StepPlan {
 	params := pbmParamsOf(op)
 	return []StepPlan{
@@ -79,6 +80,7 @@ func backupRunSteps(op *models.OmOperation) []StepPlan {
 		pbmRunStep(params, backupStartStep),
 		pbmRunStep(params, backupObserveStep),
 		pbmRunStep(params, backupManifestStep),
+		pbmRunStep(params, pbmRefreshStep),
 	}
 }
 

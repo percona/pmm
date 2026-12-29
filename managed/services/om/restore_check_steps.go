@@ -64,6 +64,7 @@ const (
 	restoreFindingFCVChanging       = "fcv_changing"
 	restoreFindingNotRead           = "reading_incomplete"
 	restoreFindingUnsettled         = "earlier_restore_unsettled"
+	restoreFindingExpire            = "documents_expire"
 )
 
 // Reasons om_backup could not read what the cluster holds.
@@ -541,7 +542,32 @@ func (e *pbmStepExecutor) restoredContents(params pbmParams, reading *restoreRea
 		contents = nil
 	}
 	reading.Findings = append(reading.Findings, risks.findings()...)
+	expiring := expiringNamespaces(contents)
+	if len(expiring) > 0 {
+		reading.add(false, restoreFindingExpire, restoreExpireText(expiring)+"; to keep them, turn off MongoDB's TTL monitor before the restore")
+	}
 	return contents, nil
+}
+
+// expiringNamespaces returns the namespaces known to have documents that MongoDB deletes once they expire.
+func expiringNamespaces(contents *backupContents) []string {
+	if contents == nil {
+		return nil
+	}
+	var names []string
+	for _, namespace := range contents.Namespaces {
+		if (namespace.Options != nil && namespace.Options.ExpireAfterSeconds != nil) ||
+			slices.ContainsFunc(namespace.Indexes, func(index backupIndex) bool { return index.ExpireAfterSeconds != nil }) {
+			names = append(names, printable(namespace.Namespace))
+		}
+	}
+	return names
+}
+
+// restoreExpireText says what happens to the expired documents that a restore brings back.
+func restoreExpireText(namespaces []string) string {
+	return fmt.Sprintf("documents in %s expire; MongoDB deletes the ones that expired since the backup, usually within about a minute "+
+		"after writes are allowed again, or already during the restore where they are not blocked", pbmNamedHosts(namespaces))
 }
 
 // changesAfter adds to the codes the one of a count of changes after a backup, none for zero.

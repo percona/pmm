@@ -54,7 +54,8 @@ func (r *restoreRunTest) ages(t *testing.T, d time.Duration) {
 	}
 	restore, progress := r.restore(t), r.progress(t)
 	progress.AttemptAt, progress.Ref.SubmittedAt = earlier(progress.AttemptAt), earlier(progress.Ref.SubmittedAt)
-	progress.Ref.AnswerDue = earlier(progress.Ref.AnswerDue)
+	progress.Ref.AnswerDue, progress.Ref.RefusedAt = earlier(progress.Ref.AnswerDue), earlier(progress.Ref.RefusedAt)
+	progress.Ref.NotConnectedAt = earlier(progress.Ref.NotConnectedAt)
 	restore.Progress = encodeJSON(progress)
 	require.NoError(t, r.db.Update(restore))
 	rows, err := r.db.SelectAllFrom(models.OmOperationStepTable, "WHERE operation_id = $1 AND status NOT IN ('succeeded', 'failed')", r.op.ID)
@@ -67,6 +68,7 @@ func (r *restoreRunTest) ages(t *testing.T, d time.Duration) {
 	ref := pbmStepRef{}
 	require.NoError(t, json.Unmarshal(step.Result, &ref))
 	ref.BegunAt, ref.SubmittedAt, ref.AnswerDue = earlier(ref.BegunAt), earlier(ref.SubmittedAt), earlier(ref.AnswerDue)
+	ref.RefusedAt = earlier(ref.RefusedAt)
 	step.Result = encodeJSON(ref)
 	require.NoError(t, r.db.Update(step))
 }
@@ -347,11 +349,39 @@ func TestRestoreCheckHasNoSuchLimit(t *testing.T) {
 
 func TestUnansweredHost(t *testing.T) {
 	params := pbmParams{Members: []pbmMember{{Host: "node-a"}, {Host: "node-b"}}}
-	due, early := new(time.Now()), new(time.Now().Add(time.Minute))
-	assert.Equal(t, "node-b", unansweredHost(params, pbmStepRef{SubmissionID: "1", AnswerDue: due, MemberIndex: 1}))
-	assert.Empty(t, unansweredHost(params, pbmStepRef{SubmissionID: "1", AnswerDue: early, MemberIndex: 1}))
-	assert.Empty(t, unansweredHost(params, pbmStepRef{AnswerDue: due, MemberIndex: 1}), "it answered")
-	assert.Empty(t, unansweredHost(params, pbmStepRef{SubmissionID: "1", MemberIndex: 1}), "sent before PMM kept the time")
+	now := time.Now()
+	due, early, sent, long := &now, new(now.Add(time.Minute)), new(now.Add(-time.Second)), new(now.Add(-notConnectedAfter))
+	for name, tc := range map[string]struct {
+		ref  pbmStepRef
+		host string
+		at   *time.Time
+	}{
+		"it is late":                    {ref: pbmStepRef{SubmissionID: "1", SubmittedAt: sent, AnswerDue: due, MemberIndex: 1}, host: "node-b", at: sent},
+		"it has time left":              {ref: pbmStepRef{SubmissionID: "1", SubmittedAt: sent, AnswerDue: early, MemberIndex: 1}},
+		"it answered":                   {ref: pbmStepRef{SubmittedAt: sent, AnswerDue: due, MemberIndex: 1}},
+		"sent before PMM kept the time": {ref: pbmStepRef{SubmissionID: "1", MemberIndex: 1}},
+		"it is not connected": {
+			ref: pbmStepRef{Targets: []int{1}, MemberIndex: 1, Refused: 1, RefusedAt: long, Reason: hostStepRefusalTargetUnavailable}, host: "node-b", at: long,
+		},
+		"it was connected a moment ago": {
+			ref: pbmStepRef{Targets: []int{1}, MemberIndex: 1, Refused: 1, RefusedAt: sent, Reason: hostStepRefusalTargetUnavailable},
+		},
+		"another member was not asked yet": {
+			ref: pbmStepRef{Targets: []int{0, 1}, MemberIndex: 1, Refused: 1, RefusedAt: long, Reason: hostStepRefusalTargetUnavailable},
+		},
+		"no member is connected": {
+			ref: pbmStepRef{Targets: []int{0, 1}, MemberIndex: 1, Refused: 2, RefusedAt: long, Reason: pbmReasonNoAgentConnected}, host: "node-b", at: long,
+		},
+		"another member looks for the primary meanwhile": {
+			ref: pbmStepRef{SubmissionID: "1", SubmittedAt: sent, AnswerDue: early, NotConnected: 1, NotConnectedAt: long}, host: "node-b", at: long,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			host, at := unansweredHost(params, tc.ref)
+			assert.Equal(t, tc.host, host)
+			assert.Equal(t, tc.at, at)
+		})
+	}
 }
 
 func TestAnswerWithin(t *testing.T) {

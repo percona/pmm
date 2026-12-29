@@ -170,25 +170,49 @@ func TestBackupScheduleNextOverAYear(t *testing.T) {
 		t.Run(zone, func(t *testing.T) {
 			t.Parallel()
 
+			// a due time depends on the clock changes near it only, so one minute walks the hours of the whole year
+			assertHourly(t, "30 * * * *", zone, start, end)
+			changes := clockChanges(t, zone, start, end)
+			assert.Equal(t, zone == "UTC" || zone == "Asia/Kathmandu", len(changes) == 0)
 			for _, minute := range []string{"0", "15", "30", "45"} {
 				daily := walkSchedule(t, minute+" 2 * * *", zone, start, end)
 				assert.Len(t, daily, 365, "one run on every night")
 				for i := 1; i < len(daily); i++ {
 					assert.NotEqual(t, daily[i-1].Format(time.DateOnly), daily[i].Format(time.DateOnly))
 				}
-
-				hourly := walkSchedule(t, minute+" * * * *", zone, start, end)
-				for i := 1; i < len(hourly); i++ {
-					interval := hourly[i].Sub(hourly[i-1])
-					if zone == "Australia/Lord_Howe" {
-						assert.Contains(t, []time.Duration{time.Hour, 90 * time.Minute}, interval, "%s", hourly[i])
-						continue
-					}
-					assert.Equal(t, time.Hour, interval, "%s", hourly[i])
+				for _, change := range changes {
+					assertHourly(t, minute+" * * * *", zone, change.Add(-2*window), change.Add(2*window))
 				}
 			}
 		})
 	}
+}
+
+// assertHourly checks that a schedule of every hour is due an hour apart between start and end.
+func assertHourly(t *testing.T, cron, zone string, start, end time.Time) {
+	t.Helper()
+	hourly := walkSchedule(t, cron, zone, start, end)
+	assert.Greater(t, len(hourly), int(end.Sub(start).Hours())-3)
+	for i := 1; i < len(hourly); i++ {
+		interval := hourly[i].Sub(hourly[i-1])
+		if zone == "Australia/Lord_Howe" {
+			assert.Contains(t, []time.Duration{time.Hour, 90 * time.Minute}, interval, "%s", hourly[i])
+			continue
+		}
+		assert.Equal(t, time.Hour, interval, "%s", hourly[i])
+	}
+}
+
+// clockChanges returns when the clocks of a zone change between start and end.
+func clockChanges(t *testing.T, zone string, start, end time.Time) []time.Time {
+	t.Helper()
+	location, err := time.LoadLocation(zone)
+	require.NoError(t, err)
+	var changes []time.Time
+	for _, change := start.In(location).ZoneBounds(); !change.IsZero() && change.Before(end); _, change = change.ZoneBounds() {
+		changes = append(changes, change)
+	}
+	return changes
 }
 
 // walkSchedule returns the due times of a schedule after start and not after end, in the schedule's zone.

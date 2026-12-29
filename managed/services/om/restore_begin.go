@@ -62,12 +62,24 @@ func answerWithin(req extensionsPbmHostStepRequest) time.Duration {
 	return otherAnswersWithin
 }
 
-// unansweredHost returns the member whose answer to the host step in flight is overdue, or empty.
-func unansweredHost(params pbmParams, ref pbmStepRef) string {
-	if ref.SubmissionID == "" || ref.AnswerDue == nil || time.Now().Before(*ref.AnswerDue) || ref.MemberIndex >= len(params.Members) {
-		return ""
+// notConnectedAfter is how long a pmm-agent may be away before PMM names its host.
+const notConnectedAfter = time.Minute
+
+// unansweredHost returns the member whose answer is overdue or whose pmm-agent is not connected, and since when, or empty.
+func unansweredHost(params pbmParams, ref pbmStepRef) (string, *time.Time) {
+	member, at := ref.NotConnected, ref.NotConnectedAt
+	refused := ref.Reason == hostStepRefusalTargetUnavailable || ref.Reason == pbmReasonNoAgentConnected
+	if at == nil && ref.SubmissionID == "" && refused && ref.Refused >= len(ref.Targets) {
+		member, at = ref.MemberIndex, ref.RefusedAt
 	}
-	return params.Members[ref.MemberIndex].Host
+	overdue := ref.SubmissionID != "" && ref.AnswerDue != nil && !time.Now().Before(*ref.AnswerDue)
+	if overdue {
+		member, at = ref.MemberIndex, ref.SubmittedAt
+	}
+	if (!overdue && since(at) < notConnectedAfter) || member >= len(params.Members) {
+		return "", nil
+	}
+	return params.Members[member].Host, at
 }
 
 // runBeforeRestore runs a step of a restore's repeated check in the time it may take; a restore.check has only its own deadline.
@@ -102,7 +114,8 @@ func (e *pbmStepExecutor) runBeforeRestore(
 		}
 		e.logLastLook(step, err)
 	}
-	ref.Reason, ref.Unanswered = restoreReasonTooSlow, unansweredHost(params, ref)
+	ref.Unanswered, _ = unansweredHost(params, ref)
+	ref.Reason = restoreReasonTooSlow
 	return pbmStepResult(StepResultFailed, ref)
 }
 
@@ -145,7 +158,6 @@ func (r *restoreRun) runInTime(ctx context.Context, step string) (StepResultKind
 	}
 	// A switch that was planned may have been sent; SwitchSent stays, so the record of the block stays until it cannot arrive.
 	r.ref.MayBlock = step == restoreGuardOnStep && r.p.Phase == phaseSwitch
-	r.ref.Unanswered = unansweredHost(r.params, r.ref)
 	return r.fail(restoreReasonTooSlow)
 }
 
@@ -180,9 +192,9 @@ func restoreWaitsFor(q *reform.Querier, op *models.OmOperation) (string, *time.T
 		if err != nil {
 			return "", nil, fmt.Errorf("failed to decode the running step of restore %s: %w", op.ID, err)
 		}
-		host := unansweredHost(pbmParamsOf(op), ref)
+		host, at := unansweredHost(pbmParamsOf(op), ref)
 		if host != "" {
-			return host, ref.SubmittedAt, nil
+			return host, at, nil
 		}
 	}
 	return "", nil, nil

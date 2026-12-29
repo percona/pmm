@@ -16,6 +16,7 @@
 package om
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -30,6 +31,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
 	"gopkg.in/reform.v1"
 
@@ -64,6 +66,15 @@ type restoreSim struct {
 	outcomes map[string]*extensionsPbmHostStepObservation
 	requests []extensionsPbmHostStepRequest
 	name     string
+
+	// away are the nodes without a connected pmm-agent, keys the first request under each key, one that was refused included,
+	// and conflicts how many requests came under the key of another, of which a test expects wantConflicts.
+	away                     map[string]bool
+	keys                     map[string]extensionsPbmHostStepRequest
+	conflicts, wantConflicts int
+	// refuses says whether PMM Extensions answer a request with a conflict, and whether they submitted it before that; refused are the keys.
+	refuses func(req extensionsPbmHostStepRequest) (conflict, submitted bool)
+	refused []string
 }
 
 func simEnds(status, reason string, result *pbmHostStepResult) *extensionsPbmHostStepObservation {
@@ -98,9 +109,31 @@ func simLogin(req extensionsPbmHostStepRequest, loggedIn, primary bool) *extensi
 }
 
 func (s *restoreSim) dispatchHostStep(_ context.Context, req extensionsPbmHostStepRequest) (*extensionsHostStepResponse, error) {
-	first := slices.IndexFunc(s.requests, func(other extensionsPbmHostStepRequest) bool { return other.IdempotencyKey == req.IdempotencyKey })
-	if first >= 0 && string(encodeJSON(s.requests[first].Params)) != string(encodeJSON(req.Params)) {
-		return nil, errors.New("another request has this key")
+	first, known := s.keys[req.IdempotencyKey]
+	switch {
+	case !known:
+		s.keys[req.IdempotencyKey] = req
+	case first.StepKind != req.StepKind:
+		s.conflicts++
+		return nil, status.Error(codes.Aborted, "the idempotency key already names another step")
+	case first.NodeID != req.NodeID || string(encodeJSON(first.Params)) != string(encodeJSON(req.Params)):
+		s.conflicts++
+		return nil, status.Error(codes.Aborted, "the dispatch was refused: a stale leader epoch, a drifted descriptor, or a cancelled key")
+	}
+	conflict, submitted := false, false
+	if s.refuses != nil {
+		conflict, submitted = s.refuses(req)
+	}
+	if conflict {
+		s.refused = append(s.refused, req.IdempotencyKey)
+		if submitted && s.outcomes[req.IdempotencyKey] == nil {
+			s.requests = append(s.requests, req)
+			s.outcomes[req.IdempotencyKey] = s.act(req)
+		}
+		return nil, status.Error(codes.Aborted, "the dispatch was refused")
+	}
+	if s.outcomes[req.IdempotencyKey] == nil && s.away[req.NodeID] {
+		return &extensionsHostStepResponse{Refusal: &hostStepRefusal{Kind: "blocked", Reason: hostStepRefusalTargetUnavailable}}, nil
 	}
 	if s.outcomes[req.IdempotencyKey] == nil {
 		s.requests = append(s.requests, req)
@@ -256,6 +289,7 @@ type restoreRunTest struct {
 	backupRun
 
 	sim     *restoreSim
+	scanner *restoreScanner
 	runner  *Runner
 	svc     *Service
 	updater *fakeStateUpdater
@@ -273,6 +307,32 @@ func testBackupSettings(t *testing.T) *models.OmSettingsRegistry {
 	return registry
 }
 
+// restoreScanner answers the reads of the backup state that a restore asks for, and notes whether writes were blocked then.
+type restoreScanner struct {
+	backupStateScanner
+
+	t       *testing.T
+	r       *restoreRunTest
+	readers []string
+	blocked []bool
+	status  string
+	// away is how many requests fail first.
+	away int
+}
+
+func (s *restoreScanner) startPbmScan(_ context.Context, clusterID, key, reader string) (*scanRun, error) {
+	assert.Equal(s.t, s.r.clusterID, clusterID)
+	s.readers, s.blocked = append(s.readers, reader), append(s.blocked, s.r.blocked(s.t))
+	if len(s.readers) <= s.away {
+		return nil, errConnectionReset
+	}
+	return &scanRun{RunID: key, Status: scanRunRunning, StartedAt: time.Now()}, nil
+}
+
+func (s *restoreScanner) getScanRun(_ context.Context, runID string) (*scanRun, error) {
+	return &scanRun{RunID: runID, Status: cmp.Or(s.status, scanRunSuccess)}, nil
+}
+
 // newRestoreRun is a restore at its beginning, on hosts where it goes well.
 func newRestoreRun(t *testing.T) *restoreRunTest {
 	t.Helper()
@@ -285,11 +345,12 @@ func newRestoreRun(t *testing.T) *restoreRunTest {
 			Locks: []restoreLock{}, Members: testInventory(t).Members, Clients: []inventoryClient{},
 		},
 		mode: writeBlockModeOff, canSwitch: true, inventory: testInventory(t),
-		script:   []restoreRecord{{Status: "starting"}, {Status: "running", DataDropped: true}, {Status: pbmRestoreDone, DataDropped: true}},
-		answer:   map[string]func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation{},
-		lost:     map[string]bool{},
+		script: []restoreRecord{{Status: "starting"}, {Status: "running", DataDropped: true}, {Status: pbmRestoreDone, DataDropped: true}},
+		answer: map[string]func(extensionsPbmHostStepRequest) *extensionsPbmHostStepObservation{},
+		lost:   map[string]bool{}, away: map[string]bool{}, keys: map[string]extensionsPbmHostStepRequest{},
 		outcomes: map[string]*extensionsPbmHostStepObservation{}, agentsSince: time.Now().Unix() - 3600,
 	}}
+	t.Cleanup(func() { assert.Equal(t, r.sim.wantConflicts, r.sim.conflicts, "requests under the key of another") })
 	pmmAgent, err := models.CreatePMMAgent(run.db.Querier, run.nodeIDs[0], nil)
 	require.NoError(t, err)
 	agent, err := models.CreateAgent(run.db.Querier, models.MongoDBExporterType, &models.CreateAgentParams{
@@ -297,7 +358,8 @@ func newRestoreRun(t *testing.T) *restoreRunTest {
 	})
 	require.NoError(t, err)
 	r.agentID = agent.AgentID
-	r.executor.backup, r.executor.stateUpdater = r.sim, r.updater
+	r.scanner = &restoreScanner{t: t, r: r}
+	r.executor.backup, r.executor.stateUpdater, r.executor.scans = r.sim, r.updater, r.scanner
 	registry := NewOperationRegistry()
 	for _, kind := range []OperationKind{RestoreRunKind(testBackupSettings(t)), AllowWritesKind()} {
 		require.NoError(t, registry.Register(kind))
@@ -431,6 +493,10 @@ func (r *restoreRunTest) passes(t *testing.T, d time.Duration) {
 	t.Helper()
 	restore, progress := r.restore(t), r.progress(t)
 	progress.Ref.ReadAt = nil
+	due := time.Now().UTC().Add(-backupReadSoon)
+	if progress.Ref.LastRefusal != nil && progress.Ref.LastRefusal.After(due) {
+		progress.Ref.LastRefusal = &due
+	}
 	for _, at := range []**time.Time{&progress.PhaseSince, &progress.SentAt, &progress.ReadyAt, &progress.StatusSince} {
 		if *at != nil {
 			*at = new((*at).Add(-d))
@@ -609,6 +675,7 @@ func TestRestoreRunGoesWell(t *testing.T) {
 			assert.True(t, restore.DataDropped)
 			assert.Nil(t, restore.AgentsOff)
 			assert.Equal(t, []string{restoreWarningAccounts}, warningCodes(r.progress(t).Warnings))
+			assert.Equal(t, []bool{false}, r.scanner.blocked, "the backup state is read once, after writes are allowed again")
 
 			var users []string
 			for _, req := range r.sim.requests {
@@ -672,6 +739,24 @@ func (s stoppingExecutor) Run(ctx context.Context, plan StepPlan, idempotencyKey
 		return "", nil, errors.New("PMM stopped")
 	}
 	return kind, result, nil
+}
+
+func TestRestoreRunWithoutANewReading(t *testing.T) {
+	t.Parallel()
+	for name, scanner := range map[string]restoreScanner{
+		"as the scan failed": {status: scanRunFailed},
+		"as the scan failed after PMM Extensions was away": {away: 2, status: scanRunFailed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newRestoreRun(t)
+			r.scanner.away, r.scanner.status = scanner.away, scanner.status
+			r.drive(t, models.OmOperationSucceeded)
+			assert.Len(t, r.scanner.readers, scanner.away+1)
+			assert.Equal(t, models.OmRestoreDone, r.restore(t).State)
+			assert.False(t, attentionUp(t, r.db, r.clusterID, AttentionRestoreIncomplete))
+		})
+	}
 }
 
 func TestRestoreRunStops(t *testing.T) {
@@ -2109,6 +2194,37 @@ func TestRestoreRunAfterTheRestore(t *testing.T) {
 		assert.NotContains(t, results, "shop.")
 	})
 
+	t.Run("documents that expire do not fail it, and it ends with a warning", func(t *testing.T) {
+		t.Parallel()
+		r := newRestoreRun(t)
+		expiring := strings.Replace(comparedNamespaces, `"bucket_max_span_seconds": 3600}`, `"bucket_max_span_seconds": 3600}, "expire_after_seconds": 60`, 1)
+		_, err := r.db.Exec("UPDATE om_backup_manifests SET manifest = $1", expiring)
+		require.NoError(t, err)
+		r.sim.inventory = testInventory(t)
+		r.sim.inventory.Namespaces = decodeNamespaces(t, expiring)
+		r.drive(t, models.OmOperationSucceeded)
+		warnings := r.progress(t).Warnings
+		require.Equal(t, []string{restoreWarningAccounts, restoreFindingExpire}, warningCodes(warnings))
+		assert.Equal(t, "documents in shop.metrics expire; MongoDB deletes the ones that expired since the backup, usually within about a minute "+
+			"after writes are allowed again, or already during the restore where they are not blocked", warnings[1].Text)
+	})
+
+	t.Run("a repeated comparison drops the warning of documents that expire", func(t *testing.T) {
+		t.Parallel()
+		r := newRestoreRun(t)
+		_, err := r.db.Exec("UPDATE om_backup_manifests SET manifest = $1",
+			strings.Replace(comparedNamespaces, `"bucket_max_span_seconds": 3600}`, `"bucket_max_span_seconds": 3600}, "expire_after_seconds": 60`, 1))
+		require.NoError(t, err)
+		failed := r.drive(t, models.OmOperationFailed)
+		assert.Equal(t, "restore_check_failed", failed.GetFailureReason())
+		assert.Contains(t, warningCodes(r.progress(t).Warnings), restoreFindingExpire)
+		_, err = r.db.Exec("UPDATE om_backup_manifests SET manifest = $1", comparedNamespaces)
+		require.NoError(t, err)
+		require.NoError(t, r.resume(t))
+		r.drive(t, models.OmOperationSucceeded)
+		assert.Equal(t, []string{restoreWarningAccounts}, warningCodes(r.progress(t).Warnings))
+	})
+
 	t.Run("renames that are not known are shown before it and it ends with a warning", func(t *testing.T) {
 		t.Parallel()
 		for name, statement := range map[string]string{
@@ -2689,21 +2805,21 @@ func TestRunRestore(t *testing.T) {
 		assertStatus(t, err, codes.FailedPrecondition, "cluster "+f.clusterID+" is busy with restore.run operation "+operationID)
 	})
 
-	for _, code := range []string{"write_block_unavailable", "write_block_partial", "write_block_unknown"} {
+	for _, code := range []string{"write_block_unavailable", "write_block_partial", "write_block_unknown", "documents_expire"} {
 		t.Run("tells the person who confirms of a "+code, func(t *testing.T) {
 			t.Parallel()
 			db := parallelTestDB(t)
 			f, _ := readyRestore(t, db, current, current)
 			backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
 			checkID := checked(t, db, f, backup.ID, time.Now().UTC(), report(func(r *omv1.GetRestoreCheckResponse) {
-				r.Findings = []*omv1.RestoreFinding{{Code: "clients_connected", Text: "clients"}, {Code: code, Text: "no block"}}
+				r.Findings = []*omv1.RestoreFinding{{Code: "clients_connected", Text: "clients"}, {Code: code, Text: "sealed"}}
 			}))
 			operationID, err := run(t, f, backup.ID, checkID)
 			require.NoError(t, err)
 			resp, err := f.svc.GetRestore(t.Context(), &omv1.GetRestoreRequest{OperationId: operationID})
 			require.NoError(t, err)
 			require.Equal(t, []string{"stop_applications", "users_go_back", code}, noticeCodes(resp)[:3])
-			assert.Equal(t, "no block", resp.Notices[2].Text)
+			assert.Equal(t, "sealed", resp.Notices[2].Text)
 		})
 	}
 

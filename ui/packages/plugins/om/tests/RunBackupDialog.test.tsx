@@ -18,7 +18,10 @@
 import { onlineManager, type QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PbmProgress } from '../src/components/PbmProgress';
 import { RunBackupDialog } from '../src/components/RunBackupDialog';
+import { OPERATIONS_KEY } from '../src/operationHooks';
+import { useClusterPbmSummaries } from '../src/pbmHooks';
 import type { OmOperation } from '../src/types';
 import {
   BACKUP_ON,
@@ -311,6 +314,64 @@ describe('RunBackupDialog following a backup', () => {
     noButton('Cancel backup');
     noButton('Resume');
     noButton('Abandon');
+  });
+
+  it('shows the new count once the operation succeeded, without a reload', async () => {
+    const client = newClient();
+    const Count = () => (
+      <p>{useClusterPbmSummaries().data?.[0]?.backup_count} in storage</p>
+    );
+    server.summaries = [aSummary({ backup_count: 1 })];
+    server.operations = [anOperation({ started_at: '2026-12-24T10:00:00Z' })];
+    server.steps = [
+      aStep('backup_preflight', 'succeeded'),
+      aStep('backup_start', 'succeeded'),
+      aStep('backup_observe', 'succeeded'),
+      aStep('backup_manifest', 'succeeded'),
+      aStep('refresh_backup_state', 'running'),
+    ];
+    renderWithClient(
+      <>
+        <Count />
+        <RunBackupDialog
+          clusterId={CLUSTER}
+          clusterName="orders"
+          operationId="op-1"
+          onClose={onClose}
+        />
+      </>,
+      client
+    );
+    expect(await screen.findByText('1 in storage')).toBeVisible();
+    expect(
+      await screen.findByText(/Refreshing the backup state….*Running for/)
+    ).toBeVisible();
+
+    server.summaries = [aSummary({ backup_count: 2 })];
+    server.operations = [anOperation({ status: 'succeeded', version: 9 })];
+    await act(() => client.invalidateQueries({ queryKey: OPERATIONS_KEY }));
+    expect(await screen.findByText('2 in storage')).toBeVisible();
+  });
+
+  it('counts only the steps an earlier backup had once it succeeded', async () => {
+    const steps = [
+      'backup_preflight',
+      'backup_start',
+      'backup_observe',
+      'backup_manifest',
+    ].map((step) => aStep(step, 'succeeded'));
+    const progress = (status: OmOperation['status']) => (
+      <PbmProgress
+        clusterId={CLUSTER}
+        operation={anOperation({ status })}
+        steps={steps}
+      />
+    );
+    const { unmount } = renderWithClient(progress('running'));
+    expect(await screen.findByText('4 of 5 steps done.')).toBeVisible();
+    unmount();
+    renderWithClient(progress('succeeded'));
+    expect(await screen.findByText('4 of 4 steps done.')).toBeVisible();
   });
 
   it.each(['backup_failed', 'backup_cancelled'])(

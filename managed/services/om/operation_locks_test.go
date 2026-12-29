@@ -33,7 +33,7 @@ func parallelTestDB(t *testing.T) *reform.DB {
 	t.Helper()
 	sqlDB := testdb.OpenParallel(t)
 	t.Cleanup(func() { assert.NoError(t, sqlDB.Close()) })
-	return reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+	return reform.NewDB(sqlDB, postgresql.Dialect, sqlLogger(t))
 }
 
 func lockCluster(t *testing.T, q *reform.Querier) string {

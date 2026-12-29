@@ -35,6 +35,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/sirupsen/logrus"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"gopkg.in/reform.v1"
 
@@ -105,6 +106,7 @@ const (
 
 // Reasons pmm-managed names for a host step om_backup gave none for.
 const (
+	pbmReasonDispatchRefused  = "dispatch_refused"
 	pbmReasonNoAgentConnected = "no_agent_connected"
 	pbmReasonStepLost         = "step_lost"
 	pbmReasonNoOutcome        = "no_outcome"
@@ -138,6 +140,7 @@ var pbmReasonTexts = map[string]string{
 	pbmReasonAgentsNotReady:          "not every backup agent reported healthy",
 	pbmReasonNoAgentConnected:        "no member's pmm-agent is connected",
 	pbmReasonStepLost:                "the step's task record was lost",
+	pbmReasonDispatchRefused:         "PMM Extensions did not take the step; resume, or start the operation again",
 	pbmReasonPbmBusy:                 "PBM was running another operation on the cluster and refused the new configuration or the storage resync after it",
 	pbmReasonConfigRefused:           "PBM refused the configuration",
 	pbmReasonMaskedValue:             "the configuration held a masked value and was not applied",
@@ -418,9 +421,12 @@ type pbmStepRef struct {
 	// MayBlock says that a switch of the write block may have worked, and BlockStays that only a person lifts it then.
 	MayBlock   bool `json:"may_block,omitempty"`
 	BlockStays bool `json:"block_stays,omitempty"`
-	// Unanswered is the member that had not answered when a restore ran out of time to begin, and BegunAt when its step began.
+	// Unanswered is the member that had not answered when a step of a restore failed, and BegunAt when its step began.
 	Unanswered string     `json:"unanswered,omitempty"`
 	BegunAt    *time.Time `json:"begun_at,omitempty"`
+	// NotConnected is the member a step for a user was refused for, and NotConnectedAt since when, while PMM looks for the primary.
+	NotConnected   int        `json:"not_connected,omitempty"`
+	NotConnectedAt *time.Time `json:"not_connected_at,omitempty"`
 	// AnswerDue is when a healthy member has answered the host step in flight.
 	AnswerDue *time.Time `json:"answer_due,omitempty"`
 	// WritesBlocked says that PMM's write block was on when the step failed.
@@ -773,6 +779,9 @@ func (e *pbmStepExecutor) Run(ctx context.Context, plan StepPlan, idempotencyKey
 	case pbmConfigApplyStep:
 		return e.runApplyStep(ctx, step.ID, idempotencyKey, step.Epoch, params, ref)
 	case pbmRefreshStep:
+		if slices.Contains(pbmSummaryRefreshKinds, e.op.Kind) {
+			return e.runSummaryRefresh(ctx, idempotencyKey, params, ref)
+		}
 		return e.runRefreshStep(ctx, idempotencyKey, params, ref)
 	case backupPreflightStep:
 		return e.runBackupPreflightStep(ctx, idempotencyKey, step.Epoch, params, ref)
@@ -1298,6 +1307,14 @@ func (e *pbmStepExecutor) submit(
 	targets int, secrets ...string,
 ) (StepResultKind, []byte, error) {
 	resp, err := e.sendHostStep(ctx, req, idempotencyKey, epoch, member)
+	if status.Code(err) == codes.Aborted {
+		ref.MayHaveReached = ref.MayHaveReached || req.StepKind == pbmHostStepConfigApply
+		kind, first := ref.conflicted(time.Now().UTC())
+		if first {
+			e.l.WithField("operation_id", e.op.ID).WithError(withoutSecrets(err, secrets...)).Warnf("PMM Extensions did not take %s", req.StepKind)
+		}
+		return pbmStepResult(kind, ref)
+	}
 	if err != nil {
 		return "", nil, withoutSecrets(err, secrets...)
 	}
@@ -1340,10 +1357,25 @@ func (e *pbmStepExecutor) sendHostStep(
 	return e.backup.dispatchHostStep(ctx, req)
 }
 
+// conflicted counts a send that PMM Extensions answered with a conflict, which may have come after they submitted it, and reports whether
+// it is the first: it is tried again for pbmRefusalWindow, as a new leader may be taking over, then the step is blocked.
+func (ref *pbmStepRef) conflicted(now time.Time) (StepResultKind, bool) {
+	first := ref.Reason != pbmReasonDispatchRefused || ref.LastRefusal == nil || now.Sub(*ref.LastRefusal) > pbmRefusalGap
+	if first {
+		ref.Refused, ref.RefusedAt = 0, &now
+	}
+	ref.Refused++
+	ref.LastRefusal, ref.Reason = &now, pbmReasonDispatchRefused
+	if now.Sub(*ref.RefusedAt) >= pbmRefusalWindow {
+		return StepResultBlocked, first
+	}
+	return StepResultTimedOut, first
+}
+
 // refusedTarget re-probes a step om_backup refused for a pmm-agent that is not connected, moving a read on to its
 // next target, and blocks it once each target refused and the refusals have lasted pbmRefusalWindow without a gap.
 func refusedTarget(ref pbmStepRef, targets int, anyMember bool, now time.Time) (StepResultKind, []byte, error) {
-	if ref.LastRefusal == nil || now.Sub(*ref.LastRefusal) > pbmRefusalGap {
+	if ref.Reason == pbmReasonDispatchRefused || ref.LastRefusal == nil || now.Sub(*ref.LastRefusal) > pbmRefusalGap {
 		ref.Refused, ref.RefusedAt = 0, &now
 	}
 	ref.Refused++
