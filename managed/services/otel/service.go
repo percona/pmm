@@ -216,6 +216,11 @@ func (s *Service) start(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("the collector waits for the logs table in ClickHouse: %w", err)
 	}
+	// The collector looks for the columns as this user.
+	err = s.storage.checkTable(ctx, s.storage.writer)
+	if err != nil {
+		return fmt.Errorf("the collector waits until %s sees the logs table in ClickHouse: %w", s.storage.writerName, err)
+	}
 	// The program removes the permit and ends without one, so "supervisorctl start all" can't start the collector too early.
 	permit := filepath.Join(filepath.Dir(s.configPath), startPermit)
 	err = os.WriteFile(permit, nil, 0o600) //nolint:mnd

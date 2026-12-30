@@ -131,7 +131,7 @@ The collector can also mask too much. For example, it stores `--password is requ
 
 The collector keeps up to 1 GB of accepted logs in a queue on disk, in `/srv/otelcol/server-queue`. The queue survives a restart of PMM Server. The collector sends the logs to ClickHouse in batches of at least 1 MB, or after 5 seconds. If ClickHouse is unavailable, the collector retries until ClickHouse accepts the logs. When the queue is full, the collector refuses new logs.
 
-PMM starts the collector only when ClickHouse answers, and checks this every 30 seconds. Until then, for example after a restart of PMM Server, the collector accepts no logs, so set your OpenTelemetry clients to retry.
+PMM starts the collector only when ClickHouse answers and its `otel_writer` user can see the logs table. PMM checks this every 30 seconds. Until then, for example after a restart of PMM Server, the collector accepts no logs, so set your OpenTelemetry clients to retry.
 
 PMM can store a log line twice after a retry.
 

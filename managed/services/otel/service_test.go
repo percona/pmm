@@ -57,6 +57,7 @@ type testService struct {
 	state       *mockStateUpdater
 	sql         sqlmock.Sqlmock
 	clickHouseM sqlmock.Sqlmock
+	writerM     sqlmock.Sqlmock
 	// permitted is whether the last start had its permit.
 	permitted bool
 }
@@ -81,6 +82,7 @@ func newTestService(t *testing.T) *testService {
 		state:       newMockStateUpdater(t),
 		sql:         sqlMock,
 		clickHouseM: storage.hosts[0],
+		writerM:     storage.writer,
 	}
 	ts.Service = New(Params{
 		DB:           reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf)),
@@ -118,6 +120,7 @@ func (ts *testService) expectPass(status string) {
 // expectStart makes ClickHouse answer that the table is there, and the start of the collector return err.
 func (ts *testService) expectStart(err error) {
 	expectTable(ts.clickHouseM)
+	expectTable(ts.writerM)
 	ts.supervisord.On("RestartSupervisedService", mock.Anything, "otel-collector").Return(err).Once().
 		Run(func(mock.Arguments) { ts.permitted = ts.hasPermit() })
 }
@@ -202,6 +205,25 @@ func TestUpdateConfigurationStartsWhenClickHouseAnswers(t *testing.T) {
 			assert.True(t, ts.permitted)
 		})
 	}
+}
+
+// The collector looks for the columns as its own user, which can be missing while PMM's user already works.
+func TestUpdateConfigurationStartsWhenTheWriterSeesTheTable(t *testing.T) {
+	t.Parallel()
+
+	ts := newTestService(t)
+	ts.expectState("", true)
+	ts.expectPass("")
+	expectTable(ts.clickHouseM)
+	ts.writerM.ExpectQuery(queryTable).WithArgs("otel").WillReturnError(errors.New("Authentication failed"))
+	require.EqualError(t, ts.UpdateConfiguration(t.Context(), enabledSettings()),
+		"the collector waits until otel_writer sees the logs table in ClickHouse: Authentication failed")
+	assert.False(t, ts.hasPermit())
+
+	ts.expectState("", true)
+	ts.expectPass("")
+	ts.expectStart(nil)
+	require.NoError(t, ts.UpdateConfiguration(t.Context(), enabledSettings()))
 }
 
 // pmm-managed can have stopped between a change of the config and the restart of the collector.

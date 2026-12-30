@@ -39,6 +39,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/encoding/protowire"
 
@@ -660,6 +661,35 @@ func TestContractLargeRecordIsStored(t *testing.T) {
 	require.Equal(t, http.StatusOK, c.post(t, req, http.Header{"Content-Type": {"application/x-protobuf"}}))
 	require.Eventually(t, func() bool {
 		return slices.Equal([]string{strconv.Itoa(len(`{"text":""}`) + 6*len(text))}, strs(t, db, "SELECT toString(length(Body)) FROM "+db.Database+".logs"))
+	}, 30*time.Second, 500*time.Millisecond)
+}
+
+// An external ClickHouse can know PMM's user before the collector's one.
+func TestContractEventNameWhenTheWriterComesLater(t *testing.T) {
+	t.Parallel()
+
+	db := oteltest.NewContractDB(t)
+	params := contractParams(t, db)
+	db.Exec(t, "ALTER USER "+params.Username+" IDENTIFIED BY 'not-yet'")
+
+	ts := newTestService(t)
+	ts.storage = contractStorage(t, db, nil)
+	ts.expectState("", true)
+	ts.supervisord.On("UpdateOtelCollector").Return(nil).Twice()
+	var c *collector
+	ts.supervisord.On("RestartSupervisedService", mock.Anything, "otel-collector").Return(nil).Once().
+		Run(func(mock.Arguments) { c = startCollector(t, params) })
+	require.ErrorContains(t, ts.UpdateConfiguration(t.Context(), enabledSettings()), "Authentication failed")
+	require.Nil(t, c)
+
+	db.Exec(t, "ALTER USER "+params.Username+" IDENTIFIED BY '"+strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(params.Password)+"'")
+	ts.expectState("", true)
+	require.NoError(t, ts.UpdateConfiguration(t.Context(), enabledSettings()))
+	r := now("writer-" + uuid.NewString())
+	r.eventName = "checkout.failed"
+	require.Equal(t, http.StatusOK, c.postLogs(t, r))
+	require.Eventually(t, func() bool {
+		return slices.Equal([]string{"checkout.failed"}, strs(t, db, "SELECT EventName FROM "+db.Database+".logs"))
 	}, 30*time.Second, 500*time.Millisecond)
 }
 
