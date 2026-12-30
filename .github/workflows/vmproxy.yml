@@ -12,6 +12,8 @@ on:
       - "dev/**"
       - "documentation/**"
       - "ui/**"
+      - "testing/**"
+      - ".github/workflows/qa-*"
 
   pull_request:
     paths-ignore:
@@ -24,6 +26,8 @@ on:
       - "managed/**"
       - "qan-api2/**"
       - "ui/**"
+      - "testing/**"
+      - ".github/workflows/qa-*"
 
 permissions:
   contents: read
