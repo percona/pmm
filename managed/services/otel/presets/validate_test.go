@@ -158,6 +158,11 @@ func TestValidatorErrors(t *testing.T) {
 		assert.NotContains(t, err.Error(), "refuses")
 	})
 
+	t.Run("killed collector", func(t *testing.T) {
+		require.EqualError(t, NewValidator(stubCollector(t, "kill -9 $$\n")).Validate(context.Background(), "- type: noop\n"),
+			"failed to run the collector: signal: killed")
+	})
+
 	t.Run("timeout", func(t *testing.T) {
 		v := &validator{path: stubCollector(t, "exec sleep 60\n"), timeout: 100 * time.Millisecond}
 		start := time.Now()

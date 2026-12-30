@@ -84,7 +84,8 @@ func (v *validator) Validate(ctx context.Context, operatorsYAML string) error {
 		return fmt.Errorf("the collector did not finish the check of the operators: %w", ctx.Err())
 	}
 	exitErr, ok := errors.AsType[*exec.ExitError](err)
-	if ok {
+	// The exit code is -1 if a signal ended the collector, which says nothing about the operators.
+	if ok && exitErr.ExitCode() != -1 {
 		message := strings.TrimPrefix(strings.TrimSpace(stderr.String()), "Error: ")
 		if message == "" {
 			message = exitErr.String()
