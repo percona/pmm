@@ -4,6 +4,10 @@
 <13>Dec  9 12:00:01 db1 backup[77]: done
 Dec 29 12:00:01 db1 CRON[1234]: (root) CMD (test -x /usr/sbin/anacron)
 Dec  9 12:00:01 db1 kernel: [   12.514127] eth0: link up
+<13>Dec 29 12:00:01 backup: done
+<13>Dec 29 12:00:02 backup[77]: error: disk full
+<13>Dec 29 12:00:03 db1 a message without a program
+Dec 29 12:00:04 db1 a message without a program
 2026-12-29T12:26:54.936281+00:00 db1 systemd[1]: Started session-33.scope - Session 33 of User root.
 2026-12-29T14:17:01.990657+02:00 db1 CRON[24124]: (root) CMD (cd / && run-parts --report /etc/cron.hourly)
 2026-12-29T12:26:55.999214+00:00 db1 qemu-ga: info: guest-ping called

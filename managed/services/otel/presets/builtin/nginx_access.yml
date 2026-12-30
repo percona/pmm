@@ -5,23 +5,10 @@ description: >-
 min_agent_version: 3.14.0
 selectable: true
 operators:
-  - type: key_value_parser
-    if: 'body startsWith "time="'
-    timestamp:
-      parse_from: attributes.time
-      layout_type: gotime
-      layout: '2006-01-02T15:04:05Z07:00'
-      drop_field: true
-    severity:
-      parse_from: attributes.status
-      preset: none
-      mapping: {info: [{min: 100, max: 199}, 2xx, 3xx], warn: 4xx, error: 5xx}
-      overwrite_text: true
-    on_error: send_quiet
-  # nginx writes the Host header without quotes, so a quote in it breaks the parser above. In the other values nginx escapes
-  # a double quote, so a client can't write the text around them.
+  # nginx writes the Host header without quotes, so a client can put any text there. In the other values nginx escapes a
+  # double quote, so a client can't write the text around them.
   - type: regex_parser
-    if: 'body startsWith "time=" and attributes.status == nil'
+    if: 'body startsWith "time="'
     regex: '^time="(?P<time>[^"]*)" host=(?P<host>.*) remote_addr=(?P<remote_addr>\S*) request_method=(?P<request_method>\S*) request="(?P<request>[^"]*)" request_time=(?P<request_time>\S*) body_bytes_sent=(?P<body_bytes_sent>\d*) server_protocol="(?P<server_protocol>[^"]*)" status=(?P<status>\d+) http_referrer="(?P<http_referrer>[^"]*)" http_x_forwarded_for="(?P<http_x_forwarded_for>[^"]*)" http_user_agent="(?P<http_user_agent>[^"]*)"$'
     timestamp:
       parse_from: attributes.time

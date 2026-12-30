@@ -28,5 +28,25 @@
     "severity_number": 9,
     "severity_text": "info",
     "body": "PLAY RECAP *********************************************************************\nlocalhost                  : ok=1    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0"
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "TASK [Ignored failure] *********************************************************\n[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.\nOrigin: /srv/p.yml:4:7\n2   gather_facts: false\n3   tasks:\n4     - name: Ignored failure\n        ^ column 7\nfatal: [localhost]: FAILED! =\u003e {\"changed\": true, \"cmd\": [\"false\"], \"msg\": \"The command exited with a non-zero return code.\", \"rc\": 1}\n...ignoring"
+  },
+  {
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "TASK [Read a missing file] *****************************************************\n[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.\nOrigin: /srv/p.yml:7:7\nfatal: [localhost]: FAILED! =\u003e {\"changed\": true, \"cmd\": [\"cat\", \"/nonexistent\"], \"msg\": \"The command exited with a non-zero return code.\", \"rc\": 1}"
+  },
+  {
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "ERROR! the playbook: init.yml could not be found"
+  },
+  {
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "[ERROR]: couldn't resolve module/action 'nosuchmodule'. This often indicates a misspelling, missing collection, or incorrect module path.\nOrigin: /srv/bad.yml:3:7\n1 - hosts: all\n2   tasks:\n3     - nosuchmodule: {}\n        ^ column 7"
   }
 ]

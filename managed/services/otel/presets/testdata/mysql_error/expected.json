@@ -32,6 +32,12 @@
     }
   },
   {
+    "timestamp": "2026-12-29T12:02:56.901941Z",
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "mysqld_safe Starting mysqld daemon with databases from /var/lib/mysql"
+  },
+  {
     "timestamp": "2026-12-29T12:22:05.485698Z",
     "severity_number": 9,
     "severity_text": "Note",

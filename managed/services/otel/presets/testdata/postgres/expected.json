@@ -151,5 +151,36 @@
     "attributes": {
       "pid": "107"
     }
+  },
+  {
+    "timestamp": "2026-12-29T12:06:01.1Z",
+    "severity_number": 9,
+    "severity_text": "LOG",
+    "body": "ok",
+    "attributes": {
+      "database": "b",
+      "pid": "200",
+      "user": "a"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:06:02.2Z",
+    "severity_number": 17,
+    "severity_text": "ERROR",
+    "body": "permission denied for table t\n2026-12-29 13:06:02.200 CET [201] my user@my db STATEMENT:  select 'a@b FATAL: ' from t",
+    "attributes": {
+      "database": "my db",
+      "pid": "201",
+      "user": "my user"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:06:03.3Z",
+    "severity_number": 17,
+    "severity_text": "ERROR",
+    "body": "division by zero\n2026-12-29 13:06:03.300 CET [202] STATEMENT:  select 1/0, 'a@b FATAL: '",
+    "attributes": {
+      "pid": "202"
+    }
   }
 ]

@@ -1,15 +1,17 @@
 name: json
 description: >-
   Application logs with one JSON object per line. Reads the time from ts, time, timestamp or @timestamp, the severity from
-  level or severity, and the message from msg or message.
+  level or severity, and the message from msg or message. Knows the numeric levels of pino and bunyan, 10 to 60.
 min_agent_version: 3.14.0
 selectable: true
 operators:
   - type: json_parser
     if: 'body matches "^\\s*{"'
+    parse_ints: true
     on_error: send_quiet
 
-  # The time: RFC 3339 text, or a number of seconds or milliseconds since 1970. 1e11 seconds is the year 5138.
+  # The time: RFC 3339 text, or the time since 1970 as a number of seconds, milliseconds, microseconds or
+  # nanoseconds. The limits are 1973 in the smaller unit and 5138 in the larger one.
   - type: move
     if: 'attributes.ts != nil and attributes.timestamp == nil'
     from: attributes.ts
@@ -33,17 +35,31 @@ operators:
     drop_field: true
     on_error: send_quiet
   - type: time_parser
-    if: 'type(attributes.timestamp) == "float" and attributes.timestamp < 1e11'
+    if: 'type(attributes.timestamp) in ["int", "float"] and attributes.timestamp < 1e11'
     parse_from: attributes.timestamp
     layout_type: epoch
     layout: s.us
     drop_field: true
     on_error: send_quiet
   - type: time_parser
-    if: 'type(attributes.timestamp) == "float" and attributes.timestamp >= 1e11'
+    if: 'type(attributes.timestamp) in ["int", "float"] and attributes.timestamp >= 1e11 and attributes.timestamp < 1e14'
     parse_from: attributes.timestamp
     layout_type: epoch
     layout: ms
+    drop_field: true
+    on_error: send_quiet
+  - type: time_parser
+    if: 'type(attributes.timestamp) in ["int", "float"] and attributes.timestamp >= 1e14 and attributes.timestamp < 1e17'
+    parse_from: attributes.timestamp
+    layout_type: epoch
+    layout: us
+    drop_field: true
+    on_error: send_quiet
+  - type: time_parser
+    if: 'type(attributes.timestamp) in ["int", "float"] and attributes.timestamp >= 1e17'
+    parse_from: attributes.timestamp
+    layout_type: epoch
+    layout: ns
     drop_field: true
     on_error: send_quiet
 
@@ -55,9 +71,15 @@ operators:
   - type: severity_parser
     if: 'attributes.level != nil'
     parse_from: attributes.level
+    preset: none
     mapping:
+      trace: [trace, 10]
+      debug: [debug, 20]
+      info: [info, 30]
       info2: notice
-      fatal: [critical, crit, panic, alert, emergency, emerg]
+      warn: [warn, warning, 40]
+      error: [error, err, 50]
+      fatal: [fatal, critical, crit, panic, alert, emergency, emerg, 60]
     drop_field: true
     on_error: send_quiet
 

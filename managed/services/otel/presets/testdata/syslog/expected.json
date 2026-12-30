@@ -84,6 +84,49 @@
     }
   },
   {
+    "timestamp": "YYYY-12-29T11:00:01Z",
+    "severity_number": 10,
+    "severity_text": "notice",
+    "body": "done",
+    "attributes": {
+      "appname": "backup",
+      "facility": 1,
+      "facility_text": "user",
+      "priority": 13
+    }
+  },
+  {
+    "timestamp": "YYYY-12-29T11:00:02Z",
+    "severity_number": 10,
+    "severity_text": "notice",
+    "body": "error: disk full",
+    "attributes": {
+      "appname": "backup",
+      "facility": 1,
+      "facility_text": "user",
+      "priority": 13,
+      "proc_id": "77"
+    }
+  },
+  {
+    "timestamp": "YYYY-12-29T11:00:03Z",
+    "severity_number": 10,
+    "severity_text": "notice",
+    "body": "a message without a program",
+    "attributes": {
+      "facility": 1,
+      "facility_text": "user",
+      "hostname": "db1",
+      "priority": 13
+    }
+  },
+  {
+    "timestamp": "YYYY-12-29T11:00:04Z",
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "Dec 29 12:00:04 db1 a message without a program"
+  },
+  {
     "timestamp": "2026-12-29T12:26:54.936281Z",
     "severity_number": 0,
     "severity_text": "",

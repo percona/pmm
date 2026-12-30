@@ -1,14 +1,18 @@
 name: ansible
 description: >-
-  The output of ansible-playbook. A task with its results is one record. It has no times.
+  The output of ansible-playbook. A task with its results is one record. It has no times. The last task is
+  stored up to five minutes after it started.
 min_agent_version: 3.14.0
 selectable: true
 operators:
   - type: recombine
     combine_field: body
-    is_first_entry: 'body matches "^(PLAY|TASK|RUNNING HANDLER) \\[" or body startsWith "PLAY RECAP "'
+    # Newer versions of Ansible write "[ERROR]: Task failed" among the results of a task.
+    is_first_entry: >-
+      body matches "^((PLAY|TASK|RUNNING HANDLER) \\[|PLAY RECAP |ERROR! |\\[ERROR\\]: )" and not (body startsWith "[ERROR]: Task failed")
     max_unmatched_batch_size: 1
-    force_flush_period: 5s
+    # Ansible writes the header of a task before it runs the task.
+    force_flush_period: 5m
     on_error: send_quiet
   - type: add
     field: attributes.level
@@ -16,7 +20,7 @@ operators:
     on_error: send_quiet
   # Ansible writes "...ignoring" after a failure that does not stop the play.
   - type: add
-    if: 'body matches "(?m)^(fatal|failed): \\[" and not (body contains "\n...ignoring")'
+    if: 'body matches "(?m)^((fatal|failed): \\[|ERROR! |\\[ERROR\\]: )" and not (body contains "\n...ignoring")'
     field: attributes.level
     value: error
     on_error: send_quiet

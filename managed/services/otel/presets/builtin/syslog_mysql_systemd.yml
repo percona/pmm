@@ -54,6 +54,28 @@ operators:
     field: attributes.subsystem
     on_error: send_quiet
 
+  # A crash. The header has no thread and no level, and in 5.7 no date.
+  - type: add
+    if: 'attributes.message matches "^\\S+ UTC - mysqld got "'
+    field: attributes.level
+    value: fatal
+    on_error: send_quiet
+  - type: severity_parser
+    if: 'attributes.level != nil'
+    parse_from: attributes.level
+    drop_field: true
+    on_error: send_quiet
+  - type: regex_parser
+    if: 'attributes.message matches "^\\d{4}-\\S+ UTC - mysqld got "'
+    parse_from: attributes.message
+    regex: '^(?P<timestamp>\S+) UTC - (?P<message>.*)$'
+    timestamp:
+      parse_from: attributes.timestamp
+      layout_type: gotime
+      layout: '2006-01-02T15:04:05Z07:00'
+      drop_field: true
+    on_error: send_quiet
+
   - type: move
     if: 'attributes.message != nil'
     from: attributes.message

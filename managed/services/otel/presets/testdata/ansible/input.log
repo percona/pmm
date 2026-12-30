@@ -17,5 +17,29 @@ fatal: [localhost]: FAILED! => {"changed": true, "cmd": ["cat", "/nonexistent"],
 
 PLAY RECAP *********************************************************************
 localhost                  : ok=1    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   
+TASK [Ignored failure] *********************************************************
+[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
+Origin: /srv/p.yml:4:7
 
+2   gather_facts: false
+3   tasks:
+4     - name: Ignored failure
+        ^ column 7
 
+fatal: [localhost]: FAILED! => {"changed": true, "cmd": ["false"], "msg": "The command exited with a non-zero return code.", "rc": 1}
+...ignoring
+
+TASK [Read a missing file] *****************************************************
+[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
+Origin: /srv/p.yml:7:7
+
+fatal: [localhost]: FAILED! => {"changed": true, "cmd": ["cat", "/nonexistent"], "msg": "The command exited with a non-zero return code.", "rc": 1}
+
+ERROR! the playbook: init.yml could not be found
+[ERROR]: couldn't resolve module/action 'nosuchmodule'. This often indicates a misspelling, missing collection, or incorrect module path.
+Origin: /srv/bad.yml:3:7
+
+1 - hosts: all
+2   tasks:
+3     - nosuchmodule: {}
+        ^ column 7

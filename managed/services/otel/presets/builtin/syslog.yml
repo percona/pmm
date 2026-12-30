@@ -9,19 +9,24 @@ operators:
     if: 'body matches "^<\\d{1,3}>1 "'
     protocol: rfc5424
     on_error: send_quiet
-  # Only for the severity: this parser reads the time as UTC. The next operator reads it in the time zone of the log.
+  # This parser reads the time as UTC. The next operator reads it in the time zone of the log.
   - type: syslog_parser
     if: 'body matches "^<\\d{1,3}>[A-Z][a-z]{2} "'
     protocol: rfc3164
     on_error: send_quiet
   - type: regex_parser
     if: 'body matches "^(<\\d{1,3}>)?[A-Z][a-z]{2} [ \\d]\\d \\d{2}:"'
-    regex: '^(?:<\d{1,3}>)?(?P<timestamp>[A-Z][a-z]{2} [ \d]\d \d{2}:\d{2}:\d{2}) (?P<hostname>\S+) (?P<appname>[^\s\[:]+)(?:\[(?P<proc_id>\d+)\])?: ?(?P<message>.*)$'
+    regex: '^(?:<\d{1,3}>)?(?P<timestamp>[A-Z][a-z]{2} [ \d]\d \d{2}:\d{2}:\d{2}) '
     timestamp:
       parse_from: attributes.timestamp
       layout_type: gotime
       layout: 'Jan _2 15:04:05'
       drop_field: true
+    on_error: send_quiet
+  # Some programs write no host name.
+  - type: regex_parser
+    if: 'body matches "^(<\\d{1,3}>)?[A-Z][a-z]{2} [ \\d]\\d \\d{2}:"'
+    regex: '^(?:<\d{1,3}>)?[A-Z][a-z]{2} [ \d]\d \S+ (?:(?P<hostname>\S*[^\s:]) )?(?P<appname>[^\s\[:]+)(?:\[(?P<proc_id>\d+)\])?: ?(?P<message>.*)$'
     on_error: send_quiet
   - type: regex_parser
     if: 'body matches "^\\d{4}-"'
@@ -35,6 +40,10 @@ operators:
   - type: remove
     if: 'attributes.proc_id == ""'
     field: attributes.proc_id
+    on_error: send_quiet
+  - type: remove
+    if: 'attributes.hostname == ""'
+    field: attributes.hostname
     on_error: send_quiet
   - type: move
     if: 'attributes.message != nil'

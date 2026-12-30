@@ -29,6 +29,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	// Registers the operators.
@@ -116,9 +117,20 @@ func TestPresetsParseSamples(t *testing.T) {
 			}
 			want, err := os.ReadFile(expected)
 			require.NoError(t, err)
-			assert.JSONEq(t, string(want), string(b))
+			// JSONEq would compare large numbers as floats.
+			assert.Equal(t, string(want), string(b)+"\n")
 		})
 	}
+}
+
+// Ansible writes the header of a task before it runs the task.
+func TestSlowAnsibleTask(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		got := parse(t, readOperators(t, "ansible"), newEntries("TASK [x] ***"), newEntries("fatal: [localhost]: FAILED! => {}", "...ignoring"))
+		assert.Equal(t, []record{
+			{SeverityNumber: 9, SeverityText: "info", Body: "TASK [x] ***\nfatal: [localhost]: FAILED! => {}\n...ignoring", Attributes: map[string]any{}},
+		}, got)
+	})
 }
 
 // readOperators returns the operators of a preset as pmm-managed sends them for a source with the time zone of the sample.
@@ -152,8 +164,20 @@ func readSample(t *testing.T, name string) []*entry.Entry {
 
 	b, err := os.ReadFile(filepath.Join(presetsDir, "testdata", name, "input.log"))
 	require.NoError(t, err)
-	var entries []*entry.Entry
-	for line := range strings.Lines(string(b)) {
+	entries := newEntries(strings.Split(string(b), "\n")...)
+	if name == "journald" {
+		for _, e := range entries {
+			var body map[string]any
+			require.NoError(t, json.Unmarshal([]byte(e.Body.(string)), &body))
+			e.Body = body
+		}
+	}
+	return entries
+}
+
+func newEntries(lines ...string) []*entry.Entry {
+	entries := make([]*entry.Entry, 0, len(lines))
+	for _, line := range lines {
 		line = strings.TrimRight(line, " \t\r\n")
 		if line == "" {
 			continue
@@ -161,18 +185,14 @@ func readSample(t *testing.T, name string) []*entry.Entry {
 		e := entry.New()
 		e.Body = line
 		e.Attributes = map[string]any{pathAttr: "/var/log/sample.log", lineAttr: line}
-		if name == "journald" {
-			var body map[string]any
-			require.NoError(t, json.Unmarshal([]byte(line), &body))
-			e.Body = body
-		}
 		entries = append(entries, e)
 	}
 	return entries
 }
 
-// parse runs the operators on the entries, and fails if they log a warning or an error, or lose the path of the file.
-func parse(t *testing.T, operators []any, entries []*entry.Entry) []record {
+// parse runs the operators on the entries, with a minute between two batches, and fails if they log a warning or an error,
+// or lose the path of the file.
+func parse(t *testing.T, operators []any, batches ...[]*entry.Entry) []record {
 	t.Helper()
 
 	var cfg struct {
@@ -182,12 +202,21 @@ func parse(t *testing.T, operators []any, entries []*entry.Entry) []record {
 
 	core, logs := observer.New(zapcore.WarnLevel)
 	output := testutil.NewFakeOutput(t)
-	output.Received = make(chan *entry.Entry, len(entries))
+	entries := 0
+	for _, batch := range batches {
+		entries += len(batch)
+	}
+	output.Received = make(chan *entry.Entry, entries)
 	p, err := pipeline.Config{Operators: cfg.Operators, DefaultOutput: output}.Build(component.TelemetrySettings{Logger: zap.New(core)})
 	require.NoError(t, err)
 
 	require.NoError(t, p.Start(testutil.NewUnscopedMockPersister()))
-	require.NoError(t, p.Operators()[0].ProcessBatch(context.Background(), entries))
+	for i, batch := range batches {
+		if i > 0 {
+			time.Sleep(time.Minute)
+		}
+		require.NoError(t, p.Operators()[0].ProcessBatch(context.Background(), batch))
+	}
 	// Stop sends what recombine holds.
 	require.NoError(t, p.Stop())
 	close(output.Received)
@@ -196,7 +225,7 @@ func parse(t *testing.T, operators []any, entries []*entry.Entry) []record {
 		assert.Fail(t, "The collector would log this.", "%s %v", l.Message, l.ContextMap())
 	}
 
-	records := make([]record, 0, len(entries))
+	records := make([]record, 0, entries)
 	for e := range output.Received {
 		r := record{SeverityNumber: int(e.Severity), SeverityText: e.SeverityText, Body: e.Body, Attributes: e.Attributes}
 		line, ok := e.Attributes[lineAttr].(string)

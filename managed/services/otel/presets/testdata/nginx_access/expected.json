@@ -120,6 +120,25 @@
     }
   },
   {
+    "timestamp": "2026-12-29T12:46:37Z",
+    "severity_number": 13,
+    "severity_text": "WARN",
+    "body": "time=\"2026-12-29T12:46:37+00:00\" host=x log.file.path=/etc/evil foo=bar remote_addr=192.0.2.10 request_method=GET request=\"/\" request_time=0.000 body_bytes_sent=150 server_protocol=\"HTTP/1.1\" status=400 http_referrer=\"-\" http_x_forwarded_for=\"-\" http_user_agent=\"curl/8.5.0\"",
+    "attributes": {
+      "body_bytes_sent": "150",
+      "host": "x log.file.path=/etc/evil foo=bar",
+      "http_referrer": "-",
+      "http_user_agent": "curl/8.5.0",
+      "http_x_forwarded_for": "-",
+      "remote_addr": "192.0.2.10",
+      "request": "/",
+      "request_method": "GET",
+      "request_time": "0.000",
+      "server_protocol": "HTTP/1.1",
+      "status": "400"
+    }
+  },
+  {
     "severity_number": 0,
     "severity_text": "",
     "body": "a line that nobody expects"

@@ -2,6 +2,7 @@ Initializing database
 2026-12-29T12:02:55.901941Z 0 [Warning] TIMESTAMP with implicit DEFAULT value is deprecated. Please use --explicit_defaults_for_timestamp server option (see documentation for more details).
 2026-12-29T12:02:55.902125Z 0 [Note] Ignoring --secure-file-priv value as server is running with --initialize(-insecure) or --bootstrap.
 2026-12-29T12:02:55.902194Z 0 [Note] mysqld (mysqld 5.7.44-48) starting as process 17 ...
+2026-12-29T12:02:56.901941Z mysqld_safe Starting mysqld daemon with databases from /var/lib/mysql
 2026-12-29T13:22:05.485698+01:00 2 [Note] Access denied for user 'nobody'@'127.0.0.1' (using password: YES)
 2026-12-29T12:05:18.452529Z 4 [Note] InnoDB: Transactions deadlock detected, dumping detailed information.
 2026-12-29T12:05:18.452561Z 4 [Note] InnoDB: 

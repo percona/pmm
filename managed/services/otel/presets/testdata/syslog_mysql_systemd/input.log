@@ -3,4 +3,6 @@
 2026-12-29T12:26:56.429621+00:00 db1 systemd[1]: Starting MySQL Community Server...
 Dec 29 13:05:18 db1 mysqld[901]: 2026-12-29T12:05:18.803034Z 6 [Warning] IP address '192.0.2.10' could not be resolved: Name or service not known
 Dec 29 13:05:19 db1 systemd[1]: Stopped MySQL Server.
+Dec 29 13:05:20 db1 mysqld[901]: 12:05:19 UTC - mysqld got signal 11 ;
+Dec 29 13:05:21 db1 mysqld[901]: 2026-12-29T12:05:20Z UTC - mysqld got signal 11 ;
 a line that nobody expects

@@ -8,8 +8,7 @@ operators:
   - type: recombine
     combine_field: body
     # The last alternative is the header of a crash. In 5.7 it has no date.
-    is_first_entry: >-
-      body matches "^\\d{4}-\\d{2}-\\d{2}T\\S+ \\d+ \\[" or body matches "^\\S+ UTC - mysqld got "
+    is_first_entry: 'body matches "^(\\d{4}-\\d{2}-\\d{2}T\\S+ |\\S+ UTC - mysqld got )"'
     max_unmatched_batch_size: 1
     force_flush_period: 5s
     on_error: send_quiet
@@ -46,9 +45,10 @@ operators:
     parse_from: attributes.level
     drop_field: true
     on_error: send_quiet
+  # A crash with a date, or a line of mysqld_safe.
   - type: regex_parser
-    if: 'body matches "^\\d{4}-\\S+ UTC - mysqld got "'
-    regex: '(?s)^(?P<timestamp>\S+) UTC - (?P<message>.*)$'
+    if: 'attributes.message == nil'
+    regex: '(?s)^(?P<timestamp>\d{4}-\d{2}-\d{2}T\S+) (?:UTC - )?(?P<message>.*)$'
     timestamp:
       parse_from: attributes.timestamp
       layout_type: gotime

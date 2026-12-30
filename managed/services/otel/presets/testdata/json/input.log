@@ -5,6 +5,15 @@
 {"ts":1798545601.25,"level":"info","msg":"seconds with a fraction, as zap writes them"}
 {"time":1798545601,"level":"notice","msg":"seconds"}
 {"timestamp":1798545601250,"level":"debug","msg":"milliseconds"}
+{"level":10,"time":1798545601250,"pid":7,"msg":"level 10 of pino and bunyan"}
+{"level":20,"time":1798545601250,"pid":7,"msg":"level 20 of pino and bunyan"}
+{"level":30,"time":1798545601250,"pid":7,"msg":"level 30 of pino and bunyan"}
+{"level":40,"time":1798545601250,"pid":7,"msg":"level 40 of pino and bunyan"}
+{"level":50,"time":1798545601250,"pid":7,"msg":"level 50 of pino and bunyan"}
+{"level":60,"time":1798545601250,"pid":7,"msg":"level 60 of pino and bunyan"}
+{"ts":1798545601250000,"level":"info","msg":"microseconds"}
+{"ts":1798545601250000000,"level":"info","msg":"nanoseconds"}
+{"ts":1798545601,"level":"info","msg":"a large number","order_id":1234567890123456789,"price":1.5}
 {"level":"info","msg":"no time"}
 {"ts":"yesterday","level":"unheard-of","msg":"neither a time nor a level"}
 {"ts":"2026-12-29T12:00:01Z","level":"info","msg":{"nested":"message"}}
