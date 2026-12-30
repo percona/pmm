@@ -807,7 +807,7 @@ const file_dump_v1beta1_dump_proto_rawDesc = "" +
 	"\bend_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\x129\n" +
 	"\n" +
 	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x1c\n" +
-	"\tencrypted\x18\b \x01(\bR\tencrypted\"\xc7\x02\n" +
+	"\tencrypted\x18\b \x01(\bR\tencrypted\"\xcd\x02\n" +
 	"\x10StartDumpRequest\x12#\n" +
 	"\rservice_names\x18\x01 \x03(\tR\fserviceNames\x129\n" +
 	"\n" +
@@ -817,8 +817,8 @@ const file_dump_v1beta1_dump_proto_rawDesc = "" +
 	"export_qan\x18\x04 \x01(\bR\texportQan\x12\x1f\n" +
 	"\vignore_load\x18\x05 \x01(\bR\n" +
 	"ignoreLoad\x12+\n" +
-	"\x11enable_encryption\x18\x06 \x01(\bR\x10enableEncryption\x12/\n" +
-	"\x13encryption_password\x18\a \x01(\tR\x12encryptionPassword\",\n" +
+	"\x11enable_encryption\x18\x06 \x01(\bR\x10enableEncryption\x125\n" +
+	"\x13encryption_password\x18\a \x01(\tB\x04\x88\xb5\x18\x01R\x12encryptionPassword\",\n" +
 	"\x11StartDumpResponse\x12\x17\n" +
 	"\adump_id\x18\x01 \x01(\tR\x06dumpId\"\x12\n" +
 	"\x10ListDumpsRequest\"=\n" +

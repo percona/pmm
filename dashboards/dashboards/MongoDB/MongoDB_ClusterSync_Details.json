@@ -1006,7 +1006,7 @@
                         "type": "prometheus"
                     },
                     "editorMode": "code",
-                    "expr": "max((1 - node_filesystem_avail_bytes{fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs|nsfs|devtmpfs|ramfs\"} / node_filesystem_size_bytes{fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs|nsfs|devtmpfs|ramfs\"}) and on (node_name) mongodb_up{cluster=\"$target_cluster\"}) or max(max by (service_name) (mongodb_dbstats_fsUsedSize{cluster=\"$target_cluster\"}) / max by (service_name) (mongodb_dbstats_fsTotalSize{cluster=\"$target_cluster\"}))",
+                    "expr": "max((1 - node_filesystem_avail_bytes{fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"} / (node_filesystem_size_bytes{fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"} - node_filesystem_free_bytes{fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"} + node_filesystem_avail_bytes{fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"})) and on (node_name) mongodb_up{cluster=\"$target_cluster\"}) or max(max by (service_name) (mongodb_dbstats_fsUsedSize{cluster=\"$target_cluster\"}) / max by (service_name) (mongodb_dbstats_fsTotalSize{cluster=\"$target_cluster\"}))",
                     "instant": true,
                     "interval": "$interval",
                     "legendFormat": "Used",

@@ -337,7 +337,7 @@ func runGRPCServer(ctx context.Context, deps *gRPCServerDeps) {
 	)
 
 	managementv1.RegisterManagementServiceServer(gRPCServer, managementSvc)
-	actionsv1.RegisterActionsServiceServer(gRPCServer, managementgrpc.NewActionsServer(deps.actions, deps.db))
+	actionsv1.RegisterActionsServiceServer(gRPCServer, managementgrpc.NewActionsServer(deps.actions, deps.db, deps.grafanaClient))
 	advisorsv1.RegisterAdvisorServiceServer(gRPCServer, management.NewChecksAPIService(deps.checksService))
 
 	accesscontrolv1.RegisterAccessControlServiceServer(gRPCServer, management.NewAccessControlService(deps.db))
@@ -393,6 +393,15 @@ func runGRPCServer(ctx context.Context, deps *gRPCServerDeps) {
 	cancel()
 }
 
+// headerMatcher passes the LBAC filters that nginx sets on to the handlers, which return only what the user can see.
+func headerMatcher(key string) (string, bool) {
+	if key == grafana.LBACHeaderName {
+		return key, true
+	}
+
+	return grpc_gateway.DefaultHeaderMatcher(key)
+}
+
 type http1ServerDeps struct {
 	logs       *server.Logs
 	authServer *grafana.AuthServer
@@ -416,6 +425,7 @@ func runHTTP1Server(ctx context.Context, deps *http1ServerDeps) {
 		grpc_gateway.WithMarshalerOption(grpc_gateway.MIMEWildcard, marshaller),
 		grpc_gateway.WithErrorHandler(pmmerrors.PMMHTTPErrorHandler),
 		grpc_gateway.WithRoutingErrorHandler(pmmerrors.PMMRoutingErrorHandler),
+		grpc_gateway.WithIncomingHeaderMatcher(headerMatcher),
 	)
 
 	opts := []grpc.DialOption{
@@ -951,11 +961,15 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	qanDB := ds.QanDBSelect
 	qanDB.DSN = chParams.URL().String()
 
-	ds.VM.Address = *victoriaMetricsURLF
+	vmURL, err := secrets.VMURL(*victoriaMetricsURLF)
+	if err != nil {
+		l.Fatalf("Cannot read credential %s: %s.", secrets.VMPassword, err)
+	}
+	ds.VM.Address = vmURL
 
 	vmParams, err := models.NewVictoriaMetricsParams(
 		models.BasePrometheusConfigPath,
-		*victoriaMetricsURLF,
+		vmURL,
 	)
 	if err != nil {
 		l.Panicf("cannot load victoriametrics params problem: %+v", err)
@@ -1108,7 +1122,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 
 	actionsService := agents.NewActionsService(qanClient, agentsRegistry)
 
-	vmClient, err := metrics.NewClient(metrics.Config{Address: *victoriaMetricsURLF})
+	vmClient, err := metrics.NewClient(metrics.Config{Address: vmURL})
 	if err != nil {
 		l.Fatalf("Could not create Victoria Metrics client: %s", err)
 	}
@@ -1157,7 +1171,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 
 	dumpService := dump.New(db, &dump.URLs{
 		ClickhouseURL: chParams.URL().String(),
-		VMURL:         *victoriaMetricsURLF,
+		VMURL:         vmURL,
 	})
 
 	// Constructed ahead of serverParams so server.Server can hold it for the OpenManager enable/disable switch.

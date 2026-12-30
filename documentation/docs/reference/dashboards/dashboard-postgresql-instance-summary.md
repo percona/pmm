@@ -36,3 +36,6 @@ Shows tuple operation rates (fetched, returned, inserted, updated, deleted) as h
 
 ## Queries
 Shows a detailed table of recent queries with execution times, sorted by performance. Focus optimization efforts on queries with the highest execution times. This table helps you identify specific slow queries that need indexing or rewriting for better performance.
+
+## Service Summary
+Shows the [`pt-pg-summary`](https://docs.percona.com/percona-toolkit/pt-pg-summary.html) report for the selected PostgreSQL service. This panel needs the [Editor or Admin role](../../admin/roles/index.md) and shows **Access denied** to Viewers.

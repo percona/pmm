@@ -3,6 +3,6 @@
 # committed here only show in local previews. The PDF version and date are in mkdocs-pdf.yml
 # (plugins.with-pdf.cover_subtitle and output_path).
 
-release: '3.11.0'
-version: '3.11.0'
-release_date: 2026-11-26
+release: '3.12.0'
+version: '3.12.0'
+release_date: 2026-12-16

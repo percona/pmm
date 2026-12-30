@@ -360,7 +360,7 @@ func (up *Updater) checkLocked(ctx context.Context) error {
 	}
 	if err != nil {
 		up.l.WithError(err).Warn("Failed to check for updates.")
-		return grpcstatus.Error(codes.Unavailable, "Failed to check for PMM Server updates.")
+		return grpcstatus.Error(codes.Unavailable, "Couldn't check for PMM Server updates. Check that PMM Server can reach check.percona.com.")
 	}
 	up.lastCheckResult = latest
 	up.lastCheckTime = time.Now()

@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { type MRT_Row } from 'material-react-table';
-import { BlockedStatus, QueryData, RawQueryData } from 'types/rta.types';
+import {
+  BlockedStatus,
+  QueryData,
+  QueryPostgreSQLData,
+  RawQueryData,
+} from 'types/rta.types';
 import {
   filterCommaSeparated,
   filterElapsedTime,
@@ -26,6 +31,7 @@ import {
 import {
   TEST_MONGO_DB_QUERY_DATA,
   TEST_MYSQL_QUERY_DATA,
+  TEST_POSTGRESQL_QUERY_DATA,
 } from 'utils/testStubs';
 
 const withText = (queryText: string): RawQueryData => ({
@@ -250,6 +256,22 @@ describe('soleBlocker', () => {
     expect(soleBlocker(allWaiting)).toBeUndefined();
   });
 
+  it('names the transaction the statement waits for rather than the head of its chain', () => {
+    const blockers = blockedQuery.mySqlPayload!.blockedBy!;
+    const chain: RawQueryData = {
+      ...blockedQuery,
+      mySqlPayload: undefined,
+      postgresqlPayload: {
+        blockedBy: [
+          { ...blockers[0], root: true },
+          { ...blockers[1], root: false, awaited: true },
+        ],
+      } as RawQueryData['postgresqlPayload'],
+    };
+
+    expect(soleBlocker(chain)?.blockingConnId).toBe(blockers[1].blockingConnId);
+  });
+
   it('returns nothing for an unblocked statement', () => {
     expect(soleBlocker(TEST_MYSQL_QUERY_DATA)).toBeUndefined();
     expect(
@@ -302,6 +324,30 @@ describe('formatLockTimeMs', () => {
     expect(formatLockTimeMs(undefined)).toBe('');
     expect(formatLockTimeMs(null)).toBe('');
     expect(lockTimeMs(undefined)).toBeUndefined();
+  });
+});
+
+describe('PostgreSQL queries', () => {
+  it('use SQL highlighting and resolve database and user', () => {
+    expect(queryLanguage(TEST_POSTGRESQL_QUERY_DATA)).toBe('sql');
+    expect(queryDatabaseName(TEST_POSTGRESQL_QUERY_DATA)).toBe(
+      'postgres-database'
+    );
+    expect(queryUsername(TEST_POSTGRESQL_QUERY_DATA)).toBe('postgres-user');
+  });
+
+  it('report lock waits like MySQL', () => {
+    expect(isBlocked(TEST_POSTGRESQL_QUERY_DATA)).toBe(true);
+    expect(soleBlocker(TEST_POSTGRESQL_QUERY_DATA)?.blockingConnId).toBe('41');
+    expect(
+      isBlocked({
+        ...TEST_POSTGRESQL_QUERY_DATA,
+        postgresqlPayload: {
+          ...(TEST_POSTGRESQL_QUERY_DATA.postgresqlPayload as QueryPostgreSQLData),
+          blockedStatus: BlockedStatus.notBlocked,
+        },
+      })
+    ).toBe(false);
   });
 });
 

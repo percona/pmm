@@ -28,6 +28,22 @@ describe('BlockedChip', () => {
     );
   });
 
+  it('names a prepared transaction instead of connection 0', () => {
+    renderChip([
+      {
+        blockingConnId: '0',
+        blockingQuery: '',
+        blockingCommand: 'prepared transaction',
+        blockingUsername: '',
+        root: true,
+      },
+    ]);
+
+    expect(screen.getByTestId('blocked-chip')).toHaveTextContent(
+      'Blocked by prepared transaction'
+    );
+  });
+
   it('counts transactions rather than printing a bare number', () => {
     // "Blocked by 2" would read as connection id 2.
     renderChip([blocker('409', true), blocker('410', true)]);

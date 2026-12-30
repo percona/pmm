@@ -73,6 +73,8 @@
           - bc
           - nodejs
           - chromium
+          - podman # rootless image builds, the PMM Extensions jobs use them
+          - buildah
         state: latest
 
     # Java 21 is the only JVM on the image: Jenkins 2.555.1 and later refuse an

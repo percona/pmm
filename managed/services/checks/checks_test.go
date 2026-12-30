@@ -29,9 +29,11 @@ import (
 	_ "github.com/ClickHouse/clickhouse-go/v2"
 	metrics "github.com/prometheus/client_golang/api"
 	v1 "github.com/prometheus/client_golang/api/prometheus/v1"
+	"github.com/prometheus/common/model"
 	"github.com/sirupsen/logrus"
 	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -1069,6 +1071,34 @@ func TestFillQueryPlaceholders(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestMetricsQueryPlaceholders(t *testing.T) {
+	t.Parallel()
+
+	const query = `m{service_id="{{.ServiceID}}", service_name="{{.ServiceName}}", node_name="{{.NodeName}}"}`
+	const want = `m{service_id="test_service_id", service_name="service_name", node_name="node_name"}`
+
+	vm := newMockVictoriaMetricsClient(t)
+	vm.On("Query", mock.Anything, want, mock.Anything).Return(model.Vector{}, v1.Warnings(nil), v1.Infos(nil), nil).Once()
+	vm.On("QueryRange", mock.Anything, want, mock.Anything).Return(model.Matrix{}, v1.Warnings(nil), v1.Infos(nil), nil).Once()
+
+	s := &Service{vmClient: vm}
+	target := services.Target{
+		ServiceID:   "test_service_id",
+		ServiceName: "service_name",
+		NodeName:    "node_name",
+	}
+
+	_, err := s.executeMetricsInstantQuery(t.Context(), check.Query{Type: check.MetricsInstant, Query: query}, target)
+	require.NoError(t, err)
+
+	_, err = s.executeMetricsRangeQuery(t.Context(), check.Query{
+		Type:       check.MetricsRange,
+		Query:      query,
+		Parameters: map[check.Parameter]string{check.Range: "1h", check.Step: "15m"},
+	}, target)
+	require.NoError(t, err)
 }
 
 func TestGroupChecksByDB(t *testing.T) {

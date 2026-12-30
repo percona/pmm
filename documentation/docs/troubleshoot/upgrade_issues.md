@@ -12,13 +12,15 @@ If the issue persists, restore from a backup and retry the upgrade. See [Restore
 
 ## Corrupted credentials after encryption key rotation
 
-If you ran `pmm-encryption-rotation` before upgrading to PMM 3.9.1, TLS/SSL certificates and keys or cloud credentials for some services may be corrupted.
+If you ran `pmm-encryption-rotation` before upgrading to PMM 3.9.1, the TLS certificates and keys or cloud credentials of some services may be corrupted.
 
-Upgrading PMM Server repairs them automatically if the previous encryption key is still next to the key file (`/srv/pmm-encryption_old.key`, or `<name>_old.key` for a custom `PMM_ENCRYPTION_KEY_PATH`). If you deleted that file or moved it to offline storage after the rotation, put it back at that path before you upgrade. If PMM Server logs that credentials cannot be recovered, remove and re-add the affected services to recreate them:
+Upgrading PMM Server repairs them automatically if the previous encryption key is still next to the key file. That file is `/srv/pmm-encryption_old.key`, or `<name>_old.key` for a custom `PMM_ENCRYPTION_KEY_PATH`. If you deleted it or moved it to offline storage, put it back before you upgrade.
+
+If PMM Server logs that credentials `cannot be recovered`, remove and re-add the affected services:
 
 ```sh
 pmm-admin remove <service-type> <service-name>
-pmm-admin add <service-type> ... # supply the original TLS/cloud credentials
+pmm-admin add <service-type> ... # provide the original TLS or cloud credentials
 ```
 
 ## PMM HA: helm upgrade fails with "field is immutable"

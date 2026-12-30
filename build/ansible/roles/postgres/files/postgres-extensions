@@ -79,7 +79,9 @@ SQL
 
     db_exists=$(psql_postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'pmm_extensions'")
     if [ -z "$db_exists" ]; then
-        psql_postgres -c "CREATE DATABASE pmm_extensions OWNER pmm_extensions"
+        # FILE_COPY makes CREATE DATABASE write the new database to disk itself, rather than leave it to the
+        # shutdown checkpoint, which pg_ctl stop waits for only up to its timeout.
+        psql_postgres -c "CREATE DATABASE pmm_extensions OWNER pmm_extensions STRATEGY FILE_COPY"
     fi
 
     unset PGPASSWORD

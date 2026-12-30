@@ -611,3 +611,51 @@ func TestServiceHelpers(t *testing.T) {
 		}
 	})
 }
+
+// Changing a Service and its Agents locks the Service row first; removing the Service must not lock them the other way round.
+func TestRemoveServiceLocksServiceFirst(t *testing.T) {
+	sqlDB := testdb.Open(t, models.SkipFixtures, nil)
+	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+
+	node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{NodeName: "node"})
+	require.NoError(t, err)
+	pmmAgent, err := models.CreatePMMAgent(db.Querier, node.NodeID, nil)
+	require.NoError(t, err)
+	service, err := models.AddNewService(db.Querier, models.MongoDBServiceType, &models.AddDBMSServiceParams{
+		ServiceName: "mongodb",
+		NodeID:      node.NodeID,
+		Address:     new("127.0.0.1"),
+		Port:        new(uint16(27017)),
+	})
+	require.NoError(t, err)
+	agent, err := models.CreateAgent(db.Querier, models.RTAMongoDBAgentType, &models.CreateAgentParams{
+		PMMAgentID: pmmAgent.AgentID,
+		ServiceID:  service.ServiceID,
+	})
+	require.NoError(t, err)
+
+	change, err := db.Begin()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = change.Rollback() })
+	_, err = models.FindServiceByIDForUpdate(change.Querier, service.ServiceID)
+	require.NoError(t, err)
+
+	removed := make(chan error, 1)
+	go func() {
+		removed <- db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+			return models.RemoveService(tx.Querier, service.ServiceID, models.RemoveCascade)
+		})
+	}()
+
+	require.Eventually(t, func() bool {
+		var waiting int
+		err := db.QueryRow("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()").Scan(&waiting)
+		return err == nil && waiting == 1
+	}, 10*time.Second, 10*time.Millisecond)
+
+	// Without the order, the removal holds this row and waits for the Service row: a deadlock that aborts one of them.
+	agent.Disabled = true
+	require.NoError(t, change.UpdateColumns(agent, "disabled"))
+	require.NoError(t, change.Commit())
+	require.NoError(t, <-removed)
+}

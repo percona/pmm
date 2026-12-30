@@ -17,7 +17,9 @@ package checks
 
 import (
 	"fmt"
+	"maps"
 	"net"
+	"slices"
 	"strconv"
 	"time"
 
@@ -116,7 +118,42 @@ func additionalContext(now func() time.Time) map[string]starlark.GoFunc {
 		"format_version_num": formatVersionNum,
 		"current_date":       currentDate(now),
 		"days_until":         daysUntil(now),
+
+		"flatten_diagnostic_data": flattenDiagnosticData,
 	}
+}
+
+// diagnosticDataSections are the sections that MongoDB 8.0 sharded-cluster members group getDiagnosticData into,
+// in merge order: a key that several sections report takes the value of the last one, the mongod's own shard section.
+var diagnosticDataSections = []string{"router", "common", "shard"}
+
+// flattenDiagnosticData accepts the data document of getDiagnosticData and returns it with the sections that
+// MongoDB 8.0 sharded-cluster members report merged into the top level in a fixed order.
+// Other versions report a flat document, which it returns unchanged.
+func flattenDiagnosticData(args ...any) (any, error) {
+	if l := len(args); l != 1 {
+		return nil, fmt.Errorf("expected 1 argument, got %d", l)
+	}
+
+	data, ok := args[0].(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("expected dict argument, got %[1]T (%[1]v)", args[0])
+	}
+
+	res := make(map[string]any, len(data))
+	for k, v := range data {
+		if _, isSection := v.(map[string]any); !isSection || !slices.Contains(diagnosticDataSections, k) {
+			res[k] = v
+		}
+	}
+
+	for _, name := range diagnosticDataSections {
+		if section, ok := data[name].(map[string]any); ok {
+			maps.Copy(res, section)
+		}
+	}
+
+	return res, nil
 }
 
 const dateLayout = "2006-01-02"

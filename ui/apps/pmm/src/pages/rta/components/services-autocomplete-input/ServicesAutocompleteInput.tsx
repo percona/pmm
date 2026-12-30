@@ -108,12 +108,7 @@ const ServicesAutocompleteInput: FC<ServicesAutocompleteInputProps> = ({
       onKeyDown={handleKeyDown}
       getOptionLabel={(option) => option.label}
       // A cluster spanning technologies has no serviceType to derive its group from.
-      // Technologies without a label, such as PostgreSQL in the Advisors picker, get no header.
-      groupBy={
-        serviceOptions.some((option) => option.technology)
-          ? (option) => option.technology
-          : undefined
-      }
+      groupBy={(option) => option.technology}
       getOptionDisabled={isOptionDisabled}
       isOptionEqualToValue={(option, value) => option.id === value.id}
       disableCloseOnSelect

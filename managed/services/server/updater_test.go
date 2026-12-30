@@ -409,7 +409,7 @@ func newOfflineUpdater(t *testing.T, handler http.HandlerFunc, checks int) (*Upd
 }
 
 func TestUpdaterVersionServiceUnreachable(t *testing.T) {
-	const failedCheck = "Failed to check for PMM Server updates."
+	const failedCheck = "Couldn't check for PMM Server updates. Check that PMM Server can reach check.percona.com."
 
 	// bounds a single call, so a missing timeout fails the test instead of hanging it;
 	// each call gets its own, so one call running out cannot hide a retry made by the next

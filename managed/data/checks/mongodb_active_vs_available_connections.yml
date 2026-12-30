@@ -17,6 +17,7 @@ checks:
           """
           This check returns warnings if number of active connections is too high.
           """
+          flatten_diagnostic_data = context.get("flatten_diagnostic_data", fail)
 
           rows = docs[0]
           if len(rows) != 1:
@@ -24,7 +25,7 @@ checks:
 
           results = []
 
-          data = rows[0]["data"]
+          data = flatten_diagnostic_data(rows[0]["data"])
           active_connections = data.get("serverStatus").get("connections").get("active")
           available_connections = data.get("serverStatus").get("connections").get("available")
           ratio = 100*active_connections/(active_connections+available_connections)

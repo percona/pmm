@@ -40,6 +40,8 @@ import (
 	pmmapitests "github.com/percona/pmm/api-tests"
 	accesscontrolClient "github.com/percona/pmm/api/accesscontrol/v1beta1/json/client"
 	accesscontrol "github.com/percona/pmm/api/accesscontrol/v1beta1/json/client/access_control_service"
+	managementClient "github.com/percona/pmm/api/management/v1/json/client"
+	mservice "github.com/percona/pmm/api/management/v1/json/client/management_service"
 	serverClient "github.com/percona/pmm/api/server/v1/json/client"
 	server "github.com/percona/pmm/api/server/v1/json/client/server_service"
 	"github.com/percona/pmm/utils/tlsconfig"
@@ -325,6 +327,53 @@ func TestAdminKeepsFullSurface(t *testing.T) {
 		require.Equal(t, http.StatusOK, code, "%s", body)
 		assert.NotZero(t, results(body))
 	})
+}
+
+// TestLBACFiltersRealTimeAnalytics covers the live queries of Real-Time Analytics: nginx must pass the filters on to
+// pmm-managed, whose JSON API then returns only the services that the roles of the user match.
+func TestLBACFiltersRealTimeAnalytics(t *testing.T) {
+	t.Parallel()
+
+	serviceName := fmt.Sprintf("api-tests-lbac-rta-%d", time.Now().UnixNano())
+	added, err := managementClient.Default.ManagementService.AddService(&mservice.AddServiceParams{
+		Context: pmmapitests.Context,
+		Body: mservice.AddServiceBody{
+			Mysql: &mservice.AddServiceParamsBodyMysql{
+				NodeID:              "pmm-server",
+				PMMAgentID:          "pmm-server",
+				ServiceName:         serviceName,
+				Address:             "127.0.0.1",
+				Port:                3306,
+				Username:            "username",
+				SkipConnectionCheck: true,
+			},
+		},
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { pmmapitests.RemoveServices(t, added.Payload.Mysql.Service.ServiceID) })
+
+	listed := func(user *url.Userinfo) []string {
+		code, body := request(t, http.MethodGet, "/v1/realtimeanalytics/services", user)
+		require.Equal(t, http.StatusOK, code, "%s", body)
+
+		var res struct {
+			Mysql []struct {
+				ServiceName string `json:"service_name"`
+			} `json:"mysql"`
+		}
+		require.NoError(t, json.Unmarshal(body, &res))
+
+		names := make([]string, 0, len(res.Mysql))
+		for _, service := range res.Mysql {
+			names = append(names, service.ServiceName)
+		}
+
+		return names
+	}
+
+	require.Contains(t, listed(adminUser()), serviceName,
+		"the service is not offered for RTA, so a filtered response is indistinguishable from an empty one")
+	assert.NotContains(t, listed(testEnv.viewer), serviceName)
 }
 
 // setup enables access control, creates a role whose filter matches nothing and a viewer

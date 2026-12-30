@@ -17,7 +17,7 @@ If you're running PMM HA Cluster instead, PMM's Helm chart deploys and manages P
 ## Prerequisites
 Before configuring PMM with an external PostgreSQL database, ensure you have a PostgreSQL 14+ server accessible from your PMM Server. 
 
-Starting with PMM 3.13.0, PMM requires PostgreSQL 15 or later, so use PostgreSQL 15 or later for new setups.
+Starting with PMM 3.15.0, PMM requires PostgreSQL 15 or later, so use PostgreSQL 15 or later for new setups.
 
 ## Configuration overview
 To configure PMM Server to connect to an external PostgreSQL database:

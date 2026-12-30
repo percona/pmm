@@ -192,6 +192,28 @@ func TestPGStatStatementsQAN(t *testing.T) {
 		}
 	}
 
+	t.Run("HidesPasswords", func(t *testing.T) {
+		m := setup(t, db)
+
+		// The password the test user already has, so the statement changes nothing.
+		_, err := db.Exec(`ALTER ROLE "pmm-agent" PASSWORD 'pmm-agent-password'`)
+		require.NoError(t, err)
+
+		buckets, err := m.getNewBuckets(t.Context(), time.Date(2019, 4, 1, 10, 59, 0, 0, time.UTC), 60)
+		require.NoError(t, err)
+
+		var found bool
+		for _, b := range buckets {
+			assert.NotContains(t, b.Common.Fingerprint, "pmm-agent-password")
+			assert.NotContains(t, b.Common.Example, "pmm-agent-password")
+			found = found || strings.Contains(b.Common.Fingerprint, `ALTER ROLE "pmm-agent" PASSWORD '***'`)
+		}
+		if !found {
+			// Some distributions run pg_stat_statements with track_utility off, so it has nothing to hide.
+			t.Skipf("pg_stat_statements did not record the statement:\n%s", tests.FormatBuckets(buckets))
+		}
+	})
+
 	t.Run("AllCities", func(t *testing.T) {
 		m := setup(t, db)
 

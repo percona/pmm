@@ -747,6 +747,7 @@ func TestMetricsResolutionsChange(t *testing.T) {
 		Status:             &AgentStatusUnknown,
 		LogLevel:           new("LOG_LEVEL_UNSPECIFIED"),
 		DisabledCollectors: []string{},
+		EnabledCollectors:  []string{},
 	}, getAgentRes.Payload.PostgresExporter)
 
 	// Change metrics resolutions
@@ -777,6 +778,7 @@ func TestMetricsResolutionsChange(t *testing.T) {
 		Status:             &AgentStatusUnknown,
 		LogLevel:           new("LOG_LEVEL_UNSPECIFIED"),
 		DisabledCollectors: []string{},
+		EnabledCollectors:  []string{},
 		MetricsResolutions: &agents.ChangeAgentOKBodyPostgresExporterMetricsResolutions{
 			Hr: "600s",
 			Mr: "300s",
@@ -812,6 +814,7 @@ func TestMetricsResolutionsChange(t *testing.T) {
 		Status:             &AgentStatusUnknown,
 		LogLevel:           new("LOG_LEVEL_UNSPECIFIED"),
 		DisabledCollectors: []string{},
+		EnabledCollectors:  []string{},
 		MetricsResolutions: &agents.ChangeAgentOKBodyPostgresExporterMetricsResolutions{
 			Hr: "600s",
 			Mr: "300s",
@@ -844,6 +847,7 @@ func TestMetricsResolutionsChange(t *testing.T) {
 		Status:             &AgentStatusUnknown,
 		LogLevel:           new("LOG_LEVEL_UNSPECIFIED"),
 		DisabledCollectors: []string{},
+		EnabledCollectors:  []string{},
 		MetricsResolutions: &agents.ChangeAgentOKBodyPostgresExporterMetricsResolutions{
 			Hr: "500s",
 			Mr: "300s",

@@ -17,6 +17,7 @@ checks:
           """
           This check returns warnings if Replica Set has less than 3 data bearing members.
           """
+          flatten_diagnostic_data = context.get("flatten_diagnostic_data", fail)
 
           rows = docs[0]
           if len(rows) != 1:
@@ -26,7 +27,7 @@ checks:
 
           # getDiagnosticData includes replSetGetStatus only for replica-set members;
           # on a standalone it is absent, so there is nothing to check.
-          repl_status = rows[0]["data"].get("replSetGetStatus")
+          repl_status = flatten_diagnostic_data(rows[0]["data"]).get("replSetGetStatus")
           if not repl_status:
               return results
 

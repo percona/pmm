@@ -64,7 +64,8 @@ const (
 )
 
 // currentQueriesSQLTemplate selects running statements from the tables behind sys.x$processlist,
-// skipping background threads, idle connections and the agent's own connection.
+// skipping background threads, idle connections, the agent's own connection and the Real-Time Analytics
+// queries of agents of other services on the same server, which all start with the comment below.
 //
 // The view is not used, nor its current_memory column: the per-thread memory aggregate costs ~10x.
 // LIMIT sits in the derived table so the outer joins run only for the rows kept.
@@ -116,6 +117,7 @@ FROM (
     LEFT JOIN performance_schema.events_statements_current s ON s.THREAD_ID = t.THREAD_ID
     WHERE t.PROCESSLIST_ID IS NOT NULL
       AND t.PROCESSLIST_ID <> CONNECTION_ID()
+      AND t.PROCESSLIST_INFO NOT LIKE '%/* pmm-agent:rta */%'
       AND t.PROCESSLIST_INFO IS NOT NULL
       AND t.PROCESSLIST_COMMAND NOT IN ('Sleep', 'Daemon')
     ORDER BY COALESCE(s.TIMER_WAIT, 0) DESC, COALESCE(t.PROCESSLIST_TIME, 0) DESC, t.PROCESSLIST_ID
@@ -319,6 +321,7 @@ type MySQLRTA struct {
 	sqlTextMaxLength int
 	// warnings are startup findings reported in the RUNNING status message.
 	warnings []string
+	failures agents.RTAFailures
 	// rowLockSource stays empty until selectRowLockSource finds this server's wait table.
 	rowLockSource lockSource
 }
@@ -450,8 +453,7 @@ func (m *MySQLRTA) Run(ctx context.Context) {
 				defer collecting.Store(false)
 
 				rtaQueryBucket, err := m.collectProcessList(curCtx)
-				if err != nil {
-					m.l.Warnf("processlist collection failed: %v", err)
+				if !m.failures.Report(curCtx, m.changes, m.l, err, "Cannot collect statements from MySQL", strings.Join(m.warnings, "\n")) {
 					return
 				}
 

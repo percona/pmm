@@ -60,6 +60,7 @@ export interface RawQueryData {
   // Exactly one of the payloads below is set depending on the database type.
   mongoDbPayload?: QueryMongoDBData;
   mySqlPayload?: QueryMySQLData;
+  postgresqlPayload?: QueryPostgreSQLData;
 }
 
 export type QueryData = Omit<RawQueryData, 'queryExecutionDuration'> & {
@@ -102,6 +103,27 @@ export interface QueryMySQLData {
   lockTime?: string | null;
 }
 
+// Read from pg_stat_activity; blockers come from pg_blocking_pids(), with the
+// blocker's pid as blockingConnId and its session state as blockingCommand.
+export interface QueryPostgreSQLData {
+  dbInstanceAddress?: string;
+  databaseName: string;
+  username: string;
+  applicationName: string;
+  state: string;
+  waitEventType: string;
+  waitEvent: string;
+  pid: number;
+  // PostgreSQL 14+ with compute_query_id; empty otherwise.
+  queryId: string;
+  transactionStartTime?: string;
+  queryStartTime?: string;
+  // Cut at track_activity_query_size.
+  queryTextTruncated?: boolean;
+  blockedStatus?: BlockedStatus;
+  blockedBy?: BlockingTransaction[];
+}
+
 export enum BlockedStatus {
   unspecified = 'BLOCKED_STATUS_UNSPECIFIED',
   notBlocked = 'BLOCKED_STATUS_NOT_BLOCKED',
@@ -131,6 +153,9 @@ export interface BlockingTransaction {
   blockerTransactionDuration?: string | null;
   // Not itself waiting, so resolving it releases everything queued behind it.
   root?: boolean;
+  // PostgreSQL: the statement waits for this blocker's transaction to end, so this blocker, not the head of its
+  // chain, holds it up.
+  awaited?: boolean;
   // E.g. "X,REC_NOT_GAP" for a row lock, "SHARED_READ" for a metadata lock.
   blockingLockMode?: string;
   // blockingQuery is incomplete; see QueryMySQLData.queryTextTruncated.
@@ -141,4 +166,5 @@ export interface BlockingTransaction {
 export interface AvailableServicesResponse {
   mongodb?: VersionedService[];
   mysql?: VersionedService[];
+  postgresql?: VersionedService[];
 }

@@ -9,6 +9,22 @@ import Divider from '@mui/material/Divider';
 import Grid, { GridProps } from '@mui/material/Grid';
 import UnavailableText from 'components/unavailable-text';
 
+// Text between backticks in a tooltip renders as code, such as a setting or column name.
+const renderTooltip = (text: string) =>
+  text.split(/`([^`]+)`/).map((part, i) =>
+    i % 2 ? (
+      <Box
+        key={i}
+        component="code"
+        sx={{ fontFamily: 'Roboto Mono, monospace' }}
+      >
+        {part}
+      </Box>
+    ) : (
+      part
+    )
+  );
+
 interface Props extends PropsWithChildren {
   title: string;
   subtitle?: string;
@@ -27,11 +43,11 @@ const DataPoint: FC<Props> = ({ title, subtitle, tooltip, size, children }) => {
             {title}
           </Typography>
           {tooltip && (
-            <Tooltip title={tooltip} arrow>
+            <Tooltip title={renderTooltip(tooltip)} arrow>
               <IconButton
                 size="small"
                 sx={{ color: 'text.secondary' }}
-                aria-label={tooltip}
+                aria-label={tooltip.replace(/`/g, '')}
               >
                 <InfoOutlinedIcon />
               </IconButton>

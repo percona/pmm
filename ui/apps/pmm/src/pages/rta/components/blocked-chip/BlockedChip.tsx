@@ -5,6 +5,7 @@ import { FC } from 'react';
 import { BlockingTransaction } from 'types/rta.types';
 import {
   culpritCountOf,
+  isPreparedTransaction,
   soleBlockerOf,
 } from 'pages/rta/overview/table/OverviewTable.utils';
 import { Messages } from './BlockedChip.messages';
@@ -18,18 +19,23 @@ const BlockedChip: FC<Props> = ({ blockers }) => {
   const sole = soleBlockerOf(blockers);
   // The lock graph and the statement list are read milliseconds apart.
   const holderUnknown = blockers.length === 0;
+  const prepared = !!sole && isPreparedTransaction(sole);
 
   const label = holderUnknown
     ? Messages.blockedUnknownHolder
-    : sole
-      ? Messages.blockedBy(sole.blockingConnId)
-      : Messages.blockedByMany(culpritCountOf(blockers));
+    : prepared
+      ? Messages.blockedByPrepared
+      : sole
+        ? Messages.blockedBy(sole.blockingConnId)
+        : Messages.blockedByMany(culpritCountOf(blockers));
 
   const tooltip = holderUnknown
     ? Messages.tooltipUnknownHolder
-    : sole
-      ? Messages.tooltip(sole.blockingConnId)
-      : Messages.tooltipMany(culpritCountOf(blockers));
+    : prepared
+      ? Messages.tooltipPrepared
+      : sole
+        ? Messages.tooltip(sole.blockingConnId)
+        : Messages.tooltipMany(culpritCountOf(blockers));
 
   return (
     <Tooltip title={tooltip} arrow>

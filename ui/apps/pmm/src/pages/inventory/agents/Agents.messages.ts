@@ -36,6 +36,7 @@ export const Messages = {
     [AgentType.valkeyExporter]: 'Valkey exporter',
     [AgentType.rtaMongodbAgent]: 'Real-Time Analytics MongoDB agent',
     [AgentType.rtaMysqlAgent]: 'Real-Time Analytics MySQL agent',
+    [AgentType.rtaPostgresqlAgent]: 'Real-Time Analytics PostgreSQL agent',
   } satisfies Record<AgentType, string>,
   empty: 'No agents available',
   delete: {
