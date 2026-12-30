@@ -34,6 +34,9 @@ import (
 // statusCacheTime limits the more expensive queries, because the UI asks for the status all the time.
 const statusCacheTime = time.Minute
 
+// statusRefreshTimeout ends these queries, because the other callers wait for them.
+const statusRefreshTimeout = 2 * clickHouseTimeout
+
 // API serves otelv1.OtelService.
 type API struct {
 	otelv1.UnimplementedOtelServiceServer
@@ -165,15 +168,17 @@ func (a *API) cached(ctx context.Context) ([]*otelv1.TopSender, bool) {
 		return a.topSenders, a.datasourceReads
 	}
 	a.cachedAt = now
+	ctx, cancel := context.WithTimeout(ctx, statusRefreshTimeout)
+	defer cancel()
 
 	var err error
-	a.topSenders, err = a.queryTopSenders(ctx)
-	if err != nil {
-		a.l.Debugf("Failed to get the top senders: %s.", err)
-	}
 	a.datasourceReads, err = a.storage.probeDatasource(ctx)
 	if err != nil {
 		a.l.Debugf("Failed to check the data source user: %s.", err)
+	}
+	a.topSenders, err = a.queryTopSenders(ctx)
+	if err != nil {
+		a.l.Debugf("Failed to get the top senders: %s.", err)
 	}
 	return a.topSenders, a.datasourceReads
 }

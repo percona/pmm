@@ -21,6 +21,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/ClickHouse/clickhouse-go/v2"
@@ -387,6 +388,32 @@ func TestGetStatusTopSenders(t *testing.T) {
 	res := ta.status(t, enabledRow, "", "RUNNING")
 	assert.Empty(t, res.TopSenders)
 	assert.Empty(t, res.LastError)
+}
+
+func TestGetStatusWithoutAnAnswerFromPostgreSQL(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		ta := newTestAPI(t)
+		ta.senders = func() {
+			ta.storage.hosts[0].ExpectQuery(querySenders).WillReturnRows(sqlmock.NewRows([]string{"id", "n"}).AddRow("n1", 10))
+			ta.pg.ExpectQuery(`SELECT "nodes"."` + strings.Join(models.NodeTable.Columns(), `", "nodes"."`) +
+				`" FROM "nodes" WHERE node_id IN ($1) ORDER BY node_id`).WithArgs("n1").
+				WillDelayFor(time.Hour).WillReturnRows(sqlmock.NewRows([]string{"node_id"}))
+		}
+		ta.read = func() { ta.storage.datasource.ExpectExec(queryRead).WillReturnResult(sqlmock.NewResult(0, 0)) }
+
+		start := time.Now()
+		res := ta.status(t, enabledRow, "", "RUNNING")
+		assert.Equal(t, 20*time.Second, time.Since(start))
+		assert.Empty(t, res.TopSenders)
+		// The other answer doesn't get lost with it.
+		assert.True(t, res.DatasourceReadsLogs)
+
+		ta.senders, ta.read = nil, nil
+		assert.True(t, ta.status(t, enabledRow, "", "RUNNING").DatasourceReadsLogs)
+		assert.Equal(t, 20*time.Second, time.Since(start))
+	})
 }
 
 func TestGetStatusUsesTheConfiguredDatabase(t *testing.T) {
