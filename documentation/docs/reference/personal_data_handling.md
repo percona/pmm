@@ -39,6 +39,8 @@ The following questions are being answered related to personal and confidential 
     PMM Server stores what users keep of the assistant in its internal database, unencrypted. This data can hold query texts and metrics:
 
     - Chats, until 90 days after their last message or until the user deletes them.
+    - Pages, with their texts and the queries of their charts, until 90 days after their last change, or until the user deletes them. PMM keeps a page that is pinned or has a link, and for 90 days after its last pin or link is removed.
+    - Links to pages, each with a copy of the page, until the author or a PMM administrator deletes them.
     - Pins, which hold the queries of a chart but not its data, until the user removes them.
     - Saved investigations, with the data that they show, until their author or, for shared ones, a PMM administrator deletes them.
 

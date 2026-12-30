@@ -1,6 +1,6 @@
 # PMM Assistant
 
-PMM Assistant is a chat panel in PMM that answers questions about your databases. It reads PMM with the read-only tools of the [MCP endpoint](../api/mcp.md), and with a few more that read and change what your PMM tab shows, such as the open dashboard and its time range. You don't need an AI client or a token: the tools run in your browser with your PMM session, so your role and [Access Roles](../admin/roles/access-control/intro.md) apply.
+PMM Assistant is a chat panel in PMM that answers questions about your databases. It reads PMM with the read-only tools of the [MCP endpoint](../api/mcp.md), and with a few more that read and change what your PMM tab shows, such as the open dashboard and its time range, or that make [pages](#make-a-page-from-an-answer) for you. You don't need an AI client or a token: the tools run in your browser with your PMM session, so your role and [Access Roles](../admin/roles/access-control/intro.md) apply.
 
 The answers come from a model that an administrator connects. Any provider with an OpenAI-compatible API works, such as OpenAI, OpenRouter, or a server of your own, if the model supports tools.
 
@@ -53,13 +53,15 @@ PMM Server logs the user ID, model, duration and result of each request, never i
 
 Click the button in the lower right corner of PMM, and type your question. The assistant also offers ways to start:
 
-- **Needs attention** lists what is wrong now: firing alerts, PMM's alert templates that hold now, failed Advisor checks, and queries that became slower. Click **Ask** next to a problem to have the assistant explain it and suggest a fix, in a new chat. An empty chat shows the first three; **PMM Assistant** in the main menu shows the rest. The list has only what your role and Access Roles let you read, and says what it didn't check. To check again, click the button with the time of the last check, next to the title.
+- **Needs attention** lists what is wrong now: firing alerts, PMM's alert templates that hold now, failed Advisor checks, and queries that became slower. Click **Ask** next to a problem to have the assistant explain it and suggest a fix, in a new chat. An empty chat shows the first three; [Home](#home) shows the rest. The list has only what your role and Access Roles let you read, and says what it didn't check. To check again, click the button with the time of the last check, next to the title.
 - **Ask about this query** and **Ask about this alert** replace the button when a query is selected in Query Analytics, or when the page of an alert rule is open. The smaller button beside it opens the panel without asking.
 - **Guided checks** follow a procedure for slow queries, replication lag, connections, locks, memory or disk, with the metrics that PMM collects for MySQL, PostgreSQL and MongoDB.
 
 An answer can include charts, key numbers, and queries from Query Analytics. A chart shows the period that its data covers, and it doesn't update after the answer. To open the same data in PMM, click **Open in Query Analytics** or, for metrics, **Open in Explore**, which needs at least the Editor role.
 
 To check where an answer comes from, open **How this answer was made** at its end: it lists each step in order, with its time range, the reason when a step failed or found nothing, its input and output, and a link to the same data in PMM where there is one.
+
+If you ask for a page, a dashboard or a report, the assistant makes a [page](#make-a-page-from-an-answer) that you can edit, keep and share.
 
 In a long chat, the model gets all earlier questions and answers, but the tool results of only the last two.
 
@@ -83,15 +85,64 @@ PMM deletes a chat 90 days after its last message. It keeps your 200 latest chat
 
 To delete a chat earlier, open **History**, then click **Delete** in the menu next to the chat. To delete all of them, click **Delete all chats** at the end of the list. You can't undo this.
 
-If an administrator turns the assistant off, PMM keeps your chats, pins and investigations. You can still delete all your chats on the page `https://<pmm-server>/pmm-ui/assistant`. To remove a pin, wait until the assistant is on again.
+If an administrator turns the assistant off, PMM keeps your chats, pages, pins and investigations. You can still delete all your chats on the page `https://<pmm-server>/pmm-ui/assistant`.
 
-## Pin a chart
+## Home
 
-To keep a chart, a key number or a list of queries from an answer, click the pin on its card. The page **PMM Assistant** in the main menu shows your pins, up to 30, with an option to rename, move or remove each one.
+While the [MCP endpoint is on](../api/mcp.md#enable-the-endpoint), PMM opens on a Home page that shows, from top to bottom:
 
-PMM saves what a pin shows, not its data. It reads the data with your permissions each time you open the page or click **Refresh**. If the card showed data up to the time of the answer, the pin always shows the latest period of the same length. If its period was already over, the pin keeps that period and says so.
+- how many critical problems and errors, warnings, and notices PMM found, and how many services report metrics
+- a box to ask the assistant a question
+- **Needs attention**, with the problems that PMM found
+- **Pinned**, with the charts and pages that you keep
+
+The time range at the top applies to everything pinned that shows the latest data. **As saved** goes back to the period of each pin. A pin with a fixed period keeps it, and says so.
+
+The earlier **Home** dashboard is still there: Home has a link to it. If you, your team or your organization [set a home dashboard](dashboards-panels/manage-dashboards/set-custom-dashboard.md), PMM opens on that one instead.
+
+Without a connected model, Home shows the same, with a note instead of the box for questions.
+
+### Pin a chart or a page
+
+To keep a chart, a key number or a list of queries from an answer, click the pin on its card. To keep a page, open it and click **Pin to Home**. You can have up to 30 pins, and move or remove each one.
+
+PMM saves what a pin shows, not its data. It reads the data with your permissions each time you open Home or click **Refresh**. If the card showed data up to the time of the answer, the pin always shows the latest period of the same length. If its period was already over, the pin keeps that period and says so.
 
 Only you can see your pins.
+
+## Make a page from an answer
+
+A page holds an answer as texts, charts, key numbers and lists of queries that you can arrange, keep and share. To make one, do one of the following:
+
+- Ask for it, for example "make a page about the load on this server".
+- Ask on Home while **Answer as a page** is on, which it is until you turn it off.
+- Under an answer with charts, click **Open as page**.
+
+On the page, you can:
+
+- change the title and the time range
+- move a block, make it half as wide, or remove it, and change the texts
+- click **Ask for a change** and say what the assistant should add, remove or explain
+
+PMM saves each change at once, and **Undo** takes back the last one. The charts and numbers are read again each time you open the page, with your permissions. The texts aren't: each one shows when it was written, and the numbers in it are from that time. If you can read less now than when a text was written, you still see it, but PMM doesn't send it to the model.
+
+Only you can open your pages. The page **PMM Assistant** in the main menu lists them. You can have 100 pages, each with up to 12 blocks. PMM deletes a page 90 days after its last change, unless you pin it or make a link to it. When you remove its last pin or link, PMM keeps the page for another 90 days.
+
+### Share a page
+
+To show a page to other PMM users, click **Share**, then **Make a link**, and send them the link. It shows the page as it is now: later changes don't show, and its period ends when you made the link.
+
+Anyone who can sign in to this PMM Server can open the link. What they see depends on their own permissions:
+
+- **Data in charts, numbers and tables**: PMM reads it with the permissions of the reader. What they can't read doesn't show.
+- **Texts**: they can quote data that you could read, so PMM shows them only to people who could read all of it: the same rule as for a [shared investigation](#who-can-read-an-investigation). For others, the page says that texts are missing.
+- **Titles, names and queries of the blocks**: everyone with the link sees them. Before you share a page, check that they hold nothing secret.
+
+A list of problems on a page always shows what is wrong now, also behind a link.
+
+Readers can save a copy of the page as their own. To stop sharing, open **Share** on the page and delete the link. PMM administrators can also delete a link that they open. Copies stay.
+
+If you delete the page, its links stop working.
 
 ## Save an investigation
 
@@ -125,7 +176,7 @@ For all other users, it isn't in the list, and its address says that there is no
 
 You can share only an investigation from a saved chat. You also can't share one if its chat holds data that you read with other permissions than you have when you save it, for example because your role changed during the chat. PMM can't tell then who may read that data. If your permissions change later and you edit the texts of a shared investigation, it becomes private for the same reason, and PMM tells you so.
 
-Only you can change your investigations. PMM administrators can delete a shared one that they can read, but not a private one, which they can't see in PMM. Like chats, investigations and pins are [not encrypted](../admin/security/data_encryption.md#what-pmm-encrypts) in PMM's internal database.
+Only you can change your investigations. PMM administrators can delete a shared one that they can read, but not a private one, which they can't see in PMM. Like chats, investigations, pages, links and pins are [not encrypted](../admin/security/data_encryption.md#what-pmm-encrypts) in PMM's internal database.
 
 ## Next steps
 

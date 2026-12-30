@@ -33,7 +33,7 @@ Not encrypted, because they are not secret:
 - The SSH public key that can be set on AMI deployments: PMM writes it to the `authorized_keys` file, and it is public by design.
 - Other settings and inventory data, such as addresses, ports, service names and labels.
 
-The saved chats, pins and investigations of [PMM Assistant](../../use/pmm-assistant.md#go-back-to-a-chat) are not encrypted either, although they can hold query text and metrics. PMM also stores this data unencrypted for Query Analytics and the dashboards. To protect it, restrict access to the `/srv` volume of PMM Server and to its backups, or encrypt the volume.
+The saved chats, pages, links, pins and investigations of [PMM Assistant](../../use/pmm-assistant.md#go-back-to-a-chat) are not encrypted either, although they can hold query text and metrics. PMM also stores this data unencrypted for Query Analytics and the dashboards. To protect it, restrict access to the `/srv` volume of PMM Server and to its backups, or encrypt the volume.
 
 Grafana stores its own secrets in its own database and encrypts them with its own key. To encrypt the PMM Client configuration file, see [Encrypt the PMM Client configuration file](client_config_encryption.md).
 
