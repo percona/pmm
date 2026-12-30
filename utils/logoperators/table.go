@@ -21,7 +21,7 @@ type kind int
 const (
 	// Any value.
 	plain kind = iota
-	// Any value, but no map in it may have a key that names a file attribute.
+	// Any value but a map in a map. No key in it may name a file attribute.
 	data
 	// Text.
 	text
@@ -29,6 +29,8 @@ const (
 	oneID
 	// A duration.
 	duration
+	// The size of the longest message.
+	octets
 	// The values that stand for each severity.
 	severityMapping
 	// A field of the record, such as attributes.x.
@@ -45,6 +47,8 @@ const (
 
 type key struct {
 	kind kind
+	// The collector doesn't notice that the key is missing, and panics at the first record.
+	required bool
 	// Of a block or blockList.
 	keys map[string]key
 }
@@ -62,6 +66,8 @@ type operatorType struct {
 // Left out on purpose:
 //   - container writes resource attributes, file_output and stdout write outside of the record;
 //   - retain deletes all other attributes, log.file.path too, without naming them;
+//   - copy and the body key of a parser don't copy a map in the record: two fields then share it. A few more operators
+//     can put such a map into itself, which overflows the stack, or double the record again and again;
 //   - source_identifier, max_log_size and max_batch_size of recombine: pmm-agent sets the limits, and the default
 //     identifier keeps the lines of each file apart;
 //   - attributes of a router's route could set log.file.path;
@@ -78,19 +84,18 @@ var operatorTypes = map[string]operatorType{
 	"key_value_parser": {keys: parser(map[string]key{"delimiter": {}, "pair_delimiter": {}})},
 	"syslog_parser": {keys: parser(map[string]key{
 		"protocol": {}, "location": {}, "enable_octet_counting": {}, "allow_skip_pri_header": {}, "allow_rfc3339_timestamp": {},
-		"allow_second_fractions": {}, "non_transparent_framing_trailer": {}, "max_octets": {},
+		"allow_second_fractions": {}, "non_transparent_framing_trailer": {}, "max_octets": {kind: octets},
 	})},
 
 	"time_parser":       {keys: transformer(timestampKeys)},
 	"severity_parser":   {keys: transformer(severityKeys)},
 	"trace_parser":      {keys: transformer(traceKeys)},
-	"scope_name_parser": {keys: transformer(parseFromKeys)},
+	"scope_name_parser": {keys: transformer(scopeNameKeys)},
 
 	"move":    {keys: transformer(map[string]key{"from": {kind: field}, "to": {kind: field}})},
-	"copy":    {keys: transformer(map[string]key{"from": {kind: field}, "to": {kind: field}})},
 	"remove":  {keys: transformer(map[string]key{"field": {kind: field}})},
 	"flatten": {keys: transformer(map[string]key{"field": {kind: field}})},
-	"add":     {keys: transformer(map[string]key{"field": {kind: field}, "value": {kind: data}})},
+	"add":     {keys: transformer(map[string]key{"field": {kind: field, required: true}, "value": {kind: data}})},
 	"noop":    {keys: transformer(nil)},
 	"recombine": {keys: transformer(map[string]key{
 		"is_first_entry": {kind: expression}, "is_last_entry": {kind: expression}, "combine_field": {kind: field}, "combine_with": {},
@@ -106,6 +111,7 @@ var operatorTypes = map[string]operatorType{
 
 var (
 	parseFromKeys = map[string]key{"parse_from": {kind: field}}
+	scopeNameKeys = map[string]key{"parse_from": {kind: field, required: true}}
 	timestampKeys = map[string]key{
 		"parse_from": {kind: field}, "layout": {}, "layout_type": {}, "location": {}, "time_zone_locations": {}, "drop_field": {},
 	}
@@ -129,12 +135,11 @@ func parser(keys map[string]key) map[string]key {
 	res := transformer(map[string]key{
 		"parse_from": {kind: field},
 		"parse_to":   {kind: rootField},
-		"body":       {kind: field},
 		"drop_field": {},
 		"timestamp":  {kind: block, keys: timestampKeys},
 		"severity":   {kind: block, keys: severityKeys},
 		"trace":      {kind: block, keys: traceKeys},
-		"scope_name": {kind: block, keys: parseFromKeys},
+		"scope_name": {kind: block, keys: scopeNameKeys},
 	})
 	maps.Copy(res, keys)
 	return res

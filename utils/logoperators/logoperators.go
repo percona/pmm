@@ -50,6 +50,8 @@ const (
 	maxRange = 999
 	// The shortest time after which recombine sends what it holds.
 	minDuration = 100 * time.Millisecond
+	// The syslog parser makes a buffer of this size. Its default is 8192.
+	maxOctets = 65536
 )
 
 var errYAMLFeature = errors.New("anchors, aliases, merge keys and tags are not allowed")
@@ -174,15 +176,22 @@ func checkStrings(n *yaml.Node) error {
 }
 
 func checkKeys(m *yaml.Node, typ, prefix string, allowed map[string]key) error {
+	seen := make(map[string]struct{})
 	for i := 0; i < len(m.Content); i += 2 {
 		path := prefix + m.Content[i].Value
 		k, ok := allowed[m.Content[i].Value]
 		if !ok {
 			return fmt.Errorf("key '%s' is not allowed for type '%s'", path, typ)
 		}
+		seen[m.Content[i].Value] = struct{}{}
 		err := checkValue(m.Content[i+1], typ, path, k)
 		if err != nil {
 			return err
+		}
+	}
+	for name, k := range allowed {
+		if _, ok := seen[name]; !ok && k.required {
+			return fmt.Errorf("key '%s' is missing for type '%s'", prefix+name, typ)
 		}
 	}
 	return nil
@@ -224,11 +233,19 @@ func checkValue(value *yaml.Node, typ, path string, k key) error {
 		}
 		return nil
 
+	case octets:
+		var n int
+		err := value.Decode(&n)
+		if err != nil || n < 0 || n > maxOctets {
+			return fmt.Errorf("key '%s' must be a number from 0 to %d", path, maxOctets)
+		}
+		return nil
+
 	case severityMapping:
 		return checkMapping(value, typ, path)
 
 	case data:
-		return checkMapKeys(value)
+		return checkData(value, path)
 
 	case block:
 		if value.Kind != yaml.MappingNode {
@@ -295,6 +312,14 @@ func isSmallRange(n *yaml.Node) bool {
 	return true
 }
 
+func checkData(value *yaml.Node, path string) error {
+	err := checkMapKeys(value)
+	if err == nil && hasNestedMap(value) {
+		return fmt.Errorf("key '%s' must not have a map in a map", path)
+	}
+	return err
+}
+
 // checkMapKeys checks the keys of all maps in a value, because flatten makes attributes of them. The collector joins the
 // keys of nested maps with :: and splits the result there, so a name can also start after a colon.
 func checkMapKeys(n *yaml.Node) error {
@@ -311,6 +336,20 @@ func checkMapKeys(n *yaml.Node) error {
 		}
 	}
 	return nil
+}
+
+// hasNestedMap finds a map in a map, also one that the collector makes of a key with ::. All records would share the inner
+// one, so a value that an operator writes there would appear in other records too.
+func hasNestedMap(n *yaml.Node) bool {
+	if n.Kind != yaml.MappingNode {
+		return false
+	}
+	for i := 0; i < len(n.Content); i += 2 {
+		if strings.Contains(n.Content[i].Value, "::") || n.Content[i+1].Kind == yaml.MappingNode {
+			return true
+		}
+	}
+	return false
 }
 
 // checkNames checks the keys of a field, because flatten and move can turn each of them into an attribute.

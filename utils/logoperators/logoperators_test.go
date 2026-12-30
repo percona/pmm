@@ -39,6 +39,7 @@ func TestCheckRejects(t *testing.T) {
 		"file output":       {"- type: file_output\n  path: /tmp/x\n", "operator 0: type 'file_output' is not allowed"},
 		"stdout output":     {"- type: stdout\n", "operator 0: type 'stdout' is not allowed"},
 		"container":         {"- type: container\n", "operator 0: type 'container' is not allowed"},
+		"copy":              {"- type: copy\n  from: body\n  to: attributes.x\n", "operator 0: type 'copy' is not allowed"},
 		"retain":            {"- type: retain\n  fields: [attributes.x]\n", "operator 0: type 'retain' is not allowed"},
 		"second op":         {"- type: noop\n- type: stdout\n", "operator 1: type 'stdout' is not allowed"},
 		"unknown key":       {"- type: add\n  field: body.x\n  value: y\n  write_to: z\n", "operator 0: key 'write_to' is not allowed for type 'add'"},
@@ -61,6 +62,11 @@ func TestCheckRejects(t *testing.T) {
 			"operator 0: key 'max_batch_size' is not allowed for type 'recombine'",
 		},
 
+		"body of a parser": {
+			"- type: json_parser\n  body: attributes.x\n",
+			"operator 0: key 'body' is not allowed for type 'json_parser'",
+		},
+
 		"expr add":           {"- type: add\n  field: body.x\n  value: EXPR(body.y)\n", "operator 0: 'EXPR(' is not allowed in 'EXPR(body.y)'"},
 		"expr in a list":     {"- type: add\n  field: body.x\n  value: [a, {b: EXPR(body.y)}]\n", "operator 0: 'EXPR(' is not allowed in 'EXPR(body.y)'"},
 		"expr in a map key":  {"- type: add\n  field: body.x\n  value: {EXPR(body.y): a}\n", "operator 0: 'EXPR(' is not allowed in 'EXPR(body.y)'"},
@@ -76,7 +82,7 @@ func TestCheckRejects(t *testing.T) {
 		"to $resource":         {"- type: move\n  from: body.x\n  to: $resource.x\n", "operator 0: field '$resource.x' must be under body or attributes"},
 		"to $$resource":        {"- type: move\n  from: body.x\n  to: $$resource.x\n", "operator 0: field '$$resource.x' must be under body or attributes"},
 		"to $body":             {"- type: move\n  from: body.x\n  to: $body.x\n", "operator 0: field '$body.x' must be under body or attributes"},
-		"from resource":        {"- type: copy\n  from: resource[\"pmm.node_id\"]\n  to: attributes.x\n", "operator 0: field 'resource[\"pmm.node_id\"]' must be under body or attributes"},
+		"from resource":        {"- type: move\n  from: resource[\"pmm.node_id\"]\n  to: attributes.x\n", "operator 0: field 'resource[\"pmm.node_id\"]' must be under body or attributes"},
 		"resource in quotes":   {"- type: remove\n  field: \"resource['x']\"\n", "operator 0: field 'resource['x']' must be under body or attributes"},
 		"resource in brackets": {"- type: remove\n  field: \"['resource']['x']\"\n", "operator 0: field '['resource']['x']' must be under body or attributes"},
 		"all of resource":      {"- type: remove\n  field: resource\n", "operator 0: field 'resource' must be under body or attributes"},
@@ -106,9 +112,8 @@ func TestCheckRejects(t *testing.T) {
 
 		"file key in a nested field":  {"- type: add\n  field: attributes.x['log.file.path']\n  value: y\n- type: flatten\n  field: attributes.x\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
 		"file key in a nested move":   {"- type: move\n  from: body\n  to: attributes.x[\"log.file.name\"]\n- type: flatten\n  field: attributes.x\n", "operator 0: 'log.file.' is not allowed in 'log.file.name'"},
-		"file key in a nested copy":   {"- type: copy\n  from: body\n  to: attributes['x']['log.file.path']\n- type: flatten\n  field: attributes.x\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
 		"file key deeper in a field":  {"- type: json_parser\n  parse_to: attributes.x.y['log.file.path'].z\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
-		"file key in body":            {"- type: copy\n  from: body.a\n  to: body['log.file.path']\n- type: move\n  from: body\n  to: attributes.x\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
+		"file key in body":            {"- type: move\n  from: body.a\n  to: body['log.file.path']\n- type: move\n  from: body\n  to: attributes.x\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
 		"file key in a nested body":   {"- type: add\n  field: body.x['log.file.path']\n  value: y\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
 		"file key in the last column": {"- type: csv_parser\n  header: 'b,log.file.path'\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
 		"file key, header_delimiter":  {"- type: csv_parser\n  header: bxlog.file.path\n  header_delimiter: x\n  delimiter: ';'\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
@@ -132,6 +137,18 @@ func TestCheckRejects(t *testing.T) {
 		"flush of 0":                   {"- type: recombine\n  combine_field: body\n  is_first_entry: 'true'\n  force_flush_period: 0s\n", "operator 0: key 'force_flush_period' must be a duration with a unit, 100ms or more"},
 		"negative flush":               {"- type: recombine\n  combine_field: body\n  is_first_entry: 'true'\n  force_flush_period: -5s\n", "operator 0: key 'force_flush_period' must be a duration with a unit, 100ms or more"},
 		"flush is null":                {"- type: recombine\n  combine_field: body\n  is_first_entry: 'true'\n  force_flush_period: null\n", "operator 0: key 'force_flush_period' must be a duration with a unit, 100ms or more"},
+		"huge max_octets":              {"- type: syslog_parser\n  protocol: rfc5424\n  enable_octet_counting: true\n  max_octets: 100000000000\n", "operator 0: key 'max_octets' must be a number from 0 to 65536"},
+		"max_octets over the limit":    {"- type: syslog_parser\n  protocol: rfc5424\n  max_octets: 65537\n", "operator 0: key 'max_octets' must be a number from 0 to 65536"},
+		"negative max_octets":          {"- type: syslog_parser\n  protocol: rfc5424\n  max_octets: -1\n", "operator 0: key 'max_octets' must be a number from 0 to 65536"},
+		"max_octets in text":           {"- type: syslog_parser\n  protocol: rfc5424\n  max_octets: '100000000000'\n", "operator 0: key 'max_octets' must be a number from 0 to 65536"},
+		"max_octets is a list":         {"- type: syslog_parser\n  protocol: rfc5424\n  max_octets: [1]\n", "operator 0: key 'max_octets' must be a number from 0 to 65536"},
+		"scope name of nothing":        {"- type: scope_name_parser\n", "operator 0: key 'parse_from' is missing for type 'scope_name_parser'"},
+		"scope name of null":           {"- type: scope_name_parser\n  parse_from: null\n", "operator 0: field 'null' must be under body or attributes"},
+		"scope name in a parser":       {"- type: json_parser\n  scope_name: {}\n", "operator 0: key 'scope_name.parse_from' is missing for type 'json_parser'"},
+		"scope name is null":           {"- type: json_parser\n  scope_name:\n", "operator 0: key 'scope_name' must be a map"},
+		"add to nothing":               {"- type: add\n  value: x\n", "operator 0: key 'field' is missing for type 'add'"},
+		"map in a map":                 {"- type: add\n  field: attributes.x\n  value: {a: {b: 1}}\n", "operator 0: key 'value' must not have a map in a map"},
+		"map in a map with ::":         {"- type: add\n  field: attributes.x\n  value: {'a::b': 1}\n", "operator 0: key 'value' must not have a map in a map"},
 		"two outputs":                  {"- type: noop\n  output: [a, b]\n", "operator 0: key 'output' must name one operator"},
 		"one output twice":             {"- type: noop\n  output: a,a\n", "operator 0: key 'output' must name one operator"},
 
@@ -236,7 +253,7 @@ func TestCheckAccepts(t *testing.T) {
 		"field in brackets":   "- type: remove\n  field: \"['attributes']['a.b']\"\n",
 		"attribute log":       "- type: remove\n  field: attributes.log\n",
 		"attribute log.files": "- type: remove\n  field: attributes[\"log.files\"]\n",
-		"nested blocks": "- type: regex_parser\n  id: x\n  if: 'body != nil'\n  on_error: send_quiet\n  regex: '(?P<t>.*)'\n  body: attributes.message\n" +
+		"nested blocks": "- type: regex_parser\n  id: x\n  if: 'body != nil'\n  on_error: send_quiet\n  regex: '(?P<t>.*)'\n" +
 			"  timestamp: {parse_from: attributes.t, layout_type: gotime, layout: '2006', location: Europe/Prague, drop_field: true}\n" +
 			"  severity: {parse_from: attributes.s, preset: none, overwrite_text: true, mapping: {error: [a, 5xx, {min: 1, max: 2}]}}\n",
 		"mapping":             "- type: severity_parser\n  parse_from: body.x\n  mapping: {info: [{min: 0, max: 999}, 2xx, 7, a], error: 5xx}\n",
@@ -246,7 +263,9 @@ func TestCheckAccepts(t *testing.T) {
 		"file key as a value": "- type: add\n  field: attributes.x\n  value: {a: log.file.path}\n",
 		"column dialog.file":  "- type: csv_parser\n  header: 'dialog.file.name,b'\n",
 		"key catalog.file":    "- type: add\n  field: attributes.x\n  value: {catalog.file.id: 1}\n",
-		"key with ::":         "- type: add\n  field: attributes.x\n  value: {'a::dialog.file.name': 1}\n",
+		"value with lists":    "- type: add\n  field: attributes.x\n  value: {a: [1, {b: 2}], c: []}\n",
+		"scope name":          "- type: scope_name_parser\n  parse_from: body.x\n- type: json_parser\n  scope_name: {parse_from: attributes.x}\n",
+		"largest max_octets":  "- type: syslog_parser\n  protocol: rfc5424\n  enable_octet_counting: true\n  max_octets: 65536\n",
 		"field dialog.file":   "- type: remove\n  field: attributes.x['dialog.file.name']\n",
 		"recombine":           "- type: recombine\n  combine_field: body\n  is_first_entry: 'body matches \"^x\"'\n  force_flush_period: 5s\n",
 		"JSON":                `[{"type":"noop"}]`,

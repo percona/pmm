@@ -250,6 +250,7 @@ func parse(t *testing.T, operators []any, batches ...[]*entry.Entry) []record {
 // refuses it until somebody has looked at it, and this test says that there is one.
 func TestOperatorTable(t *testing.T) {
 	leftOut := []string{
+		"csv_parser.body", "json_parser.body", "key_value_parser.body", "regex_parser.body", "syslog_parser.body",
 		"csv_parser.header_attribute",
 		"recombine.source_identifier", "recombine.max_log_size", "recombine.max_batch_size",
 		"router.routes.attributes",

@@ -6,16 +6,7 @@ add.on_error
 add.output
 add.type
 add.value
-copy
-copy.from
-copy.id
-copy.if
-copy.on_error
-copy.output
-copy.to
-copy.type
 csv_parser
-csv_parser.body
 csv_parser.delimiter
 csv_parser.drop_field
 csv_parser.header
@@ -67,7 +58,6 @@ flatten.on_error
 flatten.output
 flatten.type
 json_parser
-json_parser.body
 json_parser.drop_field
 json_parser.id
 json_parser.if
@@ -100,7 +90,6 @@ json_parser.trace.trace_id
 json_parser.trace.trace_id.parse_from
 json_parser.type
 key_value_parser
-key_value_parser.body
 key_value_parser.delimiter
 key_value_parser.drop_field
 key_value_parser.id
@@ -162,7 +151,6 @@ recombine.output
 recombine.overwrite_with
 recombine.type
 regex_parser
-regex_parser.body
 regex_parser.cache
 regex_parser.cache.size
 regex_parser.drop_field
@@ -232,7 +220,6 @@ syslog_parser
 syslog_parser.allow_rfc3339_timestamp
 syslog_parser.allow_second_fractions
 syslog_parser.allow_skip_pri_header
-syslog_parser.body
 syslog_parser.drop_field
 syslog_parser.enable_octet_counting
 syslog_parser.id
