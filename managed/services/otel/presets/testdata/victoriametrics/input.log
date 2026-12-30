@@ -8,3 +8,5 @@ goroutine 1 [running]:
 main.main()
 	/src/main.go:2 +0x28
 exit status 2
+2026-12-29T13:04:16.260+0100	info	/home/builder/victoriametrics/lib/logger/flag.go:13	loggerTimezone Europe/Berlin
+2026-12-29T09:04:16.260-0300	info	/home/builder/victoriametrics/lib/logger/flag.go:13	loggerTimezone America/Sao_Paulo

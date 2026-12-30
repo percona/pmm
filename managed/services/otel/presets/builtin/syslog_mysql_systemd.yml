@@ -8,7 +8,7 @@ selectable: true
 operators:
   - type: regex_parser
     if: 'body matches "^[A-Z][a-z]{2} [ \\d]\\d \\d{2}:"'
-    regex: '^(?P<timestamp>[A-Z][a-z]{2} [ \d]\d \d{2}:\d{2}:\d{2}) (?P<hostname>\S+) (?P<appname>[^\s\[:]+)(?:\[(?P<proc_id>\d+)\])?: ?(?P<message>.*)$'
+    regex: '^(?P<timestamp>[A-Z][a-z]{2} [ \d]\d \d{2}:\d{2}:\d{2}) '
     timestamp:
       parse_from: attributes.timestamp
       layout_type: gotime
@@ -17,16 +17,24 @@ operators:
     on_error: send_quiet
   - type: regex_parser
     if: 'body matches "^\\d{4}-"'
-    regex: '^(?P<timestamp>\d{4}-\d{2}-\d{2}T\S+) (?P<hostname>\S+) (?P<appname>[^\s\[:]+)(?:\[(?P<proc_id>\d+)\])?: ?(?P<message>.*)$'
+    regex: '^(?P<timestamp>\d{4}-\d{2}-\d{2}T\S+) '
     timestamp:
       parse_from: attributes.timestamp
       layout_type: gotime
       layout: '2006-01-02T15:04:05Z07:00'
       drop_field: true
     on_error: send_quiet
+  # Some lines have no host name, or no name of a program.
+  - type: regex_parser
+    regex: '^(?:[A-Z][a-z]{2} [ \d]\d \d{2}:\S+|\d{4}-\d{2}-\d{2}T\S+) (?:(?P<hostname>\S*[^\s:]) )?(?P<appname>[^\s\[:]+)(?:\[(?P<proc_id>\d+)\])?: ?(?P<message>.*)$'
+    on_error: send_quiet
   - type: remove
     if: 'attributes.proc_id == ""'
     field: attributes.proc_id
+    on_error: send_quiet
+  - type: remove
+    if: 'attributes.hostname == ""'
+    field: attributes.hostname
     on_error: send_quiet
 
   # A line of MySQL's error log.

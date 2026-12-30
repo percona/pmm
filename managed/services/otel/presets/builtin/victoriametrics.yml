@@ -25,7 +25,7 @@ operators:
     timestamp:
       parse_from: attributes.timestamp
       layout_type: gotime
-      layout: '2006-01-02T15:04:05Z07:00'
+      layout: '2006-01-02T15:04:05Z0700'
       drop_field: true
     severity:
       parse_from: attributes.level

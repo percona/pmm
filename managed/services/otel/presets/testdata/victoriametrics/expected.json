@@ -39,5 +39,23 @@
     "severity_number": 21,
     "severity_text": "panic",
     "body": "panic: assignment to entry in nil map\ngoroutine 1 [running]:\nmain.main()\n\t/src/main.go:2 +0x28\nexit status 2"
+  },
+  {
+    "timestamp": "2026-12-29T12:04:16.26Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "loggerTimezone Europe/Berlin",
+    "attributes": {
+      "caller": "/home/builder/victoriametrics/lib/logger/flag.go:13"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:04:16.26Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "loggerTimezone America/Sao_Paulo",
+    "attributes": {
+      "caller": "/home/builder/victoriametrics/lib/logger/flag.go:13"
+    }
   }
 ]

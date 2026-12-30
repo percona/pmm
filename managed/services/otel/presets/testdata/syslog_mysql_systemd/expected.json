@@ -87,5 +87,36 @@
     "severity_number": 0,
     "severity_text": "",
     "body": "a line that nobody expects"
+  },
+  {
+    "timestamp": "2026-12-29T12:26:54.936281Z",
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "2026-12-29T12:26:54.936281+00:00 db1 -- MARK --"
+  },
+  {
+    "timestamp": "2026-12-29T12:26:55Z",
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "no host name",
+    "attributes": {
+      "appname": "backup",
+      "proc_id": "77"
+    }
+  },
+  {
+    "timestamp": "YYYY-12-29T12:05:18Z",
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "Dec 29 13:05:18 db1 a message without a program"
+  },
+  {
+    "timestamp": "YYYY-12-29T12:05:19Z",
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "no host name",
+    "attributes": {
+      "appname": "backup"
+    }
   }
 ]

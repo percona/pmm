@@ -135,7 +135,7 @@
     "severity_text": "unheard-of",
     "body": "neither a time nor a level",
     "attributes": {
-      "timestamp": "yesterday"
+      "ts": "yesterday"
     }
   },
   {
@@ -211,5 +211,53 @@
     "severity_number": 24,
     "severity_text": "fatal4",
     "body": "fatal4"
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "a duration",
+    "attributes": {
+      "time": 153
+    }
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "a negative number",
+    "attributes": {
+      "ts": -5
+    }
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "a small timestamp",
+    "attributes": {
+      "timestamp": 1.5
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "a duration next to the time",
+    "attributes": {
+      "time": 153
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "a duration as text",
+    "attributes": {
+      "time": "153ms"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T11:00:01.25Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "an offset without a colon, as zap writes it"
   }
 ]

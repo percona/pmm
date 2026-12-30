@@ -224,5 +224,16 @@
     "attributes": {
       "pid": "206"
     }
+  },
+  {
+    "timestamp": "2026-12-29T12:06:08.8Z",
+    "severity_number": 17,
+    "severity_text": "ERROR",
+    "body": "permission denied for table v",
+    "attributes": {
+      "database": "sales",
+      "pid": "207",
+      "user": "john@acme corp"
+    }
   }
 ]

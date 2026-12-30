@@ -12,19 +12,26 @@ operators:
     on_error: send_quiet
 
   # The time: RFC 3339 text, or the time since 1970 as a number of seconds, milliseconds, microseconds or
-  # nanoseconds. The limits are 1973 in the smaller unit and 5138 in the larger one.
+  # nanoseconds. The limits are 1973 in the smaller unit and 5138 in the larger one. A smaller number is no time but, for
+  # example, a duration, and keeps its name.
   - type: move
-    if: 'attributes.ts != nil and attributes.timestamp == nil'
+    if: >-
+      attributes.timestamp == nil and
+      (type(attributes.ts) == "string" and attributes.ts matches "^\\d{4}-" or type(attributes.ts) in ["int", "float"] and attributes.ts >= 1e8)
     from: attributes.ts
     to: attributes.timestamp
     on_error: send_quiet
   - type: move
-    if: 'attributes.time != nil and attributes.timestamp == nil'
+    if: >-
+      attributes.timestamp == nil and
+      (type(attributes.time) == "string" and attributes.time matches "^\\d{4}-" or type(attributes.time) in ["int", "float"] and attributes.time >= 1e8)
     from: attributes.time
     to: attributes.timestamp
     on_error: send_quiet
   - type: move
-    if: 'attributes["@timestamp"] != nil and attributes.timestamp == nil'
+    if: >-
+      attributes.timestamp == nil and
+      (type(attributes["@timestamp"]) == "string" and attributes["@timestamp"] matches "^\\d{4}-" or type(attributes["@timestamp"]) in ["int", "float"] and attributes["@timestamp"] >= 1e8)
     from: attributes["@timestamp"]
     to: attributes.timestamp
     on_error: send_quiet
@@ -35,8 +42,16 @@ operators:
     layout: '2006-01-02T15:04:05Z07:00'
     drop_field: true
     on_error: send_quiet
+  # Some programs, such as those that log with zap, write the offset without a colon.
   - type: time_parser
-    if: 'type(attributes.timestamp) in ["int", "float"] and attributes.timestamp < 1e11'
+    if: 'type(attributes.timestamp) == "string"'
+    parse_from: attributes.timestamp
+    layout_type: gotime
+    layout: '2006-01-02T15:04:05Z0700'
+    drop_field: true
+    on_error: send_quiet
+  - type: time_parser
+    if: 'type(attributes.timestamp) in ["int", "float"] and attributes.timestamp >= 1e8 and attributes.timestamp < 1e11'
     parse_from: attributes.timestamp
     layout_type: epoch
     layout: s.us

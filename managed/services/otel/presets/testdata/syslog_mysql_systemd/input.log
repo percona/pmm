@@ -6,3 +6,7 @@ Dec 29 13:05:19 db1 systemd[1]: Stopped MySQL Server.
 Dec 29 13:05:20 db1 mysqld[901]: 12:05:19 UTC - mysqld got signal 11 ;
 Dec 29 13:05:21 db1 mysqld[901]: 2026-12-29T12:05:20Z UTC - mysqld got signal 11 ;
 a line that nobody expects
+2026-12-29T12:26:54.936281+00:00 db1 -- MARK --
+2026-12-29T14:26:55+02:00 backup[77]: no host name
+Dec 29 13:05:18 db1 a message without a program
+Dec 29 13:05:19 backup: no host name

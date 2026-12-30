@@ -29,3 +29,9 @@ not json
 {"level":"debug3","msg":"debug3"}
 {"level":"error3","msg":"error3"}
 {"level":"fatal4","msg":"fatal4"}
+{"level":"info","msg":"a duration","time":153}
+{"level":"info","msg":"a negative number","ts":-5}
+{"level":"info","msg":"a small timestamp","timestamp":1.5}
+{"@timestamp":"2026-12-29T12:00:01.000Z","level":"info","msg":"a duration next to the time","time":153}
+{"@timestamp":"2026-12-29T12:00:01.000Z","level":"info","msg":"a duration as text","time":"153ms"}
+{"ts":"2026-12-29T12:00:01.250+0100","level":"info","msg":"an offset without a colon, as zap writes it"}

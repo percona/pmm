@@ -162,5 +162,21 @@
     "severity_number": 0,
     "severity_text": "",
     "body": "not a syslog line"
+  },
+  {
+    "timestamp": "2026-12-29T12:26:54.936281Z",
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "2026-12-29T12:26:54.936281+00:00 db1 -- MARK --"
+  },
+  {
+    "timestamp": "2026-12-29T12:26:55Z",
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "no host name",
+    "attributes": {
+      "appname": "backup",
+      "proc_id": "77"
+    }
   }
 ]

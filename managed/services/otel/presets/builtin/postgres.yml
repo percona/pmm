@@ -10,13 +10,13 @@ operators:
     # The name of a user or a database can have spaces or colons, but not both, or the text of a statement could look like
     # a name.
     is_first_entry: >-
-      body matches "^\\d{4}-\\d{2}-\\d{2} \\S+ \\S+ \\[\\d+\\] ((\\S+|[^:]+)@(\\S+|[^:]+) )?(DEBUG\\d?|INFO|NOTICE|WARNING|LOG|ERROR|FATAL|PANIC): "
+      body matches "^\\d{4}-\\d{2}-\\d{2} \\S+ \\S+ \\[\\d+\\] (([^:]+|\\S+)@([^:]+|\\S+) )?(DEBUG\\d?|INFO|NOTICE|WARNING|LOG|ERROR|FATAL|PANIC): "
     max_unmatched_batch_size: 1
     force_flush_period: 5s
     on_error: send_quiet
   # The abbreviation of the time zone is skipped, because it can mean several zones: PMM sets the location of the timestamp.
   - type: regex_parser
-    regex: '(?s)^(?P<timestamp>\d{4}-\d{2}-\d{2} \S+) \S+ \[(?P<pid>\d+)\] (?:(?P<user>\S+|[^:]+)@(?P<database>\S+|[^:]+) )?(?P<level>[A-Z]+\d?):\s+(?P<message>.*)$'
+    regex: '(?s)^(?P<timestamp>\d{4}-\d{2}-\d{2} \S+) \S+ \[(?P<pid>\d+)\] (?:(?P<user>[^:]+|\S+)@(?P<database>[^:]+|\S+) )?(?P<level>[A-Z]+\d?):\s+(?P<message>.*)$'
     timestamp:
       parse_from: attributes.timestamp
       layout_type: gotime
