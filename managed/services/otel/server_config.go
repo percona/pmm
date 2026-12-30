@@ -45,18 +45,21 @@ const (
 )
 
 const (
-	// The name in front of a secret.
-	secretKey = `(?:password|passwd|passphrase|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|access[_-]?key|private[_-]?key|encryption[_-]?key|` +
-		`token|api[_-]?key|requirepass|masterauth)`
+	// The names of secrets in the text and in attributes. The first letters allow both cases for camelCase names.
+	secretNames = `[Pp]ass(?:word|wd|phrase)|[Ss]ecret(?:[._-]?(?:[Aa]ccess[._-]?)?[Kk]ey)?|(?:[Aa]ccess|[Pp]rivate|[Ee]ncryption|[Aa]pi)[._-]?[Kk]ey|` +
+		`[Tt]oken|[Rr]equirepass|[Mm]asterauth`
+	// The name in front of a secret. The patterns that use it ignore the case.
+	secretKey = `(?:` + secretNames + `|pwd)`
 	// A quoted value up to its closing quote, with escaped quotes in it.
 	inSingleQuotes = `(?:[^'\\]|\\.|'')*`
 	inDoubleQuotes = `(?:[^"\\]|\\.)*`
 
-	// The name of an attribute whose whole value is a secret. The words must be whole: between
-	// separators in any case, or a camelCase part, so that "bypass" and "compass" don't match.
-	secretAttribute = `(?i:(^|[._-])(pass|passwd|password|passphrase|pwd|secrets?|tokens?|api[._-]?key|authorization|cookies?|credentials?)($|[._-]))` +
-		`|(^|[a-z0-9])(Pass|Passwd|Password|Passphrase|Pwd|Secrets?|Tokens?|Api[._-]?Key|Authorization|Cookies?|Credentials?)($|[A-Z0-9._-])` +
-		`|^(pass|passwd|password|passphrase|pwd|secrets?|tokens?|api[._-]?key|authorization|cookies?|credentials?)[A-Z0-9]`
+	// The name of an attribute whose whole value is a secret. A name can have anything in front of these words, such as
+	// "PGPASSWORD", but no lower case letter behind them, so that "tokenizer" doesn't match.
+	secretWords     = `(?:` + secretNames + `|[Aa]uthorization|[Cc]ookie|[Cc]redential)s?`
+	secretAttribute = `(?i:` + secretWords + `(?:$|[^a-z]))|` + secretWords + `[A-Z]` +
+		// These two are part of many other words, so they must be whole: "bypass" and "compass" don't match.
+		`|(?i:(?:^|[^a-z])(?:pass|pwd)(?:$|[^a-z]))|[a-z](?:Pass|Pwd)(?:$|[^a-z])|(?:^|[^A-Za-z])(?:pass|pwd)[A-Z]`
 )
 
 // redactions are the patterns that mask secrets in a text, applied in this order.

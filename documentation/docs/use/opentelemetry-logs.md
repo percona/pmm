@@ -109,7 +109,7 @@ The collector replaces passwords and tokens with `[REDACTED]` before it stores a
 - **Valkey and Redis commands**: `AUTH ...`, `requirepass ...`
 - **HTTP headers and Grafana tokens**: `Authorization`, `Cookie`, `Bearer ...`, `glsa_...`
 
-The collector also masks the whole value of an attribute whose name is a secret, such as `db.password`.
+The collector also masks the whole value of an attribute whose name is a secret, such as `db.password`, `PGPASSWORD` or `private_key`.
 
 !!! caution "Masking doesn't find every secret"
     Treat the stored logs as confidential.

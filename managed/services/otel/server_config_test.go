@@ -149,6 +149,28 @@ func corpus(t *testing.T, section string) []string {
 	return res
 }
 
+func TestSecretAttribute(t *testing.T) {
+	t.Parallel()
+
+	re := regexp.MustCompile(secretAttribute)
+	for _, name := range []string{
+		"password", "db.password", "PGPASSWORD", "dbpassword", "MYSQL_ROOT_PASSWORD", "dbPassword", "passwordHash", "password2", "passwd",
+		"passphrase", "sslPassphrase", "pass", "db_pass", "dbPass", "userPassHash", "pwd", "MYSQL_PWD", "secret", "secrets", "clientsecret",
+		"client.secret.id", "secretkey", "aws_secret_access_key", "awsSecretAccessKey", "AWS_SECRET_ACCESS_KEY", "access_key", "accessKey",
+		"accesskey", "AWS_ACCESS_KEY_ID", "private_key", "privateKey", "private.key", "SSL_PRIVATE_KEY", "encryption_key", "encryptionKey",
+		"token", "tokens", "token_count", "accessToken", "accesstoken", "apiKey", "api.key", "X-API-Key", "apikey", "requirepass", "masterauth",
+		"redis.requirepass", "http.request.header.authorization", "Set-Cookie", "cookies", "credentials", "gcpCredentials",
+	} {
+		assert.Regexp(t, re, name)
+	}
+	for _, name := range []string{
+		"bypass", "compass", "BYPASS", "passive", "passport", "PASSPORT", "passenger", "cpwdx", "secretary", "tokenizer",
+		"tokenized", "key", "primary_key", "keyboard", "access", "author", "db.name", "private", "encryption", "auth.method", "cookiecutter",
+	} {
+		assert.NotRegexp(t, re, name)
+	}
+}
+
 // The collector uses Go's regexp too, so this finds a wrong pattern without a collector.
 func TestRedactions(t *testing.T) {
 	t.Parallel()
