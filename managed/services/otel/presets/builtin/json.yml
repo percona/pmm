@@ -1,0 +1,153 @@
+name: json
+description: >-
+  Application logs with one JSON object per line. Reads the time from the first of timestamp, ts, time and
+  @timestamp that has one, the severity from level or severity, and the message from msg or message. Knows the numeric levels of pino and bunyan, 10 to 60.
+min_agent_version: 3.14.0
+selectable: true
+operators:
+  # json_parser alone would drop what follows the first object on a line. The object stays under pmm.json until the time
+  # is read, so that pmm.time below can't be one of its own keys.
+  - type: json_parser
+    if: 'body matches "^\\s*{" and fromJSON(body) != nil'
+    parse_ints: true
+    parse_to: attributes["pmm.json"]
+    on_error: send_quiet
+
+  # The time: RFC 3339 text, or the time since 1970 as a number of seconds, milliseconds, microseconds or
+  # nanoseconds. The limits are 1973 in the smaller unit and 5138 in the larger one. A smaller number is no time but, for
+  # example, a duration. The first key with a value that the parsers below can read is moved, the others keep their names.
+  - type: move
+    if: >-
+      attributes["pmm.json"] != nil and attributes["pmm.time"] == nil and
+      (type(attributes["pmm.json"].timestamp) == "string" and
+      attributes["pmm.json"].timestamp matches "^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d([.,]\\d+)?(Z|[+-]([01]\\d|2[0-3]):?[0-5]\\d)$" and
+      date(attributes["pmm.json"].timestamp[:10]) != nil or
+      type(attributes["pmm.json"].timestamp) in ["int", "float"] and attributes["pmm.json"].timestamp >= 1e8 and attributes["pmm.json"].timestamp < 9e18)
+    from: attributes["pmm.json"].timestamp
+    to: attributes["pmm.time"]
+    on_error: send_quiet
+  - type: move
+    if: >-
+      attributes["pmm.json"] != nil and attributes["pmm.time"] == nil and
+      (type(attributes["pmm.json"].ts) == "string" and
+      attributes["pmm.json"].ts matches "^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d([.,]\\d+)?(Z|[+-]([01]\\d|2[0-3]):?[0-5]\\d)$" and
+      date(attributes["pmm.json"].ts[:10]) != nil or
+      type(attributes["pmm.json"].ts) in ["int", "float"] and attributes["pmm.json"].ts >= 1e8 and attributes["pmm.json"].ts < 9e18)
+    from: attributes["pmm.json"].ts
+    to: attributes["pmm.time"]
+    on_error: send_quiet
+  - type: move
+    if: >-
+      attributes["pmm.json"] != nil and attributes["pmm.time"] == nil and
+      (type(attributes["pmm.json"].time) == "string" and
+      attributes["pmm.json"].time matches "^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d([.,]\\d+)?(Z|[+-]([01]\\d|2[0-3]):?[0-5]\\d)$" and
+      date(attributes["pmm.json"].time[:10]) != nil or
+      type(attributes["pmm.json"].time) in ["int", "float"] and attributes["pmm.json"].time >= 1e8 and attributes["pmm.json"].time < 9e18)
+    from: attributes["pmm.json"].time
+    to: attributes["pmm.time"]
+    on_error: send_quiet
+  - type: move
+    if: >-
+      attributes["pmm.json"] != nil and attributes["pmm.time"] == nil and
+      (type(attributes["pmm.json"]["@timestamp"]) == "string" and
+      attributes["pmm.json"]["@timestamp"] matches "^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d([.,]\\d+)?(Z|[+-]([01]\\d|2[0-3]):?[0-5]\\d)$" and
+      date(attributes["pmm.json"]["@timestamp"][:10]) != nil or
+      type(attributes["pmm.json"]["@timestamp"]) in ["int", "float"] and attributes["pmm.json"]["@timestamp"] >= 1e8 and attributes["pmm.json"]["@timestamp"] < 9e18)
+    from: attributes["pmm.json"]["@timestamp"]
+    to: attributes["pmm.time"]
+    on_error: send_quiet
+  - type: time_parser
+    if: 'type(attributes["pmm.time"]) == "string"'
+    parse_from: attributes["pmm.time"]
+    layout_type: gotime
+    layout: '2006-01-02T15:04:05Z07:00'
+    drop_field: true
+    on_error: send_quiet
+  # Some programs, such as those that log with zap, write the offset without a colon.
+  - type: time_parser
+    if: 'type(attributes["pmm.time"]) == "string"'
+    parse_from: attributes["pmm.time"]
+    layout_type: gotime
+    layout: '2006-01-02T15:04:05Z0700'
+    drop_field: true
+    on_error: send_quiet
+  - type: time_parser
+    if: 'type(attributes["pmm.time"]) in ["int", "float"] and attributes["pmm.time"] < 1e11'
+    parse_from: attributes["pmm.time"]
+    layout_type: epoch
+    layout: s.us
+    drop_field: true
+    on_error: send_quiet
+  - type: time_parser
+    if: 'type(attributes["pmm.time"]) in ["int", "float"] and attributes["pmm.time"] >= 1e11 and attributes["pmm.time"] < 1e14'
+    parse_from: attributes["pmm.time"]
+    layout_type: epoch
+    layout: ms
+    drop_field: true
+    on_error: send_quiet
+  - type: time_parser
+    if: 'type(attributes["pmm.time"]) in ["int", "float"] and attributes["pmm.time"] >= 1e14 and attributes["pmm.time"] < 1e17'
+    parse_from: attributes["pmm.time"]
+    layout_type: epoch
+    layout: us
+    drop_field: true
+    on_error: send_quiet
+  - type: time_parser
+    if: 'type(attributes["pmm.time"]) in ["int", "float"] and attributes["pmm.time"] >= 1e17'
+    parse_from: attributes["pmm.time"]
+    layout_type: epoch
+    layout: ns
+    drop_field: true
+    on_error: send_quiet
+  - type: flatten
+    if: 'attributes["pmm.json"] != nil'
+    field: attributes["pmm.json"]
+    on_error: send_quiet
+
+  - type: move
+    if: 'attributes.severity != nil and attributes.level == nil'
+    from: attributes.severity
+    to: attributes.level
+    on_error: send_quiet
+  - type: severity_parser
+    if: 'attributes.level != nil'
+    parse_from: attributes.level
+    preset: none
+    mapping:
+      trace: [trace, 10]
+      trace2: trace2
+      trace3: trace3
+      trace4: trace4
+      debug: [debug, 20]
+      debug2: debug2
+      debug3: debug3
+      debug4: debug4
+      info: [info, 30]
+      info2: [info2, notice]
+      info3: info3
+      info4: info4
+      warn: [warn, warning, 40]
+      warn2: warn2
+      warn3: warn3
+      warn4: warn4
+      error: [error, err, 50]
+      error2: error2
+      error3: error3
+      error4: error4
+      fatal: [fatal, critical, crit, panic, alert, emergency, emerg, 60]
+      fatal2: fatal2
+      fatal3: fatal3
+      fatal4: fatal4
+    drop_field: true
+    on_error: send_quiet
+
+  - type: move
+    if: 'attributes.message != nil and attributes.msg == nil'
+    from: attributes.message
+    to: attributes.msg
+    on_error: send_quiet
+  - type: move
+    if: 'type(attributes.msg) == "string"'
+    from: attributes.msg
+    to: body
+    on_error: send_quiet

@@ -1,0 +1,81 @@
+
+PLAY [all] *********************************************************************
+
+TASK [Gathering Facts] *********************************************************
+TASK [initialization : Get current PMM version (aka 'update from')] ************
+[WARNING]: Unable to find '/srv/grafana/PERCONA_DASHBOARDS_VERSION' in expected
+paths (use -vvvvv to see paths)
+ok: [127.0.0.1]
+
+TASK [initialization : Wait for PMM to be ready] *******************************
+FAILED - RETRYING: [127.0.0.1]: Wait for PMM to be ready (20 retries left).
+FAILED - RETRYING: [127.0.0.1]: Wait for PMM to be ready (19 retries left).
+ok: [localhost]
+
+TASK [Read a missing file] *****************************************************
+fatal: [localhost]: FAILED! => {"changed": true, "cmd": ["cat", "/nonexistent"], "delta": "0:00:00.010126", "end": "2026-12-29 12:21:49.896225", "msg": "non-zero return code", "rc": 1, "start": "2026-12-29 12:21:49.886099", "stderr": "cat: /nonexistent: No such file or directory", "stderr_lines": ["cat: /nonexistent: No such file or directory"], "stdout": "", "stdout_lines": []}
+
+PLAY RECAP *********************************************************************
+localhost                  : ok=1    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   
+TASK [Ignored failure] *********************************************************
+[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
+Origin: /srv/p.yml:4:7
+
+2   gather_facts: false
+3   tasks:
+4     - name: Ignored failure
+        ^ column 7
+
+fatal: [localhost]: FAILED! => {"changed": true, "cmd": ["false"], "msg": "The command exited with a non-zero return code.", "rc": 1}
+...ignoring
+
+TASK [Read a missing file] *****************************************************
+[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
+Origin: /srv/p.yml:7:7
+
+fatal: [localhost]: FAILED! => {"changed": true, "cmd": ["cat", "/nonexistent"], "msg": "The command exited with a non-zero return code.", "rc": 1}
+
+ERROR! the playbook: init.yml could not be found
+[ERROR]: couldn't resolve module/action 'nosuchmodule'. This often indicates a misspelling, missing collection, or incorrect module path.
+Origin: /srv/bad.yml:3:7
+
+1 - hosts: all
+2   tasks:
+3     - nosuchmodule: {}
+        ^ column 7
+TASK [Ignored loop] ************************************************************
+failed: [h2] (item=false) => {"ansible_loop_var": "item", "changed": true, "cmd": ["false"], "item": "false", "msg": "non-zero return code", "rc": 1}
+failed: [h3] (item=false) => {"ansible_loop_var": "item", "changed": true, "cmd": ["false"], "item": "false", "msg": "non-zero return code", "rc": 1}
+failed: [h3] (item=false) => {"ansible_loop_var": "item", "changed": true, "cmd": ["false"], "item": "false", "msg": "non-zero return code", "rc": 1}
+failed: [h2] (item=false) => {"ansible_loop_var": "item", "changed": true, "cmd": ["false"], "item": "false", "msg": "non-zero return code", "rc": 1}
+changed: [h3] => (item=true)
+...ignoring
+changed: [h2] => (item=true)
+...ignoring
+
+TASK [Delegated loop, ignored] *************************************************
+failed: [h3 -> h2] (item=false) => {"ansible_loop_var": "item", "changed": true, "cmd": ["false"], "item": "false", "msg": "non-zero return code", "rc": 1}
+failed: [h3 -> h2] (item=false) => {"ansible_loop_var": "item", "changed": true, "cmd": ["false"], "item": "false", "msg": "non-zero return code", "rc": 1}
+...ignoring
+
+TASK [Ignored on one, failed on the other] *************************************
+fatal: [h3]: FAILED! => {"changed": true, "cmd": ["false"], "msg": "non-zero return code", "rc": 1}
+fatal: [h2]: FAILED! => {"changed": true, "cmd": ["false"], "msg": "non-zero return code", "rc": 1}
+...ignoring
+
+TASK [Ignored on one, failed on the other] *************************************
+[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
+Origin: /srv/m.yml:11:7
+fatal: [h2]: FAILED! => {"changed": true, "cmd": ["false"], "msg": "non-zero return code", "rc": 1}
+...ignoring
+fatal: [h3]: FAILED! => {"changed": true, "cmd": ["false"], "msg": "non-zero return code", "rc": 1}
+
+TASK [Unreachable next to ignored] *********************************************
+fatal: [h1]: UNREACHABLE! => {"changed": false, "msg": "Failed to connect to the host via ssh: ssh: connect to host 127.0.0.1 port 1: Connection refused", "unreachable": true}
+fatal: [h2]: FAILED! => {"changed": true, "cmd": ["false"], "msg": "non-zero return code", "rc": 1}
+...ignoring
+NO MORE HOSTS LEFT *************************************************************
+
+TASK [Failed loop] *************************************************************
+failed: [h2] (item=false) => {"ansible_loop_var": "item", "changed": true, "cmd": ["false"], "item": "false", "msg": "non-zero return code", "rc": 1}
+changed: [h2] => (item=true)

@@ -1,0 +1,7 @@
+name: raw
+description: Any log. Stores each line as it is, without a severity, and with the time when it was read.
+min_agent_version: 3.14.0
+selectable: true
+operators:
+  - type: noop
+    on_error: send_quiet

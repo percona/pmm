@@ -1,0 +1,75 @@
+[
+  {
+    "timestamp": "2026-12-29T12:04:11.238Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "Loading configuration file /usr/local/percona/pmm/config/pmm-agent.yaml.",
+    "attributes": {
+      "component": "main"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:04:11.266Z",
+    "severity_number": 5,
+    "severity_text": "debug",
+    "body": "Exiting receiver goroutine.",
+    "attributes": {
+      "component": "channel"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:04:11.266Z",
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "Failed to establish two-way communication channel to Agents Service: failed to receive message: rpc error: code = Unknown desc = unexpected HTTP status code received from server: 500 (Internal Server Error); transport: received unexpected content-type \\\"text/html\\\"\\ndata: \\\"\u003chtml\u003e\\\\r\\\\n\u003chead\u003e\u003ctitle\u003e500 Internal Server Error\u003c/title\u003e\u003c/head\u003e\\\\r\\\\n\u003cbody\u003e\\\\r\\\\n\u003ccenter\u003e\u003ch1\u003e500 Internal Server Error\u003c/h1\u003e\u003c/center\u003e\\\\r\\\\n\u003chr\u003e\u003ccenter\u003enginx\u003c/center\u003e\\\\r\\\\n\u003c/body\u003e\\\\r\\\\n\u003c/html\u003e\\\\r\\\\n\\\".",
+    "attributes": {
+      "component": "client"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:11.17Z",
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "ts=2026-12-29T12:05:11.169Z caller=diskstats_linux.go:265 level=error collector=diskstats msg=\\\"Failed to open directory, disabling udev device properties\\\" path=/run/udev/data",
+    "attributes": {
+      "agentID": "c4699ebb-49d2-429e-8f45-c5364b08d4ce",
+      "component": "agent-process",
+      "type": "node_exporter"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:04:14.671Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "Clickhouse address: 127.0.0.1:9000"
+  },
+  {
+    "timestamp": "2026-12-29T12:04:14.673Z",
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "Error connecting to ClickHouse: code: 81, message: Database pmm does not exist",
+    "attributes": {
+      "component": "db"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:04:18.777Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "Starting server on http://127.0.0.1:9933/debug\\nRegistered handlers:\\n\\thttp://127.0.0.1:9933/debug/metrics\\n\\thttp://127.0.0.1:9933/debug/vars\\n\\thttp://127.0.0.1:9933/debug/requests\\n\\thttp://127.0.0.1:9933/debug/events\\n\\thttp://127.0.0.1:9933/debug/pprof",
+    "attributes": {
+      "component": "debug"
+    }
+  },
+  {
+    "severity_number": 21,
+    "severity_text": "panic",
+    "body": "panic: assignment to entry in nil map\ngoroutine 1 [running]:\nmain.main()\n\t/src/main.go:2 +0x28\nexit status 2"
+  },
+  {
+    "timestamp": "2026-12-29T12:04:13Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "\"Starting to proxy at http://127.0.0.1:8430 to http://127.0.0.1:9090/prometheus/\"\na line that nobody expects"
+  }
+]

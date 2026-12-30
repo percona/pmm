@@ -1,0 +1,55 @@
+name: pmm_agent
+description: >-
+  The logs of pmm-agent, qan-api2 and vmproxy.
+min_agent_version: 3.14.0
+selectable: true
+operators:
+  - type: recombine
+    combine_field: body
+    is_first_entry: 'body matches "^(time=|panic: |fatal error: )"'
+    max_unmatched_batch_size: 1
+    force_flush_period: 5s
+    on_error: send_quiet
+  # A crash of the program has no time.
+  - type: regex_parser
+    if: 'body matches "^(panic|fatal error): "'
+    regex: '^(?P<level>panic|fatal error): '
+    severity:
+      parse_from: attributes.level
+      preset: none
+      mapping: {fatal: [panic, fatal error]}
+      drop_field: true
+    on_error: send_quiet
+  - type: key_value_parser
+    if: 'body matches "^time="'
+    timestamp:
+      parse_from: attributes.time
+      layout_type: gotime
+      layout: '2006-01-02T15:04:05Z07:00'
+      drop_field: true
+    severity:
+      parse_from: attributes.level
+      preset: none
+      mapping: {trace: trace, debug: debug, info: info, warn: [warn, warning], error: error, fatal: [fatal, panic]}
+      drop_field: true
+    on_error: send_quiet
+  # A message with spaces but without quotes breaks the parser above. Everything after msg= is then the message.
+  - type: regex_parser
+    if: 'attributes.msg == nil'
+    regex: '(?s)^time="?(?P<time>[^" ]+)"? level=(?P<level>\w+) (?:.*? )??msg=(?P<msg>.*)$'
+    timestamp:
+      parse_from: attributes.time
+      layout_type: gotime
+      layout: '2006-01-02T15:04:05Z07:00'
+      drop_field: true
+    severity:
+      parse_from: attributes.level
+      preset: none
+      mapping: {trace: trace, debug: debug, info: info, warn: [warn, warning], error: error, fatal: [fatal, panic]}
+      drop_field: true
+    on_error: send_quiet
+  - type: move
+    if: 'attributes.msg != nil'
+    from: attributes.msg
+    to: body
+    on_error: send_quiet

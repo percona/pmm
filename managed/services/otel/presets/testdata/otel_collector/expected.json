@@ -1,0 +1,48 @@
+[
+  {
+    "timestamp": "2026-12-29T12:21:46.561Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "Starting otelcol...",
+    "attributes": {
+      "caller": "service@v0.167.0/service.go:234",
+      "fields": "{\"resource\": {\"service.instance.id\": \"1feb28fb-d5c8-440c-9776-19039459bdc6\", \"service.name\": \"otelcol\", \"service.version\": \"0.167.0\"}, \"Version\": \"0.167.0\", \"NumCPU\": 8, \"FIPS140\": false}"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:21:46.562Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "Everything is ready. Begin running and processing data.",
+    "attributes": {
+      "caller": "service@v0.167.0/service.go:258",
+      "fields": "{\"resource\": {\"service.instance.id\": \"1feb28fb-d5c8-440c-9776-19039459bdc6\", \"service.name\": \"otelcol\", \"service.version\": \"0.167.0\"}}"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:21:46.764Z",
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "Failed to process entry",
+    "attributes": {
+      "caller": "helper/transformer.go:160",
+      "fields": "{\"resource\": {\"service.instance.id\": \"1feb28fb-d5c8-440c-9776-19039459bdc6\", \"service.name\": \"otelcol\", \"service.version\": \"0.167.0\"}, \"otelcol.component.id\": \"file_log\", \"otelcol.component.kind\": \"receiver\", \"otelcol.signal\": \"logs\", \"operator_id\": \"json_parser\", \"operator_type\": \"json_parser\", \"error\": \"invalid character 'o' in literal null (expecting 'u')\", \"action\": \"send\", \"entry.timestamp\": \"0001-01-01T00:00:00.000Z\", \"log.file.name\": \"in.log\"}",
+      "stacktrace": "github.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza/operator/helper.(*TransformerOperator).HandleEntryErrorWithWrite\n\tgithub.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza@v0.167.0/operator/helper/transformer.go:160\ngithub.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza/operator/helper.(*ParserOperator).ParseWith.func1\n\tgithub.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza@v0.167.0/operator/helper/parser.go:189"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:21:52.484Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "Received signal from OS",
+    "attributes": {
+      "caller": "otelcol@v0.167.0/collector.go:490",
+      "fields": "{\"resource\": {\"service.instance.id\": \"1feb28fb-d5c8-440c-9776-19039459bdc6\", \"service.name\": \"otelcol\", \"service.version\": \"0.167.0\"}, \"signal\": \"terminated\"}"
+    }
+  },
+  {
+    "severity_number": 21,
+    "severity_text": "panic",
+    "body": "panic: assignment to entry in nil map\ngoroutine 1 [running]:\nmain.main()\n\t/src/main.go:2 +0x28\nexit status 2"
+  }
+]

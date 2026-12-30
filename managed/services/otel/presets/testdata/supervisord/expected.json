@@ -1,0 +1,37 @@
+[
+  {
+    "timestamp": "2026-12-29T12:04:07.324Z",
+    "severity_number": 9,
+    "severity_text": "INFO",
+    "body": "Included extra file \"/etc/supervisord.d/pmm.ini\" during parsing"
+  },
+  {
+    "timestamp": "2026-12-29T12:04:07.324Z",
+    "severity_number": 9,
+    "severity_text": "INFO",
+    "body": "Included extra file \"/etc/supervisord.d/supervisord.ini\" during parsing"
+  },
+  {
+    "timestamp": "2026-12-29T12:04:07.411Z",
+    "severity_number": 9,
+    "severity_text": "INFO",
+    "body": "RPC interface 'supervisor' initialized"
+  },
+  {
+    "timestamp": "2026-12-29T12:04:50.054Z",
+    "severity_number": 13,
+    "severity_text": "WARN",
+    "body": "received SIGTERM indicating exit request"
+  },
+  {
+    "timestamp": "2026-12-29T12:04:51Z",
+    "severity_number": 21,
+    "severity_text": "CRIT",
+    "body": "Server 'unix_http_server' running without any HTTP authentication checking"
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "a line that nobody expects"
+  }
+]

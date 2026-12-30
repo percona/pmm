@@ -1,0 +1,122 @@
+[
+  {
+    "timestamp": "2026-12-29T12:04:17.144018Z",
+    "severity_number": 9,
+    "severity_text": "System",
+    "body": "/usr/sbin/mysqld: ready for connections. Version: '8.0.46-37'  socket: '/var/lib/mysql/mysql.sock'  port: 3306  Percona Server (GPL), Release 37, Revision 39e2b60e.",
+    "attributes": {
+      "appname": "mysqld",
+      "code": "MY-010931",
+      "hostname": "db1",
+      "proc_id": "8794",
+      "subsystem": "Server",
+      "thread_id": "0"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:05:18.910169Z",
+    "severity_number": 9,
+    "severity_text": "Note",
+    "body": "Access denied for user 'root'@'localhost' (using password: YES)",
+    "attributes": {
+      "appname": "mysqld",
+      "code": "MY-010926",
+      "hostname": "db1",
+      "proc_id": "8794",
+      "subsystem": "Server",
+      "thread_id": "13"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:26:56.429621Z",
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "Starting MySQL Community Server...",
+    "attributes": {
+      "appname": "systemd",
+      "hostname": "db1",
+      "proc_id": "1"
+    }
+  },
+  {
+    "timestamp": "YYYY-12-29T12:05:18.803034Z",
+    "severity_number": 13,
+    "severity_text": "Warning",
+    "body": "IP address '192.0.2.10' could not be resolved: Name or service not known",
+    "attributes": {
+      "appname": "mysqld",
+      "hostname": "db1",
+      "proc_id": "901",
+      "thread_id": "6"
+    }
+  },
+  {
+    "timestamp": "YYYY-12-29T12:05:19Z",
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "Stopped MySQL Server.",
+    "attributes": {
+      "appname": "systemd",
+      "hostname": "db1",
+      "proc_id": "1"
+    }
+  },
+  {
+    "timestamp": "YYYY-12-29T12:05:20Z",
+    "severity_number": 21,
+    "severity_text": "fatal",
+    "body": "12:05:19 UTC - mysqld got signal 11 ;",
+    "attributes": {
+      "appname": "mysqld",
+      "hostname": "db1",
+      "proc_id": "901"
+    }
+  },
+  {
+    "timestamp": "YYYY-12-29T12:05:20Z",
+    "severity_number": 21,
+    "severity_text": "fatal",
+    "body": "mysqld got signal 11 ;",
+    "attributes": {
+      "appname": "mysqld",
+      "hostname": "db1",
+      "proc_id": "901"
+    }
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "a line that nobody expects"
+  },
+  {
+    "timestamp": "2026-12-29T12:26:54.936281Z",
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "2026-12-29T12:26:54.936281+00:00 db1 -- MARK --"
+  },
+  {
+    "timestamp": "2026-12-29T12:26:55Z",
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "no host name",
+    "attributes": {
+      "appname": "backup",
+      "proc_id": "77"
+    }
+  },
+  {
+    "timestamp": "YYYY-12-29T12:05:18Z",
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "Dec 29 13:05:18 db1 a message without a program"
+  },
+  {
+    "timestamp": "YYYY-12-29T12:05:19Z",
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "no host name",
+    "attributes": {
+      "appname": "backup"
+    }
+  }
+]

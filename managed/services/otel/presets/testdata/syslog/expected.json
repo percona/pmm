@@ -1,0 +1,182 @@
+[
+  {
+    "timestamp": "2026-08-24T12:14:15.000003Z",
+    "severity_number": 10,
+    "severity_text": "notice",
+    "body": "%% It's time to make the do-nuts.",
+    "attributes": {
+      "appname": "myproc",
+      "facility": 20,
+      "facility_text": "local4",
+      "hostname": "192.0.2.1",
+      "priority": 165,
+      "proc_id": "8710",
+      "version": 1
+    }
+  },
+  {
+    "timestamp": "2026-10-11T22:14:15.003Z",
+    "severity_number": 10,
+    "severity_text": "notice",
+    "body": "An application event log entry...",
+    "attributes": {
+      "appname": "evntslog",
+      "facility": 20,
+      "facility_text": "local4",
+      "hostname": "mymachine.example.com",
+      "msg_id": "ID47",
+      "priority": 165,
+      "structured_data": {
+        "exampleSDID@32473": {
+          "eventSource": "Application",
+          "iut": "3"
+        }
+      },
+      "version": 1
+    }
+  },
+  {
+    "timestamp": "YYYY-10-11T20:14:15Z",
+    "severity_number": 18,
+    "severity_text": "crit",
+    "body": "'su root' failed for lonvick on /dev/pts/8",
+    "attributes": {
+      "appname": "su",
+      "facility": 4,
+      "facility_text": "auth",
+      "hostname": "mymachine",
+      "priority": 34
+    }
+  },
+  {
+    "timestamp": "YYYY-12-09T11:00:01Z",
+    "severity_number": 10,
+    "severity_text": "notice",
+    "body": "done",
+    "attributes": {
+      "appname": "backup",
+      "facility": 1,
+      "facility_text": "user",
+      "hostname": "db1",
+      "priority": 13,
+      "proc_id": "77"
+    }
+  },
+  {
+    "timestamp": "YYYY-12-29T11:00:01Z",
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "(root) CMD (test -x /usr/sbin/anacron)",
+    "attributes": {
+      "appname": "CRON",
+      "hostname": "db1",
+      "proc_id": "1234"
+    }
+  },
+  {
+    "timestamp": "YYYY-12-09T11:00:01Z",
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "[   12.514127] eth0: link up",
+    "attributes": {
+      "appname": "kernel",
+      "hostname": "db1"
+    }
+  },
+  {
+    "timestamp": "YYYY-12-29T11:00:01Z",
+    "severity_number": 10,
+    "severity_text": "notice",
+    "body": "done",
+    "attributes": {
+      "appname": "backup",
+      "facility": 1,
+      "facility_text": "user",
+      "priority": 13
+    }
+  },
+  {
+    "timestamp": "YYYY-12-29T11:00:02Z",
+    "severity_number": 10,
+    "severity_text": "notice",
+    "body": "error: disk full",
+    "attributes": {
+      "appname": "backup",
+      "facility": 1,
+      "facility_text": "user",
+      "priority": 13,
+      "proc_id": "77"
+    }
+  },
+  {
+    "timestamp": "YYYY-12-29T11:00:03Z",
+    "severity_number": 10,
+    "severity_text": "notice",
+    "body": "a message without a program",
+    "attributes": {
+      "facility": 1,
+      "facility_text": "user",
+      "hostname": "db1",
+      "priority": 13
+    }
+  },
+  {
+    "timestamp": "YYYY-12-29T11:00:04Z",
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "Dec 29 12:00:04 db1 a message without a program"
+  },
+  {
+    "timestamp": "2026-12-29T12:26:54.936281Z",
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "Started session-33.scope - Session 33 of User root.",
+    "attributes": {
+      "appname": "systemd",
+      "hostname": "db1",
+      "proc_id": "1"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:17:01.990657Z",
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "(root) CMD (cd / \u0026\u0026 run-parts --report /etc/cron.hourly)",
+    "attributes": {
+      "appname": "CRON",
+      "hostname": "db1",
+      "proc_id": "24124"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:26:55.999214Z",
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "info: guest-ping called",
+    "attributes": {
+      "appname": "qemu-ga",
+      "hostname": "db1"
+    }
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "not a syslog line"
+  },
+  {
+    "timestamp": "2026-12-29T12:26:54.936281Z",
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "2026-12-29T12:26:54.936281+00:00 db1 -- MARK --"
+  },
+  {
+    "timestamp": "2026-12-29T12:26:55Z",
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "no host name",
+    "attributes": {
+      "appname": "backup",
+      "proc_id": "77"
+    }
+  }
+]

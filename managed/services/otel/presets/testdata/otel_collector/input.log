@@ -1,0 +1,14 @@
+2026-12-29T12:21:46.561Z	info	service@v0.167.0/service.go:234	Starting otelcol...	{"resource": {"service.instance.id": "1feb28fb-d5c8-440c-9776-19039459bdc6", "service.name": "otelcol", "service.version": "0.167.0"}, "Version": "0.167.0", "NumCPU": 8, "FIPS140": false}
+2026-12-29T12:21:46.562Z	info	service@v0.167.0/service.go:258	Everything is ready. Begin running and processing data.	{"resource": {"service.instance.id": "1feb28fb-d5c8-440c-9776-19039459bdc6", "service.name": "otelcol", "service.version": "0.167.0"}}
+2026-12-29T12:21:46.764Z	error	helper/transformer.go:160	Failed to process entry	{"resource": {"service.instance.id": "1feb28fb-d5c8-440c-9776-19039459bdc6", "service.name": "otelcol", "service.version": "0.167.0"}, "otelcol.component.id": "file_log", "otelcol.component.kind": "receiver", "otelcol.signal": "logs", "operator_id": "json_parser", "operator_type": "json_parser", "error": "invalid character 'o' in literal null (expecting 'u')", "action": "send", "entry.timestamp": "0001-01-01T00:00:00.000Z", "log.file.name": "in.log"}
+github.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza/operator/helper.(*TransformerOperator).HandleEntryErrorWithWrite
+	github.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza@v0.167.0/operator/helper/transformer.go:160
+github.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza/operator/helper.(*ParserOperator).ParseWith.func1
+	github.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza@v0.167.0/operator/helper/parser.go:189
+2026-12-29T12:21:52.484Z	info	otelcol@v0.167.0/collector.go:490	Received signal from OS	{"resource": {"service.instance.id": "1feb28fb-d5c8-440c-9776-19039459bdc6", "service.name": "otelcol", "service.version": "0.167.0"}, "signal": "terminated"}
+panic: assignment to entry in nil map
+
+goroutine 1 [running]:
+main.main()
+	/src/main.go:2 +0x28
+exit status 2

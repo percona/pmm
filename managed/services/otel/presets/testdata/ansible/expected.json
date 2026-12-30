@@ -1,0 +1,82 @@
+[
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "PLAY [all] *********************************************************************"
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "TASK [Gathering Facts] *********************************************************"
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "TASK [initialization : Get current PMM version (aka 'update from')] ************\n[WARNING]: Unable to find '/srv/grafana/PERCONA_DASHBOARDS_VERSION' in expected\npaths (use -vvvvv to see paths)\nok: [127.0.0.1]"
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "TASK [initialization : Wait for PMM to be ready] *******************************\nFAILED - RETRYING: [127.0.0.1]: Wait for PMM to be ready (20 retries left).\nFAILED - RETRYING: [127.0.0.1]: Wait for PMM to be ready (19 retries left).\nok: [localhost]"
+  },
+  {
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "TASK [Read a missing file] *****************************************************\nfatal: [localhost]: FAILED! =\u003e {\"changed\": true, \"cmd\": [\"cat\", \"/nonexistent\"], \"delta\": \"0:00:00.010126\", \"end\": \"2026-12-29 12:21:49.896225\", \"msg\": \"non-zero return code\", \"rc\": 1, \"start\": \"2026-12-29 12:21:49.886099\", \"stderr\": \"cat: /nonexistent: No such file or directory\", \"stderr_lines\": [\"cat: /nonexistent: No such file or directory\"], \"stdout\": \"\", \"stdout_lines\": []}"
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "PLAY RECAP *********************************************************************\nlocalhost                  : ok=1    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0"
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "TASK [Ignored failure] *********************************************************\n[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.\nOrigin: /srv/p.yml:4:7\n2   gather_facts: false\n3   tasks:\n4     - name: Ignored failure\n        ^ column 7\nfatal: [localhost]: FAILED! =\u003e {\"changed\": true, \"cmd\": [\"false\"], \"msg\": \"The command exited with a non-zero return code.\", \"rc\": 1}\n...ignoring"
+  },
+  {
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "TASK [Read a missing file] *****************************************************\n[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.\nOrigin: /srv/p.yml:7:7\nfatal: [localhost]: FAILED! =\u003e {\"changed\": true, \"cmd\": [\"cat\", \"/nonexistent\"], \"msg\": \"The command exited with a non-zero return code.\", \"rc\": 1}"
+  },
+  {
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "ERROR! the playbook: init.yml could not be found"
+  },
+  {
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "[ERROR]: couldn't resolve module/action 'nosuchmodule'. This often indicates a misspelling, missing collection, or incorrect module path.\nOrigin: /srv/bad.yml:3:7\n1 - hosts: all\n2   tasks:\n3     - nosuchmodule: {}\n        ^ column 7"
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "TASK [Ignored loop] ************************************************************\nfailed: [h2] (item=false) =\u003e {\"ansible_loop_var\": \"item\", \"changed\": true, \"cmd\": [\"false\"], \"item\": \"false\", \"msg\": \"non-zero return code\", \"rc\": 1}\nfailed: [h3] (item=false) =\u003e {\"ansible_loop_var\": \"item\", \"changed\": true, \"cmd\": [\"false\"], \"item\": \"false\", \"msg\": \"non-zero return code\", \"rc\": 1}\nfailed: [h3] (item=false) =\u003e {\"ansible_loop_var\": \"item\", \"changed\": true, \"cmd\": [\"false\"], \"item\": \"false\", \"msg\": \"non-zero return code\", \"rc\": 1}\nfailed: [h2] (item=false) =\u003e {\"ansible_loop_var\": \"item\", \"changed\": true, \"cmd\": [\"false\"], \"item\": \"false\", \"msg\": \"non-zero return code\", \"rc\": 1}\nchanged: [h3] =\u003e (item=true)\n...ignoring\nchanged: [h2] =\u003e (item=true)\n...ignoring"
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "TASK [Delegated loop, ignored] *************************************************\nfailed: [h3 -\u003e h2] (item=false) =\u003e {\"ansible_loop_var\": \"item\", \"changed\": true, \"cmd\": [\"false\"], \"item\": \"false\", \"msg\": \"non-zero return code\", \"rc\": 1}\nfailed: [h3 -\u003e h2] (item=false) =\u003e {\"ansible_loop_var\": \"item\", \"changed\": true, \"cmd\": [\"false\"], \"item\": \"false\", \"msg\": \"non-zero return code\", \"rc\": 1}\n...ignoring"
+  },
+  {
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "TASK [Ignored on one, failed on the other] *************************************\nfatal: [h3]: FAILED! =\u003e {\"changed\": true, \"cmd\": [\"false\"], \"msg\": \"non-zero return code\", \"rc\": 1}\nfatal: [h2]: FAILED! =\u003e {\"changed\": true, \"cmd\": [\"false\"], \"msg\": \"non-zero return code\", \"rc\": 1}\n...ignoring"
+  },
+  {
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "TASK [Ignored on one, failed on the other] *************************************\n[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.\nOrigin: /srv/m.yml:11:7\nfatal: [h2]: FAILED! =\u003e {\"changed\": true, \"cmd\": [\"false\"], \"msg\": \"non-zero return code\", \"rc\": 1}\n...ignoring\nfatal: [h3]: FAILED! =\u003e {\"changed\": true, \"cmd\": [\"false\"], \"msg\": \"non-zero return code\", \"rc\": 1}"
+  },
+  {
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "TASK [Unreachable next to ignored] *********************************************\nfatal: [h1]: UNREACHABLE! =\u003e {\"changed\": false, \"msg\": \"Failed to connect to the host via ssh: ssh: connect to host 127.0.0.1 port 1: Connection refused\", \"unreachable\": true}\nfatal: [h2]: FAILED! =\u003e {\"changed\": true, \"cmd\": [\"false\"], \"msg\": \"non-zero return code\", \"rc\": 1}\n...ignoring\nNO MORE HOSTS LEFT *************************************************************"
+  },
+  {
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "TASK [Failed loop] *************************************************************\nfailed: [h2] (item=false) =\u003e {\"ansible_loop_var\": \"item\", \"changed\": true, \"cmd\": [\"false\"], \"item\": \"false\", \"msg\": \"non-zero return code\", \"rc\": 1}\nchanged: [h2] =\u003e (item=true)"
+  }
+]

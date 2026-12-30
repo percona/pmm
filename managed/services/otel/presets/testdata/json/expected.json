@@ -1,0 +1,371 @@
+[
+  {
+    "timestamp": "2026-12-29T12:00:01.5Z",
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "boom",
+    "attributes": {
+      "a": {
+        "b": 1
+      }
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01.123456789Z",
+    "severity_number": 9,
+    "severity_text": "INFO",
+    "body": "slog"
+  },
+  {
+    "timestamp": "2026-12-29T10:00:01Z",
+    "severity_number": 13,
+    "severity_text": "WARNING",
+    "body": "careful",
+    "attributes": {
+      "user": "bob"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 21,
+    "severity_text": "critical",
+    "body": "four keys for a time"
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01.25Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "seconds with a fraction, as zap writes them"
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 10,
+    "severity_text": "notice",
+    "body": "seconds"
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01.25Z",
+    "severity_number": 5,
+    "severity_text": "debug",
+    "body": "milliseconds"
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01.25Z",
+    "severity_number": 1,
+    "severity_text": "10",
+    "body": "level 10 of pino and bunyan",
+    "attributes": {
+      "pid": 7
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01.25Z",
+    "severity_number": 5,
+    "severity_text": "20",
+    "body": "level 20 of pino and bunyan",
+    "attributes": {
+      "pid": 7
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01.25Z",
+    "severity_number": 9,
+    "severity_text": "30",
+    "body": "level 30 of pino and bunyan",
+    "attributes": {
+      "pid": 7
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01.25Z",
+    "severity_number": 13,
+    "severity_text": "40",
+    "body": "level 40 of pino and bunyan",
+    "attributes": {
+      "pid": 7
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01.25Z",
+    "severity_number": 17,
+    "severity_text": "50",
+    "body": "level 50 of pino and bunyan",
+    "attributes": {
+      "pid": 7
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01.25Z",
+    "severity_number": 21,
+    "severity_text": "60",
+    "body": "level 60 of pino and bunyan",
+    "attributes": {
+      "pid": 7
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01.25Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "microseconds"
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01.25Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "nanoseconds"
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "a large number",
+    "attributes": {
+      "order_id": 1234567890123456789,
+      "price": 1.5
+    }
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "no time"
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "unheard-of",
+    "body": "neither a time nor a level",
+    "attributes": {
+      "ts": "yesterday"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "{\"ts\":\"2026-12-29T12:00:01Z\",\"level\":\"info\",\"msg\":{\"nested\":\"message\"}}",
+    "attributes": {
+      "msg": {
+        "nested": "message"
+      }
+    }
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "{\"event\":\"no known key\"}",
+    "attributes": {
+      "event": "no known key"
+    }
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "{\"ts\":\"2026-12-29T12:00:01Z\",\"level\":\"info\",\"msg\":\"cut off"
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "[\"a\",\"list\"]"
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "not json"
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "{\"level\":\"error\",\"msg\":\"first\"}{\"level\":\"error\",\"msg\":\"second object on the line\"}"
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "{\"level\":\"info\",\"msg\":\"started\"} panic: runtime error"
+  },
+  {
+    "severity_number": 14,
+    "severity_text": "warn2",
+    "body": "numbered levels, as OpenTelemetry names them"
+  },
+  {
+    "severity_number": 10,
+    "severity_text": "INFO2",
+    "body": "info2 is notice"
+  },
+  {
+    "severity_number": 4,
+    "severity_text": "trace4",
+    "body": "trace4"
+  },
+  {
+    "severity_number": 7,
+    "severity_text": "debug3",
+    "body": "debug3"
+  },
+  {
+    "severity_number": 19,
+    "severity_text": "error3",
+    "body": "error3"
+  },
+  {
+    "severity_number": 24,
+    "severity_text": "fatal4",
+    "body": "fatal4"
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "a duration",
+    "attributes": {
+      "time": 153
+    }
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "a negative number",
+    "attributes": {
+      "ts": -5
+    }
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "a small timestamp",
+    "attributes": {
+      "timestamp": 1.5
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "a duration next to the time",
+    "attributes": {
+      "time": 153
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "a duration as text",
+    "attributes": {
+      "time": "153ms"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T11:00:01.25Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "an offset without a colon, as zap writes it"
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "a small timestamp next to the time",
+    "attributes": {
+      "timestamp": 12.5
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "a timestamp without a date next to the time",
+    "attributes": {
+      "timestamp": "12:00:01"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "another format next to the time",
+    "attributes": {
+      "ts": "2026-12-29 12:00:01"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "no such day next to the time",
+    "attributes": {
+      "ts": "2026-02-30T12:00:01Z"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "a huge number next to the time",
+    "attributes": {
+      "ts": 1e+300
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "two times",
+    "attributes": {
+      "time": "2026-12-29T12:00:02Z"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "a time in our helper key",
+    "attributes": {
+      "pmm.time": "2026-12-30T12:00:01Z"
+    }
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "a time only in our helper key",
+    "attributes": {
+      "pmm.time": 1798545601
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "text in our helper key",
+    "attributes": {
+      "pmm.time": "soon"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "objects in our helper keys",
+    "attributes": {
+      "pmm.json": {
+        "b": 2
+      },
+      "pmm.time": {
+        "a": 1
+      }
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "text in our other helper key",
+    "attributes": {
+      "pmm.json": "text"
+    }
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "{}"
+  }
+]

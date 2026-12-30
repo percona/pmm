@@ -1,0 +1,33 @@
+Processing configuration file '/etc/clickhouse-server/config.xml'.
+2026.12.29 12:04:08.663759 [ 121 ] {} <Information> Application: Will watch for the process with pid 153
+2026.12.29 12:04:08.664157 [ 121 ] {} <Warning> Application: Logging to console but received signal to close log file (ignoring).
+2026.12.29 12:04:08.812992 [ 153 ] {} <Information> Application: Starting ClickHouse 26.3.62.3 (revision: 54569, git hash: af5c4b8bd628bc11ea30c9351ef22d3cf442e074, build id: DE696999D313FFE246EA7801171B535F7FB60A04), PID 153
+2026.12.29 12:21:46.807428 [ 162 ] {} <Error> TCPHandler: TCPHandler: Code: 516. DB::Exception: default: Authentication failed: password is incorrect, or there is no user with such name
+
+If you use ClickHouse Cloud, the password can be reset at https://clickhouse.cloud/
+on the settings page for the corresponding service.
+
+If you have installed ClickHouse and forgot password you can reset it in the configuration file.
+The password for default user is typically located at /etc/clickhouse-server/users.d/default-password.xml
+and deleting this file will reset the password.
+See also /etc/clickhouse-server/users.xml on the server where ClickHouse is installed.
+
+. (AUTHENTICATION_FAILED), Stack trace (when copying this message, always include the lines below):
+
+0. DB::Exception::Exception(DB::Exception::MessageMasked&&, int, bool) @ 0x0000000017cfe92a
+1. DB::Exception::Exception(String&&, int, String, bool) @ 0x000000000ffc6e0e
+2. DB::Exception::Exception(PreformattedMessage&&, int) @ 0x000000000ffc6684
+3. DB::AccessControl::authenticate(DB::Credentials const&, Poco::Net::IPAddress const&, DB::ClientInfo const&) const @ 0x000000001b7575a2
+4. DB::Session::authenticate(DB::Credentials const&, Poco::Net::SocketAddress const&, std::optional<Poco::Net::SocketAddress> const&, std::vector<String, std::allocator<String>> const&) @ 0x000000001d1c8192
+5. DB::Session::authenticate(String const&, String const&, Poco::Net::SocketAddress const&, std::optional<Poco::Net::SocketAddress> const&, std::vector<String, std::allocator<String>> const&) @ 0x000000001d1c75bb
+6. DB::TCPHandler::receiveHello() @ 0x000000001ee5c44d
+7. DB::TCPHandler::runImpl() @ 0x000000001ee49bf5
+8. DB::TCPHandler::run() @ 0x000000001ee73724
+9. Poco::Net::TCPServerConnection::start() @ 0x00000000249e8347
+10. Poco::Net::TCPServerDispatcher::run() @ 0x00000000249e88c2
+11. Poco::PooledThread::run() @ 0x00000000249a673b
+12. Poco::ThreadImpl::runnableEntry(void*) @ 0x00000000249a4b0f
+13. start_thread @ 0x000000000008b4e9
+14. clone @ 0x000000000010fc94
+ (version 26.3.62.3 (official build))
+2026.12.29 12:05:12.319362 [ 161 ] {} <Information> PrometheusRequestHandler: Handling metrics request from vm_promscrape

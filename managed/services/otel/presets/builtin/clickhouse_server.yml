@@ -1,0 +1,41 @@
+name: clickhouse_server
+description: >-
+  ClickHouse Server's log. An error with its stack trace is one record.
+min_agent_version: 3.14.0
+selectable: true
+operators:
+  - type: recombine
+    combine_field: body
+    is_first_entry: 'body matches "^\\d{4}\\.\\d{2}\\.\\d{2} \\d{2}:"'
+    max_unmatched_batch_size: 1
+    force_flush_period: 5s
+    on_error: send_quiet
+  - type: regex_parser
+    regex: '(?s)^(?P<timestamp>\d{4}\.\d{2}\.\d{2} \S+) \[ (?P<thread_id>\d+) \] \{(?P<query_id>[^}]*)\} <(?P<level>\w+)> (?P<message>.*)$'
+    timestamp:
+      parse_from: attributes.timestamp
+      layout_type: gotime
+      layout: '2006.01.02 15:04:05'
+      drop_field: true
+    severity:
+      parse_from: attributes.level
+      preset: none
+      mapping:
+        trace: [Trace, Test]
+        debug: Debug
+        info: Information
+        info2: Notice
+        warn: Warning
+        error: Error
+        fatal: [Critical, Fatal]
+      drop_field: true
+    on_error: send_quiet
+  - type: remove
+    if: 'attributes.query_id == ""'
+    field: attributes.query_id
+    on_error: send_quiet
+  - type: move
+    if: 'attributes.message != nil'
+    from: attributes.message
+    to: body
+    on_error: send_quiet

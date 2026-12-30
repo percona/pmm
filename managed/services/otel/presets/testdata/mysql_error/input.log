@@ -1,0 +1,143 @@
+Initializing database
+2026-12-29T12:02:55.901941Z 0 [Warning] TIMESTAMP with implicit DEFAULT value is deprecated. Please use --explicit_defaults_for_timestamp server option (see documentation for more details).
+2026-12-29T12:02:55.902125Z 0 [Note] Ignoring --secure-file-priv value as server is running with --initialize(-insecure) or --bootstrap.
+2026-12-29T12:02:55.902194Z 0 [Note] mysqld (mysqld 5.7.44-48) starting as process 17 ...
+2026-12-29T12:02:56.901941Z mysqld_safe Starting mysqld daemon with databases from /var/lib/mysql
+2026-12-29T13:22:05.485698+01:00 2 [Note] Access denied for user 'nobody'@'127.0.0.1' (using password: YES)
+2026-12-29T12:05:18.452529Z 4 [Note] InnoDB: Transactions deadlock detected, dumping detailed information.
+2026-12-29T12:05:18.452561Z 4 [Note] InnoDB: 
+*** (1) TRANSACTION:
+
+TRANSACTION 1804, ACTIVE 3 sec starting index read
+mysql tables in use 1, locked 1
+LOCK WAIT 3 lock struct(s), heap size 1136, 2 row lock(s), undo log entries 1
+MySQL thread id 3, OS thread handle 125447070025472, query id 15 localhost root updating
+update t.a set v=3 where id=2
+2026-12-29T12:05:18.452686Z 4 [Note] InnoDB: *** (1) WAITING FOR THIS LOCK TO BE GRANTED:
+
+RECORD LOCKS space id 24 page no 3 n bits 72 index PRIMARY of table `t`.`a` trx id 1804 lock_mode X locks rec but not gap waiting
+2026-12-29T12:05:18.452742Z 4 [Note] InnoDB: *** (2) TRANSACTION:
+
+TRANSACTION 1805, ACTIVE 2 sec starting index read
+mysql tables in use 1, locked 1
+3 lock struct(s), heap size 1136, 2 row lock(s), undo log entries 1
+MySQL thread id 4, OS thread handle 125447069755136, query id 16 localhost root updating
+update t.a set v=4 where id=1
+2026-12-29T12:05:18.452798Z 4 [Note] InnoDB: *** (2) HOLDS THE LOCK(S):
+
+RECORD LOCKS space id 24 page no 3 n bits 72 index PRIMARY of table `t`.`a` trx id 1805 lock_mode X locks rec but not gap
+2026-12-29T12:05:18.452827Z 4 [Note] InnoDB: *** (2) WAITING FOR THIS LOCK TO BE GRANTED:
+
+RECORD LOCKS space id 24 page no 3 n bits 72 index PRIMARY of table `t`.`a` trx id 1805 lock_mode X locks rec but not gap waiting
+2026-12-29T12:05:18.452894Z 4 [Note] InnoDB: *** WE ROLL BACK TRANSACTION (2)
+
+12:05:19 UTC - mysqld got signal 11 ;
+This could be because you hit a bug. It is also possible that this binary
+or one of the libraries it was linked against is corrupt, improperly built,
+or misconfigured. This error can also be caused by malfunctioning hardware.
+Attempting to collect some information that could help diagnose the problem.
+As this is a crash and something is definitely wrong, the information
+collection process might fail.
+Please help us make Percona Server better by reporting any
+bugs at https://bugs.percona.com/
+
+
+
+Build ID: Not Available 
+Server Version: 5.7.44-48 Percona Server (GPL), Release 48, Revision 497f936a373
+
+Thread pointer: 0x0
+Attempting backtrace. You can use the following information to find out
+where mysqld died. If you see no messages after this, something went
+terribly wrong...
+stack_bottom = 0 thread_stack 0x40000
+mysqld(my_print_stacktrace+0x3f)[0xf3a2af]
+mysqld(handle_fatal_signal+0x5a1)[0xd69661]
+/lib64/libpthread.so.0(+0x12cf0)[0x7217f8671cf0]
+/lib64/libc.so.6(__poll+0x51)[0x7217f68cd301]
+mysqld(_ZN22Mysqld_socket_listener27listen_for_connection_eventEv+0x44)[0xd52ef4]
+mysqld(_Z11mysqld_mainiPPc+0x1ad1)[0xd65df1]
+/lib64/libc.so.6(__libc_start_main+0xe5)[0x7217f67e3d85]
+mysqld(_start+0x2e)[0x7b2f9e]
+You may download the Percona Server operations manual by visiting
+http://www.percona.com/software/percona-server/. You may find information
+in the manual which will help you identify the cause of the crash.
+2026-12-29T13:04:09.668767+01:00 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-29T13:04:09.723735+01:00 0 [System] [MY-011323] [Server] X Plugin ready for connections. Socket: /var/lib/mysql/mysqlx.sock
+2026-12-29T13:05:18.910169+01:00 13 [Note] [MY-010926] [Server] Access denied for user 'root'@'localhost' (using password: YES)
+2026-12-29T12:03:54.962421Z 0 [Note] [MY-013667] [Server] Error-log destination "stderr" is not a file. Can not restore error log messages from previous run.
+2026-12-29T12:03:54.954891Z 0 [System] [MY-015017] [Server] MySQL Server Initialization - start.
+2026-12-29T12:03:54.958307Z 0 [Note] [MY-010096] [Server] Ignoring --secure-file-priv value as server is running with --initialize(-insecure).
+2026-12-29T12:05:18.499029Z 0 [Note] [MY-012468] [InnoDB] Transactions deadlock detected, dumping detailed information.
+2026-12-29T12:05:18.499308Z 0 [Note] [MY-012469] [InnoDB]  *** (1) TRANSACTION: 
+TRANSACTION 2074, ACTIVE 3 sec starting index read
+mysql tables in use 1, locked 1
+LOCK WAIT 3 lock struct(s), heap size 1128, 2 row lock(s), undo log entries 1
+MySQL thread id 10, OS thread handle 124098383758912, query id 18 localhost root updating
+update t.a set v=3 where id=2
+2026-12-29T12:05:18.499489Z 0 [Note] [MY-012469] [InnoDB]  *** (1) HOLDS THE LOCK(S): 
+RECORD LOCKS space id 2 page no 4 n bits 72 index PRIMARY of table `t`.`a` trx id 2074 lock_mode X locks rec but not gap
+Record lock, heap no 2 PHYSICAL RECORD: n_fields 4; compact format; info bits 0
+ 0: len 4; hex 80000001; asc     ;;
+ 1: len 6; hex 00000000081a; asc       ;;
+ 2: len 7; hex 010000010c0347; asc       G;;
+ 3: len 4; hex 80000003; asc     ;;
+
+2026-12-29T12:05:18.499901Z 0 [Note] [MY-012469] [InnoDB]  *** (1) WAITING FOR THIS LOCK TO BE GRANTED: 
+RECORD LOCKS space id 2 page no 4 n bits 72 index PRIMARY of table `t`.`a` trx id 2074 lock_mode X locks rec but not gap waiting
+Record lock, heap no 3 PHYSICAL RECORD: n_fields 4; compact format; info bits 0
+ 0: len 4; hex 80000002; asc     ;;
+ 1: len 6; hex 00000000081b; asc       ;;
+ 2: len 7; hex 02000001220151; asc     " Q;;
+ 3: len 4; hex 80000004; asc     ;;
+
+2026-12-29T12:05:18.500149Z 0 [Note] [MY-012469] [InnoDB]  *** (2) TRANSACTION: 
+TRANSACTION 2075, ACTIVE 2 sec starting index read
+mysql tables in use 1, locked 1
+LOCK WAIT 3 lock struct(s), heap size 1128, 2 row lock(s), undo log entries 1
+MySQL thread id 11, OS thread handle 124098052060736, query id 19 localhost root updating
+update t.a set v=4 where id=1
+2026-12-29T12:05:18.500223Z 0 [Note] [MY-012469] [InnoDB]  *** (2) HOLDS THE LOCK(S): 
+RECORD LOCKS space id 2 page no 4 n bits 72 index PRIMARY of table `t`.`a` trx id 2075 lock_mode X locks rec but not gap
+Record lock, heap no 3 PHYSICAL RECORD: n_fields 4; compact format; info bits 0
+ 0: len 4; hex 80000002; asc     ;;
+ 1: len 6; hex 00000000081b; asc       ;;
+ 2: len 7; hex 02000001220151; asc     " Q;;
+ 3: len 4; hex 80000004; asc     ;;
+
+2026-12-29T12:05:18.500457Z 0 [Note] [MY-012469] [InnoDB]  *** (2) WAITING FOR THIS LOCK TO BE GRANTED: 
+RECORD LOCKS space id 2 page no 4 n bits 72 index PRIMARY of table `t`.`a` trx id 2075 lock_mode X locks rec but not gap waiting
+Record lock, heap no 2 PHYSICAL RECORD: n_fields 4; compact format; info bits 0
+ 0: len 4; hex 80000001; asc     ;;
+ 1: len 6; hex 00000000081a; asc       ;;
+ 2: len 7; hex 010000010c0347; asc       G;;
+ 3: len 4; hex 80000003; asc     ;;
+
+2026-12-29T12:05:18.500728Z 0 [Note] [MY-012469] [InnoDB] *** WE ROLL BACK TRANSACTION (2) 
+2026-12-29T12:05:20Z UTC - mysqld got signal 11 ;
+Signal SIGSEGV (unknown siginfo_t::si_code) at address 0xe8
+Most likely, you have hit a bug, but this error can also be caused by malfunctioning hardware.
+BuildID[sha1]=da7f4812b2cc1ba6d243fbfc6bd5f1731f937504
+Server Version: 8.4.13-13 Percona Server (GPL), Release 13, Revision 58f70bbe
+
+Thread pointer: 0x0
+Attempting backtrace. You can use the following information to find out
+where mysqld died. If you see no messages after this, something went
+terribly wrong...
+stack_bottom = 0 thread_stack 0x100000
+ #0 0x191bc75 <unknown>
+ #1 0x191c10b <unknown>
+ #2 0x70ddff64badf <unknown>
+ #3 0x70ddff70f4bf <unknown>
+ #4 0x11b62de <unknown>
+ #5 0xfa4ab2 <unknown>
+ #6 0x70ddff63660f <unknown>
+ #7 0x70ddff6366bf <unknown>
+ #8 0xf26824 <unknown>
+ #9 0xffffffffffffffff <unknown>
+Please help us make Percona Server better by reporting any
+bugs at https://bugs.percona.com/
+
+You may download the Percona Server operations manual by visiting
+http://www.percona.com/software/percona-server/. You may find information
+in the manual which will help you identify the cause of the crash.

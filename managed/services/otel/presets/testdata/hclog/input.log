@@ -1,0 +1,20 @@
+==> WARNING: Bootstrap mode enabled! Potentially unsafe operation.
+==> Loaded configuration from /srv/nomad/nomad.hcl
+==> Nomad agent configuration:
+
+       Advertise Addrs: HTTP: 127.0.0.1:4646; RPC: 127.0.0.1:4647; Serf: 127.0.0.1:4648
+             Log Level: INFO
+
+==> Nomad agent started! Log data will stream in below:
+
+    2026-12-29T12:22:22.657Z [INFO]  nomad: setting up raft bolt store: no_freelist_sync=false
+    2026-12-29T12:22:23.915Z [WARN]  nomad.raft: heartbeat timeout reached, starting election: last-leader-addr= last-leader-id=
+    2026-12-29T13:33:26.910+0100 [INFO]  nomad: serf: EventMemberJoin: PMM Server.global 127.0.0.1
+==> Caught signal: terminated
+    2026-12-29T12:22:34.549Z [WARN]  nomad: serf: Shutdown without a Leave
+fatal error: all goroutines are asleep - deadlock!
+
+goroutine 1 [running]:
+main.main()
+	/src/main.go:2 +0x28
+exit status 2

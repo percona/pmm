@@ -1,0 +1,12 @@
+2026-12-29T12:04:16.260Z	info	/home/builder/victoriametrics/lib/logger/flag.go:12	build version: victoria-metrics-20261209-133329-pmm-6401-v1.156.0
+2026-12-29T12:04:16.260Z	info	/home/builder/victoriametrics/lib/logger/flag.go:13	command-line flags
+2026-12-29T12:04:16.260Z	info	/home/builder/victoriametrics/lib/logger/flag.go:20	  -envflag.enable="true"
+2026-12-29T12:04:13.071Z	warn	/home/builder/victoriametrics/app/vmalert/config/log/logger.go:44	no groups found in /srv/prometheus/rules/*.yml
+panic: assignment to entry in nil map
+
+goroutine 1 [running]:
+main.main()
+	/src/main.go:2 +0x28
+exit status 2
+2026-12-29T13:04:16.260+0100	info	/home/builder/victoriametrics/lib/logger/flag.go:13	loggerTimezone Europe/Berlin
+2026-12-29T09:04:16.260-0300	info	/home/builder/victoriametrics/lib/logger/flag.go:13	loggerTimezone America/Sao_Paulo

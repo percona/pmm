@@ -1,0 +1,35 @@
+name: ansible
+description: >-
+  The output of ansible-playbook. A task with its results is one record. It has no times. The last task is
+  stored up to five minutes after it started.
+min_agent_version: 3.14.0
+selectable: true
+operators:
+  - type: recombine
+    combine_field: body
+    # Newer versions of Ansible write "[ERROR]: Task failed" among the results of a task.
+    is_first_entry: >-
+      body matches "^((PLAY|TASK|RUNNING HANDLER) \\[|PLAY RECAP |ERROR! |\\[ERROR\\]: )" and not (body startsWith "[ERROR]: Task failed")
+    max_unmatched_batch_size: 1
+    # Ansible writes the header of a task before it runs the task.
+    force_flush_period: 5m
+    on_error: send_quiet
+  - type: add
+    field: attributes.level
+    value: info
+    on_error: send_quiet
+  # Ansible writes "...ignoring" once for each host whose failure does not stop the play, but not always right after the
+  # failure: a loop has a line for each item, and the lines of several hosts can mix. So this compares the number of hosts
+  # that failed, such as h1 in "fatal: [h1]: " and "failed: [h1 -> h2] (item=x)", with the number of these lines.
+  - type: add
+    if: >-
+      body matches "(?m)^(ERROR! |\\[ERROR\\]: )" and not (body contains "\n...ignoring") or
+      len(uniq(map(filter(split(body, "\n"), # matches "^(fatal|failed): \\["), split(split(split(#, "[", 2)[1], "]", 2)[0], " ", 2)[0]))) >
+      count(split(body, "\n"), # == "...ignoring")
+    field: attributes.level
+    value: error
+    on_error: send_quiet
+  - type: severity_parser
+    parse_from: attributes.level
+    drop_field: true
+    on_error: send_quiet

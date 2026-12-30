@@ -1,0 +1,55 @@
+[
+  {
+    "timestamp": "2026-12-29T12:04:08.505Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "Log level: debug."
+  },
+  {
+    "timestamp": "2026-12-29T12:04:08.523Z",
+    "severity_number": 13,
+    "severity_text": "warning",
+    "body": "Failed to migrate database: dial tcp 127.0.0.1:5432: connect: connection refused.",
+    "attributes": {
+      "component": "migration"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:04:10.235Z",
+    "severity_number": 5,
+    "severity_text": "debug",
+    "body": "\u003e\u003e\u003e UPDATE scheduled_tasks set data = jsonb_set(data::jsonb, '{mysql_backup, data_model}', '\\\"physical\\\"') WHERE type = 'mysql_backup'",
+    "attributes": {
+      "component": "migration"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:04:12.259Z",
+    "severity_number": 13,
+    "severity_text": "warning",
+    "body": "ClickHouse DB is not reachable [tcp://default:xxxxx@127.0.0.1:9000/pmm]: code: 81, message: Database pmm does not exist component=telemetry"
+  },
+  {
+    "timestamp": "2026-12-29T12:04:16.264Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "Starting...",
+    "attributes": {
+      "component": "vmalert"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:04:19.408Z",
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "grafana readiness check failed: grafana health check failed: failed to execute http request: Get \\\"http://127.0.0.1:3000/api/health\\\": dial tcp 127.0.0.1:3000: connect: connection refused",
+    "attributes": {
+      "component": "server"
+    }
+  },
+  {
+    "severity_number": 21,
+    "severity_text": "panic",
+    "body": "panic: assignment to entry in nil map\ngoroutine 1 [running]:\nmain.main()\n\t/src/main.go:2 +0x28\nexit status 2"
+  }
+]

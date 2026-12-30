@@ -1,0 +1,91 @@
+name: syslog_mysql_systemd
+description: >-
+  System logs in which mysqld writes too. Reads the time and severity of the MySQL lines from MySQL's own part, and the
+  time of the other lines. Reads the two formats that rsyslog writes to files, with a time such as Dec 29 13:05:18 or
+  2026-12-29T13:05:18+01:00. For lines with a priority such as <34>, use syslog.
+min_agent_version: 3.14.0
+selectable: true
+operators:
+  - type: regex_parser
+    if: 'body matches "^[A-Z][a-z]{2} [ \\d]\\d \\d{2}:"'
+    regex: '^(?P<timestamp>[A-Z][a-z]{2} [ \d]\d \d{2}:\d{2}:\d{2}) '
+    timestamp:
+      parse_from: attributes.timestamp
+      layout_type: gotime
+      layout: 'Jan _2 15:04:05'
+      drop_field: true
+    on_error: send_quiet
+  - type: regex_parser
+    if: 'body matches "^\\d{4}-"'
+    regex: '^(?P<timestamp>\d{4}-\d{2}-\d{2}T\S+) '
+    timestamp:
+      parse_from: attributes.timestamp
+      layout_type: gotime
+      layout: '2006-01-02T15:04:05Z07:00'
+      drop_field: true
+    on_error: send_quiet
+  # Some lines have no host name, or no name of a program.
+  - type: regex_parser
+    regex: '^(?:[A-Z][a-z]{2} [ \d]\d \d{2}:\S+|\d{4}-\d{2}-\d{2}T\S+) (?:(?P<hostname>\S*[^\s:]) )?(?P<appname>[^\s\[:]+)(?:\[(?P<proc_id>\d+)\])?: ?(?P<message>.*)$'
+    on_error: send_quiet
+  - type: remove
+    if: 'attributes.proc_id == ""'
+    field: attributes.proc_id
+    on_error: send_quiet
+  - type: remove
+    if: 'attributes.hostname == ""'
+    field: attributes.hostname
+    on_error: send_quiet
+
+  # A line of MySQL's error log.
+  - type: regex_parser
+    if: 'attributes.message matches "^\\d{4}-\\d{2}-\\d{2}T\\S+ \\d+ \\["'
+    parse_from: attributes.message
+    regex: '^(?P<timestamp>\S+) (?P<thread_id>\d+) \[(?P<level>\w+)\] (?:\[(?P<code>MY-\d+)\] \[(?P<subsystem>\w+)\] )?\s*(?P<message>.*)$'
+    timestamp:
+      parse_from: attributes.timestamp
+      layout_type: gotime
+      layout: '2006-01-02T15:04:05Z07:00'
+      drop_field: true
+    severity:
+      parse_from: attributes.level
+      preset: none
+      mapping: {info: [System, Note], warn: Warning, error: Error}
+      drop_field: true
+    on_error: send_quiet
+  - type: remove
+    if: 'attributes.code == ""'
+    field: attributes.code
+    on_error: send_quiet
+  - type: remove
+    if: 'attributes.subsystem == ""'
+    field: attributes.subsystem
+    on_error: send_quiet
+
+  # A crash. The header has no thread and no level, and in 5.7 no date.
+  - type: add
+    if: 'attributes.message matches "^\\S+ UTC - mysqld got "'
+    field: attributes.level
+    value: fatal
+    on_error: send_quiet
+  - type: severity_parser
+    if: 'attributes.level != nil'
+    parse_from: attributes.level
+    drop_field: true
+    on_error: send_quiet
+  - type: regex_parser
+    if: 'attributes.message matches "^\\d{4}-\\S+ UTC - mysqld got "'
+    parse_from: attributes.message
+    regex: '^(?P<timestamp>\S+) UTC - (?P<message>.*)$'
+    timestamp:
+      parse_from: attributes.timestamp
+      layout_type: gotime
+      layout: '2006-01-02T15:04:05Z07:00'
+      drop_field: true
+    on_error: send_quiet
+
+  - type: move
+    if: 'attributes.message != nil'
+    from: attributes.message
+    to: body
+    on_error: send_quiet

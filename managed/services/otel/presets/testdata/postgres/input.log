@@ -1,0 +1,57 @@
+The files belonging to this database system will be owned by user "postgres".
+2026-12-29 13:03:58.622 CET [1] LOG:  starting PostgreSQL 13.23 (Debian 13.23-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-12-29 13:05:15.856 CET [82] ERROR:  relation "nosuch" does not exist at character 17
+2026-12-29 13:05:15.856 CET [82] STATEMENT:  select *
+	  from nosuch
+	 where x = 1;
+2026-12-29 13:21:26.362 CET [1] LOG:  starting PostgreSQL 14.25 (Debian 14.25-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-12-29 13:21:27.353 CET [89] ERROR:  relation "nosuch" does not exist at character 17
+2026-12-29 13:21:27.353 CET [89] STATEMENT:  select *
+	  from nosuch
+	 where x = 1
+2026-12-29 13:21:26.060 CET [1] LOG:  starting PostgreSQL 15.20 (Debian 15.20-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-12-29 13:21:27.264 CET [87] ERROR:  relation "nosuch" does not exist at character 17
+2026-12-29 13:21:27.264 CET [87] STATEMENT:  select *
+	  from nosuch
+	 where x = 1
+2026-12-29 13:21:26.043 CET [1] LOG:  starting PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-12-29 13:21:27.225 CET [87] ERROR:  relation "nosuch" does not exist at character 17
+2026-12-29 13:21:27.225 CET [87] STATEMENT:  select *
+	  from nosuch
+	 where x = 1
+2026-12-29 13:03:58.570 CET [1] LOG:  starting PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-12-29 13:05:15.834 CET [81] ERROR:  relation "nosuch" does not exist at character 17
+2026-12-29 13:05:15.834 CET [81] STATEMENT:  select *
+	  from nosuch
+	 where x = 1;
+2026-12-29 13:05:16.102 CET [89] ERROR:  duplicate key value violates unique constraint "u_pkey"
+2026-12-29 13:05:16.102 CET [89] DETAIL:  Key (id)=(1) already exists.
+2026-12-29 13:05:16.102 CET [89] STATEMENT:  insert into u values(1);
+2026-12-29 13:05:16.314 CET [96] FATAL:  role "nobody" does not exist
+2026-12-29 13:05:17.785 CET [110] postgres@postgres ERROR:  division by zero
+2026-12-29 13:05:17.785 CET [110] postgres@postgres STATEMENT:  select 1/0;
+2026-12-29 13:05:18.258 CET [124] postgres@postgres WARNING:  line one
+2026-12-29 13:05:18.258 CET [124] postgres@postgres CONTEXT:  PL/pgSQL function inline_code_block line 1 at RAISE
+2026-07-15 14:00:00.076 CEST [99] LOG:  database system is ready to accept connections
+2026-07-15 14:00:05.072 CEST [107] ERROR:  division by zero
+2026-07-15 14:00:05.072 CEST [107] STATEMENT:  select 1/0
+2026-12-29 13:06:01.100 CET [200] a@b LOG:  ok
+2026-12-29 13:06:02.200 CET [201] my user@my db ERROR:  permission denied for table t
+2026-12-29 13:06:02.200 CET [201] my user@my db STATEMENT:  select 'a@b FATAL: ' from t
+2026-12-29 13:06:03.300 CET [202] ERROR:  division by zero
+2026-12-29 13:06:03.300 CET [202] STATEMENT:  select 1/0, 'a@b FATAL: '
+2026-12-29 13:06:04.400 CET [203] a@b LOG:  ok
+2026-12-29 13:06:05.500 CET [204] app:ro@sales ERROR:  permission denied for table t
+2026-12-29 13:06:05.500 CET [204] app:ro@sales STATEMENT:  select 'x:y@b FATAL: ' from t
+2026-12-29 13:06:06.600 CET [205] app@tenant:1 ERROR:  permission denied for table u
+2026-12-29 13:06:07.700 CET [206] ERROR:  user x:y@b FATAL: is part of the message
+2026-12-29 13:06:08.800 CET [207] john@acme corp@sales ERROR:  permission denied for table v
+2026-12-29 13:07:01.100 CET [82] [user=app,db=sales,app=psql] ERROR:  division by zero
+2026-12-29 13:07:01.100 CET [82] [user=app,db=sales,app=psql] STATEMENT:  select 1/0, 'x FATAL:  y'
+2026-12-29 13:07:02.200 CET [83] [3-1] ERROR:  division by zero
+2026-12-29 13:07:03.300 CET [84]: [4-1] user=app,db=sales,app=Report: daily,client=::1 ERROR:  permission denied for table t
+2026-12-29 13:07:04.400 CET [85] [5-1] app@sales LOG:  ok
+2026-12-29 13:07:05.500 CET [86] user=john@corp,db=sales WARNING:  careful
+2026-12-29 13:07:06.600 CET [87] my app:1@sales LOG:  ok
+2026-12-29 13:07:07.700 CET [88] [unknown]@[unknown] LOG:  ok
+2026-12-29 13:07:08.800 CET [89]  LOG:  the application in the prefix has no name

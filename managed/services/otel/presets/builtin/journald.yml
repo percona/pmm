@@ -1,0 +1,40 @@
+name: journald
+description: Entries of the systemd journal. PMM uses it for every journald source.
+min_agent_version: 3.14.0
+selectable: false
+# The body of an entry is a map of all its fields. Only its message and the three attributes below may stay: another field,
+# such as _CMDLINE, can hold a password.
+operators:
+  - type: severity_parser
+    if: 'body.PRIORITY != nil'
+    parse_from: body.PRIORITY
+    preset: none
+    mapping: {fatal: ["0", "1", "2"], error: "3", warn: "4", info2: "5", info: "6", debug: "7"}
+    overwrite_text: true
+    on_error: send_quiet
+  - type: move
+    if: 'body._SYSTEMD_UNIT != nil'
+    from: body._SYSTEMD_UNIT
+    to: attributes._SYSTEMD_UNIT
+    on_error: send_quiet
+  - type: move
+    if: 'body.SYSLOG_IDENTIFIER != nil'
+    from: body.SYSLOG_IDENTIFIER
+    to: attributes.SYSLOG_IDENTIFIER
+    on_error: send_quiet
+  - type: move
+    if: 'body._PID != nil'
+    from: body._PID
+    to: attributes._PID
+    on_error: send_quiet
+  # Without this, an entry whose message is missing or binary would keep the whole map as its body.
+  - type: add
+    if: 'type(body.MESSAGE) != "string"'
+    field: body
+    value: '[journal entry without a text message]'
+    on_error: send_quiet
+  - type: move
+    if: 'type(body) == "map"'
+    from: body.MESSAGE
+    to: body
+    on_error: send_quiet
