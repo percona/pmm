@@ -199,13 +199,14 @@ The built-in ClickHouse needs no preparation. On an external ClickHouse, prepare
 
 3. Set `PMM_CLICKHOUSE_OTEL_WRITER_PASSWORD` and `PMM_CLICKHOUSE_OTEL_READER_PASSWORD` to the passwords of these users. If you set `PMM_ENABLE_OTEL=true` without both passwords, or with a password that equals its user name, PMM Server doesn't start.
 
-4. If log storage is off, [turn it on](../../use/opentelemetry-logs.md#turn-log-storage-on-or-off). Without both passwords, PMM refuses the request with `OTEL can't be turned on`.
+4. If log storage is off, [turn it on](../../use/opentelemetry-logs.md#turn-log-storage-on-or-off). Without both passwords, PMM refuses the request with `OTEL can't be turned on`. If log storage was already on before you moved to the external ClickHouse, the collector stays off until both passwords are set.
 
 5. [Check the status](../../use/opentelemetry-logs.md#check-the-status). If `last_error` isn't empty, use this table to find the cause:
 
     | Error | What to do |
     |-------|------------|
     | `the database otel or its table logs is missing` | Look for the cause in `qan-api2.log`, then repeat step 1. |
+    | `an external ClickHouse needs both OTEL passwords` | Repeat steps 2 and 3. |
     | `the table otel.logs in ClickHouse is not PMM's` | Set `PMM_CLICKHOUSE_OTEL_DATABASE` to the name of another database, then repeat steps 1 and 2 with that name. |
     | `otel_writer can't insert into otel.logs` | Repeat step 2, and check the password in step 3. |
     | `PMM can't read system.parts`, or another `system` table | Grant `SELECT` on this table, as in step 1. |

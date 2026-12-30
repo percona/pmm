@@ -293,6 +293,17 @@ func TestUpdateConfigurationRecordsError(t *testing.T) {
 	assert.Empty(t, ts.LastError())
 }
 
+// A server that moves from the built-in to an external ClickHouse has "on" in its settings already.
+func TestUpdateConfigurationNeverRunsWithDefaultPasswords(t *testing.T) {
+	t.Parallel()
+
+	ts := newTestService(t)
+	ts.externalDefaultPasswords = true
+	ts.supervisord.On("UpdateOtelCollector", false).Return(true, nil).Once()
+	require.NoError(t, ts.UpdateConfiguration(t.Context(), enabledSettings()))
+	assert.NoFileExists(t, ts.configPath)
+}
+
 func TestEnableError(t *testing.T) {
 	t.Parallel()
 

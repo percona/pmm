@@ -148,7 +148,7 @@ func (s *Service) LastError() string {
 	return *e
 }
 
-// EnableError returns why the collector can't be turned on, or nil when it can.
+// EnableError returns why the collector can't run, whatever the settings say, or nil when it can.
 func (s *Service) EnableError() error {
 	if s.externalDefaultPasswords {
 		return errors.New("an external ClickHouse needs both OTEL passwords: set PMM_CLICKHOUSE_OTEL_WRITER_PASSWORD and " +
@@ -233,7 +233,8 @@ func (s *Service) shouldRun(ctx context.Context, settings *models.Settings) (boo
 	if err != nil {
 		return false, err
 	}
-	if !settings.IsOtelCollectorEnabled() {
+	// The settings can say "on" from the time before the server moved to an external ClickHouse.
+	if !settings.IsOtelCollectorEnabled() || s.externalDefaultPasswords {
 		return false, nil
 	}
 

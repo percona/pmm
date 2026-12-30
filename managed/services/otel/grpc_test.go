@@ -221,6 +221,24 @@ func TestGetStatusReportsRefusedInserts(t *testing.T) {
 	assert.Empty(t, ta.status(t, enabledRow, "", "RUNNING").LastError)
 }
 
+func TestGetStatusReportsDefaultPasswords(t *testing.T) {
+	t.Parallel()
+
+	ta := newTestAPI(t)
+	ta.service.externalDefaultPasswords = true
+	ta.probe = func() { ta.storage.writer.ExpectExec(queryProbe).WillReturnError(errors.New("code: 516")) }
+	assert.Equal(t, "the OpenTelemetry Collector can't run: an external ClickHouse needs both OTEL passwords: "+
+		"set PMM_CLICKHOUSE_OTEL_WRITER_PASSWORD and PMM_CLICKHOUSE_OTEL_READER_PASSWORD, or their _FILE variables",
+		ta.status(t, enabledRow, "", "STOPPED").LastError)
+
+	// While OTEL is off, nothing has to run.
+	assert.Empty(t, func() string {
+		ta := newTestAPI(t)
+		ta.service.externalDefaultPasswords = true
+		return ta.status(t, disabledRow, "", "STOPPED").LastError
+	}())
+}
+
 func TestGetStatusReportsMissingQueryLogGrant(t *testing.T) {
 	t.Parallel()
 

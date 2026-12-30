@@ -113,7 +113,12 @@ func (a *API) addStorageStatus(ctx context.Context, res *otelv1.GetStatusRespons
 		}
 	}()
 
-	err := a.storage.checkTable(ctx, a.storage.main)
+	err := a.service.EnableError()
+	if err != nil && res.CollectorEnabled {
+		problems = append(problems, "the OpenTelemetry Collector can't run: "+err.Error())
+	}
+
+	err = a.storage.checkTable(ctx, a.storage.main)
 	if err != nil {
 		if !errors.Is(err, errNoTable) && !errors.Is(err, errAnotherTable) {
 			err = fmt.Errorf("PMM can't reach ClickHouse: %w", err)
