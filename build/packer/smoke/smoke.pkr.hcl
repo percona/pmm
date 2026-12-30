@@ -122,7 +122,10 @@ build {
       "java -version 2>&1 | grep -q 'version \"21' || { echo 'default java is not 21'; java -version; exit 1; }",
       "readlink -f /etc/alternatives/java | grep -q 'java-21' || { echo 'alternatives java is not 21'; readlink -f /etc/alternatives/java; exit 1; }",
       "other_jvms=$(rpm -qa 'java-*-openjdk*' | grep -v '^java-21-' || true); [[ -z \"$${other_jvms}\" ]] || { echo \"JVMs other than 21 installed: $${other_jvms}\"; exit 1; }",
-      "[[ \"$(command -v ansible-playbook)\" == /usr/bin/ansible-playbook ]] || { echo \"ansible-playbook resolves to $(command -v ansible-playbook), expected the AppStream one\"; exit 1; }",
+      # The image carries no Ansible: the factory's controller and its collections are removed at the end of the bake.
+      "! rpm -q ansible-core >/dev/null || { echo 'ansible-core is installed, the image must carry no Ansible'; exit 1; }",
+      "for c in ansible ansible-playbook ansible-galaxy; do ! command -v \"$${c}\" >/dev/null || { echo \"$${c} found at $(command -v \"$${c}\"), the image must carry no Ansible\"; exit 1; }; done",
+      "for d in /usr/share/ansible/collections /root/.ansible \"$${HOME}/.ansible\"; do ! sudo test -e \"$${d}\" || { echo \"Ansible files left at $${d}\"; exit 1; }; done",
       "java -XX:MaxRAMPercentage=25 -XX:+PrintFlagsFinal -version 2>/dev/null | grep -q MaxHeapSize || { echo 'JVM did not start with the agent heap policy'; exit 1; }",
       "rpm -q amazon-ssm-agent >/dev/null || { echo 'ssm-agent not baked'; exit 1; }",
       "systemctl is-active --quiet amazon-ssm-agent || { echo 'ssm-agent not active'; exit 1; }",

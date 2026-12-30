@@ -1,12 +1,29 @@
 ---
-# Collections the agent-aws.yml playbook needs on the CONTROL node: the
-# builder's throwaway venv during a bake, the GitHub runner for the syntax
-# check. The playbook's own ansible-galaxy task installs collections on the
-# baked image for jobs that run Ansible there, not here. Pinned exact.
+# Collections the agent-aws.yml playbook needs to run: in the builder's
+# throwaway venv during a bake, on the GitHub runner for the syntax check.
+# None of them stays on the baked image.
+#
+# They come from the collections' GitHub repositories, never from Ansible
+# Galaxy, and each is pinned to the full commit SHA of its release tag: a commit
+# cannot change under a pin, the tarball Galaxy serves for a version can.
+# `ansible-galaxy collection install` is only the installer and reads from git
+# here. It runs with --offline, which forbids any request to Galaxy, so a
+# dependency has to be listed here itself.
+#
+# To bump one: `git ls-remote <url> 'refs/tags/<version>^{}'` prints the commit
+# of an annotated tag (drop the `^{}` when that prints nothing, the tag is
+# lightweight), then update the version in the comment next to it.
 collections:
-  - name: community.docker
-    version: "5.3.0"
-  - name: community.general
-    version: "13.4.0"
-  - name: ansible.posix
-    version: "2.2.2"
+  - name: https://github.com/ansible-collections/community.docker.git
+    type: git
+    version: 96c41f8afac51d3d5aa8238eea6adae320809ebf  # 5.3.0
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: 049524674b13ad9782849c427266935c8ec61954  # 13.4.0
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
+    version: e98d9a0756458be1ac710988498000973889075c  # 2.2.2
+  # community.docker depends on it.
+  - name: https://github.com/ansible-collections/community.library_inventory_filtering.git
+    type: git
+    version: 5f70dd8678885157cb186e8b64382a30cab3e12f  # 1.1.5
