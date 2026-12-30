@@ -68,7 +68,6 @@ describe('NotFoundPage', () => {
   });
 
   it('hides "Go back" when there is no history state', () => {
-    window.history.replaceState(null, '');
     renderAt(['/operations/no-such-page']);
 
     expect(screen.queryByRole('button', { name: 'Go back' })).toBeNull();

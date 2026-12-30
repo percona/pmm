@@ -38,10 +38,7 @@ export const NotFoundPage = () => {
   const canGoBack = (window.history.state?.idx ?? 0) > 0;
 
   return (
-    <Stack
-      sx={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
-      data-testid="not-found-page"
-    >
+    <Stack sx={{ alignItems: 'center' }} data-testid="not-found-page">
       <Stack
         gap={3}
         sx={{
