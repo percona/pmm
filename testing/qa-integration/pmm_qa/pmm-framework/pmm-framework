@@ -55,6 +55,8 @@ source "$FRAMEWORK_DIR/images/pcsm/setup.sh"
 source "$FRAMEWORK_DIR/images/haproxy/setup.sh"
 # shellcheck source=images/external/setup.sh
 source "$FRAMEWORK_DIR/images/external/setup.sh"
+# shellcheck source=images/operations-node/setup.sh
+source "$FRAMEWORK_DIR/images/operations-node/setup.sh"
 # shellcheck source=images/valkey/setup.sh
 source "$FRAMEWORK_DIR/images/valkey/setup.sh"
 # shellcheck source=lib/execution.sh
