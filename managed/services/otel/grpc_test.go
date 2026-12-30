@@ -149,8 +149,8 @@ func (ta *testAPI) status(t *testing.T, settings, pauseReason, program string) *
 	t.Helper()
 
 	ta.pg.ExpectQuery("SELECT settings FROM settings").WillReturnRows(row(settings))
-	ta.pg.ExpectQuery("SELECT pause_reason, disk_used_percent, evaluated_at FROM otel_state").
-		WillReturnRows(row(pauseReason, 42, time.Now()))
+	ta.pg.ExpectQuery("SELECT pause_reason, disk_paused, disk_used_percent, evaluated_at FROM otel_state").
+		WillReturnRows(row(pauseReason, pauseReason == models.OtelPausedByDisk, 42, time.Now()))
 	ta.supervisord.On("ProgramStatus", mock.Anything, "otel-collector").Return(program).Once()
 	for _, expect := range []func(){ta.table, ta.bytes, ta.probe, ta.log, ta.senders, ta.read} {
 		if expect != nil {

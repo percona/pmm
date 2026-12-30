@@ -16,6 +16,7 @@
 package otel
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/url"
@@ -44,7 +45,7 @@ const (
 	queryDisks = "SELECT name, free_space, total_space FROM system.disks WHERE name IN (" +
 		"SELECT arrayJoin(disks) FROM system.storage_policies WHERE policy_name IN (" +
 		"SELECT storage_policy FROM system.tables WHERE database = ? AND name IN ('logs')))"
-	updateState = "UPDATE otel_state SET pause_reason = $1, disk_used_percent = $2, evaluated_at = $3"
+	updateState = "UPDATE otel_state SET pause_reason = $1, disk_paused = $2, disk_used_percent = $3, evaluated_at = $4"
 
 	pauseOffRow = `{"otel":{"collector_enabled":true,"logs_retention_days":7,"traces_retention_days":7,"max_disk_gb":10,"disk_pause_enabled":false}}`
 )
@@ -77,12 +78,17 @@ var testNow = time.Date(2026, 10, 10, 12, 0, 0, 0, time.UTC)
 
 // expectStart expects the reads of a pass from PostgreSQL. Until the first pass stored a state, evaluated is false.
 func (tc *testCleaner) expectStart(settings, pauseReason string, evaluated bool) {
+	tc.expectStartWithDisk(settings, pauseReason, pauseReason == models.OtelPausedByDisk, evaluated)
+}
+
+func (tc *testCleaner) expectStartWithDisk(settings, pauseReason string, diskPaused, evaluated bool) {
 	var evaluatedAt any
 	if evaluated {
 		evaluatedAt = testNow
 	}
 	tc.pg.ExpectQuery("SELECT settings FROM settings").WillReturnRows(row(settings))
-	tc.pg.ExpectQuery("SELECT pause_reason, disk_used_percent, evaluated_at FROM otel_state").WillReturnRows(row(pauseReason, 42, evaluatedAt))
+	tc.pg.ExpectQuery("SELECT pause_reason, disk_paused, disk_used_percent, evaluated_at FROM otel_state").
+		WillReturnRows(row(pauseReason, diskPaused, 42, evaluatedAt))
 }
 
 // expectRead makes the check of the data source user return err.
@@ -123,7 +129,11 @@ func (tc *testCleaner) expectDrop(id string) *sqlmock.ExpectedExec {
 }
 
 func (tc *testCleaner) expectState(pauseReason string, usedPercent int) {
-	tc.pg.ExpectExec(updateState).WithArgs(pauseReason, usedPercent, testNow).WillReturnResult(sqlmock.NewResult(0, 1))
+	tc.expectStateWithDisk(pauseReason, pauseReason == models.OtelPausedByDisk, usedPercent)
+}
+
+func (tc *testCleaner) expectStateWithDisk(pauseReason string, diskPaused bool, usedPercent int) {
+	tc.pg.ExpectExec(updateState).WithArgs(pauseReason, diskPaused, usedPercent, testNow).WillReturnResult(sqlmock.NewResult(0, 1))
 }
 
 func (tc *testCleaner) dropped(reason string) float64 {
@@ -358,6 +368,55 @@ func TestCleanerPausesIngest(t *testing.T) {
 	}
 }
 
+func TestCleanerKeepsTheDiskPauseBehindAnotherReason(t *testing.T) {
+	t.Parallel()
+
+	const reads, foreign = models.OtelPausedByDatasource, models.OtelPausedByForeignTable
+	for name, c := range map[string]struct {
+		settings, before string
+		diskBefore       bool
+		reads, foreign   bool
+		used             uint64
+		after            string
+		diskAfter        bool
+	}{
+		"DatasourceBegins": {before: "disk", diskBefore: true, reads: true, used: 77, after: reads, diskAfter: true},
+		"DatasourceStays":  {before: reads, reads: true, used: 80, after: reads, diskAfter: true},
+		"DatasourceEnds":   {before: reads, diskBefore: true, used: 77, after: "disk", diskAfter: true},
+		"DiskEnds":         {before: reads, diskBefore: true, reads: true, used: 74, after: reads},
+		"BothEnd":          {before: reads, diskBefore: true, used: 74},
+		"NeverPaused":      {before: reads, used: 77},
+		"ForeignBegins":    {before: "disk", diskBefore: true, foreign: true, used: 42, after: foreign, diskAfter: true},
+		"ForeignEnds":      {before: foreign, diskBefore: true, used: 77, after: "disk", diskAfter: true},
+		"SwitchOff":        {settings: pauseOffRow, before: foreign, diskBefore: true, foreign: true, used: 42, after: foreign},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			tc := newTestCleaner(t, 1)
+			tc.expectStartWithDisk(cmp.Or(c.settings, enabledRow), c.before, c.diskBefore, true)
+			if c.reads {
+				tc.expectRead(nil)
+			} else {
+				tc.expectRead(errNoRight)
+			}
+			if c.foreign {
+				tc.storage.hosts[0].ExpectQuery(queryTable).WithArgs("otel").WillReturnRows(row(2, 0))
+			} else {
+				tc.expectHost(0, c.used, part{id: "20261010", size: 1})
+				tc.expectToday()
+			}
+			tc.expectStateWithDisk(c.after, c.diskAfter, int(c.used))
+			_, err := tc.pass(t.Context())
+			if c.foreign {
+				require.ErrorIs(t, err, errAnotherTable)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
 func TestCleanerKeepsTheStateWithoutDisks(t *testing.T) {
 	t.Parallel()
 
@@ -504,7 +563,7 @@ func TestCleanerPausesWhileDatasourceReadsLogs(t *testing.T) {
 		tc.expectRead(nil)
 		tc.expectHost(0, used, part{id: "20261010", size: 1})
 		tc.expectToday()
-		tc.expectState(models.OtelPausedByDatasource, int(used))
+		tc.expectStateWithDisk(models.OtelPausedByDatasource, used == 90, int(used))
 		tc.requirePass(t)
 		assert.InDelta(t, 1, testutil.ToFloat64(tc.ingestPaused), 0)
 	}
@@ -668,8 +727,9 @@ func TestCleanerLeavesNoGoroutines(t *testing.T) { //nolint:paralleltest
 
 	pass := func() {
 		pgMock.ExpectQuery("SELECT settings FROM settings").WillReturnRows(row(enabledRow))
-		pgMock.ExpectQuery("SELECT pause_reason, disk_used_percent, evaluated_at FROM otel_state").WillReturnRows(row("", 0, testNow))
-		pgMock.ExpectExec(updateState).WithArgs("", 0, sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))
+		pgMock.ExpectQuery("SELECT pause_reason, disk_paused, disk_used_percent, evaluated_at FROM otel_state").
+			WillReturnRows(row("", false, 0, testNow))
+		pgMock.ExpectExec(updateState).WithArgs("", false, 0, sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))
 		_, err := c.pass(t.Context())
 		require.Error(t, err)
 	}

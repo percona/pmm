@@ -91,7 +91,9 @@ const (
 // OtelState is what the last check of the stored OpenTelemetry data found.
 type OtelState struct {
 	// PauseReason is empty while ingest goes on.
-	PauseReason     string
+	PauseReason string
+	// DiskPaused stays true until the disks have space again, also while PauseReason is another one.
+	DiskPaused      bool
 	DiskUsedPercent uint32
 	// EvaluatedAt is nil until the first check.
 	EvaluatedAt *time.Time

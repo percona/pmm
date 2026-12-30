@@ -198,10 +198,10 @@ func (c *Cleaner) pass(ctx context.Context) (bool, error) {
 		readsLogs = state.PauseReason == models.OtelPausedByDatasource
 	}
 
-	var diskPaused bool
+	state.DiskPaused = state.DiskPaused && settings.IsOtelDiskPauseEnabled()
 	foreign, err := c.foreignTable(ctx, state)
 	if !foreign {
-		diskPaused, err = c.clean(ctx, settings, state)
+		err = c.clean(ctx, settings, state)
 		foreign = errors.Is(err, errAnotherTable)
 	}
 	errs = append(errs, err)
@@ -212,7 +212,7 @@ func (c *Cleaner) pass(ctx context.Context) (bool, error) {
 		reason = models.OtelPausedByDatasource
 	case foreign:
 		reason = models.OtelPausedByForeignTable
-	case diskPaused:
+	case state.DiskPaused:
 		reason = models.OtelPausedByDisk
 	}
 	c.setPauseReason(state, reason)
@@ -255,21 +255,19 @@ func (c *Cleaner) setPauseReason(state *models.OtelState, reason string) {
 	state.PauseReason = reason
 }
 
-// clean drops what has to go and returns whether a full disk pauses ingest. It updates the used percent in state.
-func (c *Cleaner) clean(ctx context.Context, settings *models.Settings, state *models.OtelState) (bool, error) {
-	paused := state.PauseReason == models.OtelPausedByDisk && settings.IsOtelDiskPauseEnabled()
-
+// clean drops what has to go, and updates in state how full the disks are and whether that pauses ingest.
+func (c *Cleaner) clean(ctx context.Context, settings *models.Settings, state *models.OtelState) error {
 	hosts, err := c.storage.stored(ctx)
 	if err != nil {
 		if !isRefused(err) {
 			c.unreachable.Set(float64(len(c.storage.hosts)))
 		}
-		return paused, fmt.Errorf("failed to read the stored partitions: %w", err)
+		return fmt.Errorf("failed to read the stored partitions: %w", err)
 	}
 	c.unreachable.Set(float64(len(c.storage.hosts) - len(hosts)))
 	today, err := c.storage.today(ctx)
 	if err != nil {
-		return paused, fmt.Errorf("failed to read the day from ClickHouse: %w", err)
+		return fmt.Errorf("failed to read the day from ClickHouse: %w", err)
 	}
 
 	plan := PlanCleanup(CleanupInput{
@@ -293,11 +291,11 @@ func (c *Cleaner) clean(ctx context.Context, settings *models.Settings, state *m
 		disksErr = cmp.Or(disksErr, h.disksErr)
 	}
 	if disksErr != nil {
-		return paused, errors.Join(dropErr, fmt.Errorf("failed to read the disks: %w", disksErr))
+		return errors.Join(dropErr, fmt.Errorf("failed to read the disks: %w", disksErr))
 	}
 	// A replica without an answer can be the one with the full disk.
 	missing := len(c.storage.hosts) - len(hosts)
-	keep := paused && missing > 0
+	keep := state.DiskPaused && missing > 0
 	if !keep {
 		state.DiskUsedPercent = 0
 	}
@@ -305,15 +303,15 @@ func (c *Cleaner) clean(ctx context.Context, settings *models.Settings, state *m
 		state.DiskUsedPercent = max(state.DiskUsedPercent, uint32(percent(d.used(), d.Total)))
 	}
 
-	paused = keep || PlanPause(disks, paused, settings.IsOtelDiskPauseEnabled())
-	if paused && dropErr == nil {
+	state.DiskPaused = keep || PlanPause(disks, state.DiskPaused, settings.IsOtelDiskPauseEnabled())
+	if state.DiskPaused && dropErr == nil {
 		dropErr = c.drop(ctx, planRoom(hosts, today), hosts)
 	}
 	if keep {
 		dropErr = errors.Join(dropErr, fmt.Errorf("ingest stays paused until all ClickHouse replicas answer: %d of %d did not",
 			missing, len(c.storage.hosts)))
 	}
-	return paused, dropErr
+	return dropErr
 }
 
 // drop drops the partitions and updates hosts. A partition that ClickHouse refuses to drop doesn't stop the others.

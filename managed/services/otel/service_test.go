@@ -101,8 +101,8 @@ func (ts *testService) expectState(pauseReason string, evaluated bool) {
 	if evaluated {
 		evaluatedAt = time.Date(2026, 10, 10, 0, 0, 0, 0, time.UTC)
 	}
-	ts.sql.ExpectQuery("SELECT pause_reason, disk_used_percent, evaluated_at FROM otel_state").
-		WillReturnRows(sqlmock.NewRows([]string{"pause_reason", "disk_used_percent", "evaluated_at"}).AddRow(pauseReason, 42, evaluatedAt))
+	ts.sql.ExpectQuery("SELECT pause_reason, disk_paused, disk_used_percent, evaluated_at FROM otel_state").
+		WillReturnRows(row(pauseReason, pauseReason == models.OtelPausedByDisk, 42, evaluatedAt))
 }
 
 func (ts *testService) expectSettings(row string) {

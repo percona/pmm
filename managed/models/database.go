@@ -1394,6 +1394,12 @@ var databaseSchema = [][]string{
 		)`,
 		`INSERT INTO otel_state (id, pause_reason, disk_used_percent) VALUES (1, '', 0)`,
 	},
+	133: {
+		// Whether a full disk pauses ingest, apart from pause_reason, which names another reason first.
+		`ALTER TABLE otel_state ADD COLUMN disk_paused BOOLEAN NOT NULL DEFAULT FALSE`,
+		`UPDATE otel_state SET disk_paused = (pause_reason = 'disk')`,
+		`ALTER TABLE otel_state ALTER COLUMN disk_paused DROP DEFAULT`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

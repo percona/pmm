@@ -601,6 +601,34 @@ func TestDatabaseMigrations(t *testing.T) {
 		require.NoError(t, err)
 		assert.Zero(t, count)
 	})
+
+	t.Run("a pause for a full disk is kept in the OTEL state", func(t *testing.T) {
+		for reason, want := range map[string]bool{
+			models.OtelPausedByDisk:       true,
+			models.OtelPausedByDatasource: false,
+			"":                            false,
+		} {
+			t.Run("reason "+reason, func(t *testing.T) {
+				sqlDB := testdb.Open(t, models.SkipFixtures, new(132))
+				t.Cleanup(func() {
+					assert.NoError(t, sqlDB.Close())
+				})
+				_, err := sqlDB.ExecContext(t.Context(), `UPDATE otel_state SET pause_reason = $1`, reason)
+				require.NoError(t, err)
+
+				testdb.SetupDB(t, sqlDB, models.SkipFixtures, nil)
+				state, err := models.GetOtelState(sqlDB)
+				require.NoError(t, err)
+				assert.Equal(t, &models.OtelState{PauseReason: reason, DiskPaused: want}, state)
+
+				var hasDefault bool
+				err = sqlDB.QueryRowContext(t.Context(), `SELECT column_default IS NOT NULL FROM information_schema.columns
+					WHERE table_name = 'otel_state' AND column_name = 'disk_paused'`).Scan(&hasDefault)
+				require.NoError(t, err)
+				assert.False(t, hasDefault)
+			})
+		}
+	})
 }
 
 func TestSetupDBKeepsRolePasswordOutOfPgStatStatements(t *testing.T) {

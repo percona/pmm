@@ -455,7 +455,8 @@ func TestSettings(t *testing.T) {
 		assert.Equal(t, &models.OtelState{}, state)
 
 		want := &models.OtelState{
-			PauseReason:     models.OtelPausedByDisk,
+			PauseReason:     models.OtelPausedByDatasource,
+			DiskPaused:      true,
 			DiskUsedPercent: 81,
 			EvaluatedAt:     new(time.Date(2026, 10, 10, 1, 2, 3, 0, time.UTC)),
 		}

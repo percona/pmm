@@ -327,8 +327,8 @@ func saveOtelSettingsCopy(q reform.DBTX, s OtelSettings) error {
 // GetOtelState returns what the last check of the stored OpenTelemetry data found.
 func GetOtelState(q reform.DBTX) (*OtelState, error) {
 	var s OtelState
-	err := q.QueryRow("SELECT pause_reason, disk_used_percent, evaluated_at FROM otel_state").
-		Scan(&s.PauseReason, &s.DiskUsedPercent, &s.EvaluatedAt)
+	err := q.QueryRow("SELECT pause_reason, disk_paused, disk_used_percent, evaluated_at FROM otel_state").
+		Scan(&s.PauseReason, &s.DiskPaused, &s.DiskUsedPercent, &s.EvaluatedAt)
 	if err != nil {
 		return nil, fmt.Errorf("failed to select the OTEL state: %w", err)
 	}
@@ -337,8 +337,8 @@ func GetOtelState(q reform.DBTX) (*OtelState, error) {
 
 // SaveOtelState stores what a check of the stored OpenTelemetry data found.
 func SaveOtelState(q reform.DBTX, s *OtelState) error {
-	_, err := q.Exec("UPDATE otel_state SET pause_reason = $1, disk_used_percent = $2, evaluated_at = $3",
-		s.PauseReason, s.DiskUsedPercent, s.EvaluatedAt)
+	_, err := q.Exec("UPDATE otel_state SET pause_reason = $1, disk_paused = $2, disk_used_percent = $3, evaluated_at = $4",
+		s.PauseReason, s.DiskPaused, s.DiskUsedPercent, s.EvaluatedAt)
 	if err != nil {
 		return fmt.Errorf("failed to update the OTEL state: %w", err)
 	}
