@@ -22,7 +22,7 @@ export default class OperationsNodesPage extends BasePage {
       this.page
         .locator(tableDataRows)
         .filter({ has: this.page.getByRole('cell', { exact: true, name: nodeName }) }),
-    nodeText: (nodeName: string, text: string) =>
+    nodeText: (nodeName: string, text: RegExp | string) =>
       this.builders.nodeRow(nodeName).getByText(text, { exact: true }),
     removedMessage: (nodeName: string) =>
       this.page.getByText(
@@ -45,6 +45,7 @@ export default class OperationsNodesPage extends BasePage {
     removeDuplicateEntry: this.page.getByRole('menuitem', { exact: true, name: 'Remove duplicate entry' }),
     scanAll: this.page.getByRole('button', { name: /^(Scan all|Scanning…)$/ }),
     scanSelected: this.page.getByRole('button', { exact: true, name: 'Scan selected' }),
+    showSearch: this.page.getByRole('button', { exact: true, name: 'Show/Hide search' }),
   };
   elements = {
     noServices: this.page.getByText('None. PMM has no registered MongoDB service on this node.', {
@@ -55,7 +56,9 @@ export default class OperationsNodesPage extends BasePage {
     scanFailure: this.page.getByTestId('scan-failure'),
     title: this.page.getByRole('heading', { exact: true, level: 1, name: 'Nodes' }),
   };
-  inputs = {};
+  inputs = {
+    search: this.page.getByRole('textbox', { exact: true, name: 'Search name' }),
+  };
   messages = {};
 
   readonly scansFailing = (reason: string) => `Scans failing: ${reason}`;

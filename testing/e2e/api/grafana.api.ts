@@ -54,7 +54,7 @@ export default class GrafanaApi {
     return (await response.json()).uid as string;
   };
 
-  createServiceAccountToken = async (name: string, role: 'Editor' | 'Viewer') => {
+  createServiceAccountToken = async (name: string, role: 'Admin' | 'Editor' | 'Viewer') => {
     const headers = GrafanaHelper.getAuthHeader();
     const account = await this.request.post(apiEndpoints.grafana.serviceAccounts, {
       data: { name, role },

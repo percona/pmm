@@ -1,3 +1,5 @@
+import { OperationsInstallShape } from '@interfaces/operations';
+
 interface OperationsInstallFormRefusal {
   error: string;
   input: 'adminPassword' | 'adminPasswordConfirmation' | 'adminUsername' | 'replicaSetName';
@@ -29,3 +31,8 @@ export const operationsInstallFormRefusals: OperationsInstallFormRefusal[] = [
     value: 'another-password',
   },
 ];
+
+export const operationsInstallShapes: Record<string, OperationsInstallShape> = {
+  'one member': { members: 1, port: 27_017 },
+  'three Rocky Linux members on a custom port': { members: 3, os: 'rocky', port: 27_019 },
+};

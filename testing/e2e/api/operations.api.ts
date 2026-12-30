@@ -7,6 +7,7 @@ import { PrometheusSample } from '@interfaces/prometheus';
 
 interface BootstrapRun {
   cancel_requested?: boolean;
+  hosts?: { finalize_steps?: { name: string; status: string }[] }[];
   replica_set_name: string;
   run_id: string;
   status: string;
@@ -20,8 +21,11 @@ interface InventorySetting {
 
 interface InventoryHost {
   automation_eligible: boolean;
+  executor_host?: string | null;
   node_id: string;
   observed?: { os_id?: string };
+  services?: { service_id: string }[];
+  unregistered_mongods?: { port?: number }[];
 }
 
 interface TopologyService {
@@ -38,6 +42,7 @@ interface TopologyCluster {
 
 export const operationsNodeLabels = { fault: 'operations_e2e_fault', installTarget: 'operations_e2e_target' };
 
+const pmmInventorySyncer = 'app.extensions.sync.syncers.pmm.PMMSyncer';
 const clusterKinds: Record<string, OperationsCluster['kind']> = {
   CLUSTER_TYPE_REPLICA_SET: 'replicaset',
   CLUSTER_TYPE_SHARDED: 'sharded',
@@ -117,6 +122,38 @@ export default class OperationsApi {
     ) as Record<keyof typeof calls, number>;
   };
 
+  // PMM Extensions keeps a removed service until two of its pulls of PMM's inventory miss it, so each try asks for one.
+  forgetServices = async (nodeIds: string[], inventoryToken: string) => {
+    let hosts = await Promise.all(nodeIds.map(async (nodeId) => await this.getHost(nodeId)));
+
+    await expect(async () => {
+      const pull = await this.request.post(apiEndpoints.operations.inventorySync, {
+        data: { syncer: pmmInventorySyncer },
+        headers: { Authorization: `Bearer ${inventoryToken}` },
+      });
+
+      expect(pull.status(), `PMM Extensions takes the pull: ${await pull.text()}`).toEqual(202);
+
+      for (const service of hosts.flatMap((host) => host.services ?? [])) {
+        const response = await this.request.delete(
+          `${apiEndpoints.operations.services}/${service.service_id}`,
+        );
+
+        expect([200, 404], `forgetting ${service.service_id}: ${await response.text()}`).toContain(
+          response.status(),
+        );
+      }
+
+      hosts = await this.rescanHosts(nodeIds);
+      expect(
+        hosts.flatMap((host) => host.services ?? []),
+        `services the scan of ${nodeIds.join(', ')} still finds`,
+      ).toHaveLength(0);
+    }).toPass({ intervals: [Timeouts.THIRTY_SECONDS], timeout: Timeouts.TEN_MINUTES });
+
+    return hosts;
+  };
+
   getHost = async (nodeId: string) => {
     const response = await this.request.get(`${apiEndpoints.operations.hosts}/${nodeId}`);
 
@@ -159,18 +196,14 @@ export default class OperationsApi {
   };
 
   // PMM Extensions can accept a scan, then skip it because another one holds the nodes.
-  rescanAllHosts = async () => {
+  rescanHosts = async (nodeIds: string[]) => {
     await expect(async () => {
-      const response = await this.request.post(`${apiEndpoints.operations.scans}:trigger`, {
-        data: { node_ids: [] },
-      });
-
-      expect(response.status(), `a scan already holds a node: ${await response.text()}`).toEqual(200);
-
-      const { run_id: scanId } = (await response.json()) as { run_id: string };
+      const scanId = await this.triggerScan(nodeIds);
 
       expect(await this.waitForScan(scanId), `scan ${scanId}`).not.toEqual('RUN_STATUS_SKIPPED');
     }).toPass({ intervals: [Timeouts.FIFTEEN_SECONDS], timeout: Timeouts.TEN_MINUTES });
+
+    return await Promise.all(nodeIds.map(async (nodeId) => await this.getHost(nodeId)));
   };
 
   resetSetting = async (key: string) => {
@@ -185,7 +218,7 @@ export default class OperationsApi {
   restoreHost = async (nodeId: string) => {
     const response = await this.request.get(`${apiEndpoints.operations.hosts}/${nodeId}`);
 
-    if (response.status() === 404) await this.rescanAllHosts();
+    if (response.status() === 404) await this.rescanHosts([]);
 
     return await this.getHost(nodeId);
   };
@@ -267,6 +300,7 @@ export default class OperationsApi {
               kind,
               reported.get(service.service_id)?.member_state,
             ),
+            serviceId: service.service_id,
             serviceName: service.service_name,
           })),
           name,
@@ -276,6 +310,30 @@ export default class OperationsApi {
 
     return { clusters, faultNodes, installTargets };
   };
+
+  triggerScan = async (nodeIds: string[]) => {
+    let scanId = '';
+
+    await expect(async () => {
+      const response = await this.request.post(`${apiEndpoints.operations.scans}:trigger`, {
+        data: { node_ids: nodeIds },
+      });
+
+      expect(response.status(), `a scan already holds a node: ${await response.text()}`).toEqual(200);
+      scanId = ((await response.json()) as { run_id: string }).run_id;
+    }).toPass({ intervals: [Timeouts.FIFTEEN_SECONDS], timeout: Timeouts.TEN_MINUTES });
+
+    return scanId;
+  };
+
+  unconfirmedInstalls = async (replicaSetPrefix: string) =>
+    (await this.installs(replicaSetPrefix)).filter((run) =>
+      run.hosts?.some((host) =>
+        host.finalize_steps?.some(
+          (step) => step.name === 'confirm_monitoring' && ['pending', 'running'].includes(step.status),
+        ),
+      ),
+    );
 
   waitForScan = async (scanId: string) => {
     let status = '';

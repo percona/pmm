@@ -4,7 +4,11 @@ import { tableDataRows } from '@helpers/tableLocators';
 export default class OperationsFleetPage extends BasePage {
   readonly url = 'pmm-ui/operations';
   readonly clusterTypeLabels = { replicaset: 'Replica set', sharded: 'Sharded', standalone: 'Standalone' };
+  readonly noReplicationLag =
+    'Not applicable — only a secondary trails the primary, so a primary, a standalone, a router and a single-member set have no replication lag';
+  readonly percentage = /^\d+\.\d%$/;
   readonly processLabels = { arbiter: 'Arbiter', mongod: 'mongod' };
+  readonly replicationLag = /^\d+[dhms]( \d+[dhms])?$/;
   readonly statusLabels = { healthy: 'Healthy', up: 'Up' };
   builders = {
     clusterCell: (clusterName: string, type: string, text: string) =>
@@ -12,7 +16,7 @@ export default class OperationsFleetPage extends BasePage {
         .getByRole('row')
         .filter({ has: this.page.getByRole('cell', { exact: true, name: `${clusterName} ${type}` }) })
         .getByRole('cell', { exact: true, name: text }),
-    memberCell: (serviceName: string, text: string) =>
+    memberCell: (serviceName: string, text: RegExp | string) =>
       this.builders.memberRow(serviceName).getByRole('cell', { exact: true, name: text }),
     memberRow: (serviceName: string) =>
       this.page.getByRole('row').filter({
@@ -44,6 +48,7 @@ export default class OperationsFleetPage extends BasePage {
     failingFilter: this.page.getByRole('button', { name: /^\d+ failing a scan$/ }),
     refresh: this.page.getByRole('button', { exact: true, name: 'Refresh' }),
     servicesTab: this.page.getByRole('tab', { exact: true, name: 'Services' }),
+    showSearch: this.page.getByRole('button', { exact: true, name: 'Show/Hide search' }),
   };
   elements = {
     clusterRows: this.page.locator(tableDataRows),
@@ -52,7 +57,9 @@ export default class OperationsFleetPage extends BasePage {
     switchedOff: this.page.getByTestId('om-switched-off'),
     title: this.page.getByRole('heading', { exact: true, level: 1, name: 'Fleet' }),
   };
-  inputs = {};
+  inputs = {
+    servicesSearch: this.page.getByRole('textbox', { exact: true, name: 'Search service or node' }),
+  };
   messages = {
     fleetUpdated: this.page.getByText('Fleet updated', { exact: true }),
   };
