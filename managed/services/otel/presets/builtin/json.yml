@@ -5,10 +5,12 @@ description: >-
 min_agent_version: 3.14.0
 selectable: true
 operators:
-  # json_parser alone would drop what follows the first object on a line.
+  # json_parser alone would drop what follows the first object on a line. The object stays under pmm.json until the time
+  # is read, so that pmm.time below can't be one of its own keys.
   - type: json_parser
     if: 'body matches "^\\s*{" and fromJSON(body) != nil'
     parse_ints: true
+    parse_to: attributes["pmm.json"]
     on_error: send_quiet
 
   # The time: RFC 3339 text, or the time since 1970 as a number of seconds, milliseconds, microseconds or
@@ -16,42 +18,42 @@ operators:
   # example, a duration. The first key with a value that the parsers below can read is moved, the others keep their names.
   - type: move
     if: >-
-      attributes["pmm.time"] == nil and
-      (type(attributes.timestamp) == "string" and
-      attributes.timestamp matches "^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d([.,]\\d+)?(Z|[+-]([01]\\d|2[0-3]):?[0-5]\\d)$" and
-      date(attributes.timestamp[:10]) != nil or
-      type(attributes.timestamp) in ["int", "float"] and attributes.timestamp >= 1e8 and attributes.timestamp < 9e18)
-    from: attributes.timestamp
+      attributes["pmm.json"] != nil and attributes["pmm.time"] == nil and
+      (type(attributes["pmm.json"].timestamp) == "string" and
+      attributes["pmm.json"].timestamp matches "^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d([.,]\\d+)?(Z|[+-]([01]\\d|2[0-3]):?[0-5]\\d)$" and
+      date(attributes["pmm.json"].timestamp[:10]) != nil or
+      type(attributes["pmm.json"].timestamp) in ["int", "float"] and attributes["pmm.json"].timestamp >= 1e8 and attributes["pmm.json"].timestamp < 9e18)
+    from: attributes["pmm.json"].timestamp
     to: attributes["pmm.time"]
     on_error: send_quiet
   - type: move
     if: >-
-      attributes["pmm.time"] == nil and
-      (type(attributes.ts) == "string" and
-      attributes.ts matches "^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d([.,]\\d+)?(Z|[+-]([01]\\d|2[0-3]):?[0-5]\\d)$" and
-      date(attributes.ts[:10]) != nil or
-      type(attributes.ts) in ["int", "float"] and attributes.ts >= 1e8 and attributes.ts < 9e18)
-    from: attributes.ts
+      attributes["pmm.json"] != nil and attributes["pmm.time"] == nil and
+      (type(attributes["pmm.json"].ts) == "string" and
+      attributes["pmm.json"].ts matches "^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d([.,]\\d+)?(Z|[+-]([01]\\d|2[0-3]):?[0-5]\\d)$" and
+      date(attributes["pmm.json"].ts[:10]) != nil or
+      type(attributes["pmm.json"].ts) in ["int", "float"] and attributes["pmm.json"].ts >= 1e8 and attributes["pmm.json"].ts < 9e18)
+    from: attributes["pmm.json"].ts
     to: attributes["pmm.time"]
     on_error: send_quiet
   - type: move
     if: >-
-      attributes["pmm.time"] == nil and
-      (type(attributes.time) == "string" and
-      attributes.time matches "^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d([.,]\\d+)?(Z|[+-]([01]\\d|2[0-3]):?[0-5]\\d)$" and
-      date(attributes.time[:10]) != nil or
-      type(attributes.time) in ["int", "float"] and attributes.time >= 1e8 and attributes.time < 9e18)
-    from: attributes.time
+      attributes["pmm.json"] != nil and attributes["pmm.time"] == nil and
+      (type(attributes["pmm.json"].time) == "string" and
+      attributes["pmm.json"].time matches "^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d([.,]\\d+)?(Z|[+-]([01]\\d|2[0-3]):?[0-5]\\d)$" and
+      date(attributes["pmm.json"].time[:10]) != nil or
+      type(attributes["pmm.json"].time) in ["int", "float"] and attributes["pmm.json"].time >= 1e8 and attributes["pmm.json"].time < 9e18)
+    from: attributes["pmm.json"].time
     to: attributes["pmm.time"]
     on_error: send_quiet
   - type: move
     if: >-
-      attributes["pmm.time"] == nil and
-      (type(attributes["@timestamp"]) == "string" and
-      attributes["@timestamp"] matches "^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d([.,]\\d+)?(Z|[+-]([01]\\d|2[0-3]):?[0-5]\\d)$" and
-      date(attributes["@timestamp"][:10]) != nil or
-      type(attributes["@timestamp"]) in ["int", "float"] and attributes["@timestamp"] >= 1e8 and attributes["@timestamp"] < 9e18)
-    from: attributes["@timestamp"]
+      attributes["pmm.json"] != nil and attributes["pmm.time"] == nil and
+      (type(attributes["pmm.json"]["@timestamp"]) == "string" and
+      attributes["pmm.json"]["@timestamp"] matches "^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d([.,]\\d+)?(Z|[+-]([01]\\d|2[0-3]):?[0-5]\\d)$" and
+      date(attributes["pmm.json"]["@timestamp"][:10]) != nil or
+      type(attributes["pmm.json"]["@timestamp"]) in ["int", "float"] and attributes["pmm.json"]["@timestamp"] >= 1e8 and attributes["pmm.json"]["@timestamp"] < 9e18)
+    from: attributes["pmm.json"]["@timestamp"]
     to: attributes["pmm.time"]
     on_error: send_quiet
   - type: time_parser
@@ -96,6 +98,10 @@ operators:
     layout_type: epoch
     layout: ns
     drop_field: true
+    on_error: send_quiet
+  - type: flatten
+    if: 'attributes["pmm.json"] != nil'
+    field: attributes["pmm.json"]
     on_error: send_quiet
 
   - type: move

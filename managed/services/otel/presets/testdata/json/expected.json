@@ -313,5 +313,59 @@
     "attributes": {
       "time": "2026-12-29T12:00:02Z"
     }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "a time in our helper key",
+    "attributes": {
+      "pmm.time": "2026-12-30T12:00:01Z"
+    }
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "a time only in our helper key",
+    "attributes": {
+      "pmm.time": 1798545601
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "text in our helper key",
+    "attributes": {
+      "pmm.time": "soon"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "objects in our helper keys",
+    "attributes": {
+      "pmm.json": {
+        "b": 2
+      },
+      "pmm.time": {
+        "a": 1
+      }
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "text in our other helper key",
+    "attributes": {
+      "pmm.json": "text"
+    }
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "{}"
   }
 ]

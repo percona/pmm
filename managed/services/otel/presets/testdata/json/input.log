@@ -41,3 +41,9 @@ not json
 {"ts":"2026-02-30T12:00:01Z","time":"2026-12-29T12:00:01Z","level":"info","msg":"no such day next to the time"}
 {"ts":1e300,"@timestamp":"2026-12-29T12:00:01Z","level":"info","msg":"a huge number next to the time"}
 {"ts":"2026-12-29T12:00:01Z","time":"2026-12-29T12:00:02Z","level":"info","msg":"two times"}
+{"timestamp":"2026-12-29T12:00:01Z","pmm.time":"2026-12-30T12:00:01Z","level":"info","msg":"a time in our helper key"}
+{"pmm.time":1798545601,"level":"info","msg":"a time only in our helper key"}
+{"pmm.time":"soon","ts":"2026-12-29T12:00:01Z","level":"info","msg":"text in our helper key"}
+{"pmm.time":{"a":1},"pmm.json":{"b":2},"time":"2026-12-29T12:00:01Z","level":"info","msg":"objects in our helper keys"}
+{"pmm.json":"text","@timestamp":"2026-12-29T12:00:01Z","level":"info","msg":"text in our other helper key"}
+{}
