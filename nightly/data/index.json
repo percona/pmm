@@ -358443,16 +358443,18 @@
         "link": "https://github.com/percona/pmm/pull/6708",
         "by": "Investigator routine",
         "at": "2026-12-30T03:38:12Z"
-      }
-    ],
-    "claims": [
+      },
       {
-        "by": "Investigator routine",
-        "at": "2026-12-30T03:12:24Z",
         "suites": [
           "HA, OpenShift & GSSAPI"
-        ]
+        ],
+        "verdict": "unstable",
+        "summary": "HA backup-restore: PMM-T2377 failed because the OpenShift node running the restore Job, MinIO and one ClickHouse server went NotReady at 01:15 UTC, in the middle of the restore; why the node dropped out is not known. The test passed on re-run #102 with the same parameters. #102 is still red for another reason: PMM-T2371 found the kube-apiserver target down, which matches PMM-15833 (fix percona-helm-charts#1060 still open).",
+        "link": "https://pmm.cd.percona.com/job/pmm3-ha-backup-restore-tests/102/",
+        "by": "Investigator routine",
+        "at": "2026-12-30T05:23:29Z"
       }
-    ]
+    ],
+    "claims": []
   }
 ]
