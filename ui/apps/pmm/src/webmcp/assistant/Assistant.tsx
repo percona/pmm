@@ -43,13 +43,40 @@ const AssistantChat: FC<{ getConfig: () => AssistantConfig }> = ({
       slotProps={{
         suggestions: { sx: { '&:not([data-empty])': { display: 'none' } } },
       }}
+      // Neither side has a picture, and the avatar column takes a fifth of the panel.
+      slots={{ messageAvatar: null }}
       features={{
         attachments: false,
         conversationHeader: false,
         helperText: false,
         streamingIndicator: true,
       }}
-      sx={{ flex: 1, minHeight: 0 }}
+      sx={{
+        flex: 1,
+        minHeight: 0,
+        // The bubble and the theme's inline code split words in narrow columns; a wide table scrolls instead.
+        '& .MuiChatMessage-bubble table': {
+          display: 'block',
+          overflowX: 'auto',
+          my: 1,
+          borderCollapse: 'collapse',
+          wordBreak: 'normal',
+        },
+        '& .MuiChatMessage-bubble :is(th, td)': {
+          px: 1,
+          py: 0.5,
+          border: 1,
+          borderColor: 'divider',
+          textAlign: 'start',
+          verticalAlign: 'top',
+        },
+        '& .MuiChatMessage-bubble :is(th, td) code': {
+          wordBreak: 'normal',
+          whiteSpace: 'normal',
+        },
+        // Query text gets a readable line length instead of one word per line.
+        '& .MuiChatMessage-bubble td:has(code)': { minWidth: 180 },
+      }}
     />
   );
 };
@@ -91,6 +118,8 @@ export const Assistant: FC = () => {
             borderLeft: 1,
             borderColor: 'divider',
             bgcolor: 'background.paper',
+            // Native scrollbars follow the theme.
+            colorScheme: (theme) => theme.palette.mode,
           }}
         >
           <Stack

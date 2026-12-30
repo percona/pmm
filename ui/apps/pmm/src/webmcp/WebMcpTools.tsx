@@ -171,11 +171,18 @@ const UiTools: FC = () => {
         params.set('from', String(input.from));
         params.set('to', String(input.to));
         const path = `${location.pathname}?${params.toString()}`;
+        // QAN closes the selected query when its time range changes under it, so it is reopened at the new range.
+        if (
+          describeView(location.pathname, location.search, '').qan
+            ?.selected_queryid
+        ) {
+          return openPath(path);
+        }
         navigate(path);
         return { navigated_to: path };
       },
     }),
-    []
+    [openPath]
   );
 
   useWebMcpTool(currentView);
