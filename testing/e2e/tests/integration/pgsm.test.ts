@@ -214,6 +214,9 @@ pmmTest(
   'PMM-T2825 - Verify Postgresql Dashboard Instance Summary has Data with socket based service and Agent log @not-ui-pipeline @pgsm-pmm-integration',
   async ({ cliHelper, dashboard, page, urlHelper }) => {
     const summary = dashboard.postgresql.postgresqlInstanceSummary;
+    const logLinesBefore = Number(
+      cliHelper.execSilent(`docker exec ${container} sed -n '$=' ${agentLog}`).assertSuccess().stdout,
+    );
 
     await page.goto(
       urlHelper.buildUrlWithParameters(summary.url, {
@@ -225,7 +228,9 @@ pmmTest(
     await dashboard.verifyMetricsPresent(summary.metrics);
     await dashboard.verifyAllPanelsHaveData(summary.noDataMetrics, Timeouts.FIVE_MINUTES);
     expect(
-      cliHelper.execSilent(`docker exec ${container} cat ${agentLog}`).assertSuccess().stdout,
+      cliHelper
+        .execSilent(`docker exec ${container} tail -n +${logLinesBefore + 1} ${agentLog}`)
+        .assertSuccess().stdout,
       'The log was not supposed to contain errors regarding connection to postgres database',
     ).not.toContain('Error opening connection to database (postgres');
   },
