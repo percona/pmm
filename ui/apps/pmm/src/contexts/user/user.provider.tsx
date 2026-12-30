@@ -3,6 +3,7 @@ import { UserContext } from './user.context';
 import {
   useCurrentUser,
   useCurrentUserOrgs,
+  useHomeDashboardUrl,
   useUserInfo,
   useUserPreferences,
 } from 'hooks/api/useUser';
@@ -23,13 +24,17 @@ export const UserProvider: FC<PropsWithChildren> = ({ children }) => {
   const preferencesQuery = useUserPreferences({
     enabled: auth.isLoggedIn,
   });
+  const homeQuery = useHomeDashboardUrl({
+    enabled: auth.isLoggedIn,
+  });
   const user = useMemo(() => {
     if (
       !auth.isLoggedIn ||
       !userQuery.data ||
       !orgsQuery.data ||
       !userInfoQuery.data ||
-      !preferencesQuery.data
+      !preferencesQuery.data ||
+      homeQuery.isPending
     ) {
       return;
     }
@@ -39,9 +44,17 @@ export const UserProvider: FC<PropsWithChildren> = ({ children }) => {
       orgsQuery.data,
       userInfoQuery.data,
       preferencesQuery.data,
-      isAuthorized(userQuery.error)
+      isAuthorized(userQuery.error),
+      homeQuery.data
     );
-  }, [auth.isLoggedIn, userQuery, orgsQuery, userInfoQuery, preferencesQuery]);
+  }, [
+    auth.isLoggedIn,
+    userQuery,
+    orgsQuery,
+    userInfoQuery,
+    preferencesQuery,
+    homeQuery,
+  ]);
 
   return (
     <UserContext.Provider
@@ -50,7 +63,8 @@ export const UserProvider: FC<PropsWithChildren> = ({ children }) => {
           userQuery.isLoading ||
           orgsQuery.isLoading ||
           userInfoQuery.isLoading ||
-          preferencesQuery.isLoading,
+          preferencesQuery.isLoading ||
+          homeQuery.isLoading,
         user,
       }}
     >

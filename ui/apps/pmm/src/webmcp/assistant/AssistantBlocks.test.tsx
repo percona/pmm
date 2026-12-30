@@ -258,7 +258,7 @@ it('offers three problems, questions about the page and guided checks in a new c
   );
   expect(screen.getByRole('link', { name: 'Show all 4' })).toHaveAttribute(
     'href',
-    '/assistant'
+    '/home'
   );
   expect(
     screen.getByRole('button', { name: 'How are my databases doing?' })

@@ -23,6 +23,7 @@ interface NeedsAttentionProps {
   max: number;
   // The page with the whole list; left out, "Show all" extends this one.
   allPath?: string;
+  canAsk?: boolean;
 }
 
 const AllLink: FC<{ path: string; count: number }> = ({ path, count }) => (
@@ -39,11 +40,12 @@ const Loading: FC = () => (
   </Stack>
 );
 
-// What needs attention now, each with a button that asks the assistant about it.
+// What needs attention now, each with a button that asks the assistant about it, if there is one to ask.
 export const NeedsAttention: FC<NeedsAttentionProps> = ({
   visible,
   max,
   allPath,
+  canAsk = true,
 }) => {
   const { askInNewChat } = useAssistant();
   const timezone = useTimezone();
@@ -88,7 +90,11 @@ export const NeedsAttention: FC<NeedsAttentionProps> = ({
         </Button>
       }
     >
-      <ProblemList problems={shown} skipped={skipped} onAsk={askInNewChat} />
+      <ProblemList
+        problems={shown}
+        skipped={skipped}
+        onAsk={canAsk ? askInNewChat : undefined}
+      />
       {problems.length > max &&
         (allPath ? (
           <AllLink path={allPath} count={total} />

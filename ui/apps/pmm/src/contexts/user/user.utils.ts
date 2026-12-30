@@ -13,7 +13,8 @@ export const getPerconaUser = (
   orgs: UserOrg[],
   info: UserInfo,
   preferences: UserPreferences,
-  isAuthorized: boolean
+  isAuthorized: boolean,
+  homeDashboardUrl?: string
 ): User => {
   const orgRole = orgs.find((org) => org.orgId === user.orgId)?.role || '';
 
@@ -27,6 +28,7 @@ export const getPerconaUser = (
     info,
     orgId: user.orgId,
     preferences,
+    homeDashboardUrl,
     isViewer: orgRole === OrgRole.Viewer,
     isEditor: orgRole === OrgRole.Editor || orgRole === OrgRole.Admin,
     isPMMAdmin: user.isGrafanaAdmin || orgRole === OrgRole.Admin,

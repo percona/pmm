@@ -18,7 +18,7 @@ import { FormProvider, useForm } from 'react-hook-form';
 import type { ApiErrorResponse } from 'types/api.types';
 import type { Investigation } from 'types/assistant.types';
 import { z } from 'zod';
-import { useAssistant } from '../assistantContext';
+import { useConversationId } from '../history/useConversationId';
 import { servicesFromParts } from '../steps/steps';
 import { useToolTitles } from '../steps/useToolTitles';
 import { draftInvestigation } from './draft';
@@ -49,8 +49,7 @@ export const SaveInvestigationDialog: FC<SaveInvestigationDialogProps> = ({
   onClose,
 }) => {
   const id = useId();
-  const { chat, unsavedChats } = useAssistant();
-  const unsaved = unsavedChats.find((other) => other.chat.key === chat.key);
+  const conversationId = useConversationId();
   const titles = useToolTitles();
   const [evidence] = useState(() => evidenceFromMessages(messages, titles));
   const [selected, setSelected] = useState(
@@ -102,8 +101,7 @@ export const SaveInvestigationDialog: FC<SaveInvestigationDialogProps> = ({
         evidence: JSON.stringify(evidence.filter((item) => selected.has(item))),
         drafted: !!draft,
         // PMM Server shares only what it can check: a chat that it doesn't have is named too.
-        conversationId:
-          unsaved?.saver.getConversationId() ?? chat.conversationId ?? '',
+        conversationId: conversationId ?? '',
       },
       {
         onSuccess: (investigation) => {

@@ -9,15 +9,24 @@ import {
 import {
   changeAssistantSettings,
   createInvestigation,
+  createPage,
   createPin,
+  createShare,
   deleteAllConversations,
   deleteConversation,
   deleteInvestigation,
+  deletePage,
   deletePin,
+  deleteShare,
   getAssistantSettings,
   getConversation,
   getInvestigation,
+  getPage,
+  getShare,
+  listPages,
   listPins,
+  listShares,
+  pinPage,
   renameConversation,
   renamePin,
   reorderPins,
@@ -25,8 +34,10 @@ import {
   searchInvestigations,
   testAssistantConnection,
   updateInvestigation,
+  updatePage,
 } from 'api/assistant';
 import type {
+  AssistantPage,
   AssistantSettings,
   InvestigationsPage,
   SearchConversationsParams,
@@ -38,6 +49,10 @@ const CONVERSATIONS_QUERY_KEY = ['assistant:conversations'] as const;
 const PINS_QUERY_KEY = ['assistant:pins'] as const;
 const INVESTIGATIONS_QUERY_KEY = ['assistant:investigations'] as const;
 const INVESTIGATION_QUERY_KEY = ['assistant:investigation'] as const;
+const PAGES_QUERY_KEY = ['assistant:pages'] as const;
+const PAGE_QUERY_KEY = ['assistant:page'] as const;
+const SHARES_QUERY_KEY = ['assistant:shares'] as const;
+const SHARE_QUERY_KEY = ['assistant:share'] as const;
 
 export const useAssistantSettings = (
   options?: Partial<UseQueryOptions<AssistantSettings>>
@@ -114,7 +129,7 @@ export const usePins = () =>
     queryFn: ({ signal }) => listPins(signal),
   });
 
-// Reads the pins again after an error too, which can mean that they changed in another tab.
+// Reads the pins again after an error too, which can mean that they changed in another tab. A page knows its pin.
 const usePinMutation = <TVariables>(
   mutationFn: (variables: TVariables) => Promise<void>
 ) => {
@@ -123,11 +138,17 @@ const usePinMutation = <TVariables>(
   return useMutation({
     mutationFn,
     onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: PINS_QUERY_KEY }),
+      Promise.all(
+        [PINS_QUERY_KEY, PAGES_QUERY_KEY, PAGE_QUERY_KEY].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey })
+        )
+      ),
   });
 };
 
 export const useCreatePin = () => usePinMutation(createPin);
+
+export const usePinPage = () => usePinMutation(pinPage);
 
 export const useRenamePin = () => usePinMutation(renamePin);
 
@@ -186,4 +207,97 @@ export const useDeleteInvestigation = () => {
   const refresh = useRefreshInvestigations();
 
   return useMutation({ mutationFn: deleteInvestigation, onSuccess: refresh });
+};
+
+export const usePages = () =>
+  useQuery({
+    queryKey: PAGES_QUERY_KEY,
+    queryFn: ({ signal }) => listPages(signal),
+  });
+
+export const usePage = (pageId: string) =>
+  useQuery({
+    queryKey: [...PAGE_QUERY_KEY, pageId],
+    queryFn: ({ signal }) => getPage(pageId, signal),
+  });
+
+// Shows a page that PMM Server just returned, and reads the lists that name it again.
+export const useStorePage = () => {
+  const queryClient = useQueryClient();
+
+  return (page: AssistantPage) => {
+    queryClient.setQueryData([...PAGE_QUERY_KEY, page.pageId], page);
+    void queryClient.invalidateQueries({ queryKey: PAGES_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: PINS_QUERY_KEY });
+  };
+};
+
+export const useCreatePage = () => {
+  const storePage = useStorePage();
+
+  return useMutation({ mutationFn: createPage, onSuccess: storePage });
+};
+
+export const useUpdatePage = () => {
+  const queryClient = useQueryClient();
+  const storePage = useStorePage();
+
+  return useMutation({
+    mutationFn: updatePage,
+    onSuccess: storePage,
+    // It can have changed in another tab.
+    onError: (_, { pageId }) =>
+      queryClient.invalidateQueries({ queryKey: [...PAGE_QUERY_KEY, pageId] }),
+  });
+};
+
+export const useDeletePage = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: deletePage,
+    onSuccess: (_, pageId) => {
+      queryClient.removeQueries({ queryKey: [...PAGE_QUERY_KEY, pageId] });
+      return Promise.all(
+        [PINS_QUERY_KEY, PAGES_QUERY_KEY].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey })
+        )
+      );
+    },
+  });
+};
+
+export const useShares = (pageId: string) =>
+  useQuery({
+    queryKey: [...SHARES_QUERY_KEY, pageId],
+    queryFn: ({ signal }) => listShares(pageId, signal),
+  });
+
+export const useShare = (shareId: string) =>
+  useQuery({
+    queryKey: [...SHARE_QUERY_KEY, shareId],
+    queryFn: ({ signal }) => getShare(shareId, signal),
+  });
+
+export const useCreateShare = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: createShare,
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: SHARES_QUERY_KEY }),
+    // It can have changed in another tab.
+    onError: (_, { pageId }) =>
+      queryClient.invalidateQueries({ queryKey: [...PAGE_QUERY_KEY, pageId] }),
+  });
+};
+
+export const useDeleteShare = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: deleteShare,
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: SHARES_QUERY_KEY }),
+  });
 };

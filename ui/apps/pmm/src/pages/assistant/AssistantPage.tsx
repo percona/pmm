@@ -1,55 +1,24 @@
-import Button from '@mui/material/Button';
+import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { EmptyState } from '@percona/peak-ui';
 import { Page } from 'components/page';
+import { useSettings } from 'contexts/settings';
 import { useConversations } from 'hooks/api/useAssistant';
-import { type FC, type SyntheticEvent, useState } from 'react';
-import { useAssistant } from 'webmcp/assistant/assistantContext';
+import { HOME_PATH } from 'lib/constants';
+import { AskBox } from 'pages/home/ask/AskBox';
+import type { FC } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import { DeleteAllChats } from 'webmcp/assistant/history/DeleteAllChats';
 import { RecentChats } from 'webmcp/assistant/history/RecentChats';
 import { RecentInvestigations } from 'webmcp/assistant/investigations/RecentInvestigations';
-import { PinnedBlocks } from 'webmcp/assistant/pins/PinnedBlocks';
-import { NeedsAttention } from 'webmcp/assistant/problems/NeedsAttention';
 import { useAssistantAvailable } from 'webmcp/assistant/useAssistantAvailable';
 import { Messages } from './AssistantPage.messages';
+import { SavedPages } from './SavedPages';
 
-const MAX_PROBLEMS = 5;
-const MAX_CHATS = 5;
+const MAX_PAGES = 5;
 const MAX_INVESTIGATIONS = 5;
-
-const PromptBox: FC = () => {
-  const { ask } = useAssistant();
-  const [prompt, setPrompt] = useState('');
-  const question = prompt.trim();
-
-  const submit = (event: SyntheticEvent) => {
-    event.preventDefault();
-    if (question) {
-      ask(question);
-      setPrompt('');
-    }
-  };
-
-  return (
-    <Stack component="form" direction="row" gap={1} onSubmit={submit}>
-      <TextField
-        size="small"
-        fullWidth
-        label={Messages.question}
-        placeholder={Messages.placeholder}
-        value={prompt}
-        onChange={(event) => setPrompt(event.target.value)}
-        slotProps={{ inputLabel: { shrink: true } }}
-      />
-      <Button type="submit" variant="contained" disabled={!question}>
-        {Messages.ask}
-      </Button>
-    </Stack>
-  );
-};
+const MAX_CHATS = 5;
 
 // PMM Server keeps the chats while the assistant is off, and the panel with the history is gone.
 const StoredChats: FC = () => {
@@ -65,38 +34,41 @@ const StoredChats: FC = () => {
 
 export const AssistantPage: FC = () => {
   const available = useAssistantAvailable();
+  const { settings } = useSettings();
+  const [beforeHome, afterHome] = Messages.home;
 
   return (
     <Page title={Messages.title} surface="canvas">
-      {available === false && (
-        <Stack gap={3}>
-          <EmptyState
-            title={Messages.unavailable}
-            description={Messages.unavailableReason}
-          />
-          <StoredChats />
-        </Stack>
-      )}
-      {available && (
-        <Stack gap={3}>
+      <Stack gap={3}>
+        <div>
           <Typography color="text.secondary">{Messages.description}</Typography>
-          <Paper variant="outlined" sx={{ p: 2 }}>
-            <PromptBox />
-          </Paper>
-          <Paper variant="outlined" sx={{ p: 2 }}>
-            <NeedsAttention visible max={MAX_PROBLEMS} />
-          </Paper>
-          <Paper variant="outlined" sx={{ p: 2 }}>
-            <PinnedBlocks />
-          </Paper>
+          {settings?.mcpEnabled && (
+            <Typography color="text.secondary">
+              {beforeHome}
+              <Link component={RouterLink} to={HOME_PATH}>
+                {Messages.homeLink}
+              </Link>
+              {afterHome}
+            </Typography>
+          )}
+        </div>
+        <Paper variant="outlined" sx={{ p: 2 }}>
+          <AskBox />
+        </Paper>
+        {/* What is saved stays there while the assistant is off. */}
+        <Paper variant="outlined" sx={{ p: 2 }}>
+          <SavedPages max={MAX_PAGES} />
+        </Paper>
+        <Paper variant="outlined" sx={{ p: 2 }}>
+          <RecentInvestigations max={MAX_INVESTIGATIONS} />
+        </Paper>
+        {available && (
           <Paper variant="outlined" sx={{ p: 2 }}>
             <RecentChats max={MAX_CHATS} />
           </Paper>
-          <Paper variant="outlined" sx={{ p: 2 }}>
-            <RecentInvestigations max={MAX_INVESTIGATIONS} />
-          </Paper>
-        </Stack>
-      )}
+        )}
+        {available === false && <StoredChats />}
+      </Stack>
     </Page>
   );
 };

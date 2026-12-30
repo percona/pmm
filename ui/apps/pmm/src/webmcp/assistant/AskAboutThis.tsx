@@ -20,7 +20,7 @@ export const AssistantButton: FC = () => {
       direction="row"
       alignItems="center"
       gap={1}
-      sx={{ position: 'fixed', right: 24, bottom: 24, zIndex: 'tooltip' }}
+      sx={{ position: 'fixed', right: 24, bottom: 24, zIndex: 'fab' }}
     >
       {subject && (
         <Fab

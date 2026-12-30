@@ -48,6 +48,15 @@ export const pageContextOf = (view: UiView): PageContext => {
       starters: Messages.starters.alert,
     };
   }
+  if (view.assistant_page_id) {
+    return {
+      subject: {
+        label: Messages.askAbout.page,
+        prompt: Messages.explainPage,
+      },
+      starters: Messages.starters.assistant_page,
+    };
+  }
   return { starters: Messages.starters[view.page], serviceName };
 };
 

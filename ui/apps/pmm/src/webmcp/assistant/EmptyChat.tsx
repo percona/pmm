@@ -3,7 +3,7 @@ import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { Chip } from '@percona/peak-ui';
-import { ASSISTANT_PATH } from 'lib/constants';
+import { HOME_PATH } from 'lib/constants';
 import type { FC } from 'react';
 import { Messages } from './Assistant.messages';
 import { useAssistant } from './assistantContext';
@@ -27,7 +27,7 @@ export const EmptyChat: FC = () => {
         <NeedsAttention
           visible={open && !showHistory}
           max={MAX_PROBLEMS}
-          allPath={ASSISTANT_PATH}
+          allPath={HOME_PATH}
         />
         <Section title={Messages.startersTitle}>
           <Stack alignItems="flex-start">

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
+import { wrapWithSettings } from 'utils/testUtils';
 import { TestWrapper } from 'utils/testWrapper';
 import { PMM_TITLE } from 'lib/constants';
 import { NotFoundPage } from './NotFoundPage';
@@ -50,6 +51,19 @@ describe('NotFoundPage', () => {
     expect(screen.getByTestId('not-found-home-button')).toHaveAttribute(
       'href',
       '/graph/d/pmm-home'
+    );
+  });
+
+  it('links to the native Home where PMM opens on it', () => {
+    render(
+      <TestWrapper>
+        {wrapWithSettings(<NotFoundPage />, { settings: { mcpEnabled: true } })}
+      </TestWrapper>
+    );
+
+    expect(screen.getByTestId('not-found-home-button')).toHaveAttribute(
+      'href',
+      '/home'
     );
   });
 

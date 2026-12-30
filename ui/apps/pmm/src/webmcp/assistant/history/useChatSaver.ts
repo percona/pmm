@@ -69,5 +69,11 @@ export const useChatSaver = (loaded?: SavedConversation) => {
     [save, saver, saving]
   );
 
-  return { initialMessages, onFinish, saveError: unsaved?.error, save };
+  return {
+    initialMessages,
+    onFinish,
+    saveError: unsaved?.error,
+    save,
+    getConversationId: saver.getConversationId,
+  };
 };

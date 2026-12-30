@@ -1,18 +1,22 @@
 import type {
   AssistantConnectionTest,
+  AssistantPage,
   AssistantSettings,
   ChangeAssistantSettingsPayload,
   Conversation,
   ConversationMessage,
   CreateInvestigationPayload,
+  CreatePagePayload,
   Investigation,
   InvestigationsPage,
+  PageShare,
   Pin,
   SavedConversation,
   SavedInvestigation,
   SearchConversationsParams,
   SearchInvestigationsParams,
   UpdateInvestigationPayload,
+  UpdatePagePayload,
 } from 'types/assistant.types';
 import { api } from './api';
 
@@ -123,6 +127,10 @@ export const createPin = async (payload: Pick<Pin, 'title' | 'block'>) => {
   await api.post(PINS_URL, payload);
 };
 
+export const pinPage = async (pageId: string) => {
+  await api.post(PINS_URL, { pageId });
+};
+
 export const renamePin = async ({
   pinId,
   title,
@@ -188,4 +196,78 @@ export const updateInvestigation = async ({
 
 export const deleteInvestigation = async (investigationId: string) => {
   await api.delete(`${INVESTIGATIONS_URL}/${investigationId}`);
+};
+
+const PAGES_URL = '/assistant/pages';
+
+// The user's pages without their content, the last changed first.
+export const listPages = async (signal: AbortSignal) => {
+  const res = await api.get<{ pages: AssistantPage[] }>(PAGES_URL, {
+    signal,
+    disableNotifications: true,
+  });
+  return res.data.pages;
+};
+
+export const getPage = async (pageId: string, signal?: AbortSignal) => {
+  const res = await api.get<{ page: AssistantPage }>(`${PAGES_URL}/${pageId}`, {
+    signal,
+    disableNotifications: true,
+  });
+  return res.data.page;
+};
+
+export const createPage = async (payload: CreatePagePayload) => {
+  const res = await api.post<{ page: AssistantPage }>(PAGES_URL, payload, {
+    disableNotifications: true,
+  });
+  return res.data.page;
+};
+
+export const updatePage = async ({ pageId, ...payload }: UpdatePagePayload) => {
+  const res = await api.put<{ page: AssistantPage }>(
+    `${PAGES_URL}/${pageId}`,
+    payload,
+    { disableNotifications: true }
+  );
+  return res.data.page;
+};
+
+// Also deletes its pin and its links.
+export const deletePage = async (pageId: string) => {
+  await api.delete(`${PAGES_URL}/${pageId}`);
+};
+
+const SHARES_URL = '/assistant/shares';
+
+// The links of one of the user's pages, the newest first.
+export const listShares = async (pageId: string, signal: AbortSignal) => {
+  const res = await api.get<{ shares: PageShare[] }>(
+    `${PAGES_URL}/${pageId}/shares`,
+    { signal, disableNotifications: true }
+  );
+  return res.data.shares;
+};
+
+export const createShare = async ({
+  pageId,
+  revision,
+}: Pick<AssistantPage, 'pageId' | 'revision'>) => {
+  const res = await api.post<{ share: PageShare }>(
+    `${PAGES_URL}/${pageId}/shares`,
+    { revision }
+  );
+  return res.data.share;
+};
+
+export const getShare = async (shareId: string, signal: AbortSignal) => {
+  const res = await api.get<{ share: PageShare }>(`${SHARES_URL}/${shareId}`, {
+    signal,
+    disableNotifications: true,
+  });
+  return res.data.share;
+};
+
+export const deleteShare = async (shareId: string) => {
+  await api.delete(`${SHARES_URL}/${shareId}`);
 };

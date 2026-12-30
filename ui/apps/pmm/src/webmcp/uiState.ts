@@ -1,15 +1,23 @@
-import { GRAFANA_SUB_PATH, PMM_BASE_PATH, PMM_LOGOUT_URL } from 'lib/constants';
+import {
+  ASSISTANT_PAGES_PATH,
+  GRAFANA_SUB_PATH,
+  PMM_BASE_PATH,
+  PMM_LOGOUT_URL,
+} from 'lib/constants';
 
 const DASHBOARD_PATH = /^\/graph\/d\/([^/]+)/;
 const ALERT_RULE_PATH = /^\/graph\/alerting\/grafana\/([^/]+)\/view/;
+const ASSISTANT_PAGE_PATH = new RegExp(`^${ASSISTANT_PAGES_PATH}/([^/]+)$`);
 const QAN_UID = 'pmm-qan';
 
 export interface UiView {
   path: string;
   title: string;
-  page: 'qan' | 'dashboard' | 'alert' | 'pmm';
+  // An assistant page is an answer of the PMM Assistant that the user keeps as a page.
+  page: 'qan' | 'dashboard' | 'alert' | 'assistant_page' | 'pmm';
   dashboard_uid?: string;
   alert_rule_uid?: string;
+  assistant_page_id?: string;
   time_range?: { from: string; to: string };
   variables: Record<string, string[]>;
   qan?: {
@@ -20,9 +28,16 @@ export interface UiView {
   };
 }
 
-const pageOf = (dashboardUid?: string, alertRuleUid?: string) => {
+const pageOf = (
+  dashboardUid?: string,
+  alertRuleUid?: string,
+  assistantPageId?: string
+) => {
   if (alertRuleUid) {
     return 'alert';
+  }
+  if (assistantPageId) {
+    return 'assistant_page';
   }
   if (!dashboardUid) {
     return 'pmm';
@@ -39,6 +54,7 @@ export const describeView = (
   const params = new URLSearchParams(search);
   const dashboardUid = DASHBOARD_PATH.exec(pathname)?.[1];
   const alertRuleUid = ALERT_RULE_PATH.exec(pathname)?.[1];
+  const assistantPageId = ASSISTANT_PAGE_PATH.exec(pathname)?.[1];
 
   const variables: Record<string, string[]> = {};
   params.forEach((value, key) => {
@@ -53,9 +69,10 @@ export const describeView = (
   const view: UiView = {
     path: pathname + search,
     title,
-    page: pageOf(dashboardUid, alertRuleUid),
+    page: pageOf(dashboardUid, alertRuleUid, assistantPageId),
     dashboard_uid: dashboardUid,
     alert_rule_uid: alertRuleUid,
+    assistant_page_id: assistantPageId,
     time_range: from && to ? { from, to } : undefined,
     variables,
   };

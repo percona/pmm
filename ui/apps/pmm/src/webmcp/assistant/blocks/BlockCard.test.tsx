@@ -33,6 +33,10 @@ import {
 
 vi.mock('api/assistant');
 vi.mock('notistack', () => ({ enqueueSnackbar: vi.fn() }));
+const assistant = vi.hoisted(() => ({ available: true }));
+vi.mock('../useAssistantAvailable', () => ({
+  useAssistantAvailable: () => assistant.available,
+}));
 
 const renderCard = (
   snapshot: BlockSnapshot,
@@ -75,7 +79,10 @@ beforeEach(() => {
   vi.mocked(deletePin).mockReset().mockResolvedValue();
 });
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  assistant.available = true;
+  vi.useRealTimers();
+});
 
 describe('BlockCard', () => {
   it('shows its title and the period of its data', () => {
@@ -180,7 +187,7 @@ describe('BlockCard', () => {
     ).toBeInTheDocument();
     expect(
       within(card).getByRole('link', { name: 'Open the full list' })
-    ).toHaveAttribute('href', '/assistant');
+    ).toHaveAttribute('href', '/home');
 
     fireEvent.click(screen.getByRole('button', { name: 'Enlarge' }));
 
@@ -189,6 +196,30 @@ describe('BlockCard', () => {
     expect(
       within(dialog).queryByRole('button', { name: 'Ask about: Down' })
     ).not.toBeInTheDocument();
+  });
+
+  it('offers no question about a problem while the assistant is off', () => {
+    assistant.available = false;
+    renderCard(problems);
+
+    expect(screen.getByRole('group')).toHaveTextContent('Down');
+    expect(
+      screen.queryByRole('button', { name: 'Ask about: Down' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps the title and the actions of a block that can not be drawn', () => {
+    // React logs what a boundary catches.
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderCard({ ...bars, data: null } as unknown as BlockSnapshot, undefined, {
+      actions: <button>Remove</button>,
+    });
+
+    const card = screen.getByRole('group', { name: 'The title' });
+    expect(card).toHaveTextContent('PMM could not show this item.');
+    expect(
+      within(card).getByRole('button', { name: 'Remove' })
+    ).toBeInTheDocument();
   });
 
   it('cuts long query text, and shows all of it when enlarged', async () => {
@@ -273,9 +304,7 @@ describe('BlockCard', () => {
   it('pins what it shows without its data, and takes the pin away again', async () => {
     renderCard(topQueries, TEST_USER_VIEWER);
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Pin to the PMM Assistant page' })
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Pin to Home' }));
 
     await waitFor(() => expect(createPin).toHaveBeenCalledOnce());
     const [{ title, block }] = vi.mocked(createPin).mock.calls[0];
@@ -290,10 +319,9 @@ describe('BlockCard', () => {
     });
 
     await waitFor(() =>
-      expect(enqueueSnackbar).toHaveBeenCalledWith(
-        'Pinned to the PMM Assistant page',
-        { variant: 'success' }
-      )
+      expect(enqueueSnackbar).toHaveBeenCalledWith('Pinned to Home', {
+        variant: 'success',
+      })
     );
 
     vi.mocked(listPins).mockResolvedValue([

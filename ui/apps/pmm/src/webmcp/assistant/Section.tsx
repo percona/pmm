@@ -9,7 +9,7 @@ interface SectionProps extends PropsWithChildren {
   action?: ReactNode;
 }
 
-// A titled part of the assistant's page and of an empty chat.
+// A titled part of a page and of an empty chat.
 export const Section: FC<SectionProps> = ({ title, action, children }) => {
   const titleId = useId();
   return (

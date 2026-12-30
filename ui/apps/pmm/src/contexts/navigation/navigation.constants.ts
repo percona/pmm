@@ -1,5 +1,6 @@
 import {
   ASSISTANT_PATH,
+  HOME_PATH,
   PMM_LOGIN_URL,
   PMM_LOGOUT_URL,
   PMM_NEW_NAV_GRAFANA_PATH,
@@ -73,7 +74,15 @@ export const NAV_HOME_PAGE: NavItem = {
   matches: [
     `${PMM_NEW_NAV_GRAFANA_PATH}/d/pmm-home/home-dashboard`,
     `${PMM_NEW_NAV_GRAFANA_PATH}/d/pmm-home`,
+    // For a user who has a home dashboard and opens the native Home by a link.
+    HOME_PATH,
   ],
+};
+
+export const NAV_NATIVE_HOME_PAGE: NavItem = {
+  ...NAV_HOME_PAGE,
+  url: HOME_PATH,
+  matches: undefined,
 };
 
 //
@@ -495,6 +504,14 @@ export const NAV_DASHBOARDS_BROWSE: NavItem = {
   icon: SearchInsightsIcon,
   text: 'Browse all dashboards',
   url: `${PMM_NEW_NAV_GRAFANA_PATH}/dashboards`,
+};
+
+// The Grafana home dashboard, while the "Home page" item opens the native Home.
+export const NAV_DASHBOARDS_HOME: NavItem = {
+  id: 'dashboards-home',
+  text: 'Home dashboard',
+  url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/pmm-home/home-dashboard`,
+  matches: [`${PMM_NEW_NAV_GRAFANA_PATH}/d/pmm-home`],
 };
 
 export const NAV_DASHBOARDS_SHARED: NavItem = {

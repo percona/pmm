@@ -59,11 +59,14 @@ Routes are defined in `ui/apps/pmm/src/router.tsx` using React Router's `createB
 
 | Route                                     | Page                                                             |
 | ----------------------------------------- | ---------------------------------------------------------------- |
-| `/`                                       | Redirects to `/graph` (Grafana)                                  |
+| `/`, `/graph`                             | Landing: `/home`, or Grafana (`useNativeHome`)                   |
+| `/home`                                   | Home: status, Ask box, what needs attention, pins                |
 | `/updates`                                | PMM Server updates                                               |
 | `/updates/clients`                        | Client updates                                                   |
 | `/help`                                   | Help center                                                      |
-| `/assistant`                              | PMM Assistant: ask, start from a problem, a pin or a recent chat |
+| `/assistant`                              | PMM Assistant: ask, saved pages, investigations and chats        |
+| `/assistant/pages/:id`                    | An answer as a page that its user can edit                       |
+| `/assistant/shared/:id`                   | A page opened by its link                                        |
 | `/assistant/investigations`               | Saved investigations: own and shared ones                        |
 | `/assistant/investigations/:id`           | One investigation: texts, evidence, edit and share               |
 | `/pmm-dump`                               | PMM Dump datasets                                                |

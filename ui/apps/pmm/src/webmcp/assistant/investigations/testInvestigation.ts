@@ -13,6 +13,7 @@ export const INVESTIGATION: Investigation = {
   isAuthor: true,
   shared: false,
   shareable: true,
+  beyondAccess: false,
   canDelete: true,
   drafted: true,
   conversationId: 'c1',

@@ -23,6 +23,15 @@ export const getUserPreferences = async () => {
   return res.data;
 };
 
+// Unlike the preferences, this has the home dashboard of the user's teams and organization too.
+export const getHomeDashboardUrl = async () => {
+  const res = await grafanaApi.get<{ redirectUri?: string }>(
+    '/dashboards/home',
+    { disableNotifications: true }
+  );
+  return res.data.redirectUri ?? '';
+};
+
 export const updatePreferences = async (
   preferences: Partial<UpdatePreferencesBody>
 ) => {

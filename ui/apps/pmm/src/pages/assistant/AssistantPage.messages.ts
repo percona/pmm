@@ -1,13 +1,10 @@
 export const Messages = {
   title: 'PMM Assistant',
   description:
-    'Ask about your databases, or start from something that needs attention. The assistant reads PMM with your permissions and changes nothing.',
-  question: 'Ask a question',
-  placeholder: 'For example: why is my database slow since this morning?',
-  ask: 'Ask',
-  unavailable: 'PMM Assistant is not available',
-  unavailableReason:
-    'An administrator can turn it on in Settings > AI clients. It also needs PMM to be open over HTTPS.',
+    'Ask about your databases, and find what you saved. The assistant reads PMM with your permissions, and changes only your pages.',
+  // Around the link.
+  home: ['What needs attention and your pins are on the ', '.'],
+  homeLink: 'Home page',
   storedChats:
     'PMM still has your chats, for 90 days after their last message.',
 };

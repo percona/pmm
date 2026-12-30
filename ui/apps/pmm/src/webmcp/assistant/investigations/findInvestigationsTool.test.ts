@@ -48,6 +48,26 @@ it('gives the model the texts and a link, without who may read them', async () =
   expect(JSON.parse(forModel)).toEqual(output);
 });
 
+it('leaves out texts that the user may not read any more', async () => {
+  search.mockResolvedValue({
+    investigations: [{ ...INVESTIGATION, beyondAccess: true }],
+    totalItems: 1,
+  });
+
+  const { forModel } = await find({});
+
+  const [found] = JSON.parse(forModel).investigations;
+  expect(found).toEqual({
+    title: 'Slow orders on db1',
+    status: 'open',
+    service_names: ['db1'],
+    author: 'admin',
+    updated_at: '2026-12-30T14:10:00Z',
+    note: expect.stringMatching(/^Its texts are left out: /),
+    link: '/assistant/investigations/i1',
+  });
+});
+
 it('cuts long texts', async () => {
   const long = 'x'.repeat(10_000);
   search.mockResolvedValue({

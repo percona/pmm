@@ -31,6 +31,7 @@ export const TEST_USER_ADMIN: User = {
   orgRole: OrgRole.Admin,
   orgs: [],
   preferences: { timezone: 'UTC' },
+  homeDashboardUrl: '',
   info: {
     userId: 0,
     productTourCompleted: false,

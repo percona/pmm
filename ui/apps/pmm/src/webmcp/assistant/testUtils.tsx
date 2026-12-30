@@ -43,7 +43,12 @@ export const answered = () => screen.findByText('Done.');
 const Page = () => {
   const { ask } = useAssistant();
   return (
-    <button onClick={() => ask('From the page')}>Ask from the page</button>
+    <>
+      <button onClick={() => ask('From the page')}>Ask from the page</button>
+      <button onClick={() => ask('How is db1?', { asPage: true })}>
+        Ask for a page
+      </button>
+    </>
   );
 };
 

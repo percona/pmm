@@ -8,6 +8,10 @@ import { safeLocalStorage } from 'utils/storage.utils';
 const getFirstLoginKey = (userId: number) =>
   `pmm-ui.first-login.user-${userId}`;
 
+/** Whether the user has yet to see the welcome page in this browser. */
+export const isFirstLogin = (userId: number) =>
+  safeLocalStorage.getItem(getFirstLoginKey(userId)) !== 'false';
+
 /**
  * On a user's first login, send them to the help page so the welcome modal shows. Booting on the
  * Grafana home path is also the signal that no deep link was restored, since those are never
@@ -16,6 +20,8 @@ const getFirstLoginKey = (userId: number) =>
  * Boot and live pathname guard different things: boot stops the welcome page hijacking a later
  * in-session navigation back to /graph/, live stops it firing after the user has moved on - `user`
  * resolves well after mount, and the Grafana iframe is interactive meanwhile.
+ *
+ * The welcome page counts as seen only once the user is there: until then, LandingRedirect stays out of the way.
  */
 export const useFirstLoginRedirect = () => {
   const { user } = useUser();
@@ -26,21 +32,14 @@ export const useFirstLoginRedirect = () => {
   );
 
   useEffect(() => {
-    if (
-      !bootedAtHomeRef.current ||
-      !GRAFANA_HOME_PATHS.includes(location.pathname) ||
-      !user
-    ) {
+    if (!bootedAtHomeRef.current || !user || !isFirstLogin(user.id)) {
       return;
     }
 
-    const key = getFirstLoginKey(user.id);
-
-    if (safeLocalStorage.getItem(key) === 'false') {
-      return;
+    if (GRAFANA_HOME_PATHS.includes(location.pathname)) {
+      navigate(PMM_HELP_PATH, { replace: true });
+    } else if (location.pathname === PMM_HELP_PATH) {
+      safeLocalStorage.setItem(getFirstLoginKey(user.id), 'false');
     }
-
-    safeLocalStorage.setItem(key, 'false');
-    navigate(PMM_HELP_PATH, { replace: true });
   }, [location.pathname, navigate, user]);
 };

@@ -4,6 +4,7 @@ import type { FC } from 'react';
 import { useAssistant } from '../assistantContext';
 import { ProblemList } from '../problems/ProblemList';
 import { Messages as ProblemMessages } from '../problems/problems.messages';
+import { useAssistantAvailable } from '../useAssistantAvailable';
 import type { BlockProps } from './blocks.types';
 
 export const ProblemsBlock: FC<BlockProps<'problems'>> = ({
@@ -12,6 +13,7 @@ export const ProblemsBlock: FC<BlockProps<'problems'>> = ({
 }) => {
   const messageTabIndex = useMessageContentTabIndex();
   const { askInNewChat } = useAssistant();
+  const assistantAvailable = useAssistantAvailable();
   const { problems, total, skipped } = snapshot.data;
 
   return (
@@ -20,7 +22,7 @@ export const ProblemsBlock: FC<BlockProps<'problems'>> = ({
         problems={problems}
         skipped={skipped}
         // The enlarged view covers the chat that would answer.
-        onAsk={expanded ? undefined : askInNewChat}
+        onAsk={assistantAvailable && !expanded ? askInNewChat : undefined}
         tabIndex={expanded ? undefined : messageTabIndex}
       />
       {total > problems.length && (

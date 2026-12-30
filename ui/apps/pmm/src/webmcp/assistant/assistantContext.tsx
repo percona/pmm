@@ -35,6 +35,8 @@ interface Question {
   prompt: string;
   // Starts a chat of its own, unless the open one is still empty.
   newChat?: boolean;
+  // Asks for the answer as a page.
+  asPage?: boolean;
 }
 
 interface AssistantContextValue {
@@ -52,9 +54,9 @@ interface AssistantContextValue {
   // Forgets a deleted chat, or all of them. A new one takes the place of the open one.
   discardChats: (conversationId?: string) => void;
   // Opens the panel and asks there.
-  ask: (prompt: string) => void;
+  ask: (prompt: string, options?: { asPage?: boolean }) => void;
   // For a question about another subject than the open chat.
-  askInNewChat: (prompt: string) => void;
+  askInNewChat: (prompt: string, options?: { asPage?: boolean }) => void;
   // The question that the chat has still to take.
   question?: Question;
   clearQuestion: () => void;
@@ -182,11 +184,13 @@ export const AssistantProvider: FC<PropsWithChildren> = ({ children }) => {
     setOpen(true);
   }, []);
   const ask = useCallback(
-    (prompt: string) => askQuestion({ prompt }),
+    (prompt: string, options?: { asPage?: boolean }) =>
+      askQuestion({ prompt, asPage: options?.asPage }),
     [askQuestion]
   );
   const askInNewChat = useCallback(
-    (prompt: string) => askQuestion({ prompt, newChat: true }),
+    (prompt: string, options?: { asPage?: boolean }) =>
+      askQuestion({ prompt, newChat: true, asPage: options?.asPage }),
     [askQuestion]
   );
   const clearQuestion = useCallback(() => setQuestion(undefined), []);

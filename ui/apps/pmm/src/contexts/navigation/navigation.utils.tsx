@@ -24,6 +24,7 @@ import {
   NAV_CONFIGURATION,
   NAV_DASHBOARDS,
   NAV_DASHBOARDS_BROWSE,
+  NAV_DASHBOARDS_HOME,
   NAV_DASHBOARDS_LIBRARY_PANELS,
   NAV_DASHBOARDS_PLAYLISTS,
   NAV_DASHBOARDS_SHARED,
@@ -50,6 +51,7 @@ import {
   NAV_HIGH_AVAILABILITY_NODES,
   NAV_HIGH_AVAILABILITY_OVERVIEW,
   NAV_HOME_PAGE,
+  NAV_NATIVE_HOME_PAGE,
   NAV_MANAGEMENT,
   NAV_EXTENSIONS_DEDICATED_APPS,
   NAV_EXTENSIONS_FALLBACK_APPS,
@@ -87,9 +89,14 @@ export const addOtherDashboardsItem = (
 
 export const addAllDashboardItem = (
   types: ServiceType[],
-  user?: User
+  user?: User,
+  isNativeHome = false
 ): NavItem => {
   const children: NavItem[] = [NAV_DASHBOARDS_BROWSE];
+
+  if (isNativeHome) {
+    children.push(NAV_DASHBOARDS_HOME);
+  }
 
   if (types.includes(ServiceType.proxysql)) {
     children.push(NAV_PROXYSQL);
@@ -118,7 +125,8 @@ export const addDashboardItems = (
   types: ServiceType[],
   folders: DashboardFolder[],
   user?: User,
-  mongoExtras: NavItem[] = []
+  mongoExtras: NavItem[] = [],
+  isNativeHome = false
 ): NavItem[] => {
   const children: NavItem[] = [];
 
@@ -155,7 +163,7 @@ export const addDashboardItems = (
   addOtherDashboardsItem(NAV_OS, folders);
   children.push(NAV_OS);
 
-  children.push(addAllDashboardItem(types, user));
+  children.push(addAllDashboardItem(types, user, isNativeHome));
 
   return children;
 };
@@ -307,7 +315,14 @@ export const addUsersAndAccess = (settings?: CombinedSettings): NavItem => {
   return { ...NAV_USERS_AND_ACCESS, children };
 };
 
-export const addHomePage = (preferences?: UserPreferences): NavItem => {
+export const addHomePage = (
+  preferences?: UserPreferences,
+  isNativeHome = false
+): NavItem => {
+  if (isNativeHome) {
+    return NAV_NATIVE_HOME_PAGE;
+  }
+
   if (preferences?.homeDashboardUID) {
     return {
       ...NAV_HOME_PAGE,

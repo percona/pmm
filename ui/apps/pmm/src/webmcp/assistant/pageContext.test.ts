@@ -63,6 +63,17 @@ describe('pageContextOf', () => {
     });
   });
 
+  it('asks about a page of the assistant', () => {
+    expect(at('/assistant/pages/p1')).toEqual({
+      subject: {
+        label: 'Ask about this page',
+        prompt:
+          'What does this page show now, and does anything on it need attention?',
+      },
+      starters: Messages.starters.assistant_page,
+    });
+  });
+
   it.each([
     ['/graph/d/mysql-instance-summary/x', Messages.starters.dashboard],
     ['/graph/alerting/list', Messages.starters.pmm],

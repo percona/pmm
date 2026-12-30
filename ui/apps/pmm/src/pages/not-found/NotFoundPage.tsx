@@ -2,13 +2,15 @@ import { Button, Stack, Typography } from '@mui/material';
 import ArrowBack from '@mui/icons-material/ArrowBack';
 import { NothingFoundIllustration } from '@percona/peak-ui';
 import { Page } from 'components/page';
-import { PMM_NEW_NAV_HOME_URL } from 'lib/constants';
+import { useNativeHome } from 'hooks/useNativeHome';
+import { HOME_PATH, PMM_NEW_NAV_HOME_URL } from 'lib/constants';
 import type { FC } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { Messages } from './NotFoundPage.messages';
 
 export const NotFoundPage: FC = () => {
   const navigate = useNavigate();
+  const isNativeHome = useNativeHome();
   // React Router stores the position of the current entry in history state.
   // Index 0 means the user landed here directly (bookmark, external link, or
   // a redirect that replaced the first entry), so there is nothing to go back to.
@@ -56,7 +58,7 @@ export const NotFoundPage: FC = () => {
               variant="contained"
               size="large"
               component={RouterLink}
-              to={PMM_NEW_NAV_HOME_URL}
+              to={isNativeHome ? HOME_PATH : PMM_NEW_NAV_HOME_URL}
               data-testid="not-found-home-button"
             >
               {Messages.goHome}

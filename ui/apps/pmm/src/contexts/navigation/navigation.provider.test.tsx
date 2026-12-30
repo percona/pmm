@@ -28,6 +28,9 @@ import { useNavigation } from './navigation.hooks';
 import {
   NAV_ALERTS,
   NAV_ASSISTANT,
+  NAV_DASHBOARDS,
+  NAV_DASHBOARDS_BROWSE,
+  NAV_DASHBOARDS_HOME,
   NAV_HELP,
   NAV_HOME_PAGE,
   NAV_INVENTORY,
@@ -99,6 +102,7 @@ const renderNavTree = (
     extensionsEnabled?: boolean;
     backupManagementEnabled?: boolean;
     omEnabled?: boolean;
+    mcpEnabled?: boolean;
   },
   authContext?: AuthContextProps
 ) => {
@@ -177,6 +181,51 @@ describe('NavigationProvider', () => {
 
       expect(ids).toContain(NAV_QAN.id);
       expect(ids).not.toContain(NAV_SIGN_IN.id);
+    });
+  });
+
+  describe('Home page', () => {
+    const home = (user: User | null, mcpEnabled: boolean) => {
+      const tree = renderNavTree(user, undefined, { mcpEnabled });
+      return {
+        url: tree[0].url,
+        dashboards: findById(tree, NAV_DASHBOARDS.id)?.children?.map(
+          ({ id }) => id
+        ),
+        activeAt: (path: string) => findActiveNavItem(tree, path)?.id,
+      };
+    };
+    const withDashboard: User = {
+      ...TEST_USER_VIEWER,
+      preferences: { homeDashboardUID: 'mine' },
+    };
+
+    it('opens the native Home, and lists the Home dashboard with the others', () => {
+      const { url, dashboards, activeAt } = home(TEST_USER_VIEWER, true);
+
+      expect(url).toBe('/home');
+      expect(dashboards?.slice(0, 2)).toEqual([
+        NAV_DASHBOARDS_BROWSE.id,
+        NAV_DASHBOARDS_HOME.id,
+      ]);
+      expect(activeAt('/home')).toBe(NAV_HOME_PAGE.id);
+      expect(activeAt('/graph/d/pmm-home/home-dashboard')).toBe(
+        NAV_DASHBOARDS_HOME.id
+      );
+    });
+
+    it.each([
+      ['the MCP endpoint is off', TEST_USER_VIEWER, false],
+      ['the user has a home dashboard', withDashboard, true],
+      ['nobody is signed in', null, true],
+    ])('opens the Grafana home when %s', (_, user, mcpEnabled) => {
+      const { url, dashboards, activeAt } = home(user, mcpEnabled);
+
+      expect(url).toBe(NAV_HOME_PAGE.url);
+      expect(dashboards).not.toContain(NAV_DASHBOARDS_HOME.id);
+      expect(activeAt('/graph/d/pmm-home/home-dashboard')).toBe(
+        NAV_HOME_PAGE.id
+      );
     });
   });
 

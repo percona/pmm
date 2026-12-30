@@ -21,6 +21,9 @@ export interface User {
   orgs: UserOrg[];
   info: UserInfo;
   preferences: UserPreferences;
+  // The home dashboard that Grafana opens for the user, who can have it from a team or the organization. Missing if
+  // Grafana didn't answer.
+  homeDashboardUrl?: string;
 }
 
 // comes from grafana

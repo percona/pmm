@@ -45,6 +45,13 @@ describe('toBlockInput', () => {
     }
   );
 
+  it('has only strings in its lists, which models copy without loss', () => {
+    expect(toBlockInput(withThreshold)).toMatchObject({
+      queries: ['rate(x[5m])'],
+      legends: ['{{service_name}}'],
+    });
+  });
+
   it('has no data', () => {
     expect(toBlockInput(topQueries)).not.toHaveProperty('data');
     expect(toJson(topQueries)).not.toContain('SELECT');

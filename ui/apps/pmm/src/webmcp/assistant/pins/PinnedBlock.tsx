@@ -1,55 +1,23 @@
-import Alert from '@mui/material/Alert';
-import Skeleton from '@mui/material/Skeleton';
-import Typography from '@mui/material/Typography';
-import { useQuery } from '@tanstack/react-query';
-import { useSettings } from 'contexts/settings';
 import type { FC, ReactNode } from 'react';
 import type { Pin } from 'types/assistant.types';
 import { BlockCard } from '../blocks/BlockCard';
-import { NoDataError } from '../blocks/loadBlock';
-import { loadPin } from './loadPin';
+import type { PinPeriod } from './loadPin';
 import { Messages } from './pins.messages';
+import { PinState } from './PinState';
+import { usePinnedData } from './usePinnedData';
 
-export const PINNED_BLOCK_QUERY_KEY = ['assistant:pinned-block'] as const;
-
-interface PinnedBlockProps {
+interface PinnedBlockProps extends PinPeriod {
   pin: Pin;
   actions: ReactNode;
 }
 
-// A pin with the data of now.
+// A pinned block with the data of the period.
 export const PinnedBlock: FC<PinnedBlockProps> = ({
   pin: { title, block },
   actions,
+  ...period
 }) => {
-  const { settings } = useSettings();
-  const datasourceUid = settings?.frontend.datasources?.Metrics?.uid;
-  const { data, error } = useQuery({
-    queryKey: [...PINNED_BLOCK_QUERY_KEY, block],
-    queryFn: ({ signal }) => loadPin(block, datasourceUid, signal),
-  });
-
-  const renderState = () => {
-    if (!error) {
-      return (
-        <Skeleton
-          variant="rounded"
-          height={120}
-          role="status"
-          aria-label={Messages.loadingPin(title)}
-        />
-      );
-    }
-    return error instanceof NoDataError ? (
-      <Typography variant="body2" color="text.secondary">
-        {Messages.noData}
-      </Typography>
-    ) : (
-      <Alert severity="error" sx={{ overflowWrap: 'anywhere' }}>
-        {Messages.pinFailed(error.message)}
-      </Alert>
-    );
-  };
+  const { data, error } = usePinnedData(block, period);
 
   return (
     <BlockCard
@@ -59,7 +27,7 @@ export const PinnedBlock: FC<PinnedBlockProps> = ({
       note={data?.hasFixedPeriod ? Messages.fixedPeriod : undefined}
       actions={actions}
     >
-      {renderState()}
+      <PinState title={title} error={error} height={120} />
     </BlockCard>
   );
 };

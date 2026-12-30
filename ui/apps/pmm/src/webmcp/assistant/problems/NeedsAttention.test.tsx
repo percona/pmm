@@ -30,6 +30,7 @@ const renderSection = (props: {
   max: number;
   allPath?: string;
   visible?: boolean;
+  canAsk?: boolean;
 }) =>
   render(
     <TestWrapper>
@@ -173,5 +174,15 @@ describe('NeedsAttention', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByText('Problem 1')).toBeInTheDocument();
+  });
+
+  it('has no Ask buttons without an assistant', async () => {
+    getProblemsMock.mockResolvedValue(found([problem(1)]));
+    renderSection({ max: 5, canAsk: false });
+
+    expect(await screen.findByText(/Problem 1/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /^Ask/ })
+    ).not.toBeInTheDocument();
   });
 });

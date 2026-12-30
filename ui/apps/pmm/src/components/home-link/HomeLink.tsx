@@ -1,5 +1,7 @@
 import { Link, LinkProps } from '@mui/material';
+import { useNativeHome } from 'hooks/useNativeHome';
 import {
+  HOME_PATH,
   PMM_HOME_URL,
   PMM_NEW_NAV_HOME_URL,
   PMM_NEW_NAV_PATH,
@@ -14,6 +16,7 @@ export const HomeLink: FC<LinkProps> = ({ children, sx, ...props }) => {
   const { status, areClientsUpToDate } = useUpdates();
   const [modalOpen, setModalOpen] = useState(false);
   const location = useLocation();
+  const isNativeHome = useNativeHome();
   const isOnClientsPage = useMemo(
     () => location.pathname.endsWith('/updates/clients'),
     [location]
@@ -21,7 +24,7 @@ export const HomeLink: FC<LinkProps> = ({ children, sx, ...props }) => {
   const linkProps = useMemo(() => {
     if (location.pathname.includes(PMM_NEW_NAV_PATH)) {
       return {
-        to: PMM_NEW_NAV_HOME_URL,
+        to: isNativeHome ? HOME_PATH : PMM_NEW_NAV_HOME_URL,
         component: RouterLink,
       };
     }
@@ -29,7 +32,7 @@ export const HomeLink: FC<LinkProps> = ({ children, sx, ...props }) => {
     return {
       href: PMM_HOME_URL,
     };
-  }, [location.pathname]);
+  }, [location.pathname, isNativeHome]);
   const homeLinkProps = useMemo(() => {
     if (
       status === UpdateStatus.UpdateClients &&

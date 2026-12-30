@@ -74,6 +74,17 @@ describe('describeView', () => {
     });
   });
 
+  it('reads the page of the assistant that is open', () => {
+    expect(describeView('/assistant/pages/p1', '', '')).toMatchObject({
+      page: 'assistant_page',
+      assistant_page_id: 'p1',
+    });
+    expect(describeView('/assistant/shared/s1', '', '')).toMatchObject({
+      page: 'pmm',
+      assistant_page_id: undefined,
+    });
+  });
+
   it('describes a native PMM page', () => {
     expect(describeView('/inventory/services', '', 'Inventory')).toMatchObject({
       page: 'pmm',

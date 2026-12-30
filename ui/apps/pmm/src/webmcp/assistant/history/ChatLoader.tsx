@@ -30,7 +30,7 @@ export const ChatLoader: FC = () => {
     } else if (error && question) {
       // The question doesn't wait for a chat that can't be loaded.
       openChat();
-      ask(question.prompt);
+      ask(question.prompt, question);
     }
   }, [isGone, conversationId, error, question, discardChats, openChat, ask]);
 

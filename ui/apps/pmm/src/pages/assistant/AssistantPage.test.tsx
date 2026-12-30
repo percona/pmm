@@ -7,13 +7,10 @@ import {
 } from '@testing-library/react';
 import { deleteAllConversations, searchConversations } from 'api/assistant';
 import type { Conversation } from 'types/assistant.types';
-import { wrapWithQueryProvider } from 'utils/testUtils';
+import { wrapWithQueryProvider, wrapWithSettings } from 'utils/testUtils';
 import { TestWrapper } from 'utils/testWrapper';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  AssistantProvider,
-  useAssistant,
-} from 'webmcp/assistant/assistantContext';
+import { AssistantProvider } from 'webmcp/assistant/assistantContext';
 import { AssistantPage } from './AssistantPage';
 
 const assistant = vi.hoisted(() => ({
@@ -23,11 +20,9 @@ vi.mock('api/assistant');
 vi.mock('webmcp/assistant/useAssistantAvailable', () => ({
   useAssistantAvailable: () => assistant.available,
 }));
-vi.mock('webmcp/assistant/problems/NeedsAttention', () => ({
-  NeedsAttention: ({ max }: { max: number }) => <div>{`${max} problems`}</div>,
-}));
-vi.mock('webmcp/assistant/pins/PinnedBlocks', () => ({
-  PinnedBlocks: () => <div>pins</div>,
+vi.mock('pages/home/ask/AskBox', () => ({ AskBox: () => <div>ask</div> }));
+vi.mock('./SavedPages', () => ({
+  SavedPages: ({ max }: { max: number }) => <div>{`${max} pages`}</div>,
 }));
 vi.mock('webmcp/assistant/history/RecentChats', () => ({
   RecentChats: ({ max }: { max: number }) => <div>{`${max} chats`}</div>,
@@ -38,20 +33,22 @@ vi.mock('webmcp/assistant/investigations/RecentInvestigations', () => ({
   ),
 }));
 
-const Panel = () => {
-  const { open, question } = useAssistant();
-  return <output>{open ? question?.prompt : 'closed'}</output>;
-};
-
-const renderPage = () =>
+const renderPage = (mcpEnabled = true) =>
   render(
     <TestWrapper>
       <AssistantProvider>
-        {wrapWithQueryProvider(<AssistantPage />)}
-        <Panel />
+        {wrapWithQueryProvider(
+          wrapWithSettings(<AssistantPage />, { settings: { mcpEnabled } })
+        )}
       </AssistantProvider>
     </TestWrapper>
   );
+
+const SECTIONS = ['ask', '5 pages', '5 investigations', '5 chats'];
+const sections = () =>
+  screen
+    .getAllByText((text) => SECTIONS.includes(text))
+    .map(({ textContent }) => textContent);
 
 describe('AssistantPage', () => {
   beforeEach(() => {
@@ -59,39 +56,29 @@ describe('AssistantPage', () => {
     vi.mocked(searchConversations).mockReset().mockResolvedValue([]);
   });
 
-  it('opens the panel with the question', () => {
+  it('has the Ask box and what is saved, and says where the rest is', () => {
     renderPage();
-    const input = screen.getByRole('textbox', { name: 'Ask a question' });
-    const button = screen.getByRole('button', { name: 'Ask' });
-    expect(button).toBeDisabled();
-    expect(screen.getByRole('status')).toHaveTextContent('closed');
 
-    fireEvent.change(input, { target: { value: ' Why is db1 slow? ' } });
-    fireEvent.click(button);
-
-    expect(screen.getByRole('status')).toHaveTextContent(/^Why is db1 slow\?$/);
-    expect(input).toHaveValue('');
+    expect(sections()).toEqual(SECTIONS);
+    expect(screen.getByRole('link', { name: 'Home page' })).toHaveAttribute(
+      'href',
+      '/home'
+    );
   });
 
-  it('lists problems, the pins, and the last chats and investigations', () => {
-    renderPage();
+  it('names no Home page where PMM has none', () => {
+    renderPage(false);
 
-    const sections = ['5 problems', 'pins', '5 chats', '5 investigations'];
     expect(
-      screen
-        .getAllByText((text) => sections.includes(text))
-        .map(({ textContent }) => textContent)
-    ).toEqual(sections);
+      screen.queryByRole('link', { name: 'Home page' })
+    ).not.toBeInTheDocument();
   });
 
-  it('says so when the assistant is off', () => {
+  it('keeps the pages and investigations when the assistant is off', () => {
     assistant.available = false;
     renderPage();
 
-    expect(
-      screen.getByText('PMM Assistant is not available')
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(sections()).toEqual(['ask', '5 pages', '5 investigations']);
   });
 
   it('can still delete the chats when the assistant is off', async () => {
@@ -117,13 +104,11 @@ describe('AssistantPage', () => {
     expect(deleteAllConversations).toHaveBeenCalledOnce();
   });
 
-  it('claims nothing until PMM Server has answered', () => {
+  it('says nothing about chats until PMM Server has answered', () => {
     assistant.available = undefined;
     renderPage();
 
-    expect(
-      screen.queryByText('PMM Assistant is not available')
-    ).not.toBeInTheDocument();
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(sections()).toEqual(['ask', '5 pages', '5 investigations']);
+    expect(searchConversations).not.toHaveBeenCalled();
   });
 });

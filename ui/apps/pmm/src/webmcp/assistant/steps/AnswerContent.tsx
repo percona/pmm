@@ -4,6 +4,7 @@ import { useMessageContext } from '@mui/x-chat/headless';
 import { type FC, useMemo } from 'react';
 import { SaveInvestigation } from '../investigations/SaveInvestigation';
 import { ItemBoundary } from '../ItemBoundary';
+import { OpenAsPage } from '../pages/OpenAsPage';
 import { LiveSteps } from './LiveSteps';
 import { Sources } from './Sources';
 import { sourcesFromParts } from './steps';
@@ -49,6 +50,9 @@ export const AnswerContent: FC<ChatMessageContentProps> = ({
       <>
         <ItemBoundary>
           <Steps />
+        </ItemBoundary>
+        <ItemBoundary>
+          <OpenAsPage />
         </ItemBoundary>
         <ItemBoundary>
           <SaveInvestigation />

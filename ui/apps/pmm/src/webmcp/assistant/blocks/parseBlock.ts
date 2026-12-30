@@ -33,7 +33,8 @@ export const UNITS = [
 ] as const;
 export const ORDERS = ['load', 'latency', 'count'] as const;
 
-// One flat object: providers refuse a union at the top level of a tool's parameters.
+// One flat object: providers refuse a union at the top level of a tool's parameters. The lists have only strings, because
+// models often drop a list of objects from a block that is in a list itself, as in the tools for pages.
 export const BLOCK_INPUT_SCHEMA = {
   type: 'object',
   properties: {
@@ -46,19 +47,15 @@ export const BLOCK_INPUT_SCHEMA = {
       type: 'array',
       minItems: 1,
       maxItems: MAX_QUERIES,
-      description: `Type timeseries: 1 to ${MAX_QUERIES} MetricsQL queries on one axis, so in the same unit.`,
-      items: {
-        type: 'object',
-        properties: {
-          expr: { type: 'string', description: 'MetricsQL expression.' },
-          legend: {
-            type: 'string',
-            description:
-              'Name of its series; can use labels, such as {{service_name}}.',
-          },
-        },
-        required: ['expr'],
-      },
+      description: `Type timeseries: 1 to ${MAX_QUERIES} MetricsQL expressions on one axis, so in the same unit.`,
+      items: { type: 'string' },
+    },
+    legends: {
+      type: 'array',
+      maxItems: MAX_QUERIES,
+      description:
+        'Type timeseries, optional: for each query, the name of its series; can use labels, such as {{service_name}}.',
+      items: { type: 'string' },
     },
     threshold: {
       type: 'object',
@@ -116,6 +113,27 @@ export const BLOCK_INPUT_SCHEMA = {
     },
   },
   required: ['type', 'title'],
+};
+
+// For a model that left out a field: without one to copy, many repeat the block as it was.
+const EXAMPLES: Record<string, object> = {
+  timeseries: {
+    type: 'timeseries',
+    title: 'Threads running',
+    queries: ['mysql_global_status_threads_running'],
+    legends: ['{{service_name}}'],
+  },
+  stat: {
+    type: 'stat',
+    title: 'Services',
+    query: 'count(up)',
+  },
+  bars: {
+    type: 'bars',
+    title: 'Load by node',
+    query: 'node_load1',
+    label_name: 'node_name',
+  },
 };
 
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -206,9 +224,26 @@ export const blockSchema = z.discriminatedUnion(
 );
 
 // The bundler drops zod's default messages, which leaves only 'Invalid input'.
-const { localeError } = en();
+export const { localeError } = en();
+
+// Models send null or an empty string for a parameter they leave out.
+export const givenFields = (input: object): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(input).filter(
+      ([, value]) => value !== undefined && value !== null && value !== ''
+    )
+  );
 
 const RELATIVE_TIME = /^now\s*-\s*(\d+)\s*([smhd])$/i;
+
+// The milliseconds before now of a time such as now-6h, or undefined for any other.
+export const timeBeforeNow = (expression: string) => {
+  const relative = RELATIVE_TIME.exec(expression.trim());
+  return relative
+    ? Number(relative[1]) *
+        UNIT_MS[relative[2].toLowerCase() as keyof typeof UNIT_MS]
+    : undefined;
+};
 const RFC3339 =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/i;
 
@@ -218,10 +253,9 @@ const parseTime = (name: string, value: unknown, now: number) => {
   if (/^now$/i.test(expression)) {
     return now;
   }
-  const relative = RELATIVE_TIME.exec(expression);
-  if (relative) {
-    const unitMs = UNIT_MS[relative[2].toLowerCase() as keyof typeof UNIT_MS];
-    return now - Number(relative[1]) * unitMs;
+  const before = timeBeforeNow(expression);
+  if (before !== undefined) {
+    return now - before;
   }
   const time = RFC3339.test(expression) ? Date.parse(expression) : NaN;
   if (Number.isNaN(time)) {
@@ -264,24 +298,50 @@ const isParameter = (
 ): name is keyof typeof BLOCK_INPUT_SCHEMA.properties =>
   name !== 'type' && name in BLOCK_INPUT_SCHEMA.properties;
 
+// Puts each query together with its legend. Some models send them like that.
+const withLegends = ({
+  legends,
+  ...fields
+}: Record<string, unknown>): Record<string, unknown> => {
+  if (!Array.isArray(fields.queries)) {
+    return fields;
+  }
+  return {
+    ...fields,
+    queries: fields.queries.map((query: unknown, i) =>
+      typeof query === 'string'
+        ? {
+            expr: query,
+            ...(Array.isArray(legends) && legends[i] && { legend: legends[i] }),
+          }
+        : query
+    ),
+  };
+};
+
 // Checks the model's input; the errors tell the model what to change.
 export const parseBlock = (input: object, now: Date) => {
-  const { period_from, period_to, ...fields } = Object.fromEntries(
-    // Models send null or an empty string for a parameter they leave out.
-    Object.entries(input).filter(([, value]) => value !== null && value !== '')
-  );
-  const result = blockSchema.safeParse(fields, { error: localeError });
+  const { period_from, period_to, ...fields } = givenFields(input);
+  const result = blockSchema.safeParse(withLegends(fields), {
+    error: localeError,
+  });
   if (!result.success) {
+    let isIncomplete = false;
+    const problems = result.error.issues
+      .map(({ path, message }) => {
+        const [name] = path;
+        if (path.length === 1 && isParameter(name) && !(name in fields)) {
+          isIncomplete = true;
+          return `${name} is missing, add it. ${BLOCK_INPUT_SCHEMA.properties[name].description}`;
+        }
+        return path.length > 0 ? `${path.join('.')}: ${message}` : message;
+      })
+      .join('; ');
+    const example = isIncomplete && EXAMPLES[String(fields.type)];
     throw new Error(
-      result.error.issues
-        .map(({ path, message }) => {
-          const [name] = path;
-          if (path.length === 1 && isParameter(name) && !(name in fields)) {
-            return `${name} is missing, add it. ${BLOCK_INPUT_SCHEMA.properties[name].description}`;
-          }
-          return path.length > 0 ? `${path.join('.')}: ${message}` : message;
-        })
-        .join('; ')
+      example
+        ? `${problems} Send the whole block, like this one: ${JSON.stringify(example)}`
+        : problems
     );
   }
   return {

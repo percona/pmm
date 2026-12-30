@@ -13,7 +13,8 @@ describe('parseBlock', () => {
       {
         type: 'timeseries',
         title: ' Queries ',
-        queries: [{ expr: 'a', legend: '{{x}}' }, { expr: 'b' }],
+        queries: ['a', 'b'],
+        legends: ['{{x}}', ''],
         unit: 'ops',
         threshold: { value: 0, label: 'limit' },
       },
@@ -23,6 +24,23 @@ describe('parseBlock', () => {
         queries: [{ expr: 'a', legend: '{{x}}' }, { expr: 'b' }],
         unit: 'ops',
         threshold: { value: 0, label: 'limit' },
+      },
+    ],
+    [
+      { type: 'timeseries', title: 'T', queries: ['a'] },
+      { type: 'timeseries', title: 'T', queries: [{ expr: 'a' }] },
+    ],
+    // Some models send the queries like the blocks have them.
+    [
+      {
+        type: 'timeseries',
+        title: 'T',
+        queries: [{ expr: 'a', legend: 'A' }, { expr: 'b' }],
+      },
+      {
+        type: 'timeseries',
+        title: 'T',
+        queries: [{ expr: 'a', legend: 'A' }, { expr: 'b' }],
       },
     ],
     [stat, stat],
@@ -144,6 +162,10 @@ describe('parseBlock', () => {
       { type: 'timeseries', title: 'T', queries: [{}] },
       'queries.0.expr: Invalid input: expected string, received undefined',
     ],
+    [
+      { type: 'timeseries', title: 'T', legends: ['a'] },
+      'queries is missing, add it. Type timeseries: 1 to 4 MetricsQL expressions on one axis, so in the same unit. Send the whole block, like this one: {"type":"timeseries","title":"Threads running","queries":["mysql_global_status_threads_running"],"legends":["{{service_name}}"]}',
+    ],
   ])('refuses %j', (input, message) => {
     expect(() => parse(input)).toThrow(new Error(message));
   });
@@ -158,13 +180,26 @@ describe('parseBlock', () => {
     }
   });
 
+  it('gives examples that are right', () => {
+    for (const type of ['timeseries', 'stat', 'bars']) {
+      let error = '';
+      try {
+        parse({ type, title: 'T' });
+      } catch (err) {
+        error = String(err);
+      }
+      const example = JSON.parse(error.slice(error.indexOf('{"type"')));
+      expect(parse(example).block.type).toBe(type);
+    }
+  });
+
   it('describes every parameter it reads', () => {
     const read = blockSchema.options.flatMap((option) =>
       Object.keys('in' in option ? option.in.shape : option.shape)
     );
 
     expect(Object.keys(BLOCK_INPUT_SCHEMA.properties).sort()).toEqual(
-      [...new Set(read), 'period_from', 'period_to'].sort()
+      [...new Set(read), 'legends', 'period_from', 'period_to'].sort()
     );
   });
 });

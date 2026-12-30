@@ -7,6 +7,7 @@ import {
 import { type FC, useEffect } from 'react';
 import { Messages } from './Assistant.messages';
 import { useAssistant } from './assistantContext';
+import type { QuestionData } from './history/modelHistory';
 
 // Sends the questions asked outside the composer; one that comes during an answer waits for its end.
 export const QuestionSender: FC = () => {
@@ -18,7 +19,7 @@ export const QuestionSender: FC = () => {
   useEffect(() => {
     if (question?.newChat && !isEmpty) {
       openChat();
-      ask(question.prompt);
+      ask(question.prompt, question);
       return;
     }
     if (!question || isStreaming) {
@@ -27,7 +28,10 @@ export const QuestionSender: FC = () => {
     // The chat drops a message sent in the same task in which its last answer ended.
     const timer = setTimeout(() => {
       clearQuestion();
-      void sendMessage({ parts: [{ type: 'text', text: question.prompt }] });
+      void sendMessage({
+        parts: [{ type: 'text', text: question.prompt }],
+        metadata: { asPage: question.asPage } satisfies QuestionData,
+      });
     });
     return () => clearTimeout(timer);
   }, [

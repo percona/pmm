@@ -1,4 +1,5 @@
-import { wrapWithUpdatesProvider } from 'utils/testUtils';
+import { wrapWithSettings, wrapWithUpdatesProvider } from 'utils/testUtils';
+import { TestWrapper } from 'utils/testWrapper';
 import { HomeLink } from './HomeLink';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { UpdateStatus } from 'types/updates.types';
@@ -7,6 +8,7 @@ import {
   PMM_NEW_NAV_HOME_URL,
   PMM_NEW_NAV_PATH,
 } from 'lib/constants';
+import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 
 describe('HomeLink', () => {
@@ -46,6 +48,21 @@ describe('HomeLink', () => {
       'href',
       PMM_NEW_NAV_HOME_URL
     );
+  });
+
+  it('navigates to the native Home where PMM opens on it', () => {
+    render(
+      <TestWrapper>
+        {wrapWithSettings(
+          wrapWithUpdatesProvider(<HomeLink data-testid="home-link" />, {
+            status: UpdateStatus.UpToDate,
+          }) as ReactElement,
+          { settings: { mcpEnabled: true } }
+        )}
+      </TestWrapper>
+    );
+
+    expect(screen.getByTestId('home-link')).toHaveAttribute('href', '/home');
   });
 
   it('shows modal if client update is pending', () => {

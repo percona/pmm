@@ -94,7 +94,8 @@ const fillLegend = (legend: string, labels: Record<string, string>) =>
     (_, name: string) => labels[name] ?? ''
   );
 
-// Names the series of one query by its legend, and adds the labels that tell them apart when that isn't enough.
+// Names the series of one query by its legend, and adds the labels that tell them apart when that isn't enough. Sorts them
+// by name, so that a series keeps its color when the block loads again.
 const nameSeries = (
   series: MetricSeries[],
   { expr, legend = '' }: { expr: string; legend?: string },
@@ -126,7 +127,9 @@ const nameSeries = (
   const names =
     candidates.find((names) => new Set(names).size === names.length) ??
     candidates[2];
-  return series.map(({ points }, i) => ({ name: names[i], points }));
+  return series
+    .map(({ points }, i) => ({ name: names[i], points }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
 };
 
 const loadTimeseries = async (
@@ -162,9 +165,10 @@ const loadTimeseries = async (
   let series = results.flatMap((result) => result.series);
   const total = results.reduce((sum, result) => sum + result.total, 0);
   if (series.length > MAX_SERIES) {
-    series = series
+    const highest = [...series]
       .sort((a, b) => lastValue(b) - lastValue(a))
       .slice(0, MAX_SERIES);
+    series = series.filter((item) => highest.includes(item));
   }
 
   return {

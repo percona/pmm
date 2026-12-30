@@ -1,0 +1,1 @@
+export { SharedPagePage } from './SharedPagePage';

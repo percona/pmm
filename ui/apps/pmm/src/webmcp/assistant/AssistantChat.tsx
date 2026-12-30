@@ -5,13 +5,18 @@ import { AskAboutThis } from './AskAboutThis';
 import { Messages } from './Assistant.messages';
 import { BLOCK_CLASS } from './blocks/BlockCard';
 import { createShowBlockTool } from './blocks/showBlockTool';
-import { createChatCompletionsAdapter } from './chatCompletionsAdapter';
+import {
+  createChatCompletionsAdapter,
+  type PanelTool,
+} from './chatCompletionsAdapter';
 import { EmptyChat } from './EmptyChat';
 import { createGuideTool } from './guides/guideTool';
 import { SaveStatus } from './history/SaveStatus';
 import { useChatSaver } from './history/useChatSaver';
 import { createFindInvestigationsTool } from './investigations/findInvestigationsTool';
 import { usePageContext } from './pageContext';
+import type { PageTool } from './pages/pageTools';
+import { usePageTools } from './pages/usePageTools';
 import { partRenderers } from './partRenderers';
 import { QuestionSender } from './QuestionSender';
 import { SendOrStopButton } from './SendOrStopButton';
@@ -19,8 +24,19 @@ import { AnswerContent, STEPS_CLASS } from './steps/AnswerContent';
 import { StepsStatus } from './steps/StepsStatus';
 import { useStickToBottom } from './useStickToBottom';
 
+const toPanelTool = ({ execute, ...tool }: PageTool): PanelTool => ({
+  ...tool,
+  execute: async (input, options) => {
+    const output = await execute(input, options);
+    return { output, forModel: JSON.stringify(output) };
+  },
+});
+
 // A new chat, or a saved or unsaved one to go on with.
 export const AssistantChat: FC<{ saved?: SavedConversation }> = ({ saved }) => {
+  const { initialMessages, onFinish, saveError, save, getConversationId } =
+    useChatSaver(saved);
+  const pageTools = usePageTools(getConversationId);
   const adapter = useMemo(
     () =>
       createChatCompletionsAdapter({
@@ -28,11 +44,11 @@ export const AssistantChat: FC<{ saved?: SavedConversation }> = ({ saved }) => {
           createShowBlockTool(),
           createGuideTool(),
           createFindInvestigationsTool(),
+          ...pageTools.map(toPanelTool),
         ],
       }),
-    []
+    [pageTools]
   );
-  const { initialMessages, onFinish, saveError, save } = useChatSaver(saved);
   const { scrollerRef, contentRef } = useStickToBottom();
   const { subject } = usePageContext();
 

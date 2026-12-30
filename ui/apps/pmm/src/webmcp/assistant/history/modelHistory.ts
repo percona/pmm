@@ -7,6 +7,11 @@ const WHOLE_EXCHANGES = 2;
 // A shorter result is worth its space.
 const MAX_OLD_RESULT = 200;
 
+// What the chat keeps with a question, besides what it shows.
+export interface QuestionData {
+  asPage?: boolean;
+}
+
 // What the adapter keeps with an answer, besides what the chat shows.
 export interface AnswerData {
   // The chat's ID of the message it answers.

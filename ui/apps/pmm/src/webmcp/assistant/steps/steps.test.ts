@@ -96,6 +96,8 @@ describe('labels', () => {
       'Opened a dashboard',
     ],
     ['pmm_ui_navigate', { target: '/settings' }, 'Opened a page of PMM'],
+    ['pmm_ui_create_page', { title: 'Overview' }, 'Made a page: Overview'],
+    ['pmm_ui_edit_page', {}, 'Changed the open page'],
     ['pmm_ui_open_query', {}, 'Opened a query in Query Analytics'],
     ['pmm_ui_set_time_range', {}, 'Changed the time range'],
     ['pmm_problems', {}, 'Checked what needs attention'],
@@ -303,8 +305,25 @@ describe('pages', () => {
   it('links problems to the page that lists them', () => {
     expect(
       stepOf('pmm_problems', {}, done({ page: { total: 1 } })).page
-    ).toEqual({ label: 'Open the full list', path: '/assistant' });
+    ).toEqual({ label: 'Open the full list', path: '/home' });
   });
+
+  it.each(['pmm_ui_create_page', 'pmm_ui_edit_page'])(
+    'links %s to the page',
+    (name) => {
+      const output = { page_id: 'p1', title: 'Overview' };
+      expect(
+        stepOf(name, {}, { state: 'output-available', output }).page
+      ).toEqual({ label: 'Open the page', path: '/assistant/pages/p1' });
+      expect(
+        stepOf(
+          name,
+          {},
+          { state: 'output-available', output: { page_id: '../x', title: '' } }
+        ).page
+      ).toBeUndefined();
+    }
+  );
 
   it('links a search of investigations to their page', () => {
     const step = stepOf(

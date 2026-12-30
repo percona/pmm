@@ -2,6 +2,7 @@ import { searchInvestigations } from 'api/assistant';
 import { INVESTIGATIONS_PATH } from 'lib/constants';
 import type { Investigation } from 'types/assistant.types';
 import { z } from 'zod';
+import { givenFields } from '../blocks/parseBlock';
 import { failureReason } from '../blocks/showBlockTool';
 import type { PanelTool } from '../chatCompletionsAdapter';
 
@@ -9,6 +10,8 @@ export const FIND_INVESTIGATIONS_TOOL = 'pmm_ui_find_investigations';
 const MAX_RESULTS = 5;
 const MAX_TEXT = 1000;
 const STATUSES = ['open', 'resolved'] as const;
+const TEXTS_LEFT_OUT =
+  "Its texts are left out: the user wrote them with permissions that they don't have now. They can read them at the link.";
 
 const text = z.string().trim().max(200).optional();
 const inputSchema = z.object({
@@ -30,15 +33,16 @@ const toResult = ({
   summary,
   rootCause,
   fix,
+  beyondAccess,
 }: Investigation) => ({
   title,
   status,
   service_names: serviceNames,
   author,
   updated_at: updatedAt,
-  summary: cut(summary),
-  root_cause: cut(rootCause),
-  fix: cut(fix),
+  ...(beyondAccess
+    ? { note: TEXTS_LEFT_OUT }
+    : { summary: cut(summary), root_cause: cut(rootCause), fix: cut(fix) }),
   link: `${INVESTIGATIONS_PATH}/${investigationId}`,
 });
 
@@ -63,12 +67,7 @@ export const createFindInvestigationsTool = (): PanelTool => ({
   },
   execute: async (input, { signal }) => {
     const { search, service_name, status } = inputSchema.parse(
-      Object.fromEntries(
-        // Models send null or an empty string for a parameter they leave out.
-        Object.entries(input).filter(
-          ([, value]) => value !== null && value !== ''
-        )
-      )
+      givenFields(input)
     );
     try {
       const { investigations, totalItems } = await searchInvestigations(

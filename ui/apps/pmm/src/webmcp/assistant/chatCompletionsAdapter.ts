@@ -3,14 +3,20 @@ import type {} from '@w3c/webmcp-polyfill';
 import { Messages } from './Assistant.messages';
 import {
   type AnswerData,
+  type QuestionData,
   textOf,
   toModelHistory,
 } from './history/modelHistory';
+import { CREATE_PAGE_TOOL, EDIT_PAGE_TOOL } from './pages/toolNames';
 
 // PMM Server adds the model, the key and the other provider settings.
 export const CHAT_COMPLETIONS_URL = '/v1/assistant/chat/completions';
 export const MAX_TOOL_STEPS = 20;
+// Some models repeat a call that failed until the answer has no steps left.
+const MAX_FAILURES = 3;
 const TOOL_NAME = /^[a-zA-Z0-9_-]{1,64}$/;
+// Follows a question whose answer has to be a page. Only the model sees it.
+export const AS_PAGE_NOTE = '(Answer with a page.)';
 
 export const SYSTEM_PROMPT = `You are the PMM Assistant, built into Percona Monitoring and Management (PMM). You help the user understand the databases PMM monitors and the PMM page they have open.
 
@@ -28,7 +34,14 @@ Answer:
 - To "why" and "how do I fix it", in this order: what you found, in one or two sentences; the evidence, with its numbers; the fix, with the exact statement when there is one, and its cost or risk; then "Not checked:" with what is missing, such as sources that PMM skipped or data it doesn't have. Say so when the data does not support a conclusion.
 - Draw with pmm_ui_show_block when a picture answers faster than words, one or two blocks at most. The user sees each block, so write what it means with the one or two numbers that matter, and don't repeat its data in a table or a list.
 - The chat panel is narrow: give tables at most four short columns, and put query text and statements in code blocks outside them.
-- Open a query, dashboard or time range in the tab when the user asks to see it, and otherwise offer to. Offer only what your tools can do: they read PMM and move the open tab; they can't save, create or change anything in PMM or in a database. The user can pin a block and save the chat as an investigation, with the buttons in the chat.`;
+- Open a query, dashboard or time range in the tab when the user asks to see it, and otherwise offer to. Offer only what your tools can do: they read PMM, move the open tab, and make and change pages of the user; they can't save, create or change anything else in PMM, or anything in a database. With the buttons in PMM, the user can pin a block, save the chat as an investigation, and pin, share or delete a page.
+
+Pages:
+- A page keeps texts and blocks in PMM, and loads the data of its blocks again each time it opens.
+- When the user asks for a page, a dashboard, an overview or a report, or the question ends with ${AS_PAGE_NOTE}, answer with a page. Find out first, as for any answer. Then call ${CREATE_PAGE_TOOL} once with the whole page: a short text with the conclusion, then the blocks that prove it, at most 6 unless the user asks for more. After it, write one or two sentences in the chat, and don't draw or repeat what the page shows.
+- The user keeps the page: put only blocks on it that belong there, never one to try a tool out.
+- When a page is open and the user asks for a change to it, call pmm_ui_current_view for its version and blocks, and change it with ${EDIT_PAGE_TOOL}. Change only what they ask for: they may have written the texts themselves, so touch a text only when they ask, and say it when the change makes one wrong. Make a new page only when the user asks for one.
+- pmm_ui_current_view gives the queries of a page's blocks, not their data: to say what a page shows now, get the data with the pmm_* tools.`;
 
 type ModelContext = Pick<WebMCP.ModelContext, 'getTools' | 'executeTool'>;
 
@@ -262,11 +275,18 @@ export const createChatCompletionsAdapter = ({
       }
 
       const history = toModelHistory(messages);
+      const { asPage } = (message.metadata ?? {}) as QuestionData;
       const exchange: ApiMessage[] = [
-        { role: 'user', content: textOf(message) },
+        {
+          role: 'user',
+          content: [textOf(message), ...(asPage ? [AS_PAGE_NOTE] : [])].join(
+            '\n\n'
+          ),
+        },
       ];
       const messageId = crypto.randomUUID();
       const panelTools = createPanelTools();
+      const panelToolNames = new Set(panelTools.map(({ name }) => name));
 
       let cancelled = false;
 
@@ -281,6 +301,8 @@ export const createChatCompletionsAdapter = ({
               controller.enqueue(chunk);
             }
           };
+          // How often each tool failed since it last worked.
+          const failures = new Map<string, number>();
           let part: { type: 'text' | 'reasoning'; id: string } | undefined;
           const closePart = () => {
             if (part?.type === 'text') {
@@ -305,8 +327,9 @@ export const createChatCompletionsAdapter = ({
           };
 
           const step = async () => {
-            const pageTools = (await context.getTools()).filter((tool) =>
-              TOOL_NAME.test(tool.name)
+            // The panel has its own version of the tools that make and change pages.
+            const pageTools = (await context.getTools()).filter(
+              ({ name }) => TOOL_NAME.test(name) && !panelToolNames.has(name)
             );
             const tools = [...pageTools, ...panelTools].map(toOpenAiTool);
             const body = await requestCompletion(
@@ -411,16 +434,18 @@ export const createChatCompletionsAdapter = ({
               return { output: parseOutput(forModel), forModel };
             };
             for (const call of toolCalls) {
+              const { name } = call.function;
               emit({
                 type: 'tool-input-available',
                 toolCallId: call.id,
-                toolName: call.function.name,
+                toolName: name,
                 input: parseOutput(call.function.arguments || '{}'),
               });
               let forModel: string;
               try {
                 const result = await runTool(call);
                 forModel = result.forModel;
+                failures.delete(name);
                 emit({
                   type: 'tool-output-available',
                   toolCallId: call.id,
@@ -430,12 +455,18 @@ export const createChatCompletionsAdapter = ({
                 if (signal.aborted) {
                   throw err;
                 }
-                forModel = errorText(err);
+                const reason = errorText(err);
                 emit({
                   type: 'tool-output-error',
                   toolCallId: call.id,
-                  errorText: forModel,
+                  errorText: reason,
                 });
+                const failed = (failures.get(name) ?? 0) + 1;
+                failures.set(name, failed);
+                forModel =
+                  failed < MAX_FAILURES
+                    ? reason
+                    : `${reason}\n${name} failed ${failed} times in a row. Don't call it again in this answer: go on with what you have, and tell the user what is missing.`;
               }
               exchange.push({
                 role: 'tool',

@@ -16,6 +16,7 @@ const PAGES = {
   qan: 'Query Analytics',
   dashboard: 'a dashboard',
   alert: 'an alert rule',
+  assistant_page: 'a page of the assistant',
   pmm: 'a page of PMM',
 };
 // The other blocks are charts.
@@ -72,6 +73,9 @@ export const Labels = {
       ? both('Showing', 'Showed', ` ${BLOCKS.get(type)}${rest}`)
       : both('Drawing', 'Drew', ` a chart${rest}`);
   },
+  createPage: (title?: string) =>
+    both('Making', 'Made', ` a page${title ? `: ${title}` : ''}`),
+  editPage: both('Changing', 'Changed', ' the open page'),
 };
 
 export const Messages = {

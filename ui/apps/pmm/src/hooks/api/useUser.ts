@@ -8,6 +8,7 @@ import {
 import {
   getCurrentUser,
   getCurrentUserOrgs,
+  getHomeDashboardUrl,
   getUserInfo,
   getUserPreferences,
   updatePreferences,
@@ -64,11 +65,23 @@ export const useCurrentUserOrgs = (
     ...options,
   });
 
+export const useHomeDashboardUrl = (
+  options?: Partial<UseQueryOptions<string>>
+) =>
+  useQuery({
+    // One of the preferences decides it, so it goes stale with them.
+    queryKey: [...USER_PREFERENCES_QUERY_KEY, 'home-dashboard'],
+    queryFn: getHomeDashboardUrl,
+    // PMM waits for the answer before it opens a page.
+    retry: false,
+    ...options,
+  });
+
 export const useUserPreferences = (
   options?: Partial<UseQueryOptions<GetPreferenceResponse>>
 ) =>
   useQuery({
-    queryKey: ['user:preferences'],
+    queryKey: USER_PREFERENCES_QUERY_KEY,
     queryFn: () => getUserPreferences(),
     select: (data) => {
       return {

@@ -1,11 +1,15 @@
 import { render, waitFor } from '@testing-library/react';
+import { createPage, getPage } from 'api/assistant';
 import { AuthContext } from 'contexts/auth';
 import { GrafanaContext } from 'contexts/grafana';
 import { createRef, type FC } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
+import { wrapWithQueryProvider } from 'utils/testUtils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CONTENT, PAGE } from './assistant/pages/testPage';
 import { WebMcpTools } from './WebMcpTools';
 
+vi.mock('api/assistant');
 vi.mock('@w3c/webmcp-polyfill', () => ({ installWebMCP: vi.fn() }));
 vi.mock('hooks/api/useMcp', () => ({ useMcpTools: () => ({ data: [] }) }));
 vi.mock('hooks/api/useSettings', () => ({
@@ -39,7 +43,7 @@ const setup = async (initialPath: string) => {
           }}
         >
           <iframe ref={frameRef} title="grafana" />
-          <WebMcpTools />
+          {wrapWithQueryProvider(<WebMcpTools />)}
           <Path />
         </GrafanaContext.Provider>
       </AuthContext.Provider>
@@ -49,13 +53,16 @@ const setup = async (initialPath: string) => {
   return frameRef.current!;
 };
 
-const setTimeRange = (input: object) =>
+const run = (name: string, input: object = {}) =>
   tools
-    .get('pmm_ui_set_time_range')!
+    .get(name)!
     .execute(
       input as Record<string, unknown>,
-      {} as Parameters<WebMCP.ModelContextTool['execute']>[1]
+      { signal: new AbortController().signal } as Parameters<
+        WebMCP.ModelContextTool['execute']
+      >[1]
     );
+const setTimeRange = (input: object) => run('pmm_ui_set_time_range', input);
 
 beforeEach(() => {
   vi.stubGlobal('isSecureContext', true);
@@ -110,5 +117,79 @@ describe('pmm_ui_set_time_range', () => {
       message: 'No dashboard is open. Open one with pmm_ui_navigate first.',
     });
     expect(path).toBe('/inventory/services');
+  });
+});
+
+describe('pages of the assistant', () => {
+  it('describes the open page with its blocks', async () => {
+    vi.mocked(getPage).mockResolvedValue(PAGE);
+    await setup('/assistant/pages/p1');
+
+    expect(await run('pmm_ui_current_view')).toMatchObject({
+      page: 'assistant_page',
+      assistant_page_id: 'p1',
+      assistant_page: {
+        title: 'Overview',
+        version: 'p1-3',
+        ...CONTENT,
+      },
+    });
+  });
+
+  it('leaves out the texts that the user may not read any more', async () => {
+    vi.mocked(getPage).mockResolvedValue({ ...PAGE, beyondAccess: true });
+    await setup('/assistant/pages/p1');
+
+    const view = await run('pmm_ui_current_view');
+
+    expect(JSON.stringify(view)).not.toContain('db1 is slow.');
+    expect(view).toMatchObject({
+      assistant_page: {
+        blocks: [
+          { id: 'b1', note: expect.stringMatching(/^The text is left out: /) },
+          ...CONTENT.blocks.slice(1),
+        ],
+      },
+    });
+  });
+
+  it('describes the view without a page that can not be read', async () => {
+    vi.mocked(getPage).mockRejectedValue(new Error('no such page'));
+    await setup('/assistant/pages/p1');
+
+    expect(await run('pmm_ui_current_view')).toMatchObject({
+      assistant_page_id: 'p1',
+      assistant_page_error: 'no such page',
+    });
+  });
+
+  it('lets any agent make a page, and says that the tool is not read-only', async () => {
+    vi.mocked(createPage).mockResolvedValue(PAGE);
+    await setup('/settings');
+
+    const result = await run('pmm_ui_create_page', {
+      title: 'Overview',
+      blocks: [{ type: 'text', text: 'All good.' }],
+    });
+
+    expect(result).toMatchObject({ page_id: 'p1' });
+    await waitFor(() => expect(path).toBe('/assistant/pages/p1'));
+    expect(tools.get('pmm_ui_create_page')?.annotations).toEqual({
+      readOnlyHint: false,
+      untrustedContentHint: true,
+    });
+  });
+
+  it('answers an error that the agent can read', async () => {
+    await setup('/settings');
+
+    expect(
+      await run('pmm_ui_edit_page', { version: 'p1-3', title: 'New' })
+    ).toEqual({
+      error: 'page_not_saved',
+      retryable: false,
+      message:
+        'no page is open. Open one with pmm_ui_navigate, or make one with pmm_ui_create_page.',
+    });
   });
 });

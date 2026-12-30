@@ -1,6 +1,7 @@
 import type { ChatMessage, ChatMessageChunk } from '@mui/x-chat/headless';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  AS_PAGE_NOTE,
   createChatCompletionsAdapter,
   type PanelTool,
   readEvents,
@@ -358,6 +359,105 @@ describe('createChatCompletionsAdapter', () => {
       role: 'tool',
       tool_call_id: 'call-1',
       content: 'Error: no data',
+    });
+  });
+
+  it('tells the model to stop calling a tool that keeps failing', async () => {
+    const outcomes = ['bad', 'good', 'bad', 'bad', 'bad'];
+    const { adapter, requests } = setup(
+      [
+        ...outcomes.map((_, i) => toolReply(`call-${i}`, 'pmm_ui_draw', '{}')),
+        textReply('Sorry.'),
+      ],
+      undefined,
+      () => {
+        const left = [...outcomes];
+        return [
+          {
+            name: 'pmm_ui_draw',
+            description: 'Draws',
+            inputSchema: {},
+            execute: async () => {
+              if (left.shift() === 'bad') {
+                throw new Error('no data');
+              }
+              return { output: {}, forModel: 'drawn' };
+            },
+          },
+        ];
+      }
+    );
+
+    const chunks = await readAll(await send(adapter, 'draw'));
+
+    const messages = requests.at(-1)?.body.messages as {
+      role: string;
+      content: string;
+    }[];
+    expect(
+      messages.filter(({ role }) => role === 'tool').map((m) => m.content)
+    ).toEqual([
+      'Error: no data',
+      'drawn',
+      'Error: no data',
+      'Error: no data',
+      "Error: no data\npmm_ui_draw failed 3 times in a row. Don't call it again in this answer: go on with what you have, and tell the user what is missing.",
+    ]);
+    // The user sees only the reason.
+    expect(chunks).toContainEqual({
+      type: 'tool-output-error',
+      toolCallId: 'call-4',
+      errorText: 'Error: no data',
+    });
+  });
+
+  it('sends a tool of the page only once when the panel has its own version', async () => {
+    const execute = vi.fn(async () => ({ output: {}, forModel: 'Made it.' }));
+    const { adapter, context, requests } = setup(
+      [toolReply('call-1', 'pmm_ui_create_page', '{}'), textReply('Done.')],
+      [pageTool('pmm_ui_create_page'), pageTool('pmm_ui_current_view')],
+      () => [
+        {
+          name: 'pmm_ui_create_page',
+          description: 'Of the panel',
+          inputSchema: {},
+          execute,
+        },
+      ]
+    );
+
+    await readAll(await send(adapter, 'make a page'));
+
+    expect(requests[0].body.tools).toMatchObject([
+      { function: { name: 'pmm_ui_current_view' } },
+      { function: { description: 'Of the panel' } },
+    ]);
+    expect(execute).toHaveBeenCalledOnce();
+    expect(context.executeTool).not.toHaveBeenCalled();
+  });
+
+  it('asks the model for a page, and keeps that with the answer for later turns', async () => {
+    const { adapter, requests } = setup([textReply('Done.')]);
+
+    const chunks = await readAll(
+      await adapter.sendMessage({
+        conversationId: 'c1',
+        message: { ...userMessage('How is db1?'), metadata: { asPage: true } },
+        messages: [],
+        signal: new AbortController().signal,
+      })
+    );
+
+    const content = `How is db1?\n\n${AS_PAGE_NOTE}`;
+    expect(requests[0].body.messages.at(-1)).toEqual({ role: 'user', content });
+    expect(chunks).toContainEqual({
+      type: 'message-metadata',
+      metadata: {
+        apiMessages: [
+          { role: 'user', content },
+          { role: 'assistant', content: 'Done.' },
+        ],
+      },
     });
   });
 

@@ -30,11 +30,14 @@ export const Messages = {
   askAbout: {
     query: 'Ask about this query',
     alert: 'Ask about this alert',
+    page: 'Ask about this page',
   },
   explainQuery: (queryid: string, service?: string) =>
     `Explain the query ${queryid} ${service ? `on ${service}` : 'selected in Query Analytics'}: what it does, why it is slow and how to fix it.`,
   explainAlert: (ruleUid: string) =>
     `Explain the alert rule on this page (UID ${ruleUid}): what it checks, why it fires if it does, and how to fix it.`,
+  explainPage:
+    'What does this page show now, and does anything on it need attention?',
   startersTitle: 'Ask PMM',
   starters: {
     query: [
@@ -56,6 +59,11 @@ export const Messages = {
       'Is this alert firing, and since when?',
       'What else is wrong on the same service?',
       'Is anything else alerting right now?',
+    ],
+    assistant_page: [
+      'Are the texts on this page still true?',
+      'Add the top queries by load to this page.',
+      'What is missing on this page?',
     ],
     pmm: [
       'How are my databases doing?',

@@ -3,8 +3,8 @@ import type {
   ChatToolMessagePart,
 } from '@mui/x-chat/headless';
 import {
-  ASSISTANT_PATH,
   GRAFANA_SUB_PATH,
+  HOME_PATH,
   INVESTIGATIONS_PATH,
 } from 'lib/constants';
 import {
@@ -19,6 +19,9 @@ import { blockPage } from '../blocks/blocks.utils';
 import { SHOW_BLOCK_TOOL } from '../blocks/showBlockTool';
 import { GUIDE_TOOL } from '../guides/guideTool';
 import { FIND_INVESTIGATIONS_TOOL } from '../investigations/findInvestigationsTool';
+import { Messages as PageMessages } from '../pages/pages.messages';
+import { pageFromOutput } from '../pages/pageResult';
+import { CREATE_PAGE_TOOL, EDIT_PAGE_TOOL } from '../pages/toolNames';
 import type { PmmPage } from '../pmmPage';
 import { Labels, Messages } from './steps.messages';
 import type {
@@ -197,6 +200,11 @@ const viewOf = (target: unknown) => {
   return describeView(pathname, search, '');
 };
 
+const madePage = ({ result }: Call): PmmPage | undefined => {
+  const page = pageFromOutput(result);
+  return page && { label: PageMessages.open, path: page.path };
+};
+
 const blockExprs = ({ queries, query }: Fields) =>
   Array.isArray(queries)
     ? joined(
@@ -293,7 +301,7 @@ const TOOLS = new Map<string, ToolDescription>([
     'pmm_problems',
     {
       label: ({ input }) => Labels.problems(text(input.service_name, MAX_NAME)),
-      page: () => ({ label: BlockMessages.openProblems, path: ASSISTANT_PATH }),
+      page: () => ({ label: BlockMessages.openProblems, path: HOME_PATH }),
     },
   ],
   [
@@ -332,6 +340,14 @@ const TOOLS = new Map<string, ToolDescription>([
         result.type ? blockPage(result as unknown as BlockSnapshot) : undefined,
     },
   ],
+  [
+    CREATE_PAGE_TOOL,
+    {
+      label: ({ input }) => Labels.createPage(text(input.title, MAX_NAME)),
+      page: madePage,
+    },
+  ],
+  [EDIT_PAGE_TOOL, { label: Labels.editPage, page: madePage }],
 ]);
 
 // A tool added to /mcp later: its title, else its name without the prefix.

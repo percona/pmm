@@ -3,9 +3,7 @@ import ArrowForward from '@mui/icons-material/ArrowForward';
 import DeleteOutline from '@mui/icons-material/DeleteOutline';
 import DriveFileRenameOutline from '@mui/icons-material/DriveFileRenameOutline';
 import MoreVert from '@mui/icons-material/MoreVert';
-import Refresh from '@mui/icons-material/Refresh';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
@@ -13,7 +11,6 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
-import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import {
   useDeletePin,
   usePins,
@@ -26,7 +23,9 @@ import { BlockGrid } from '../blocks/BlockGrid';
 import { LoadError } from '../LoadError';
 import { RenameDialog } from '../RenameDialog';
 import { Section } from '../Section';
-import { PINNED_BLOCK_QUERY_KEY, PinnedBlock } from './PinnedBlock';
+import type { PinPeriod } from './loadPin';
+import { PinnedBlock } from './PinnedBlock';
+import { PinnedPage } from './PinnedPage';
 import { Messages } from './pins.messages';
 
 const MAX_TITLE = 80;
@@ -37,7 +36,12 @@ const moved = (pins: Pin[], from: number, to: number) => {
   return ids;
 };
 
-const PinGrid: FC<{ pins: Pin[] }> = ({ pins }) => {
+interface PinGridProps {
+  pins: Pin[];
+  period: PinPeriod;
+}
+
+const PinGrid: FC<PinGridProps> = ({ pins, period }) => {
   const gridRef = useRef<HTMLUListElement>(null);
   const [menu, setMenu] = useState<{ anchor: HTMLElement; pin: Pin }>();
   const [renaming, setRenaming] = useState<Pin>();
@@ -51,26 +55,31 @@ const PinGrid: FC<{ pins: Pin[] }> = ({ pins }) => {
     action();
   };
 
+  const renderActions = (pin: Pin) => (
+    <IconButton
+      size="small"
+      aria-label={Messages.actions(pin.title)}
+      aria-haspopup="menu"
+      onClick={({ currentTarget }) => setMenu({ anchor: currentTarget, pin })}
+    >
+      <MoreVert fontSize="inherit" />
+    </IconButton>
+  );
+
   return (
     <>
       <BlockGrid ref={gridRef} label={Messages.title}>
         {pins.map((pin) => (
           <Box component="li" key={pin.pinId} sx={{ minWidth: 0 }}>
-            <PinnedBlock
-              pin={pin}
-              actions={
-                <IconButton
-                  size="small"
-                  aria-label={Messages.actions(pin.title)}
-                  aria-haspopup="menu"
-                  onClick={({ currentTarget }) =>
-                    setMenu({ anchor: currentTarget, pin })
-                  }
-                >
-                  <MoreVert fontSize="inherit" />
-                </IconButton>
-              }
-            />
+            {pin.page ? (
+              <PinnedPage
+                page={pin.page}
+                actions={renderActions(pin)}
+                {...period}
+              />
+            ) : (
+              <PinnedBlock pin={pin} actions={renderActions(pin)} {...period} />
+            )}
           </Box>
         ))}
       </BlockGrid>
@@ -79,12 +88,15 @@ const PinGrid: FC<{ pins: Pin[] }> = ({ pins }) => {
         anchorEl={menu?.anchor}
         onClose={() => setMenu(undefined)}
       >
-        <MenuItem onClick={choose(() => setRenaming(menu?.pin))}>
-          <ListItemIcon>
-            <DriveFileRenameOutline fontSize="small" />
-          </ListItemIcon>
-          <ListItemText>{Messages.rename}</ListItemText>
-        </MenuItem>
+        {/* A page has its name from its own page. */}
+        {menu && !menu.pin.page && (
+          <MenuItem onClick={choose(() => setRenaming(menu.pin))}>
+            <ListItemIcon>
+              <DriveFileRenameOutline fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>{Messages.rename}</ListItemText>
+          </MenuItem>
+        )}
         <MenuItem
           disabled={position < 1 || isReordering}
           onClick={choose(() => reorder(moved(pins, position, position - 1)))}
@@ -116,7 +128,7 @@ const PinGrid: FC<{ pins: Pin[] }> = ({ pins }) => {
           <ListItemIcon>
             <DeleteOutline fontSize="small" color="error" />
           </ListItemIcon>
-          <ListItemText>{Messages.remove}</ListItemText>
+          <ListItemText>{Messages.unpin}</ListItemText>
         </MenuItem>
       </Menu>
       {renaming && (
@@ -138,11 +150,9 @@ const PinGrid: FC<{ pins: Pin[] }> = ({ pins }) => {
   );
 };
 
-// The blocks that the user pinned, with the data of now.
-export const PinnedBlocks: FC = () => {
-  const queryClient = useQueryClient();
+// The blocks and pages that the user pinned, with the data of the period.
+export const PinnedBlocks: FC<PinPeriod> = (period) => {
   const { data: pins, error, refetch } = usePins();
-  const isLoading = useIsFetching({ queryKey: PINNED_BLOCK_QUERY_KEY }) > 0;
 
   const renderContent = () => {
     if (!pins) {
@@ -158,7 +168,7 @@ export const PinnedBlocks: FC = () => {
       );
     }
     return pins.length > 0 ? (
-      <PinGrid pins={pins} />
+      <PinGrid pins={pins} period={period} />
     ) : (
       <Typography variant="body2" color="text.secondary">
         {Messages.empty}
@@ -166,28 +176,5 @@ export const PinnedBlocks: FC = () => {
     );
   };
 
-  return (
-    <Section
-      title={Messages.title}
-      action={
-        !!pins?.length && (
-          <Button
-            size="small"
-            startIcon={<Refresh />}
-            loading={isLoading}
-            loadingPosition="start"
-            onClick={() =>
-              void queryClient.invalidateQueries({
-                queryKey: PINNED_BLOCK_QUERY_KEY,
-              })
-            }
-          >
-            {Messages.refresh}
-          </Button>
-        )
-      }
-    >
-      {renderContent()}
-    </Section>
-  );
+  return <Section title={Messages.title}>{renderContent()}</Section>;
 };

@@ -9,7 +9,7 @@ import { Messages } from './blocks.messages';
 import type { BlockSnapshot } from './blocks.types';
 import { toBlockInput } from './toBlockInput';
 
-// Keeps what a block shows, not its data, on the assistant's page; pressed again, it takes the pin away.
+// Keeps what a block shows, not its data, on the Home; pressed again, it takes the pin away.
 export const PinButton: FC<{ snapshot: BlockSnapshot; tabIndex?: number }> = ({
   snapshot,
   tabIndex,

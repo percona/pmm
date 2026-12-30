@@ -1,6 +1,6 @@
 import { tz } from '@date-fns/tz';
 import { format, formatDuration, isSameDay } from 'date-fns';
-import { ASSISTANT_PATH } from 'lib/constants';
+import { HOME_PATH } from 'lib/constants';
 import type { MetricPoint } from 'types/metrics.types';
 import { qanQueryPath } from '../../uiState';
 import type { PmmPage } from '../pmmPage';
@@ -96,7 +96,7 @@ export const blockPage = (snapshot: BlockSnapshot): PmmPage => {
         path: qanPath(snapshot, snapshot.queryid),
       };
     case 'problems':
-      return { label: Messages.openProblems, path: ASSISTANT_PATH };
+      return { label: Messages.openProblems, path: HOME_PATH };
     case 'timeseries':
       return {
         label: Messages.openInExplore,

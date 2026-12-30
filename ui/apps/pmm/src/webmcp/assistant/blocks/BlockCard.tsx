@@ -17,6 +17,7 @@ import {
   useState,
 } from 'react';
 import { useLocation } from 'react-router-dom';
+import { ItemBoundary } from '../ItemBoundary';
 import { usePmmPagePath } from '../pmmPage';
 import { BarsBlock } from './BarsBlock';
 import { Messages } from './blocks.messages';
@@ -137,12 +138,19 @@ export const BlockCard: FC<BlockCardProps> = ({
             <PathButton label={page.label} path={path} tabIndex={tabIndex} />
           )}
           {actions ??
-            // Problems are always those of now, and the assistant's page lists them.
+            // Problems are always those of now, and the Home lists them.
             (snapshot && snapshot.type !== 'problems' && (
               <PinButton snapshot={snapshot} tabIndex={tabIndex} />
             ))}
         </Stack>
-        {snapshot ? <BlockBody snapshot={snapshot} /> : children}
+        {snapshot ? (
+          // A block that can't be drawn keeps its title and its buttons.
+          <ItemBoundary>
+            <BlockBody snapshot={snapshot} />
+          </ItemBoundary>
+        ) : (
+          children
+        )}
       </Stack>
       {snapshot && (
         <Dialog

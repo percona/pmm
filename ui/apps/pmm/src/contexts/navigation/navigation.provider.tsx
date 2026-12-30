@@ -17,6 +17,7 @@ import {
 } from './navigation.utils';
 import { useUser } from 'contexts/user';
 import { useColorMode } from 'hooks/theme';
+import { useNativeHome } from 'hooks/useNativeHome';
 import { INTERVALS_MS } from 'lib/constants';
 import { useSettings } from 'contexts/settings';
 import {
@@ -57,6 +58,7 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
   });
   const { data: extensionsApps } = useExtensionsApps();
   const assistantAvailable = useAssistantAvailable();
+  const isNativeHome = useNativeHome();
 
   const navTree = useMemo<NavItem[]>(() => {
     const items: NavItem[] = [];
@@ -66,7 +68,7 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
       ? Object.values(ServiceType)
       : serviceTypes?.serviceTypes || [];
 
-    items.push(addHomePage(user?.preferences));
+    items.push(addHomePage(user?.preferences, isNativeHome));
 
     if (assistantAvailable) {
       items.push(NAV_ASSISTANT);
@@ -83,7 +85,13 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
     const mongoExtras = user && settings?.omEnabled ? [addOm()] : [];
 
     items.push(
-      ...addDashboardItems(currentServiceTypes, folders, user, mongoExtras)
+      ...addDashboardItems(
+        currentServiceTypes,
+        folders,
+        user,
+        mongoExtras,
+        isNativeHome
+      )
     );
 
     if (user) {
@@ -166,6 +174,7 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
     isAnonymous,
     extensionsApps,
     assistantAvailable,
+    isNativeHome,
   ]);
 
   return (

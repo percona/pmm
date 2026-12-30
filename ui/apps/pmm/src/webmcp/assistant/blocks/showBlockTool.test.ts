@@ -207,6 +207,19 @@ describe('timeseries', () => {
     });
   });
 
+  it('orders the series by name, however the server orders them', async () => {
+    answerMetrics({
+      range: {
+        q: ['db10', 'db2', 'db1'].map((service) => series({ service }, 1)),
+      },
+    });
+
+    const { output } = await run({ ...input, queries: ['q'] });
+
+    const data = (output as BlockSnapshot<'timeseries'>).data;
+    expect(data.series.map(({ name }) => name)).toEqual(['db1', 'db2', 'db10']);
+  });
+
   it('keeps the 7 series with the highest latest value of several queries', async () => {
     answerMetrics({
       range: {
@@ -229,13 +242,13 @@ describe('timeseries', () => {
 
     const data = (output as BlockSnapshot<'timeseries'>).data;
     expect(data.series.map(({ name }) => name)).toEqual([
-      'b5',
-      'b4',
-      'b3',
-      'b2',
-      'b1',
-      'b0',
       'a5',
+      'b0',
+      'b1',
+      'b2',
+      'b3',
+      'b4',
+      'b5',
     ]);
     expect(data.leftOut).toBe(5);
   });

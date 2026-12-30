@@ -9,7 +9,10 @@ import { HelpCenter } from 'pages/help-center';
 import { RealtimeSelection } from 'pages/rta/selection';
 import Providers from 'Providers';
 import {
+  ASSISTANT_PAGES_PATH,
   ASSISTANT_PATH,
+  ASSISTANT_SHARED_PATH,
+  HOME_PATH,
   INVESTIGATIONS_PATH,
   PMM_NEW_NAV_PATH,
   PMM_SERVICENOW_SETTINGS_PATH,
@@ -22,6 +25,7 @@ import { RealtimeSessionsPage } from 'pages/rta/sessions';
 import {
   EditServiceRedirect,
   InventoryRedirect,
+  LandingRedirect,
   PmmDumpRedirect,
   Redirect,
   SettingsRedirect,
@@ -47,8 +51,11 @@ import { RUN_FILTER_PARAMS } from 'pages/advisors/runs/AdvisorRuns.filters';
 import { AdvisorScheduler } from 'pages/advisors/scheduler';
 import { AlertsPage } from 'pages/alerting/status';
 import { AssistantPage } from 'pages/assistant';
+import { AssistantPagePage } from 'pages/assistant-page';
+import { HomePage } from 'pages/home';
 import { InvestigationPage } from 'pages/investigation';
 import { InvestigationsPage } from 'pages/investigations';
+import { SharedPagePage } from 'pages/shared-page';
 import { AtwApp } from '@pmm-extensions/plugins-atw';
 import { OmApp } from '@pmm/plugins-om';
 import { OmPage } from 'om/OmPage';
@@ -78,7 +85,11 @@ const router = createBrowserRouter(
           children: [
             {
               path: '',
-              element: <Navigate to="graph" />,
+              element: <LandingRedirect />,
+            },
+            {
+              path: relativeToNav(HOME_PATH),
+              element: <HomePage />,
             },
             {
               path: 'updates',
@@ -95,6 +106,14 @@ const router = createBrowserRouter(
             {
               path: relativeToNav(ASSISTANT_PATH),
               element: <AssistantPage />,
+            },
+            {
+              path: `${relativeToNav(ASSISTANT_PAGES_PATH)}/:id`,
+              element: <AssistantPagePage />,
+            },
+            {
+              path: `${relativeToNav(ASSISTANT_SHARED_PATH)}/:id`,
+              element: <SharedPagePage />,
             },
             {
               path: relativeToNav(INVESTIGATIONS_PATH),
@@ -329,6 +348,10 @@ const router = createBrowserRouter(
               element: <EditServiceRedirect />,
             },
             ...advisorsRedirects,
+            {
+              path: 'graph',
+              element: <LandingRedirect />,
+            },
             // Grafana routes are handled at the Main component level
             {
               path: 'graph/*',
