@@ -176,7 +176,7 @@ The built-in ClickHouse needs no preparation. On an external ClickHouse, prepare
         CREATE DATABASE otel UUID '<uuid>' ENGINE = Replicated('/clickhouse/databases/{uuid}', '{shard}', '{replica}');
         ```
 
-    If you already use a database named `otel` for something else, set `PMM_CLICKHOUSE_OTEL_DATABASE` to a different name, and use that name in all statements on this page. PMM Server never deletes data from a table `logs` that it didn't create, and reports the table as an error in the status. In a PMM HA Cluster, it also adds no tables to a database that isn't its own, and logs an error in `qan-api2.log`.
+    If you already use a database named `otel` for something else, set `PMM_CLICKHOUSE_OTEL_DATABASE` to a different name, and use that name in all statements on this page. PMM Server never deletes data from a table `logs` that it didn't create, and stops the collector while such a table is there. In a PMM HA Cluster, it also adds no tables to a database that isn't its own, and logs an error in `qan-api2.log`.
 
     If the database is missing or a privilege isn't granted, PMM Server logs the error in `qan-api2.log` and tries again every minute. QAN keeps working.
 

@@ -140,7 +140,7 @@ type GetStatusResponse struct {
 	DatasourceReadsLogs bool `protobuf:"varint,6,opt,name=datasource_reads_logs,json=datasourceReadsLogs,proto3" json:"datasource_reads_logs,omitempty"`
 	// True if OTEL is on, but PMM Server stopped the collector to protect ClickHouse or the logs.
 	IngestPaused bool `protobuf:"varint,7,opt,name=ingest_paused,json=ingestPaused,proto3" json:"ingest_paused,omitempty"`
-	// Why ingest is paused: "disk" or "datasource_reads_logs".
+	// Why ingest is paused: "disk", "datasource_reads_logs" or "foreign_table".
 	IngestPauseReason string `protobuf:"bytes,8,opt,name=ingest_pause_reason,json=ingestPauseReason,proto3" json:"ingest_pause_reason,omitempty"`
 	// Used space of the fullest disk that stores logs, in percent, when PMM Server last checked it.
 	DiskUsedPercent uint32 `protobuf:"varint,9,opt,name=disk_used_percent,json=diskUsedPercent,proto3" json:"disk_used_percent,omitempty"`

@@ -198,13 +198,20 @@ func (c *Cleaner) pass(ctx context.Context) (bool, error) {
 		readsLogs = state.PauseReason == models.OtelPausedByDatasource
 	}
 
-	diskPaused, err := c.clean(ctx, settings, state)
+	var diskPaused bool
+	foreign, err := c.foreignTable(ctx, state)
+	if !foreign {
+		diskPaused, err = c.clean(ctx, settings, state)
+		foreign = errors.Is(err, errAnotherTable)
+	}
 	errs = append(errs, err)
 
 	reason := ""
 	switch {
 	case readsLogs:
 		reason = models.OtelPausedByDatasource
+	case foreign:
+		reason = models.OtelPausedByForeignTable
 	case diskPaused:
 		reason = models.OtelPausedByDisk
 	}
@@ -215,6 +222,20 @@ func (c *Cleaner) pass(ctx context.Context) (bool, error) {
 		return false, errors.Join(append(errs, err)...)
 	}
 	return true, errors.Join(errs...)
+}
+
+// foreignTable returns true with the reason while the logs table isn't PMM's. Without an answer, the last one counts.
+func (c *Cleaner) foreignTable(ctx context.Context, state *models.OtelState) (bool, error) {
+	err := c.storage.checkTable(ctx, c.storage.main)
+	switch {
+	case errors.Is(err, errAnotherTable):
+		return true, err
+	case err == nil, errors.Is(err, errNoTable), state.PauseReason != models.OtelPausedByForeignTable:
+		// The other queries of the pass report a problem of ClickHouse.
+		return false, nil
+	default:
+		return true, fmt.Errorf("failed to check the logs table: %w", err)
+	}
 }
 
 func (c *Cleaner) setPauseReason(state *models.OtelState, reason string) {
@@ -237,11 +258,6 @@ func (c *Cleaner) setPauseReason(state *models.OtelState, reason string) {
 // clean drops what has to go and returns whether a full disk pauses ingest. It updates the used percent in state.
 func (c *Cleaner) clean(ctx context.Context, settings *models.Settings, state *models.OtelState) (bool, error) {
 	paused := state.PauseReason == models.OtelPausedByDisk && settings.IsOtelDiskPauseEnabled()
-
-	err := c.storage.checkTable(ctx, c.storage.main)
-	if errors.Is(err, errAnotherTable) {
-		return paused, err
-	}
 
 	hosts, err := c.storage.stored(ctx)
 	if err != nil {

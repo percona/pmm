@@ -181,7 +181,7 @@ func TestGetStatusSumsOtelParts(t *testing.T) {
 func TestGetStatusReportsPause(t *testing.T) {
 	t.Parallel()
 
-	for _, reason := range []string{models.OtelPausedByDisk, models.OtelPausedByDatasource} {
+	for _, reason := range []string{models.OtelPausedByDisk, models.OtelPausedByDatasource, models.OtelPausedByForeignTable} {
 		res := newTestAPI(t).status(t, enabledRow, reason, "STOPPED")
 		assert.True(t, res.IngestPaused)
 		assert.Equal(t, reason, res.IngestPauseReason)

@@ -219,9 +219,37 @@ func TestCleanerLeavesAnotherTableAlone(t *testing.T) {
 	tc.expectStart(enabledRow, "", true)
 	tc.expectRead(errNoRight)
 	tc.storage.hosts[0].ExpectQuery(queryTable).WithArgs("otel").WillReturnRows(row(2, 0))
-	tc.expectState("", 42)
+	tc.expectState(models.OtelPausedByForeignTable, 42)
 	_, err := tc.pass(t.Context())
 	require.EqualError(t, err, notOurs)
+	assert.InDelta(t, 1, testutil.ToFloat64(tc.ingestPaused), 0)
+
+	// Every user who reads the logs matters more.
+	tc = newTestCleaner(t, 1)
+	tc.expectStart(enabledRow, "", true)
+	tc.expectRead(nil)
+	tc.storage.hosts[0].ExpectQuery(queryTable).WithArgs("otel").WillReturnRows(row(2, 0))
+	tc.expectState(models.OtelPausedByDatasource, 42)
+	_, err = tc.pass(t.Context())
+	require.EqualError(t, err, notOurs)
+
+	// No answer changes nothing.
+	tc = newTestCleaner(t, 1)
+	tc.expectStart(enabledRow, models.OtelPausedByForeignTable, true)
+	tc.expectRead(errNoRight)
+	tc.storage.hosts[0].ExpectQuery(queryTable).WithArgs("otel").WillReturnError(errors.New("connection refused"))
+	tc.expectState(models.OtelPausedByForeignTable, 42)
+	_, err = tc.pass(t.Context())
+	require.EqualError(t, err, "failed to check the logs table: connection refused")
+
+	// It resumes with PMM's table.
+	tc = newTestCleaner(t, 1)
+	tc.expectStart(enabledRow, models.OtelPausedByForeignTable, true)
+	tc.expectRead(errNoRight)
+	tc.expectHost(0, 10)
+	tc.expectToday()
+	tc.expectState("", 10)
+	tc.requirePass(t)
 
 	// The name of PMM's ClickHouse can lead to another server with each connection.
 	tc = newTestCleaner(t, 1)
@@ -230,7 +258,7 @@ func TestCleanerLeavesAnotherTableAlone(t *testing.T) {
 	tc.expectHost(0, 10, part{id: "20260901", size: 1}, part{id: "20260902", size: 1})
 	tc.expectToday()
 	tc.storage.hosts[0].ExpectQuery(queryTable).WithArgs("otel").WillReturnRows(row(2, 0))
-	tc.expectState("", 10)
+	tc.expectState(models.OtelPausedByForeignTable, 10)
 	_, err = tc.pass(t.Context())
 	require.EqualError(t, err, "failed to drop partition 20260901 of otel.logs: "+notOurs)
 	assert.Zero(t, tc.dropped("retention"))

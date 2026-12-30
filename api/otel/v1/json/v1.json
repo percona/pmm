@@ -88,7 +88,7 @@
                   "x-order": 6
                 },
                 "ingest_pause_reason": {
-                  "description": "Why ingest is paused: \"disk\" or \"datasource_reads_logs\".",
+                  "description": "Why ingest is paused: \"disk\", \"datasource_reads_logs\" or \"foreign_table\".",
                   "type": "string",
                   "x-order": 7
                 },

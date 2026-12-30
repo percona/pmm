@@ -48,7 +48,7 @@ The response looks like this:
 | `top_senders` | Up to 5 nodes that sent the most log lines in the last hour, updated every minute |
 | `datasource_reads_logs` | Whether every user who can query the ClickHouse data source in Grafana can read the logs, updated every minute |
 | `ingest_paused` | Whether PMM Server stopped the collector to protect ClickHouse or the logs |
-| `ingest_pause_reason` | `disk` when a ClickHouse disk is too full, `datasource_reads_logs` when the user of the Grafana data source can read the logs |
+| `ingest_pause_reason` | `disk` when a ClickHouse disk is too full, `datasource_reads_logs` when the user of the Grafana data source can read the logs, `foreign_table` when the table `logs` isn't the one that PMM created |
 | `disk_used_percent` | Used space of the fullest ClickHouse disk that stores logs, checked every two minutes |
 
 ## Delete all logs

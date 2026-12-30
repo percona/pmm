@@ -438,7 +438,7 @@ type GetStatusOKBody struct {
 	// True if OTEL is on, but PMM Server stopped the collector to protect ClickHouse or the logs.
 	IngestPaused bool `json:"ingest_paused,omitempty"`
 
-	// Why ingest is paused: "disk" or "datasource_reads_logs".
+	// Why ingest is paused: "disk", "datasource_reads_logs" or "foreign_table".
 	IngestPauseReason string `json:"ingest_pause_reason,omitempty"`
 
 	// Used space of the fullest disk that stores logs, in percent, when PMM Server last checked it.

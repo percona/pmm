@@ -74,6 +74,7 @@ The reason for a pause is one of these values:
 |--------|---------|------------|
 | `disk` | A ClickHouse disk is too full. | Free space, make the volume larger, or lower the limits. |
 | `datasource_reads_logs` | The user of the Grafana ClickHouse data source can read the logs, so every user who can query this data source can too. | [Limit this user to the QAN database](../reference/third-party/clickhouse.md#restrict-the-clickhouse-data-source-to-a-read-only-user). |
+| `foreign_table` | The table `logs` in ClickHouse isn't the one that PMM created. | [Use another database](../reference/third-party/clickhouse.md#prepare-the-otel-database-and-its-users). |
 
 In a PMM HA Cluster, `collector_running` describes only the PMM Server that answers the request.
 

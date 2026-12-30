@@ -32,7 +32,7 @@ message GetStatusResponse {
   bool datasource_reads_logs = 6;
   // True if OTEL is on, but PMM Server stopped the collector to protect ClickHouse or the logs.
   bool ingest_paused = 7;
-  // Why ingest is paused: "disk" or "datasource_reads_logs".
+  // Why ingest is paused: "disk", "datasource_reads_logs" or "foreign_table".
   string ingest_pause_reason = 8;
   // Used space of the fullest disk that stores logs, in percent, when PMM Server last checked it.
   uint32 disk_used_percent = 9;

@@ -27,6 +27,7 @@ import (
 	"gopkg.in/reform.v1"
 	"gopkg.in/reform.v1/dialects/postgresql"
 
+	"github.com/percona/pmm/managed/models"
 	"github.com/percona/pmm/managed/services/otel/oteltest"
 	"github.com/percona/pmm/qan-api2/migrations"
 )
@@ -270,11 +271,14 @@ func TestContractCleanerLeavesAnotherTableAlone(t *testing.T) {
 	require.NoError(t, migrations.RunOtel(dsn.String(), map[string]any{"engine": migrations.GetEngine(false)}, false, ""))
 
 	s := contractStorage(t, db, func(p *StorageParams) { p.Database = name })
+	reads, err := s.probeDatasource(t.Context())
+	require.NoError(t, err)
+	require.False(t, reads)
 	pg, pgMock := newMockDB(t)
 	c := NewCleaner(reform.NewDB(pg, postgresql.Dialect, reform.NewPrintfLogger(t.Logf)), s)
 	pgMock.ExpectQuery("SELECT settings FROM settings").WillReturnRows(row(enabledRow))
 	pgMock.ExpectQuery("SELECT pause_reason, disk_used_percent, evaluated_at FROM otel_state").WillReturnRows(row("", 0, testNow))
-	pgMock.ExpectExec(updateState).WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))
+	pgMock.ExpectExec(updateState).WithArgs(models.OtelPausedByForeignTable, 0, sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))
 
 	_, err = c.pass(t.Context())
 	require.ErrorIs(t, err, errAnotherTable)

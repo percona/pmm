@@ -84,6 +84,8 @@ type OtelSettings struct {
 const (
 	OtelPausedByDisk       = "disk"
 	OtelPausedByDatasource = "datasource_reads_logs"
+	// OtelPausedByForeignTable is the reason while the logs table in ClickHouse belongs to somebody else.
+	OtelPausedByForeignTable = "foreign_table"
 )
 
 // OtelState is what the last check of the stored OpenTelemetry data found.
