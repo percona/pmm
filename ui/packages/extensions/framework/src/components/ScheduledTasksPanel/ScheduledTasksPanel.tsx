@@ -285,7 +285,8 @@ export function ScheduledTasksPanel({
           </Typography>
         </Box>
       ) : (
-        <TableContainer>
+        // The panel's own frame already closes the table.
+        <TableContainer sx={{ border: 0, borderRadius: 0 }}>
           <Table size="small">
             {headerRow}
             <TableBody>

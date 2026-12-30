@@ -32,7 +32,6 @@ const RawDataTab: FC<Props> = ({ details }) => (
           <TableHead>
             <TableRow
               sx={{
-                backgroundColor: 'background.default',
                 th: {
                   color: 'text.secondary',
                 },

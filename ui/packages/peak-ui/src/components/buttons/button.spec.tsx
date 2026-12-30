@@ -94,7 +94,7 @@ describe.each(THEMES)('MuiButton design contract — %s theme', (themeName) => {
         const style = rootStyle(theme, { variant, size });
 
         expect(style.borderRadius).toBe(
-          flat ? 8 : theme.shape.borderRadiusFull
+          flat ? theme.shape.borderRadiusMd : theme.shape.borderRadiusFull
         );
         expect(style.padding).toBe(padding[variant][size]);
         expect(style.minHeight).toBe(minHeight[size]);

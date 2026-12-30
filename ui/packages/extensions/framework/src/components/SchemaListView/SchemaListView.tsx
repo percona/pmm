@@ -586,7 +586,6 @@ function SchemaListViewCore({
       muiTablePaperProps={{
         className: EXTENSIONS_TABLE_CLASS,
         elevation: 0,
-        variant: 'outlined',
         sx: opaqueTableSurface,
       }}
       muiTableContainerProps={{

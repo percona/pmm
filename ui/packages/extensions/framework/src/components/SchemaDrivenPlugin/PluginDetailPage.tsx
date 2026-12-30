@@ -955,7 +955,7 @@ function LogsTab({ taskNames, itemName }: LogsTabProps) {
           Failed to load execution history: {historyQuery.error.message}
         </Alert>
       ) : (
-        <Paper variant="outlined" sx={{ p: 0, mb: 3 }}>
+        <Box sx={{ mb: 3 }}>
           <TaskHistoryTable
             data={historyQuery.data?.items ?? []}
             isLoading={historyQuery.isLoading}
@@ -971,7 +971,7 @@ function LogsTab({ taskNames, itemName }: LogsTabProps) {
             actionError={stop.error}
             onDismissActionError={stop.reset}
           />
-        </Paper>
+        </Box>
       )}
 
       {logsEntry !== null && (
