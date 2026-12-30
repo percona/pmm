@@ -1,24 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import InputBase from '@mui/material/InputBase';
 import MenuItem from '@mui/material/MenuItem';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
-import { type MRT_ColumnDef } from 'material-react-table';
 import { describe, expect, it } from 'vitest';
 import Table from '../../../components/table/table';
-import ThemeContextProvider from '../../theme-context-provider';
-import pmmThemeOptions from './PmmTheme';
-
-type Row = { name: string };
-
-const columns: MRT_ColumnDef<Row>[] = [{ header: 'Name', accessorKey: 'name' }];
-
-const renderInPmm = (ui: React.ReactNode) =>
-  render(
-    <ThemeContextProvider themeOptions={pmmThemeOptions}>
-      {ui}
-    </ThemeContextProvider>
-  );
+import { nameColumns, renderInPmm } from '../../../test-utils';
 
 describe('pmm theme text on whole-pixel lines', () => {
   it('sets menu items at 13px on a 20px line', () => {
@@ -53,9 +40,9 @@ describe('pmm theme text on whole-pixel lines', () => {
 
   it('sets table body cells at 13px on a 20px line', () => {
     renderInPmm(
-      <Table<Row>
+      <Table
         tableName="pmm-typography-test"
-        columns={columns}
+        columns={nameColumns}
         data={[{ name: 'node-1' }]}
       />
     );

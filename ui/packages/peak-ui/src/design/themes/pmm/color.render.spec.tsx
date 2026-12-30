@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import CssBaseline from '@mui/material/CssBaseline';
@@ -6,7 +6,6 @@ import Link from '@mui/material/Link';
 import TableCell from '@mui/material/TableCell';
 import TextField from '@mui/material/TextField';
 import {
-  ThemeProvider,
   createTheme,
   decomposeColor,
   getContrastRatio,
@@ -14,6 +13,7 @@ import {
 } from '@mui/material/styles';
 import { describe, expect, it } from 'vitest';
 import Table from '../../../components/table';
+import { renderInPmm as renderInPmmMode } from '../../../test-utils';
 import pmmThemeOptions from './PmmTheme';
 import { pmmColorTokens } from './pmm-color-tokens';
 
@@ -37,8 +37,7 @@ describe.each(['light', 'dark'] as const)('pmm theme colors, %s', (mode) => {
   const theme = createTheme(pmmThemeOptions(mode));
   const tokens = pmmColorTokens[mode];
   const surfaces = [tokens.canvas, tokens.surface, tokens.surfaceSubtle];
-  const renderInPmm = (ui: React.ReactNode) =>
-    render(<ThemeProvider theme={theme}>{ui}</ThemeProvider>);
+  const renderInPmm = (ui: React.ReactNode) => renderInPmmMode(ui, mode);
 
   it('builds the palette from the tokens', () => {
     expect(theme.palette.background).toEqual({

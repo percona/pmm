@@ -63,9 +63,6 @@ const heading = (
   [breakpoints.up('sm')]: { fontSize, lineHeight, letterSpacing },
 });
 
-// Menu items, then buttons, inputs and papers, then cards, dialogs and tables.
-const radius = { sm: 6, md: 8, lg: 12 };
-
 // The only shadow left: surfaces that float above the page.
 const FLOATING_SHADOW = {
   light:
@@ -76,7 +73,7 @@ const FLOATING_SHADOW = {
 const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
   const tokens = pmmColorTokens[mode];
   const primary = mode === 'light' ? pmmPrimaryLight : pmmPrimaryDark;
-  const floatingShadow = FLOATING_SHADOW[mode];
+  const baseOptions = baseThemeOptions(mode);
 
   const newOptions: ThemeOptions = {
     palette: {
@@ -104,6 +101,13 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
       // The base red is below 4.5:1 as text on the charcoal surface.
       ...(mode === 'dark' && { error: { main: primitives.tech.redis[400] } }),
     },
+    // Sm rounds menu items, Md buttons, inputs and papers, Lg cards, dialogs and tables.
+    // borderRadius keeps the base 5px, since it scales every numeric sx borderRadius.
+    shape: { borderRadiusSm: 6, borderRadiusLg: 12 },
+    // Menus, tooltips, pickers and dialogs start at elevation 8.
+    shadows: baseOptions.shadows?.map((shadow, elevation) =>
+      elevation >= 8 ? FLOATING_SHADOW[mode] : shadow
+    ) as ThemeOptions['shadows'],
     // Line heights are ratios that land on whole pixels.
     typography: {
       fontFamily: fontBody,
@@ -194,7 +198,7 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
                 : {};
             return {
               ...fill,
-              borderRadius: radius.md,
+              borderRadius: theme.shape.borderRadiusMd,
               minHeight: { large: 40, medium: 36, small: 30 }[size],
               padding: `4px ${sidePadding[size]}px`,
               // Large keeps its 16px line at 14px text; medium and small stay on 14px lines.
@@ -230,7 +234,7 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
       },
       MuiButtonGroup: {
         styleOverrides: {
-          root: { borderRadius: radius.md },
+          root: ({ theme }) => ({ borderRadius: theme.shape.borderRadiusMd }),
           // Neighbours overlap by one border, now 1px.
           grouped: {
             '&:not(:last-of-type)': { marginLeft: '-1px' },
@@ -241,8 +245,8 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
       // Medium fields are 40px high and small ones 32px, around a 21px text line.
       MuiOutlinedInput: {
         styleOverrides: {
-          root: ({ ownerState }) => ({
-            borderRadius: radius.md,
+          root: ({ theme, ownerState }) => ({
+            borderRadius: theme.shape.borderRadiusMd,
             // Focus keeps its 2px outline so it stays easy to spot.
             [`& .${outlinedInputClasses.notchedOutline}`]: {
               borderWidth: 1,
@@ -301,6 +305,7 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
           },
           // A 32px chip with MUI's 3px margins would make the field 42px.
           tag: { marginTop: 2, marginBottom: 2 },
+          paper: ({ theme }) => ({ boxShadow: theme.shadows[8] }),
         },
       },
       MuiMenuItem: {
@@ -308,7 +313,7 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
           root: ({ theme, ownerState }) => ({
             fontSize: '0.8125rem',
             lineHeight: '1.5385',
-            borderRadius: radius.sm,
+            borderRadius: theme.shape.borderRadiusSm,
             margin: '0 4px',
             ...(!ownerState.dense && {
               [theme.breakpoints.up('sm')]: { minHeight: 34 },
@@ -366,20 +371,21 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
           },
         },
       },
-      // Framed like a card.
+      // Framed like a card; the frame closes the table, so its last row needs no line of its own.
       MuiTableContainer: {
         styleOverrides: {
           root: ({ theme }) => ({
             border: `1px solid ${theme.palette.dividers?.divider}`,
-            borderRadius: radius.lg,
+            borderRadius: theme.shape.borderRadiusLg,
+            [`& tr:last-child > .${tableCellClasses.body}`]: {
+              borderBottom: 0,
+            },
           }),
         },
       },
-      // The container's frame closes the table, so the last row needs no line of its own.
       MuiTableRow: {
         styleOverrides: {
           root: {
-            [`&:last-child > .${tableCellClasses.body}`]: { borderBottom: 0 },
             // Nested under the body so it outranks the row tints the table sets through sx.
             '.MuiTableBody-root &:hover > td': {
               backgroundColor: tokens.hover,
@@ -397,29 +403,30 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
         styleOverrides: {
           root: ({ theme }) => ({
             ...theme.typography.body2,
-            borderRadius: radius.md,
+            borderRadius: theme.shape.borderRadiusMd,
           }),
         },
       },
       MuiPaper: {
         styleOverrides: {
-          // Set here rather than in shape, which scales every numeric sx borderRadius.
-          rounded: { borderRadius: radius.md },
+          rounded: ({ theme }) => ({
+            borderRadius: theme.shape.borderRadiusMd,
+          }),
           // Dark mode keeps the surface color instead of MUI's lighter overlay per elevation.
           elevation: { backgroundImage: 'none' },
         },
       },
       MuiPopover: {
         styleOverrides: {
-          paper: { boxShadow: floatingShadow },
+          paper: ({ theme }) => ({ boxShadow: theme.shadows[8] }),
         },
       },
       MuiDialog: {
         styleOverrides: {
           paper: ({ theme }) => ({
-            borderRadius: radius.lg,
+            borderRadius: theme.shape.borderRadiusLg,
             border: `1px solid ${theme.palette.dividers?.divider}`,
-            boxShadow: floatingShadow,
+            boxShadow: theme.shadows[24],
             // Full-screen dialogs fill the window edge to edge.
             [`&.${dialogClasses.paperFullScreen}`]: {
               borderRadius: 0,
@@ -513,7 +520,7 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
           variant: 'outlined',
         },
         styleOverrides: {
-          root: { borderRadius: radius.lg },
+          root: ({ theme }) => ({ borderRadius: theme.shape.borderRadiusLg }),
         },
       },
       MuiDrawer: {
@@ -576,7 +583,7 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
     },
   };
 
-  return mergeThemeOptions(baseThemeOptions(mode), newOptions);
+  return mergeThemeOptions(baseOptions, newOptions);
 };
 
 export default pmmThemeOptions;

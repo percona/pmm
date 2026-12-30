@@ -24,11 +24,9 @@ export const Modal: FC<ModalProps> = ({
         backgroundColor: theme.palette.background.paper,
         minWidth: 480,
         maxWidth: '80vw',
-        // TODO: use theme.shape.borderRadiusMd (8px) once percona-ui
-        // publishes the Shape tokens (percona-ui#37, not in 1.0.23)
-        borderRadius: '8px',
+        borderRadius: `${theme.shape.borderRadiusLg}px`,
         boxShadow: theme.shadows[24],
-        border: 'none',
+        border: `1px solid ${theme.palette.dividers?.divider}`,
       })}
     >
       <Stack>

@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import Alert from '@mui/material/Alert';
+import Autocomplete from '@mui/material/Autocomplete';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import Dialog from '@mui/material/Dialog';
@@ -14,17 +15,11 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
-import { ThemeProvider, createTheme } from '@mui/material/styles';
-import type { PaletteMode } from '@mui/material/styles';
+import Tooltip from '@mui/material/Tooltip';
 import { describe, expect, it } from 'vitest';
-import { type MRT_ColumnDef } from 'material-react-table';
 import Table from '../../../components/table/table';
-import pmmThemeOptions from './PmmTheme';
+import { nameColumns, renderInPmm } from '../../../test-utils';
 import { pmmColorTokens } from './pmm-color-tokens';
-
-type Row = { name: string };
-
-const columns: MRT_ColumnDef<Row>[] = [{ header: 'Name', accessorKey: 'name' }];
 
 // The floating shadow, as computed styles list it.
 const FLOATING_SHADOW_LIGHT =
@@ -35,12 +30,6 @@ const colorOf = (color: string) => {
   const probe = document.createElement('div');
   probe.style.backgroundColor = color;
   return probe.style.backgroundColor;
-};
-
-const renderInPmm = (ui: React.ReactNode, mode: PaletteMode = 'light') => {
-  const theme = createTheme(pmmThemeOptions(mode));
-  render(<ThemeProvider theme={theme}>{ui}</ThemeProvider>);
-  return theme;
 };
 
 describe('pmm theme shapes', () => {
@@ -96,6 +85,43 @@ describe('pmm theme shapes', () => {
       '6px'
     );
     expect(getComputedStyle(paper).boxShadow).toBe(FLOATING_SHADOW_LIGHT);
+  });
+
+  it.each([
+    [
+      'autocomplete lists',
+      <Autocomplete
+        key="autocomplete"
+        open
+        options={['mysql-1']}
+        renderInput={(params) => <TextField {...params} label="Service" />}
+      />,
+      '.MuiAutocomplete-paper',
+    ],
+    [
+      'tooltips',
+      <Tooltip key="tooltip" open title="Details">
+        <span>Info</span>
+      </Tooltip>,
+      '.MuiTooltip-tooltip',
+    ],
+  ] as const)('floats %s on the same shadow as menus', (_, ui, selector) => {
+    renderInPmm(ui);
+
+    expect(getComputedStyle(document.querySelector(selector)!).boxShadow).toBe(
+      FLOATING_SHADOW_LIGHT
+    );
+  });
+
+  it('exposes the drawn radii as shape tokens without scaling numeric sx radii', () => {
+    const { theme } = renderInPmm(<span />);
+
+    expect(theme.shape).toMatchObject({
+      borderRadius: 5,
+      borderRadiusSm: 6,
+      borderRadiusMd: 8,
+      borderRadiusLg: 12,
+    });
   });
 
   it('rounds dialogs 12px with a hairline and the floating shadow', () => {
@@ -181,11 +207,27 @@ describe('pmm theme shapes', () => {
     ).toBe('0px');
   });
 
+  it('keeps the line under the last row of a table without a frame', () => {
+    renderInPmm(
+      <MuiTable>
+        <TableBody>
+          <TableRow>
+            <TableCell>mysql-1</TableCell>
+          </TableRow>
+        </TableBody>
+      </MuiTable>
+    );
+
+    expect(
+      getComputedStyle(screen.getByText('mysql-1')).borderBottomWidth
+    ).not.toBe('0px');
+  });
+
   it('drops the line under the last row when a collapsed detail panel follows it', () => {
     renderInPmm(
       <Table
         tableName="services"
-        columns={columns}
+        columns={nameColumns}
         data={[{ name: 'mysql-1' }, { name: 'mysql-2' }]}
         renderDetailPanel={() => <span>Details</span>}
       />

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import Autocomplete from '@mui/material/Autocomplete';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
@@ -12,22 +12,9 @@ import TableRow from '@mui/material/TableRow';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
-import { type MRT_ColumnDef } from 'material-react-table';
 import { describe, expect, it } from 'vitest';
 import Table from '../../../components/table/table';
-import ThemeContextProvider from '../../theme-context-provider';
-import pmmThemeOptions from './PmmTheme';
-
-type Row = { name: string };
-
-const columns: MRT_ColumnDef<Row>[] = [{ header: 'Name', accessorKey: 'name' }];
-
-const renderInPmm = (ui: React.ReactNode) =>
-  render(
-    <ThemeContextProvider themeOptions={pmmThemeOptions}>
-      {ui}
-    </ThemeContextProvider>
-  );
+import { nameColumns, renderInPmm } from '../../../test-utils';
 
 describe('pmm theme spacing', () => {
   it.each([
@@ -158,9 +145,9 @@ describe('pmm theme spacing', () => {
 
   it('pads peak-ui Table cells over material-react-table', () => {
     renderInPmm(
-      <Table<Row>
+      <Table
         tableName="pmm-spacing-test"
-        columns={columns}
+        columns={nameColumns}
         data={[{ name: 'node-1' }]}
       />
     );
@@ -174,9 +161,9 @@ describe('pmm theme spacing', () => {
 
   it('trims cells holding an icon button and leaves detail panels alone', () => {
     const { container } = renderInPmm(
-      <Table<Row>
+      <Table
         tableName="pmm-spacing-test"
-        columns={columns}
+        columns={nameColumns}
         data={[{ name: 'node-1' }]}
         enableRowActions
         renderRowActions={() => <IconButton aria-label="Edit" />}
