@@ -200,6 +200,11 @@
     },
     {
       "type": "dashboard",
+      "name": "MongoDB Query Plan Cache",
+      "path": "dashboards/MongoDB/MongoDB_Query_Plan_Cache.json"
+    },
+    {
+      "type": "dashboard",
       "name": "MySQL Table Details",
       "path": "dashboards/MySQL/MySQL_Table_Details.json"
     },
