@@ -2109,6 +2109,87 @@ func TestAgentHelpers(t *testing.T) {
 	})
 }
 
+func TestApplyAgentChangeRTASessionStart(t *testing.T) {
+	origNow := models.Now
+	sqlDB := testdb.Open(t, models.SkipFixtures, nil)
+	t.Cleanup(func() {
+		models.Now = origNow
+		require.NoError(t, sqlDB.Close())
+	})
+	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+
+	now := origNow()
+	models.Now = func() time.Time { return now }
+
+	node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{NodeName: "test-node"})
+	require.NoError(t, err)
+	pmmAgent, err := models.CreatePMMAgent(db.Querier, node.NodeID, nil)
+	require.NoError(t, err)
+
+	newAgent := func(t *testing.T, serviceType models.ServiceType, agentType models.AgentType) string {
+		t.Helper()
+
+		service, err := models.AddNewService(db.Querier, serviceType, &models.AddDBMSServiceParams{
+			ServiceName: string(agentType),
+			NodeID:      node.NodeID,
+			Address:     new("127.0.0.1"),
+			Port:        new(uint16(1000)),
+		})
+		require.NoError(t, err)
+		agent, err := models.CreateAgent(db.Querier, agentType, &models.CreateAgentParams{
+			PMMAgentID: pmmAgent.AgentID,
+			ServiceID:  service.ServiceID,
+			Username:   "user",
+		})
+		require.NoError(t, err)
+
+		return agent.AgentID
+	}
+
+	// Applies the change one hour later and returns the stored CreatedAt.
+	change := func(t *testing.T, agentID string, params *models.ChangeAgentParams) time.Time {
+		t.Helper()
+
+		now = now.Add(time.Hour)
+		changed, err := changeAgent(db.Querier, agentID, params)
+		require.NoError(t, err)
+		stored, err := models.FindAgentByID(db.Querier, agentID)
+		require.NoError(t, err)
+		assert.Equal(t, stored.CreatedAt, changed.CreatedAt)
+
+		return stored.CreatedAt
+	}
+
+	serviceTypes := map[models.AgentType]models.ServiceType{
+		models.RTAMongoDBAgentType:    models.MongoDBServiceType,
+		models.RTAMySQLAgentType:      models.MySQLServiceType,
+		models.RTAPostgreSQLAgentType: models.PostgreSQLServiceType,
+	}
+	for _, agentType := range models.GetRTAAgentTypes() {
+		t.Run(string(agentType), func(t *testing.T) {
+			agentID := newAgent(t, serviceTypes[agentType], agentType)
+			created := now
+
+			assert.Equal(t, created, change(t, agentID, &models.ChangeAgentParams{Enabled: new(false)}), "disable")
+			assert.Equal(t, created, change(t, agentID, &models.ChangeAgentParams{LogLevel: new("debug")}), "change while disabled")
+
+			started := change(t, agentID, &models.ChangeAgentParams{Enabled: new(true)})
+			assert.Equal(t, now, started, "enable")
+
+			assert.Equal(t, started, change(t, agentID, &models.ChangeAgentParams{Enabled: new(true)}), "enable again")
+			assert.Equal(t, started, change(t, agentID, &models.ChangeAgentParams{LogLevel: new("info")}), "change while enabled")
+		})
+	}
+
+	t.Run("exporter keeps CreatedAt", func(t *testing.T) {
+		agentID := newAgent(t, models.MySQLServiceType, models.MySQLdExporterType)
+		created := now
+
+		assert.Equal(t, created, change(t, agentID, &models.ChangeAgentParams{Enabled: new(false)}), "disable")
+		assert.Equal(t, created, change(t, agentID, &models.ChangeAgentParams{Enabled: new(true)}), "enable")
+	})
+}
+
 func TestChangeAgentParamsAffectsConnection(t *testing.T) {
 	for name, tc := range map[string]struct {
 		params   models.ChangeAgentParams
