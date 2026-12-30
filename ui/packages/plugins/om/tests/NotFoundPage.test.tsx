@@ -84,14 +84,14 @@ describe('NotFoundPage', () => {
   it('shows "Go back" and returns to the previous page when there is history', () => {
     window.history.replaceState({ idx: 2 }, '');
     renderAt([
-      '/operations/nodes',
       '/operations/fleet',
+      '/operations/nodes',
       '/operations/no-such-page',
     ]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
 
-    expect(screen.getByText('Fleet page')).toBeInTheDocument();
+    expect(screen.getByText('Nodes page')).toBeInTheDocument();
     expect(screen.queryByTestId('not-found-page')).toBeNull();
   });
 });
