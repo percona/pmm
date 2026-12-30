@@ -13,26 +13,6 @@ type mockSupervisordService struct {
 	mock.Mock
 }
 
-// ProgramState provides a mock function with given fields: ctx, program
-func (_m *mockSupervisordService) ProgramState(ctx context.Context, program string) *bool {
-	ret := _m.Called(ctx, program)
-
-	if len(ret) == 0 {
-		panic("no return value specified for ProgramState")
-	}
-
-	var r0 *bool
-	if rf, ok := ret.Get(0).(func(context.Context, string) *bool); ok {
-		r0 = rf(ctx, program)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*bool)
-		}
-	}
-
-	return r0
-}
-
 // ProgramStatus provides a mock function with given fields: ctx, program
 func (_m *mockSupervisordService) ProgramStatus(ctx context.Context, program string) string {
 	ret := _m.Called(ctx, program)
@@ -87,32 +67,22 @@ func (_m *mockSupervisordService) StopSupervisedService(serviceName string) erro
 	return r0
 }
 
-// UpdateOtelCollector provides a mock function with given fields: run
-func (_m *mockSupervisordService) UpdateOtelCollector(run bool) (bool, error) {
-	ret := _m.Called(run)
+// UpdateOtelCollector provides a mock function with no fields
+func (_m *mockSupervisordService) UpdateOtelCollector() error {
+	ret := _m.Called()
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateOtelCollector")
 	}
 
-	var r0 bool
-	var r1 error
-	if rf, ok := ret.Get(0).(func(bool) (bool, error)); ok {
-		return rf(run)
-	}
-	if rf, ok := ret.Get(0).(func(bool) bool); ok {
-		r0 = rf(run)
+	var r0 error
+	if rf, ok := ret.Get(0).(func() error); ok {
+		r0 = rf()
 	} else {
-		r0 = ret.Get(0).(bool)
+		r0 = ret.Error(0)
 	}
 
-	if rf, ok := ret.Get(1).(func(bool) error); ok {
-		r1 = rf(run)
-	} else {
-		r1 = ret.Error(1)
-	}
-
-	return r0, r1
+	return r0
 }
 
 // newMockSupervisordService creates a new instance of mockSupervisordService. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.

@@ -138,7 +138,7 @@ func (s *Service) UpdateConfiguration(settings *models.Settings) error {
 			continue
 		}
 
-		// Whether the collector runs doesn't depend on the settings alone, see UpdateOtelCollector.
+		// UpdateOtelCollector writes this one.
 		if tmpl.Name() == otelCollector {
 			continue
 		}
@@ -159,12 +159,11 @@ func (s *Service) UpdateConfiguration(settings *models.Settings) error {
 	return err
 }
 
-// UpdateOtelCollector starts or stops the collector and returns whether that changed its program. The file always stays,
-// with autostart for the state: supervisord stops a changed program and starts it again only with autostart.
-func (s *Service) UpdateOtelCollector(run bool) (bool, error) {
-	cfg, err := marshalOtelCollectorConfig(run)
+// UpdateOtelCollector installs the program of the collector. Only the otel service starts it, never supervisord itself.
+func (s *Service) UpdateOtelCollector() error {
+	cfg, err := renderConfig(templates.Lookup(otelCollector), nil)
 	if err != nil {
-		return false, err
+		return err
 	}
 
 	s.supervisordConfigsM.Lock()
@@ -173,13 +172,13 @@ func (s *Service) UpdateOtelCollector(run bool) (bool, error) {
 	path := filepath.Join(s.configDir, otelCollector+".ini")
 	oldCfg, err := os.ReadFile(path) //nolint:gosec
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return false, err
+		return err
 	}
 	if bytes.Equal(cfg, oldCfg) {
-		return false, nil
+		return nil
 	}
 
-	changed, err := s.saveConfigAndReload(otelCollector, cfg)
+	_, err = s.saveConfigAndReload(otelCollector, cfg)
 	if err != nil && oldCfg == nil {
 		// Without an old file nothing is restored, and the next call would take this one for loaded.
 		e := os.Remove(path)
@@ -187,7 +186,7 @@ func (s *Service) UpdateOtelCollector(run bool) (bool, error) {
 			s.l.Warnf("Failed to remove %s: %s.", path, e)
 		}
 	}
-	return changed, err
+	return err
 }
 
 // StartSupervisedService starts given service.
@@ -457,10 +456,14 @@ redirect_stderr = true
 {{define "otel-collector"}}
 [program:otel-collector]
 priority = 13
-command = /usr/local/percona/pmm/tools/otelcol --config=/etc/otel-collector/config.yaml
-autorestart = true
-autostart = {{ .OtelCollectorEnabled }}
-startretries = 1000
+command =
+	/usr/bin/sh -c '
+		rm /etc/otel-collector/start 2>/dev/null &&
+		exec /usr/local/percona/pmm/tools/otelcol --config=/etc/otel-collector/config.yaml ||
+		(echo "PMM Server starts the collector when ClickHouse answers." && sleep 2)'
+autorestart = false
+autostart = false
+startretries = 0
 startsecs = 1
 stopsignal = INT
 stopwaitsecs = 30
@@ -566,7 +569,6 @@ func (s *Service) marshalConfig(tmpl *template.Template, settings *models.Settin
 		"AdminPasswordFile":            s.credentialFile(secrets.AdminPassword),
 		"GrafanaSecretKeyFile":         s.credentialFile(secrets.GrafanaSecretKey),
 		"PMMServerHost":                "",
-		"OtelCollectorEnabled":         false,
 	}
 
 	s.addPostgresParams(templateParams)
@@ -585,10 +587,6 @@ func (s *Service) marshalConfig(tmpl *template.Template, settings *models.Settin
 	}
 
 	return renderConfig(tmpl, templateParams)
-}
-
-func marshalOtelCollectorConfig(run bool) ([]byte, error) {
-	return renderConfig(templates.Lookup(otelCollector), map[string]any{"OtelCollectorEnabled": run})
 }
 
 func renderConfig(tmpl *template.Template, templateParams map[string]any) ([]byte, error) {

@@ -209,29 +209,6 @@ func TestDevContainer(t *testing.T) {
 		err = s.UpdateConfiguration(settings)
 		require.NoError(t, err)
 	})
-
-	t.Run("AutostartToggle", func(t *testing.T) {
-		s := New("/etc/supervisord.d", &models.Params{HAParams: &models.HAParams{}})
-		_, statErr := os.Stat(s.configDir)
-		if s.supervisorctlPath == "" || statErr != nil {
-			t.Skip("supervisord is not installed, skipping")
-		}
-
-		const program = "t-otel-toggle"
-		defer func() {
-			require.NoError(t, os.Remove(filepath.Join(s.configDir, program+".ini")))
-			_, err := s.supervisorctl(context.Background(), "update")
-			require.NoError(t, err)
-		}()
-
-		for _, autostart := range []bool{true, false, true} {
-			cfg := fmt.Sprintf("[program:%s]\ncommand = /usr/bin/sleep 600\nautostart = %t\nstartsecs = 0\n", program, autostart)
-			changed, err := s.saveConfigAndReload(program, []byte(cfg))
-			require.NoError(t, err)
-			assert.True(t, changed)
-			assert.Equal(t, new(autostart), s.ProgramState(t.Context(), program))
-		}
-	})
 }
 
 func TestProgramRunning(t *testing.T) {
@@ -354,47 +331,55 @@ func TestProgramStatus(t *testing.T) {
 	}
 }
 
-func TestConfigOtelCollectorAutostart(t *testing.T) {
-	t.Parallel()
-
-	for run, line := range map[bool]string{true: "autostart = true\n", false: "autostart = false\n"} {
-		b, err := marshalOtelCollectorConfig(run)
-		require.NoError(t, err)
-		assert.Contains(t, string(b), line)
-	}
-}
-
 // Not parallel, as TestProgramRunningStatuses.
 func TestUpdateOtelCollector(t *testing.T) {
-	const reloaded = "reread\nupdate otel-collector\n"
-
 	s := &Service{
 		configDir:         t.TempDir(),
 		supervisorctlPath: fakeSupervisorctl(t, "", 0),
 		l:                 logrus.WithField("component", "supervisord-test"),
 	}
-	config := filepath.Join(s.configDir, "otel-collector.ini")
 
-	changed, err := s.UpdateOtelCollector(true)
+	require.NoError(t, s.UpdateOtelCollector())
+	b, err := os.ReadFile(filepath.Join(s.configDir, "otel-collector.ini"))
 	require.NoError(t, err)
-	assert.True(t, changed)
-	b, err := os.ReadFile(config)
-	require.NoError(t, err)
-	assert.Contains(t, string(b), "autostart = true\n")
-	assert.Equal(t, reloaded, supervisorctlCalls(t, s.supervisorctlPath))
+	assert.Equal(t, "reread\nupdate otel-collector\n", supervisorctlCalls(t, s.supervisorctlPath))
+	// supervisord must never start the collector by itself: only PMM knows whether ClickHouse answers.
+	for _, line := range []string{"autostart = false\n", "autorestart = false\n", "startretries = 0\n"} {
+		assert.Contains(t, string(b), line)
+	}
 
-	changed, err = s.UpdateOtelCollector(true)
-	require.NoError(t, err)
-	assert.False(t, changed)
+	require.NoError(t, s.UpdateOtelCollector())
 	assert.Empty(t, supervisorctlCalls(t, s.supervisorctlPath))
+}
 
-	changed, err = s.UpdateOtelCollector(false)
+// "supervisorctl start all" starts the program too, before ClickHouse answers.
+func TestOtelCollectorNeedsThePermit(t *testing.T) {
+	t.Parallel()
+
+	b, err := renderConfig(templates.Lookup(otelCollector), nil)
 	require.NoError(t, err)
-	assert.True(t, changed)
-	b, err = os.ReadFile(config)
-	require.NoError(t, err)
-	assert.Contains(t, string(b), "autostart = false\n")
-	assert.Equal(t, reloaded, supervisorctlCalls(t, s.supervisorctlPath))
+	_, command, ok := strings.Cut(string(b), "command =\n\t/usr/bin/sh -c '")
+	require.True(t, ok)
+	command, _, ok = strings.Cut(command, "'\n")
+	require.True(t, ok)
+
+	dir := t.TempDir()
+	permit := filepath.Join(dir, "start")
+	collector := filepath.Join(dir, "otelcol")
+	require.NoError(t, os.WriteFile(collector, []byte("#!/bin/sh\necho \"collector $*\"\n"), 0o700))
+	command = strings.NewReplacer("/etc/otel-collector/start", permit, "/usr/local/percona/pmm/tools/otelcol", collector, "sleep 2", "echo waited").
+		Replace(command)
+	run := func() string {
+		out, err := exec.CommandContext(t.Context(), "sh", "-c", command).CombinedOutput()
+		require.NoError(t, err)
+		return string(out)
+	}
+
+	assert.Equal(t, "PMM Server starts the collector when ClickHouse answers.\nwaited\n", run())
+	require.NoError(t, os.WriteFile(permit, nil, 0o600))
+	assert.Equal(t, "collector --config=/etc/otel-collector/config.yaml\n", run())
+	assert.NoFileExists(t, permit)
+	assert.Contains(t, run(), "waited")
 }
 
 // A file that supervisord didn't load must not look like an applied one to the next call.
@@ -405,14 +390,11 @@ func TestUpdateOtelCollectorRetriesAfterError(t *testing.T) {
 		supervisorctlPath: fakeSupervisorctl(t, "", 1),
 		l:                 logrus.WithField("component", "supervisord-test"),
 	}
-	changed, err := s.UpdateOtelCollector(true)
+	err := s.UpdateOtelCollector()
 	require.EqualError(t, err, s.supervisorctlPath+" update otel-collector failed: exit status 1")
-	assert.False(t, changed)
 
 	s.supervisorctlPath = fakeSupervisorctl(t, "", 0)
-	changed, err = s.UpdateOtelCollector(true)
-	require.NoError(t, err)
-	assert.True(t, changed)
+	require.NoError(t, s.UpdateOtelCollector())
 	assert.Equal(t, "reread\nupdate otel-collector\n", supervisorctlCalls(t, s.supervisorctlPath))
 }
 

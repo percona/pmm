@@ -19,10 +19,9 @@ import "context"
 
 // supervisordService is a subset of methods of supervisord.Service used by this package.
 type supervisordService interface {
-	UpdateOtelCollector(run bool) (bool, error)
+	UpdateOtelCollector() error
 	RestartSupervisedService(ctx context.Context, serviceName string) error
 	StopSupervisedService(serviceName string) error
-	ProgramState(ctx context.Context, program string) *bool
 	ProgramStatus(ctx context.Context, program string) string
 }
 

@@ -1212,10 +1212,23 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	omService.WithStateUpdater(agentsStateUpdater)
 	prom.MustRegister(om.NewMetricsCollector(omService))
 
+	otelStorage, err := otel.NewStorage(otel.StorageParams{
+		URL:        chParams.URL(),
+		Nodes:      os.Getenv(env.ClickHouseNodes),
+		Database:   *clickhouseOtelDatabaseF,
+		Writer:     url.UserPassword(*clickhouseOtelWriterUsernameF, otelWriterPassword),
+		Datasource: url.UserPassword(*clickhouseDatasourceUsernameF, clickhouseDatasourcePassword),
+	})
+	if err != nil {
+		l.Fatalf("Could not create the client of the OpenTelemetry database: %s", err)
+	}
+	defer otelStorage.Close() //nolint:errcheck
+
 	otelService := otel.New(otel.Params{
 		DB:           db,
 		Supervisord:  supervisord,
 		StateUpdater: agentsStateUpdater,
+		Storage:      otelStorage,
 		ConfigPath:   otelCollectorConfigPath,
 		ClickHouse: otel.ServerConfigParams{
 			ClickHouseAddr:    *clickhouseAddrF,
@@ -1228,18 +1241,6 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		},
 		ExternalDefaultPasswords: otelExternalDefaultPasswords,
 	})
-
-	otelStorage, err := otel.NewStorage(otel.StorageParams{
-		URL:        chParams.URL(),
-		Nodes:      os.Getenv(env.ClickHouseNodes),
-		Database:   *clickhouseOtelDatabaseF,
-		Writer:     url.UserPassword(*clickhouseOtelWriterUsernameF, otelWriterPassword),
-		Datasource: url.UserPassword(*clickhouseDatasourceUsernameF, clickhouseDatasourcePassword),
-	})
-	if err != nil {
-		l.Fatalf("Could not create the client of the OpenTelemetry database: %s", err)
-	}
-	defer otelStorage.Close() //nolint:errcheck
 	otelCleaner := otel.NewCleaner(db, otelStorage)
 	prom.MustRegister(otelCleaner)
 	otelAPI := otel.NewAPI(otel.APIParams{

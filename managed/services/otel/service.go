@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -35,6 +36,7 @@ import (
 
 const (
 	collectorProgram  = "otel-collector"
+	startPermit       = "start"
 	reconcileInterval = 30 * time.Second
 	queueBytes        = 1 << 30
 )
@@ -44,6 +46,7 @@ type Service struct {
 	db                       *reform.DB
 	supervisord              supervisordService
 	stateUpdater             stateUpdater
+	storage                  *Storage
 	configPath               string
 	clickHouse               ServerConfigParams
 	externalDefaultPasswords bool
@@ -53,7 +56,8 @@ type Service struct {
 
 	// updateM serializes the settings API and the loop.
 	updateM sync.Mutex
-	// restartNeeded is true from a change of the config until the collector runs with it.
+	// restartNeeded is true from a change of the config until the collector runs with it. It is true at first, because
+	// nobody knows with which config the collector runs.
 	restartNeeded bool
 
 	// lastRun is what the previous reconcile decided; only the loop uses it.
@@ -65,6 +69,7 @@ type Params struct {
 	DB           *reform.DB
 	Supervisord  supervisordService
 	StateUpdater stateUpdater
+	Storage      *Storage
 	// ConfigPath is the config file of the collector.
 	ConfigPath string
 	// ClickHouse is the part of the config that doesn't depend on the settings.
@@ -79,9 +84,11 @@ func New(params Params) *Service {
 		db:                       params.DB,
 		supervisord:              params.Supervisord,
 		stateUpdater:             params.StateUpdater,
+		storage:                  params.Storage,
 		configPath:               params.ConfigPath,
 		clickHouse:               params.ClickHouse,
 		externalDefaultPasswords: params.ExternalDefaultPasswords,
+		restartNeeded:            true,
 		l:                        logrus.WithField("component", "otel"),
 	}
 }
@@ -183,43 +190,54 @@ func (s *Service) apply(ctx context.Context, settings *models.Settings) (bool, e
 		}
 	}
 
-	changed, err := s.supervisord.UpdateOtelCollector(run)
+	err = s.supervisord.UpdateOtelCollector()
 	if err != nil {
 		return false, fmt.Errorf("failed to update the collector's program: %w", err)
 	}
-	if changed || !run {
-		// A changed program starts with the config that is there.
-		s.restartNeeded = false
+	if !run {
+		return false, s.stop(ctx)
 	}
-	switch {
-	case changed:
-		return run, nil
-	case !run:
-		return false, s.stopRunning(ctx)
+	err = s.start(ctx)
+	return err == nil, err
+}
+
+// start starts the collector, or restarts it for a new config. It waits for ClickHouse, because the collector reads the
+// columns of the table only when it starts, and stores no EventName when it gets no answer.
+func (s *Service) start(ctx context.Context) error {
+	if !s.restartNeeded {
+		switch s.supervisord.ProgramStatus(ctx, collectorProgram) {
+		case "STOPPED", "EXITED", "FATAL":
+		default:
+			return nil
+		}
 	}
 
-	if !s.restartNeeded {
-		// supervisord gave up or somebody stopped it. nil means that supervisord still takes care of it.
-		running := s.supervisord.ProgramState(ctx, collectorProgram)
-		if running == nil || *running {
-			return run, nil
-		}
+	err := s.storage.checkTable(ctx, s.storage.main)
+	if err != nil {
+		return fmt.Errorf("the collector waits for the logs table in ClickHouse: %w", err)
+	}
+	// The program removes the permit and ends without one, so "supervisorctl start all" can't start the collector too early.
+	permit := filepath.Join(filepath.Dir(s.configPath), startPermit)
+	err = os.WriteFile(permit, nil, 0o600) //nolint:mnd
+	if err != nil {
+		return fmt.Errorf("failed to permit the start of the collector: %w", err)
 	}
 	err = s.supervisord.RestartSupervisedService(ctx, collectorProgram)
 	if err != nil {
-		return false, fmt.Errorf("failed to restart the collector: %w", err)
+		return fmt.Errorf("failed to restart the collector: %w", errors.Join(err, os.RemoveAll(permit)))
 	}
 	s.restartNeeded = false
-	return run, nil
+	return nil
 }
 
-// stopRunning stops a collector that somebody started by hand, such as with "supervisorctl start all".
-func (s *Service) stopRunning(ctx context.Context) error {
-	running := s.supervisord.ProgramState(ctx, collectorProgram)
-	if running == nil || !*running {
+// stop stops the collector when it runs.
+func (s *Service) stop(ctx context.Context) error {
+	switch s.supervisord.ProgramStatus(ctx, collectorProgram) {
+	case "RUNNING", "STARTING", "BACKOFF":
+	default:
 		return nil
 	}
-	s.l.Info("The OpenTelemetry Collector runs while it must be off, stopping it.")
+	s.l.Info("The OpenTelemetry Collector must be off, stopping it.")
 	err := s.supervisord.StopSupervisedService(collectorProgram)
 	if err != nil {
 		return fmt.Errorf("failed to stop the collector: %w", err)
