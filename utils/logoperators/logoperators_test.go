@@ -32,6 +32,7 @@ import (
 const releaseInWork = "3.14.0"
 
 func TestCheckRejects(t *testing.T) {
+	const severities = ": use trace, debug, info, warn, error or fatal, or one of them with a number from 2 to 4"
 	const yamlFeatures = "anchors, aliases, merge keys and tags are not allowed"
 	for name, tc := range map[string]struct{ yaml, want string }{
 		"unknown op":        {"- type: router\n", "operator 0: type 'router' is not allowed"},
@@ -41,7 +42,7 @@ func TestCheckRejects(t *testing.T) {
 		"container":         {"- type: container\n", "operator 0: type 'container' is not allowed"},
 		"copy":              {"- type: copy\n  from: body\n  to: attributes.x\n", "operator 0: type 'copy' is not allowed"},
 		"retain":            {"- type: retain\n  fields: [attributes.x]\n", "operator 0: type 'retain' is not allowed"},
-		"second op":         {"- type: noop\n- type: stdout\n", "operator 1: type 'stdout' is not allowed"},
+		"second op":         {"- type: noop\n  on_error: send_quiet\n- type: stdout\n", "operator 1: type 'stdout' is not allowed"},
 		"unknown key":       {"- type: add\n  field: body.x\n  value: y\n  write_to: z\n", "operator 0: key 'write_to' is not allowed for type 'add'"},
 		"key in other case": {"- type: move\n  from: body.x\n  To: body.y\n", "operator 0: key 'To' is not allowed for type 'move'"},
 		"key with a path":   {"- type: noop\n  'timestamp::parse_from': resource.x\n", "operator 0: key 'timestamp::parse_from' is not allowed for type 'noop'"},
@@ -106,7 +107,7 @@ func TestCheckRejects(t *testing.T) {
 		"file key, dots":       {"- type: remove\n  field: attributes.log.file.path\n", "operator 0: field 'attributes.log.file.path' is set by pmm-agent"},
 		"file key, mixed":      {"- type: remove\n  field: attributes.log[\"file.path\"]\n", "operator 0: field 'attributes.log[\"file.path\"]' is set by pmm-agent"},
 
-		"file key in a header":   {"- type: csv_parser\n  header: 'log.file.path|b'\n  delimiter: '|'\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
+		"file key in a header":   {"- type: csv_parser\n  on_error: send_quiet\n  header: 'log.file.path|b'\n  delimiter: '|'\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
 		"header is a list":       {"- type: csv_parser\n  header: [a, b]\n", "operator 0: key 'header' must be text"},
 		"header_attribute":       {"- type: csv_parser\n  header_attribute: h\n", "operator 0: key 'header_attribute' is not allowed for type 'csv_parser'"},
 		"file key in a value":    {"- type: add\n  field: attributes.x\n  value: {log.file.path: y}\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
@@ -119,10 +120,10 @@ func TestCheckRejects(t *testing.T) {
 		"file key deeper in a field":  {"- type: json_parser\n  parse_to: attributes.x.y['log.file.path'].z\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
 		"file key in body":            {"- type: move\n  from: body.a\n  to: body['log.file.path']\n- type: move\n  from: body\n  to: attributes.x\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
 		"file key in a nested body":   {"- type: add\n  field: body.x['log.file.path']\n  value: y\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
-		"file key in the last column": {"- type: csv_parser\n  header: 'b,log.file.path'\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
-		"file key, header_delimiter":  {"- type: csv_parser\n  header: bxlog.file.path\n  header_delimiter: x\n  delimiter: ';'\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
-		"file key, null delimiters":   {"- type: csv_parser\n  header: 'b,log.file.path'\n  header_delimiter: null\n  delimiter: ~\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
-		"file key, empty delimiter":   {"- type: csv_parser\n  header: 'b;log.file.path'\n  header_delimiter: ''\n  delimiter: ';'\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
+		"file key in the last column": {"- type: csv_parser\n  on_error: send_quiet\n  header: 'b,log.file.path'\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
+		"file key, header_delimiter":  {"- type: csv_parser\n  on_error: send_quiet\n  header: bxlog.file.path\n  header_delimiter: x\n  delimiter: ';'\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
+		"file key, null delimiters":   {"- type: csv_parser\n  on_error: send_quiet\n  header: 'b,log.file.path'\n  header_delimiter: null\n  delimiter: ~\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
+		"file key, empty delimiter":   {"- type: csv_parser\n  on_error: send_quiet\n  header: 'b;log.file.path'\n  header_delimiter: ''\n  delimiter: ';'\n", "operator 0: 'log.file.' is not allowed in 'log.file.path'"},
 
 		"huge range":                   {"- type: severity_parser\n  parse_from: body.x\n  mapping: {info: [{min: 0, max: 2000000000}]}\n", "operator 0: key 'mapping' must have text, numbers or ranges within 0 to 999"},
 		"huge range, no list":          {"- type: severity_parser\n  parse_from: body.x\n  mapping: {info: {min: 0, max: 1000}}\n", "operator 0: key 'mapping' must have text, numbers or ranges within 0 to 999"},
@@ -133,7 +134,19 @@ func TestCheckRejects(t *testing.T) {
 		"range of text":                {"- type: severity_parser\n  parse_from: body.x\n  mapping: {info: {min: a, max: b}}\n", "operator 0: key 'mapping' must have text, numbers or ranges within 0 to 999"},
 		"list in a list":               {"- type: severity_parser\n  parse_from: body.x\n  mapping: {info: [[{min: 0, max: 2000000000}]]}\n", "operator 0: key 'mapping' must have text, numbers or ranges within 0 to 999"},
 		"huge range in a parser":       {"- type: json_parser\n  severity:\n    parse_from: body.x\n    mapping: {info: [{min: 0, max: 2000000000}]}\n", "operator 0: key 'severity.mapping' must have text, numbers or ranges within 0 to 999"},
-		"huge range after ::":          {"- type: severity_parser\n  parse_from: body.x\n  mapping: {'info::min': 0, 'info::max': 2000000000}\n", "operator 0: key 'mapping.info::min' is not allowed for type 'severity_parser'"},
+		"huge range after ::":          {"- type: severity_parser\n  parse_from: body.x\n  mapping: {'info::min': 0, 'info::max': 2000000000}\n", "operator 0: 'info::min' in 'mapping' is no severity" + severities},
+		"unknown severity":             {"- type: severity_parser\n  parse_from: body.x\n  mapping: {warning: [WARN, W]}\n", "operator 0: 'warning' in 'mapping' is no severity" + severities},
+		"severity with 5":              {"- type: severity_parser\n  parse_from: body.x\n  mapping: {error5: E}\n", "operator 0: 'error5' in 'mapping' is no severity" + severities},
+		"unknown severity in a parser": {"- type: json_parser\n  severity:\n    parse_from: body.x\n    mapping: {critical: CRIT}\n", "operator 0: 'critical' in 'severity.mapping' is no severity" + severities},
+		"unknown preset":               {"- type: severity_parser\n  parse_from: body.x\n  preset: nonsense\n", "operator 0: key 'preset' must be none, otel or default"},
+		"unknown preset in a parser":   {"- type: json_parser\n  severity:\n    parse_from: body.x\n    preset: [none]\n", "operator 0: key 'severity.preset' must be none, otel or default"},
+		"no on_error":                  {"- type: regex_parser\n  regex: '(?P<x>a)'\n", "operator 0: key 'on_error' is missing for type 'regex_parser'"},
+		"on_error send":                {"- type: noop\n  on_error: send\n", "operator 0: key 'on_error' must be send_quiet or drop_quiet"},
+		"on_error drop":                {"- type: noop\n  on_error: drop\n", "operator 0: key 'on_error' must be send_quiet or drop_quiet"},
+		"on_error is a list":           {"- type: noop\n  on_error: [send_quiet]\n", "operator 0: key 'on_error' must be send_quiet or drop_quiet"},
+		"add nothing":                  {"- type: add\n  field: body.x\n  on_error: send_quiet\n", "operator 0: key 'value' is missing for type 'add'"},
+		"add null":                     {"- type: add\n  field: body.x\n  value: null\n", "operator 0: key 'value' must not be null"},
+		"add an empty value":           {"- type: add\n  field: body.x\n  value:\n", "operator 0: key 'value' must not be null"},
 		"mapping is a list":            {"- type: severity_parser\n  parse_from: body.x\n  mapping: [a]\n", "operator 0: key 'mapping' must be a map"},
 		"flush without a unit":         {"- type: recombine\n  combine_field: body\n  is_first_entry: 'true'\n  force_flush_period: 3\n", "operator 0: key 'force_flush_period' must be a duration with a unit, 100ms or more"},
 		"flush in text without a unit": {"- type: recombine\n  combine_field: body\n  is_first_entry: 'true'\n  force_flush_period: '3'\n", "operator 0: key 'force_flush_period' must be a duration with a unit, 100ms or more"},
@@ -146,7 +159,7 @@ func TestCheckRejects(t *testing.T) {
 		"negative max_octets":          {"- type: syslog_parser\n  protocol: rfc5424\n  max_octets: -1\n", "operator 0: key 'max_octets' must be a number from 0 to 65536"},
 		"max_octets in text":           {"- type: syslog_parser\n  protocol: rfc5424\n  max_octets: '100000000000'\n", "operator 0: key 'max_octets' must be a number from 0 to 65536"},
 		"max_octets is a list":         {"- type: syslog_parser\n  protocol: rfc5424\n  max_octets: [1]\n", "operator 0: key 'max_octets' must be a number from 0 to 65536"},
-		"scope name of nothing":        {"- type: scope_name_parser\n", "operator 0: key 'parse_from' is missing for type 'scope_name_parser'"},
+		"scope name of nothing":        {"- type: scope_name_parser\n  on_error: send_quiet\n", "operator 0: key 'parse_from' is missing for type 'scope_name_parser'"},
 		"scope name of null":           {"- type: scope_name_parser\n  parse_from: null\n", "operator 0: field 'null' must be under body or attributes"},
 		"scope name in a parser":       {"- type: json_parser\n  scope_name: {}\n", "operator 0: key 'scope_name.parse_from' is missing for type 'json_parser'"},
 		"scope name is null":           {"- type: json_parser\n  scope_name:\n", "operator 0: key 'scope_name' must be a map"},
@@ -225,13 +238,13 @@ func TestCheckRejectsEnvironment(t *testing.T) {
 }
 
 func TestCheckNodeLevel(t *testing.T) {
-	filter := "- type: filter\n  expr: 'body matches \"^GET \"'\n"
+	filter := "- type: filter\n  on_error: send_quiet\n  expr: 'body matches \"^GET \"'\n"
 	require.NoError(t, Check(filter, Node))
 	require.EqualError(t, Check(filter, Custom), "operator 0: type 'filter' is not allowed")
-	require.EqualError(t, Check("- type: filter\n  expr: 'env(\"HOME\") != \"\"'\n", Node), "operator 0: 'env(' is not allowed in 'env(\"HOME\") != \"\"'")
-	require.EqualError(t, Check("- type: filter\n  expr: 'os_env_func (\"HOME\") != \"\"'\n", Node),
+	require.EqualError(t, Check("- type: filter\n  on_error: send_quiet\n  expr: 'env(\"HOME\") != \"\"'\n", Node), "operator 0: 'env(' is not allowed in 'env(\"HOME\") != \"\"'")
+	require.EqualError(t, Check("- type: filter\n  on_error: send_quiet\n  expr: 'os_env_func (\"HOME\") != \"\"'\n", Node),
 		"operator 0: 'os_env_func' is not allowed in 'os_env_func (\"HOME\") != \"\"'")
-	require.NoError(t, Check("- type: filter\n  expr: 'body contains \"getenv(\"'\n", Node))
+	require.NoError(t, Check("- type: filter\n  on_error: send_quiet\n  expr: 'body contains \"getenv(\"'\n", Node))
 	require.EqualError(t, Check("- type: file\n  path: /tmp/x\n", Node), "operator 0: type 'file' is not allowed")
 
 	require.NoError(t, Check("- type: router\n  routes:\n    - expr: 'body == \"\"'\n      output: [a, b]\n  default: c\n", Node))
@@ -242,37 +255,39 @@ func TestCheckNodeLevel(t *testing.T) {
 }
 
 func TestCheckAcceptsLiteralBraces(t *testing.T) {
-	require.NoError(t, Check("- type: add\n  field: body.x\n  value: '{{ .server_auth_b64 }}'\n", Custom))
+	require.NoError(t, Check("- type: add\n  on_error: send_quiet\n  field: body.x\n  value: '{{ .server_auth_b64 }}'\n", Custom))
 }
 
 func TestCheckAccepts(t *testing.T) {
 	for name, operators := range map[string]string{
-		"parse_to attributes": "- type: json_parser\n  parse_to: attributes\n",
-		"parse_to body":       "- type: json_parser\n  parse_to: body\n",
-		"drop_field":          "- type: json_parser\n  parse_from: body.x\n  drop_field: true\n",
-		"text with getenv(":   "- type: noop\n  if: 'body contains \"getenv(\"'\n",
-		"attribute env":       "- type: noop\n  if: 'attributes.env == \"prod\"'\n",
-		"env as a key":        "- type: noop\n  if: 'attributes[\"env\"] in [\"a\"]'\n",
-		"env( in a regex":     "- type: regex_parser\n  regex: '^/opt/env/(?P<x>.*)$'\n",
-		"field in brackets":   "- type: remove\n  field: \"['attributes']['a.b']\"\n",
-		"attribute log":       "- type: remove\n  field: attributes.log\n",
-		"attribute log.files": "- type: remove\n  field: attributes[\"log.files\"]\n",
-		"nested blocks": "- type: regex_parser\n  id: x\n  if: 'body != nil'\n  on_error: send_quiet\n  regex: '(?P<t>.*)'\n" +
+		"parse_to attributes": "- type: json_parser\n  on_error: send_quiet\n  parse_to: attributes\n",
+		"parse_to body":       "- type: json_parser\n  on_error: send_quiet\n  parse_to: body\n",
+		"drop_field":          "- type: json_parser\n  on_error: send_quiet\n  parse_from: body.x\n  drop_field: true\n",
+		"text with getenv(":   "- type: noop\n  on_error: send_quiet\n  if: 'body contains \"getenv(\"'\n",
+		"attribute env":       "- type: noop\n  on_error: send_quiet\n  if: 'attributes.env == \"prod\"'\n",
+		"env as a key":        "- type: noop\n  on_error: send_quiet\n  if: 'attributes[\"env\"] in [\"a\"]'\n",
+		"env( in a regex":     "- type: regex_parser\n  on_error: send_quiet\n  regex: '^/opt/env/(?P<x>.*)$'\n",
+		"field in brackets":   "- type: remove\n  on_error: send_quiet\n  field: \"['attributes']['a.b']\"\n",
+		"attribute log":       "- type: remove\n  on_error: send_quiet\n  field: attributes.log\n",
+		"attribute log.files": "- type: remove\n  on_error: send_quiet\n  field: attributes[\"log.files\"]\n",
+		"nested blocks": "- type: regex_parser\n  on_error: send_quiet\n  id: x\n  if: 'body != nil'\n  regex: '(?P<t>.*)'\n" +
 			"  timestamp: {parse_from: attributes.t, layout_type: gotime, layout: '2006', location: Europe/Prague, drop_field: true}\n" +
 			"  severity: {parse_from: attributes.s, preset: none, overwrite_text: true, mapping: {error: [a, 5xx, {min: 1, max: 2}]}}\n",
-		"mapping":             "- type: severity_parser\n  parse_from: body.x\n  mapping: {info: [{min: 0, max: 999}, 2xx, 7, a], error: 5xx}\n",
-		"shortest flush":      "- type: recombine\n  combine_field: body\n  is_first_entry: 'true'\n  force_flush_period: 100ms\n",
-		"one output":          "- type: noop\n  output: x\n- type: noop\n  id: x\n",
-		"csv header":          "- type: csv_parser\n  header: a,log.level\n",
-		"file key as a value": "- type: add\n  field: attributes.x\n  value: {a: log.file.path}\n",
-		"column dialog.file":  "- type: csv_parser\n  header: 'dialog.file.name,b'\n",
-		"key catalog.file":    "- type: add\n  field: attributes.x\n  value: {catalog.file.id: 1}\n",
-		"value with lists":    "- type: add\n  field: attributes.x\n  value: {a: [1, {b: 2}], c: []}\n",
-		"scope name":          "- type: scope_name_parser\n  parse_from: body.x\n- type: json_parser\n  scope_name: {parse_from: attributes.x}\n",
-		"largest max_octets":  "- type: syslog_parser\n  protocol: rfc5424\n  enable_octet_counting: true\n  max_octets: 65536\n",
-		"field dialog.file":   "- type: remove\n  field: attributes.x['dialog.file.name']\n",
-		"recombine":           "- type: recombine\n  combine_field: body\n  is_first_entry: 'body matches \"^x\"'\n  force_flush_period: 5s\n",
-		"JSON":                `[{"type":"noop"}]`,
+		"mapping":             "- type: severity_parser\n  on_error: send_quiet\n  parse_from: body.x\n  mapping: {info: [{min: 0, max: 999}, 2xx, 7, a], error: 5xx}\n",
+		"severities":          "- type: severity_parser\n  on_error: send_quiet\n  parse_from: body.x\n  preset: default\n  mapping: {trace: a, debug2: b, INFO3: c, warn4: d, fatal: e}\n",
+		"empty text":          "- type: add\n  on_error: send_quiet\n  field: body.x\n  value: ''\n",
+		"shortest flush":      "- type: recombine\n  on_error: send_quiet\n  combine_field: body\n  is_first_entry: 'true'\n  force_flush_period: 100ms\n",
+		"one output":          "- type: noop\n  on_error: send_quiet\n  output: x\n- type: noop\n  on_error: send_quiet\n  id: x\n",
+		"csv header":          "- type: csv_parser\n  on_error: send_quiet\n  header: a,log.level\n",
+		"file key as a value": "- type: add\n  on_error: send_quiet\n  field: attributes.x\n  value: {a: log.file.path}\n",
+		"column dialog.file":  "- type: csv_parser\n  on_error: send_quiet\n  header: 'dialog.file.name,b'\n",
+		"key catalog.file":    "- type: add\n  on_error: send_quiet\n  field: attributes.x\n  value: {catalog.file.id: 1}\n",
+		"value with lists":    "- type: add\n  on_error: send_quiet\n  field: attributes.x\n  value: {a: [1, {b: 2}], c: []}\n",
+		"scope name":          "- type: scope_name_parser\n  on_error: send_quiet\n  parse_from: body.x\n- type: json_parser\n  on_error: send_quiet\n  scope_name: {parse_from: attributes.x}\n",
+		"largest max_octets":  "- type: syslog_parser\n  on_error: send_quiet\n  protocol: rfc5424\n  enable_octet_counting: true\n  max_octets: 65536\n",
+		"field dialog.file":   "- type: remove\n  on_error: send_quiet\n  field: attributes.x['dialog.file.name']\n",
+		"recombine":           "- type: recombine\n  on_error: send_quiet\n  combine_field: body\n  is_first_entry: 'body matches \"^x\"'\n  force_flush_period: 5s\n",
+		"JSON":                `[{"type":"noop","on_error":"drop_quiet"}]`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			require.NoError(t, Check(operators, Custom))

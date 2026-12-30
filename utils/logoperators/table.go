@@ -21,7 +21,7 @@ type kind int
 const (
 	// Any value.
 	plain kind = iota
-	// Any value but a map in a map. No key in it may name a file attribute.
+	// Any value but null and a map in a map. No key in it may name a file attribute.
 	data
 	// Text.
 	text
@@ -31,6 +31,11 @@ const (
 	duration
 	// The size of the longest message.
 	octets
+	// What to do with a record that an operator can't process. The collector logs an error for each one, except with the
+	// quiet values. Its log is collected too, so each error could be the next record that fails.
+	quiet
+	// The values that stand for a severity without a mapping. The collector takes an unknown name for the default.
+	severityPreset
 	// The values that stand for each severity.
 	severityMapping
 	// A field of the record, such as attributes.x.
@@ -47,7 +52,7 @@ const (
 
 type key struct {
 	kind kind
-	// The collector doesn't notice that the key is missing, and panics at the first record.
+	// The collector doesn't notice that the key is missing, and panics, logs an error or does nothing at each record.
 	required bool
 	// Of a block or blockList.
 	keys map[string]key
@@ -93,7 +98,7 @@ var operatorTypes = map[string]operatorType{
 	"move":    {keys: transformer(map[string]key{"from": {kind: field}, "to": {kind: field}})},
 	"remove":  {keys: transformer(map[string]key{"field": {kind: field}})},
 	"flatten": {keys: transformer(map[string]key{"field": {kind: field}})},
-	"add":     {keys: transformer(map[string]key{"field": {kind: field, required: true}, "value": {kind: data}})},
+	"add":     {keys: transformer(map[string]key{"field": {kind: field, required: true}, "value": {kind: data, required: true}})},
 	"noop":    {keys: transformer(nil)},
 	"recombine": {keys: transformer(map[string]key{
 		"is_first_entry": {kind: expression}, "is_last_entry": {kind: expression}, "combine_field": {kind: field}, "combine_with": {},
@@ -113,8 +118,10 @@ var (
 	timestampKeys = map[string]key{
 		"parse_from": {kind: field}, "layout": {}, "layout_type": {}, "location": {}, "time_zone_locations": {}, "drop_field": {},
 	}
-	severityKeys = map[string]key{"parse_from": {kind: field}, "preset": {}, "mapping": {kind: severityMapping}, "overwrite_text": {}, "drop_field": {}}
-	traceKeys    = map[string]key{
+	severityKeys = map[string]key{
+		"parse_from": {kind: field}, "preset": {kind: severityPreset}, "mapping": {kind: severityMapping}, "overwrite_text": {}, "drop_field": {},
+	}
+	traceKeys = map[string]key{
 		"trace_id":    {kind: block, keys: parseFromKeys},
 		"span_id":     {kind: block, keys: parseFromKeys},
 		"trace_flags": {kind: block, keys: parseFromKeys},
@@ -123,7 +130,7 @@ var (
 
 // transformer adds the keys that every operator but router has.
 func transformer(keys map[string]key) map[string]key {
-	res := map[string]key{"id": {}, "type": {}, "output": {kind: oneID}, "on_error": {}, "if": {kind: expression}}
+	res := map[string]key{"id": {}, "type": {}, "output": {kind: oneID}, "on_error": {kind: quiet, required: true}, "if": {kind: expression}}
 	maps.Copy(res, keys)
 	return res
 }

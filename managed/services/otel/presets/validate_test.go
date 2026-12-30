@@ -81,14 +81,14 @@ func TestBuiltInsCanBeCloned(t *testing.T) {
 }
 
 func TestParsePreset(t *testing.T) {
-	const valid = "name: x\ndescription: X.\nmin_agent_version: 3.14.0\nselectable: true\noperators:\n  - type: noop\n"
+	const valid = "name: x\ndescription: X.\nmin_agent_version: 3.14.0\nselectable: true\noperators:\n  - type: noop\n    on_error: send_quiet\n"
 	p, err := parsePreset("x.yml", []byte(valid))
 	require.NoError(t, err)
-	assert.Equal(t, Preset{Name: "x", Description: "X.", OperatorsYAML: "- type: noop\n", MinAgentVersion: "3.14.0", Selectable: true}, p)
+	assert.Equal(t, Preset{Name: "x", Description: "X.", OperatorsYAML: "- type: noop\n  on_error: send_quiet\n", MinAgentVersion: "3.14.0", Selectable: true}, p)
 
 	for name, tc := range map[string]struct{ file, content, want string }{
 		"other name":    {"y.yml", valid, "y.yml: the name is 'x'"},
-		"unknown key":   {"x.yml", valid + "foo: bar\n", "x.yml: yaml: unmarshal errors:\n  line 7: field foo not found in type presets.presetFile"},
+		"unknown key":   {"x.yml", valid + "foo: bar\n", "x.yml: yaml: unmarshal errors:\n  line 8: field foo not found in type presets.presetFile"},
 		"no agent":      {"x.yml", strings.Replace(valid, "min_agent_version: 3.14.0\n", "", 1), "x.yml: invalid min_agent_version ''"},
 		"bad operators": {"x.yml", strings.Replace(valid, "noop", "file_output", 1), "x.yml: operator 0: type 'file_output' is not allowed"},
 	} {

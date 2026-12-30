@@ -24,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -60,6 +61,10 @@ var errYAMLFeature = errors.New("anchors, aliases, merge keys and tags are not a
 // bracket too, and the function behind it, by its name or through $env, the map of everything an expression can use.
 // It can refuse a harmless text in an expression, such as body contains "env (".
 var envRE = regexp.MustCompile(`os_env_func|\$env|\benv[^\w"'.]*[(/#]`)
+
+// severityRE has the names that the collector knows. It reads them in any case, and gives severity 0 to the values of a name
+// that it doesn't know.
+var severityRE = regexp.MustCompile(`^(?i:trace|debug|info|warn|error|fatal)[234]?$`)
 
 // Check returns an error if the operators, a YAML list, break a rule at this level. The error names the operator, counted
 // from 0, and the value. Check does not know whether the collector accepts the operators: a regular expression, for
@@ -189,8 +194,8 @@ func checkKeys(m *yaml.Node, typ, prefix string, allowed map[string]key) error {
 			return err
 		}
 	}
-	for name, k := range allowed {
-		if _, ok := seen[name]; !ok && k.required {
+	for _, name := range slices.Sorted(maps.Keys(allowed)) {
+		if _, ok := seen[name]; !ok && allowed[name].required {
 			return fmt.Errorf("key '%s' is missing for type '%s'", prefix+name, typ)
 		}
 	}
@@ -241,8 +246,14 @@ func checkValue(value *yaml.Node, typ, path string, k key) error {
 		}
 		return nil
 
+	case quiet:
+		return checkOneOf(value, path, "send_quiet", "drop_quiet")
+
+	case severityPreset:
+		return checkOneOf(value, path, "none", "otel", "default")
+
 	case severityMapping:
-		return checkMapping(value, typ, path)
+		return checkMapping(value, path)
 
 	case data:
 		return checkData(value, path)
@@ -273,16 +284,25 @@ func checkValue(value *yaml.Node, typ, path string, k key) error {
 	}
 }
 
-// checkMapping checks the ranges of a severity mapping, because the collector writes out every number of a range. A key with
-// a colon is refused: the collector makes a range of info::min and info::max too.
-func checkMapping(mapping *yaml.Node, typ, path string) error {
+func checkOneOf(value *yaml.Node, path string, allowed ...string) error {
+	if !slices.Contains(allowed, value.Value) {
+		last := len(allowed) - 1
+		return fmt.Errorf("key '%s' must be %s or %s", path, strings.Join(allowed[:last], ", "), allowed[last])
+	}
+	return nil
+}
+
+// checkMapping checks the names of a severity mapping, and its ranges, because the collector writes out every number of a
+// range. It makes a range of info::min and info::max too, but these are no names.
+func checkMapping(mapping *yaml.Node, path string) error {
 	if mapping.Kind != yaml.MappingNode {
 		return fmt.Errorf("key '%s' must be a map", path)
 	}
 	for i := 0; i < len(mapping.Content); i += 2 {
 		severity, value := mapping.Content[i].Value, mapping.Content[i+1]
-		if strings.Contains(severity, ":") {
-			return fmt.Errorf("key '%s.%s' is not allowed for type '%s'", path, severity, typ)
+		if !severityRE.MatchString(severity) {
+			return fmt.Errorf("'%s' in '%s' is no severity: use trace, debug, info, warn, error or fatal, or one of them with a number from 2 to 4",
+				severity, path)
 		}
 		items := []*yaml.Node{value}
 		if value.Kind == yaml.SequenceNode {
@@ -313,6 +333,9 @@ func isSmallRange(n *yaml.Node) bool {
 }
 
 func checkData(value *yaml.Node, path string) error {
+	if value.Tag == "!!null" {
+		return fmt.Errorf("key '%s' must not be null", path)
+	}
 	err := checkMapKeys(value)
 	if err == nil && hasNestedMap(value) {
 		return fmt.Errorf("key '%s' must not have a map in a map", path)
