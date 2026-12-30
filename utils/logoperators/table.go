@@ -25,6 +25,12 @@ const (
 	data
 	// Text.
 	text
+	// The id of one operator.
+	oneID
+	// A duration.
+	duration
+	// The values that stand for each severity.
+	severityMapping
 	// A field of the record, such as attributes.x.
 	field
 	// A field, or all attributes.
@@ -88,7 +94,7 @@ var operatorTypes = map[string]operatorType{
 	"noop":    {keys: transformer(nil)},
 	"recombine": {keys: transformer(map[string]key{
 		"is_first_entry": {kind: expression}, "is_last_entry": {kind: expression}, "combine_field": {kind: field}, "combine_with": {},
-		"overwrite_with": {}, "force_flush_period": {}, "max_unmatched_batch_size": {}, "max_sources": {},
+		"overwrite_with": {}, "force_flush_period": {kind: duration}, "max_unmatched_batch_size": {}, "max_sources": {},
 	})},
 
 	"filter": {nodeOnly: true, keys: transformer(map[string]key{"expr": {kind: expression}, "drop_ratio": {}})},
@@ -103,7 +109,7 @@ var (
 	timestampKeys = map[string]key{
 		"parse_from": {kind: field}, "layout": {}, "layout_type": {}, "location": {}, "time_zone_locations": {}, "drop_field": {},
 	}
-	severityKeys = map[string]key{"parse_from": {kind: field}, "preset": {}, "mapping": {}, "overwrite_text": {}, "drop_field": {}}
+	severityKeys = map[string]key{"parse_from": {kind: field}, "preset": {}, "mapping": {kind: severityMapping}, "overwrite_text": {}, "drop_field": {}}
 	traceKeys    = map[string]key{
 		"trace_id":    {kind: block, keys: parseFromKeys},
 		"span_id":     {kind: block, keys: parseFromKeys},
@@ -113,7 +119,7 @@ var (
 
 // transformer adds the keys that every operator but router has.
 func transformer(keys map[string]key) map[string]key {
-	res := map[string]key{"id": {}, "type": {}, "output": {}, "on_error": {}, "if": {kind: expression}}
+	res := map[string]key{"id": {}, "type": {}, "output": {kind: oneID}, "on_error": {}, "if": {kind: expression}}
 	maps.Copy(res, keys)
 	return res
 }

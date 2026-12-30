@@ -27,6 +27,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -43,6 +44,13 @@ const (
 
 // filePrefix starts the names of the attributes that file_log sets, such as log.file.path.
 const filePrefix = "log.file."
+
+const (
+	// The highest number in a range of a severity mapping is enough for HTTP statuses.
+	maxRange = 999
+	// The shortest time after which recombine sends what it holds.
+	minDuration = 100 * time.Millisecond
+)
 
 var errYAMLFeature = errors.New("anchors, aliases, merge keys and tags are not allowed")
 
@@ -200,6 +208,25 @@ func checkValue(value *yaml.Node, typ, path string, k key) error {
 		}
 		return nil
 
+	case oneID:
+		// Each further operator gets a copy of the record, so a few operators could make millions of one line. The collector
+		// splits text at commas.
+		if value.Kind != yaml.ScalarNode || strings.Contains(value.Value, ",") {
+			return fmt.Errorf("key '%s' must name one operator", path)
+		}
+		return nil
+
+	case duration:
+		// The collector reads a number without a unit as nanoseconds, and panics below 5 of them.
+		d, err := time.ParseDuration(value.Value)
+		if err != nil || d < minDuration {
+			return fmt.Errorf("key '%s' must be a duration with a unit, %s or more", path, minDuration)
+		}
+		return nil
+
+	case severityMapping:
+		return checkMapping(value, typ, path)
+
 	case data:
 		return checkMapKeys(value)
 
@@ -227,6 +254,45 @@ func checkValue(value *yaml.Node, typ, path string, k key) error {
 	default:
 		return fmt.Errorf("key '%s' has an unknown kind", path)
 	}
+}
+
+// checkMapping checks the ranges of a severity mapping, because the collector writes out every number of a range. A key with
+// a colon is refused: the collector makes a range of info::min and info::max too.
+func checkMapping(mapping *yaml.Node, typ, path string) error {
+	if mapping.Kind != yaml.MappingNode {
+		return fmt.Errorf("key '%s' must be a map", path)
+	}
+	for i := 0; i < len(mapping.Content); i += 2 {
+		severity, value := mapping.Content[i].Value, mapping.Content[i+1]
+		if strings.Contains(severity, ":") {
+			return fmt.Errorf("key '%s.%s' is not allowed for type '%s'", path, severity, typ)
+		}
+		items := []*yaml.Node{value}
+		if value.Kind == yaml.SequenceNode {
+			items = value.Content
+		}
+		for _, item := range items {
+			if item.Kind != yaml.ScalarNode && !isSmallRange(item) {
+				return fmt.Errorf("key '%s' must have text, numbers or ranges within 0 to %d", path, maxRange)
+			}
+		}
+	}
+	return nil
+}
+
+func isSmallRange(n *yaml.Node) bool {
+	var limits map[string]int
+	err := n.Decode(&limits)
+	if err != nil || len(limits) != 2 {
+		return false
+	}
+	for _, name := range []string{"min", "max"} {
+		limit, ok := limits[name]
+		if !ok || limit < 0 || limit > maxRange {
+			return false
+		}
+	}
+	return true
 }
 
 // checkMapKeys checks the keys of all maps in a value, because flatten makes attributes of them. The collector joins the
