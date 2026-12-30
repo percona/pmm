@@ -358433,16 +358433,19 @@
         "link": "https://perconadev.atlassian.net/browse/PMM-16259",
         "by": "Investigator routine",
         "at": "2026-12-30T03:37:39Z"
+      },
+      {
+        "suites": [
+          "E2E Tests"
+        ],
+        "verdict": "test bug",
+        "summary": "PGSM UI tests: PMM-T2825 searches the whole pmm-agent log for connection errors, so a 5 s PostgreSQL stall during an earlier test failed all 3 attempts. #6708 checks only the lines added during the test; with a forced stall on a VM main failed and the fix passed.",
+        "link": "https://github.com/percona/pmm/pull/6708",
+        "by": "Investigator routine",
+        "at": "2026-12-30T03:38:12Z"
       }
     ],
     "claims": [
-      {
-        "by": "Investigator routine",
-        "at": "2026-12-30T03:12:24Z",
-        "suites": [
-          "E2E Tests"
-        ]
-      },
       {
         "by": "Investigator routine",
         "at": "2026-12-30T03:12:24Z",
