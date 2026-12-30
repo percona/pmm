@@ -636,6 +636,10 @@ type CreateInvestigationOKBodyInvestigation struct {
 
 	// True if the caller can delete it: its author can, and PMM administrators if it is shared.
 	CanDelete bool `json:"can_delete,omitempty"`
+
+	// True if its texts can hold data that the caller could read when it was saved, but can't read now. PMM Assistant doesn't give such
+	// texts to the model.
+	BeyondAccess bool `json:"beyond_access,omitempty"`
 }
 
 // Validate validates this create investigation OK body investigation

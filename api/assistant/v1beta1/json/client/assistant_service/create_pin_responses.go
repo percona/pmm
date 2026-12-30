@@ -186,7 +186,7 @@ func (o *CreatePinDefault) readResponse(response runtime.ClientResponse, consume
 }
 
 /*
-CreatePinBody create pin body
+CreatePinBody CreatePinRequest has either a title and a block, or the ID of a page.
 swagger:model CreatePinBody
 */
 type CreatePinBody struct {
@@ -195,6 +195,9 @@ type CreatePinBody struct {
 
 	// JSON object with what to show: the arguments of the tool pmm_ui_show_block.
 	Block string `json:"block,omitempty"`
+
+	// Page of the caller to pin. A page has at most one pin: if it is pinned already, the response has that pin.
+	PageID string `json:"page_id,omitempty"`
 }
 
 // Validate validates this create pin body
@@ -556,23 +559,26 @@ func (o *CreatePinOKBody) UnmarshalBinary(b []byte) error {
 }
 
 /*
-CreatePinOKBodyPin Pin is a chart or list of an answer that a user keeps on the PMM Assistant page. Only that user can read or change it.
+CreatePinOKBodyPin Pin is a chart or list of an answer, or a page, that a user keeps on the Home page. Only that user can read or change it.
 swagger:model CreatePinOKBodyPin
 */
 type CreatePinOKBodyPin struct {
 	// pin id
 	PinID string `json:"pin_id,omitempty"`
 
-	// title
+	// For the pin of a page, the title of the page.
 	Title string `json:"title,omitempty"`
 
 	// JSON object with what to show: the arguments of the tool pmm_ui_show_block. It has no data: PMM's UI loads it with the
-	// permissions of the user.
+	// permissions of the user. Empty for the pin of a page.
 	Block string `json:"block,omitempty"`
 
 	// created at
 	// Format: date-time
 	CreatedAt strfmt.DateTime `json:"created_at,omitempty"`
+
+	// page
+	Page *CreatePinOKBodyPinPage `json:"page,omitempty"`
 }
 
 // Validate validates this create pin OK body pin
@@ -580,6 +586,10 @@ func (o *CreatePinOKBodyPin) Validate(formats strfmt.Registry) error {
 	var res []error
 
 	if err := o.validateCreatedAt(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validatePage(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -601,8 +611,64 @@ func (o *CreatePinOKBodyPin) validateCreatedAt(formats strfmt.Registry) error {
 	return nil
 }
 
-// ContextValidate validates this create pin OK body pin based on context it is used
+func (o *CreatePinOKBodyPin) validatePage(formats strfmt.Registry) error {
+	if swag.IsZero(o.Page) { // not required
+		return nil
+	}
+
+	if o.Page != nil {
+		if err := o.Page.Validate(formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("createPinOk" + "." + "pin" + "." + "page")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("createPinOk" + "." + "pin" + "." + "page")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
+// ContextValidate validate this create pin OK body pin based on the context it is used
 func (o *CreatePinOKBodyPin) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	var res []error
+
+	if err := o.contextValidatePage(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
+	return nil
+}
+
+func (o *CreatePinOKBodyPin) contextValidatePage(ctx context.Context, formats strfmt.Registry) error {
+	if o.Page != nil {
+
+		if swag.IsZero(o.Page) { // not required
+			return nil
+		}
+
+		if err := o.Page.ContextValidate(ctx, formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("createPinOk" + "." + "pin" + "." + "page")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("createPinOk" + "." + "pin" + "." + "page")
+			}
+
+			return err
+		}
+	}
+
 	return nil
 }
 
@@ -617,6 +683,109 @@ func (o *CreatePinOKBodyPin) MarshalBinary() ([]byte, error) {
 // UnmarshalBinary interface implementation
 func (o *CreatePinOKBodyPin) UnmarshalBinary(b []byte) error {
 	var res CreatePinOKBodyPin
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+CreatePinOKBodyPinPage Page is an answer of the PMM Assistant as a page of blocks that its user can edit. Only that user can read or change it.
+swagger:model CreatePinOKBodyPinPage
+*/
+type CreatePinOKBodyPinPage struct {
+	// page id
+	PageID string `json:"page_id,omitempty"`
+
+	// title
+	Title string `json:"title,omitempty"`
+
+	// JSON object with what the page shows: its range and its blocks. A block is a text or the arguments of the tool
+	// pmm_ui_show_block, without data: PMM's UI loads it with the permissions of the user. Empty in a list of pages.
+	Content string `json:"content,omitempty"`
+
+	// Goes up with each change of the title or the content. A change has to name the one that it is based on.
+	Revision int32 `json:"revision,omitempty"`
+
+	// ID of the pin of the page; empty if it is not pinned.
+	PinID string `json:"pin_id,omitempty"`
+
+	// created at
+	// Format: date-time
+	CreatedAt strfmt.DateTime `json:"created_at,omitempty"`
+
+	// Time of the last change of the title or the content.
+	// Format: date-time
+	UpdatedAt strfmt.DateTime `json:"updated_at,omitempty"`
+
+	// True if other users can get the texts of the page through a new link, as Share.texts_hidden says. False if the texts can hold
+	// data that the caller read with different permissions: then a new link shows them only to the caller.
+	TextsShareable bool `json:"texts_shareable,omitempty"`
+
+	// True if the texts can hold data that the caller could read when they were written, but can't read now. PMM Assistant doesn't give
+	// such texts to the model. Only GetPage sets it.
+	BeyondAccess bool `json:"beyond_access,omitempty"`
+}
+
+// Validate validates this create pin OK body pin page
+func (o *CreatePinOKBodyPinPage) Validate(formats strfmt.Registry) error {
+	var res []error
+
+	if err := o.validateCreatedAt(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateUpdatedAt(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
+	return nil
+}
+
+func (o *CreatePinOKBodyPinPage) validateCreatedAt(formats strfmt.Registry) error {
+	if swag.IsZero(o.CreatedAt) { // not required
+		return nil
+	}
+
+	if err := validate.FormatOf("createPinOk"+"."+"pin"+"."+"page"+"."+"created_at", "body", "date-time", o.CreatedAt.String(), formats); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (o *CreatePinOKBodyPinPage) validateUpdatedAt(formats strfmt.Registry) error {
+	if swag.IsZero(o.UpdatedAt) { // not required
+		return nil
+	}
+
+	if err := validate.FormatOf("createPinOk"+"."+"pin"+"."+"page"+"."+"updated_at", "body", "date-time", o.UpdatedAt.String(), formats); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// ContextValidate validates this create pin OK body pin page based on context it is used
+func (o *CreatePinOKBodyPinPage) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *CreatePinOKBodyPinPage) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *CreatePinOKBodyPinPage) UnmarshalBinary(b []byte) error {
+	var res CreatePinOKBodyPinPage
 	if err := swag.ReadJSON(b, &res); err != nil {
 		return err
 	}

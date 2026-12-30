@@ -30,6 +30,20 @@ import (
 	assistantService "github.com/percona/pmm/api/assistant/v1beta1/json/client/assistant_service"
 )
 
+// newUser creates a user with a Grafana role and Access Roles, and returns a client that uses their credentials.
+func newUser(t *testing.T, name, grafanaRole string, roleIDs ...int64) assistantService.ClientService {
+	t.Helper()
+
+	login, password := pmmapitests.TestString(t, name), pmmapitests.TestString(t, "password")
+	userID := pmmapitests.CreateUser(t, login, password, grafanaRole)
+	if len(roleIDs) > 0 {
+		pmmapitests.AssignRoles(t, userID, roleIDs...)
+	}
+	userURL := *pmmapitests.BaseURL
+	userURL.User = url.UserPassword(login, password)
+	return newClient(&userURL)
+}
+
 // TestInvestigationSharing checks who can read an investigation. Its author is an administrator, a role that gives no access to the
 // investigations of others.
 func TestInvestigationSharing(t *testing.T) {
@@ -43,23 +57,13 @@ func TestInvestigationSharing(t *testing.T) {
 	pmmapitests.SetAccessControl(t, true)
 	mysqlRole := pmmapitests.CreateRole(t, pmmapitests.TestString(t, "assistant-mysql"), `{service_type="mysql"}`)
 	postgresRole := pmmapitests.CreateRole(t, pmmapitests.TestString(t, "assistant-postgresql"), `{service_type="postgresql"}`)
-	newUser := func(name, grafanaRole string, roleIDs ...int64) assistantService.ClientService {
-		login, password := pmmapitests.TestString(t, name), pmmapitests.TestString(t, "password")
-		userID := pmmapitests.CreateUser(t, login, password, grafanaRole)
-		if len(roleIDs) > 0 {
-			pmmapitests.AssignRoles(t, userID, roleIDs...)
-		}
-		userURL := *pmmapitests.BaseURL
-		userURL.User = url.UserPassword(login, password)
-		return newClient(&userURL)
-	}
 	const editor, sameEditor, viewer, postgresAdmin, admin = "editor", "same editor", "viewer", "PostgreSQL admin", "admin"
 	users := map[string]assistantService.ClientService{
-		editor:        newUser("assistant-editor", "Editor", mysqlRole),
-		sameEditor:    newUser("assistant-same", "Editor", mysqlRole),
-		viewer:        newUser("assistant-viewer", "Viewer", mysqlRole),
-		postgresAdmin: newUser("assistant-other", "Admin", postgresRole),
-		admin:         newUser("assistant-admin", "Admin"),
+		editor:        newUser(t, "assistant-editor", "Editor", mysqlRole),
+		sameEditor:    newUser(t, "assistant-same", "Editor", mysqlRole),
+		viewer:        newUser(t, "assistant-viewer", "Viewer", mysqlRole),
+		postgresAdmin: newUser(t, "assistant-other", "Admin", postgresRole),
+		admin:         newUser(t, "assistant-admin", "Admin"),
 	}
 
 	remove := func(user, id string) error {
@@ -173,6 +177,7 @@ func TestInvestigationSharing(t *testing.T) {
 		assertReaders(t, id, editor, sameEditor, admin)
 		require.NoError(t, share(editor, id, false))
 		assertReaders(t, id, editor)
+		require.NoError(t, remove(editor, id))
 
 		assertReaders(t, create(t, viewer, true), viewer, editor, sameEditor, admin)
 	})

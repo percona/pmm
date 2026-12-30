@@ -212,7 +212,7 @@ func TestAssistantInvestigations(t *testing.T) {
 }
 
 // TestAssistantInvestigationSharing checks who can read, share and delete an investigation, with what its author could read when it was
-// saved and what the users can read later.
+// saved and what the users can read later. The texts of a page's link follow the same rule.
 func TestAssistantInvestigationSharing(t *testing.T) {
 	const (
 		none            = models.AssistantNoFilters
@@ -270,7 +270,7 @@ func TestAssistantInvestigationSharing(t *testing.T) {
 		t.Helper()
 
 		t.Cleanup(func() {
-			for _, view := range []reform.View{models.AssistantInvestigationTable, models.AssistantConversationTable} {
+			for _, view := range []reform.View{models.AssistantInvestigationTable, models.AssistantConversationTable, models.AssistantPageTable} {
 				_, err := db.DeleteFrom(view, "")
 				require.NoError(t, err)
 			}
@@ -319,6 +319,12 @@ func TestAssistantInvestigationSharing(t *testing.T) {
 			shared, err := update(tt.author, i.ID, models.UpdateAssistantInvestigationParams{Shared: new(true)})
 			require.NoError(t, err)
 			assert.Equal(t, tt.read, reads(t, tt.reader, i.ID))
+			assert.Equal(t, tt.read, !shared.IsBeyondAccessOf(tt.reader))
+			page := newAssistantPage(t, db, tt.author, "T", "")
+			assert.Equal(t, tt.read, !page.IsBeyondAccessOf(tt.reader))
+			link, err := models.FindAssistantShare(q, tt.reader, newAssistantShare(t, db, page).ID)
+			require.NoError(t, err)
+			assert.Equal(t, tt.read, link.TextsReadable)
 			assert.True(t, shared.CanBeDeletedBy(tt.author))
 			_, err = update(tt.reader, i.ID, models.UpdateAssistantInvestigationParams{Shared: new(false)})
 			require.ErrorIs(t, err, models.ErrNotFound)

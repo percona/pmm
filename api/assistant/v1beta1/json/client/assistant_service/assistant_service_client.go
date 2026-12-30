@@ -59,7 +59,11 @@ type ClientService interface {
 
 	CreateInvestigation(params *CreateInvestigationParams, opts ...ClientOption) (*CreateInvestigationOK, error)
 
+	CreatePage(params *CreatePageParams, opts ...ClientOption) (*CreatePageOK, error)
+
 	CreatePin(params *CreatePinParams, opts ...ClientOption) (*CreatePinOK, error)
+
+	CreateShare(params *CreateShareParams, opts ...ClientOption) (*CreateShareOK, error)
 
 	DeleteAllConversations(params *DeleteAllConversationsParams, opts ...ClientOption) (*DeleteAllConversationsOK, error)
 
@@ -67,19 +71,31 @@ type ClientService interface {
 
 	DeleteInvestigation(params *DeleteInvestigationParams, opts ...ClientOption) (*DeleteInvestigationOK, error)
 
+	DeletePage(params *DeletePageParams, opts ...ClientOption) (*DeletePageOK, error)
+
 	DeletePin(params *DeletePinParams, opts ...ClientOption) (*DeletePinOK, error)
+
+	DeleteShare(params *DeleteShareParams, opts ...ClientOption) (*DeleteShareOK, error)
 
 	GetConversation(params *GetConversationParams, opts ...ClientOption) (*GetConversationOK, error)
 
 	GetInvestigation(params *GetInvestigationParams, opts ...ClientOption) (*GetInvestigationOK, error)
 
+	GetPage(params *GetPageParams, opts ...ClientOption) (*GetPageOK, error)
+
 	GetSettings(params *GetSettingsParams, opts ...ClientOption) (*GetSettingsOK, error)
+
+	GetShare(params *GetShareParams, opts ...ClientOption) (*GetShareOK, error)
 
 	ListConversations(params *ListConversationsParams, opts ...ClientOption) (*ListConversationsOK, error)
 
 	ListInvestigations(params *ListInvestigationsParams, opts ...ClientOption) (*ListInvestigationsOK, error)
 
+	ListPages(params *ListPagesParams, opts ...ClientOption) (*ListPagesOK, error)
+
 	ListPins(params *ListPinsParams, opts ...ClientOption) (*ListPinsOK, error)
+
+	ListShares(params *ListSharesParams, opts ...ClientOption) (*ListSharesOK, error)
 
 	RenameConversation(params *RenameConversationParams, opts ...ClientOption) (*RenameConversationOK, error)
 
@@ -90,6 +106,8 @@ type ClientService interface {
 	TestConnection(params *TestConnectionParams, opts ...ClientOption) (*TestConnectionOK, error)
 
 	UpdateInvestigation(params *UpdateInvestigationParams, opts ...ClientOption) (*UpdateInvestigationOK, error)
+
+	UpdatePage(params *UpdatePageParams, opts ...ClientOption) (*UpdatePageOK, error)
 
 	SetTransport(transport runtime.ClientTransport)
 }
@@ -271,9 +289,53 @@ func (a *Client) CreateInvestigation(params *CreateInvestigationParams, opts ...
 }
 
 /*
+CreatePage creates a PMM assistant page
+
+Saves a new page, without the data of its blocks. A user can have 100 pages. PMM deletes a page 90 days after its last change, unless it is pinned or has a link.
+*/
+func (a *Client) CreatePage(params *CreatePageParams, opts ...ClientOption) (*CreatePageOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewCreatePageParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "CreatePage",
+		Method:             "POST",
+		PathPattern:        "/v1/assistant/pages",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &CreatePageReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*CreatePageOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*CreatePageDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 CreatePin creates a PMM assistant pin
 
-Pins a chart or list, without its data. A user can have 30 pins.
+Pins a chart or list, without its data, or a page. A user can have 30 pins.
 */
 func (a *Client) CreatePin(params *CreatePinParams, opts ...ClientOption) (*CreatePinOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -310,6 +372,50 @@ func (a *Client) CreatePin(params *CreatePinParams, opts ...ClientOption) (*Crea
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*CreatePinDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+CreateShare creates a link to a PMM assistant page
+
+Makes a link to a copy of the page as it is now. Every PMM user who has the link can open it, and loads the data with their own permissions. A user can have 100 links.
+*/
+func (a *Client) CreateShare(params *CreateShareParams, opts ...ClientOption) (*CreateShareOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewCreateShareParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "CreateShare",
+		Method:             "POST",
+		PathPattern:        "/v1/assistant/pages/{page_id}/shares",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &CreateShareReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*CreateShareOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*CreateShareDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -447,9 +553,53 @@ func (a *Client) DeleteInvestigation(params *DeleteInvestigationParams, opts ...
 }
 
 /*
+DeletePage deletes a PMM assistant page
+
+Deletes a page, its pin and its links.
+*/
+func (a *Client) DeletePage(params *DeletePageParams, opts ...ClientOption) (*DeletePageOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewDeletePageParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "DeletePage",
+		Method:             "DELETE",
+		PathPattern:        "/v1/assistant/pages/{page_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &DeletePageReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*DeletePageOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*DeletePageDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 DeletePin deletes a PMM assistant pin
 
-Deletes a pin.
+Deletes a pin. The page of a pin stays.
 */
 func (a *Client) DeletePin(params *DeletePinParams, opts ...ClientOption) (*DeletePinOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -486,6 +636,50 @@ func (a *Client) DeletePin(params *DeletePinParams, opts ...ClientOption) (*Dele
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*DeletePinDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+DeleteShare deletes a link to a PMM assistant page
+
+Deletes a link of the user who asks. PMM administrators can also delete the links of others. The page stays.
+*/
+func (a *Client) DeleteShare(params *DeleteShareParams, opts ...ClientOption) (*DeleteShareOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewDeleteShareParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "DeleteShare",
+		Method:             "DELETE",
+		PathPattern:        "/v1/assistant/shares/{share_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &DeleteShareReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*DeleteShareOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*DeleteShareDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -579,6 +773,50 @@ func (a *Client) GetInvestigation(params *GetInvestigationParams, opts ...Client
 }
 
 /*
+GetPage gets a PMM assistant page
+
+Returns a page of the user who asks, with its content. The page of another user is not found, for administrators too.
+*/
+func (a *Client) GetPage(params *GetPageParams, opts ...ClientOption) (*GetPageOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewGetPageParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "GetPage",
+		Method:             "GET",
+		PathPattern:        "/v1/assistant/pages/{page_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &GetPageReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*GetPageOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*GetPageDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 GetSettings gets PMM assistant settings
 
 Returns the model provider that the PMM Assistant uses. Callers who are not administrators get only whether it is on, and its model.
@@ -618,6 +856,50 @@ func (a *Client) GetSettings(params *GetSettingsParams, opts ...ClientOption) (*
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*GetSettingsDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+GetShare opens a link to a PMM assistant page
+
+Returns the copy of the page that was made with the link. Texts can hold data that their author read, so they are left out for a user with a lower Grafana role than the author had, or with other Access Role filters.
+*/
+func (a *Client) GetShare(params *GetShareParams, opts ...ClientOption) (*GetShareOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewGetShareParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "GetShare",
+		Method:             "GET",
+		PathPattern:        "/v1/assistant/shares/{share_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &GetShareReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*GetShareOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*GetShareDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -711,9 +993,53 @@ func (a *Client) ListInvestigations(params *ListInvestigationsParams, opts ...Cl
 }
 
 /*
+ListPages lists PMM assistant pages
+
+Returns the pages of the user who asks, the last changed first, without their content.
+*/
+func (a *Client) ListPages(params *ListPagesParams, opts ...ClientOption) (*ListPagesOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewListPagesParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ListPages",
+		Method:             "GET",
+		PathPattern:        "/v1/assistant/pages",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ListPagesReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ListPagesOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ListPagesDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 ListPins lists PMM assistant pins
 
-Returns the charts and lists that the user who asks has pinned, in their order.
+Returns the charts, lists and pages that the user who asks has pinned, in their order.
 */
 func (a *Client) ListPins(params *ListPinsParams, opts ...ClientOption) (*ListPinsOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -750,6 +1076,50 @@ func (a *Client) ListPins(params *ListPinsParams, opts ...ClientOption) (*ListPi
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*ListPinsDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+ListShares lists the links to a PMM assistant page
+
+Returns the links to a page of the user who asks, the newest first, without their content.
+*/
+func (a *Client) ListShares(params *ListSharesParams, opts ...ClientOption) (*ListSharesOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewListSharesParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ListShares",
+		Method:             "GET",
+		PathPattern:        "/v1/assistant/pages/{page_id}/shares",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ListSharesReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ListSharesOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ListSharesDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -801,7 +1171,7 @@ func (a *Client) RenameConversation(params *RenameConversationParams, opts ...Cl
 /*
 RenamePin renames a PMM assistant pin
 
-Changes the title of a pin.
+Changes the title of the pin of a chart or list. The pin of a page has the title of the page.
 */
 func (a *Client) RenamePin(params *RenamePinParams, opts ...ClientOption) (*RenamePinOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -970,6 +1340,50 @@ func (a *Client) UpdateInvestigation(params *UpdateInvestigationParams, opts ...
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*UpdateInvestigationDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+UpdatePage changes a PMM assistant page
+
+Changes the title or the content of a page. Fields that are not set stay unchanged. It fails if the page changed after the revision in the request. The links to the page keep showing what it was when they were made.
+*/
+func (a *Client) UpdatePage(params *UpdatePageParams, opts ...ClientOption) (*UpdatePageOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewUpdatePageParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "UpdatePage",
+		Method:             "PUT",
+		PathPattern:        "/v1/assistant/pages/{page_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &UpdatePageReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*UpdatePageOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*UpdatePageDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }

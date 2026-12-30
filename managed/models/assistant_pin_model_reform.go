@@ -34,6 +34,7 @@ func (v *assistantPinTableType) Columns() []string {
 		"block",
 		"position",
 		"created_at",
+		"page_id",
 	}
 }
 
@@ -64,6 +65,7 @@ var AssistantPinTable = &assistantPinTableType{
 			{Name: "Block", Type: "AssistantText", Column: "block"},
 			{Name: "Position", Type: "int", Column: "position"},
 			{Name: "CreatedAt", Type: "time.Time", Column: "created_at"},
+			{Name: "PageID", Type: "*string", Column: "page_id"},
 		},
 		PKFieldIndex: 0,
 	},
@@ -72,13 +74,14 @@ var AssistantPinTable = &assistantPinTableType{
 
 // String returns a string representation of this struct or record.
 func (s AssistantPin) String() string {
-	res := make([]string, 6)
+	res := make([]string, 7)
 	res[0] = "ID: " + reform.Inspect(s.ID, true)
 	res[1] = "UserID: " + reform.Inspect(s.UserID, true)
 	res[2] = "Title: " + reform.Inspect(s.Title, true)
 	res[3] = "Block: " + reform.Inspect(s.Block, true)
 	res[4] = "Position: " + reform.Inspect(s.Position, true)
 	res[5] = "CreatedAt: " + reform.Inspect(s.CreatedAt, true)
+	res[6] = "PageID: " + reform.Inspect(s.PageID, true)
 	return strings.Join(res, ", ")
 }
 
@@ -92,6 +95,7 @@ func (s *AssistantPin) Values() []interface{} {
 		s.Block,
 		s.Position,
 		s.CreatedAt,
+		s.PageID,
 	}
 }
 
@@ -105,6 +109,7 @@ func (s *AssistantPin) Pointers() []interface{} {
 		&s.Block,
 		&s.Position,
 		&s.CreatedAt,
+		&s.PageID,
 	}
 }
 

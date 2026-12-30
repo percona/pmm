@@ -221,6 +221,7 @@ func convertInvestigation(i *models.AssistantInvestigation, user models.Assistan
 		Shared:          i.Shared,
 		Shareable:       i.Shareable,
 		CanDelete:       i.CanBeDeletedBy(user),
+		BeyondAccess:    i.IsBeyondAccessOf(user),
 		Drafted:         i.Drafted,
 		CreatedAt:       timestamppb.New(i.CreatedAt),
 		UpdatedAt:       timestamppb.New(i.UpdatedAt),

@@ -91,13 +91,6 @@ func TestAssistantLimitsUnderConcurrency(t *testing.T) {
 		}
 		return refused
 	}
-	count := func(t *testing.T, view reform.View) int {
-		t.Helper()
-
-		n, err := db.Count(view, "")
-		require.NoError(t, err)
-		return n
-	}
 	savePin := func(tx *reform.TX) error {
 		_, err := models.CreateAssistantPin(tx, alice, "T", `{"type":"stat"}`)
 		return err
@@ -116,7 +109,53 @@ func TestAssistantLimitsUnderConcurrency(t *testing.T) {
 			require.NoError(t, db.InTransaction(savePin))
 		}
 		assert.Equal(t, requests-1, run(t, models.ErrAssistantPinsFull, savePin))
-		assert.Equal(t, models.MaxAssistantPins, count(t, models.AssistantPinTable))
+		assert.Equal(t, models.MaxAssistantPins, countAssistantRows(t, db, models.AssistantPinTable))
+	})
+
+	t.Run("Pages", func(t *testing.T) {
+		save := func(tx *reform.TX) error {
+			_, err := models.CreateAssistantPage(tx, user, &models.CreateAssistantPageParams{Title: "T", Content: testPageContent})
+			return err
+		}
+		for range models.MaxAssistantPages - 1 {
+			require.NoError(t, db.InTransaction(save))
+		}
+		assert.Equal(t, requests-1, run(t, models.ErrAssistantPagesFull, save))
+		assert.Equal(t, models.MaxAssistantPages, countAssistantRows(t, db, models.AssistantPageTable))
+	})
+
+	t.Run("Shares", func(t *testing.T) {
+		_, err := db.DeleteFrom(models.AssistantPageTable, "")
+		require.NoError(t, err)
+		page := newAssistantPage(t, db, user, "T", "")
+		save := func(tx *reform.TX) error {
+			_, err := models.CreateAssistantShare(tx, alice, "alice", page.ID, page.Revision)
+			return err
+		}
+		for range models.MaxAssistantShares - 1 {
+			require.NoError(t, db.InTransaction(save))
+		}
+		assert.Equal(t, requests-1, run(t, models.ErrAssistantSharesFull, save))
+		assert.Equal(t, models.MaxAssistantShares, countAssistantRows(t, db, models.AssistantShareTable))
+	})
+
+	t.Run("PinOfSamePage", func(t *testing.T) {
+		_, err := db.DeleteFrom(models.AssistantPinTable, "")
+		require.NoError(t, err)
+		page := newAssistantPage(t, db, user, "T", "")
+		assert.Zero(t, run(t, nil, func(tx *reform.TX) error {
+			_, err := models.CreateAssistantPagePin(tx, alice, page.ID)
+			return err
+		}))
+		assert.Equal(t, 1, countAssistantRows(t, db, models.AssistantPinTable))
+	})
+
+	t.Run("RevisionOfSamePage", func(t *testing.T) {
+		page := newAssistantPage(t, db, user, "T", "")
+		assert.Equal(t, requests-1, run(t, models.ErrAssistantPageChanged, func(tx *reform.TX) error {
+			_, err := models.UpdateAssistantPage(tx, user, page.ID, &models.UpdateAssistantPageParams{Revision: 1, Title: new(models.AssistantText("T2"))})
+			return err
+		}))
 	})
 
 	t.Run("Investigations", func(t *testing.T) {
@@ -127,7 +166,7 @@ func TestAssistantLimitsUnderConcurrency(t *testing.T) {
 			require.NoError(t, db.InTransaction(save))
 		}
 		assert.Equal(t, requests-1, run(t, models.ErrAssistantInvestigationsFull, save))
-		assert.Equal(t, models.MaxAssistantInvestigations, count(t, models.AssistantInvestigationTable))
+		assert.Equal(t, models.MaxAssistantInvestigations, countAssistantRows(t, db, models.AssistantInvestigationTable))
 	})
 
 	t.Run("Conversations", func(t *testing.T) {
@@ -139,7 +178,7 @@ func TestAssistantLimitsUnderConcurrency(t *testing.T) {
 			require.NoError(t, db.InTransaction(save))
 		}
 		assert.Zero(t, run(t, nil, save))
-		assert.Equal(t, models.MaxAssistantConversations, count(t, models.AssistantConversationTable))
+		assert.Equal(t, models.MaxAssistantConversations, countAssistantRows(t, db, models.AssistantConversationTable))
 	})
 
 	t.Run("SameConversation", func(t *testing.T) {
@@ -149,7 +188,7 @@ func TestAssistantLimitsUnderConcurrency(t *testing.T) {
 			_, err := models.CreateAssistantConversation(tx, user, id, "T", newAssistantExchange("e1", "q", "a"))
 			return err
 		}))
-		assert.Equal(t, 1, count(t, models.AssistantConversationTable))
-		assert.Equal(t, 2, count(t, models.AssistantMessageTable))
+		assert.Equal(t, 1, countAssistantRows(t, db, models.AssistantConversationTable))
+		assert.Equal(t, 2, countAssistantRows(t, db, models.AssistantMessageTable))
 	})
 }

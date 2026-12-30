@@ -178,14 +178,39 @@ message DeleteAllConversationsRequest {}
 
 message DeleteAllConversationsResponse {}
 
-// Pin is a chart or list of an answer that a user keeps on the PMM Assistant page. Only that user can read or change it.
+// Page is an answer of the PMM Assistant as a page of blocks that its user can edit. Only that user can read or change it.
+message Page {
+  string page_id = 1;
+  string title = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // JSON object with what the page shows: its range and its blocks. A block is a text or the arguments of the tool
+  // pmm_ui_show_block, without data: PMM's UI loads it with the permissions of the user. Empty in a list of pages.
+  string content = 3 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // Goes up with each change of the title or the content. A change has to name the one that it is based on.
+  int32 revision = 4;
+  // ID of the pin of the page; empty if it is not pinned.
+  string pin_id = 5;
+  google.protobuf.Timestamp created_at = 6;
+  // Time of the last change of the title or the content.
+  google.protobuf.Timestamp updated_at = 7;
+  // True if other users can get the texts of the page through a new link, as Share.texts_hidden says. False if the texts can hold
+  // data that the caller read with different permissions: then a new link shows them only to the caller.
+  bool texts_shareable = 8;
+  // True if the texts can hold data that the caller could read when they were written, but can't read now. PMM Assistant doesn't give
+  // such texts to the model. Only GetPage sets it.
+  bool beyond_access = 9;
+}
+
+// Pin is a chart or list of an answer, or a page, that a user keeps on the Home page. Only that user can read or change it.
 message Pin {
   string pin_id = 1;
+  // For the pin of a page, the title of the page.
   string title = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   // JSON object with what to show: the arguments of the tool pmm_ui_show_block. It has no data: PMM's UI loads it with the
-  // permissions of the user.
+  // permissions of the user. Empty for the pin of a page.
   string block = 3 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   google.protobuf.Timestamp created_at = 4;
+  // The pinned page, with its content; not set for the pin of a chart or list.
+  Page page = 5;
 }
 
 message ListPinsRequest {}
@@ -195,6 +220,7 @@ message ListPinsResponse {
   repeated Pin pins = 1;
 }
 
+// CreatePinRequest has either a title and a block, or the ID of a page.
 message CreatePinRequest {
   string title = 1 [
     (validate.rules).string.max_len = 200,
@@ -205,6 +231,11 @@ message CreatePinRequest {
     (validate.rules).string.max_bytes = 16384,
     (extensions.v1.sensitive) = REDACT_TYPE_FULL
   ];
+  // Page of the caller to pin. A page has at most one pin: if it is pinned already, the response has that pin.
+  string page_id = 3 [(validate.rules).string = {
+    uuid: true
+    ignore_empty: true
+  }];
 }
 
 message CreatePinResponse {
@@ -238,6 +269,127 @@ message DeletePinRequest {
 
 message DeletePinResponse {}
 
+message ListPagesRequest {}
+
+message ListPagesResponse {
+  // Pages of the caller without their content, the last changed first.
+  repeated Page pages = 1;
+}
+
+message GetPageRequest {
+  string page_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+message GetPageResponse {
+  Page page = 1;
+}
+
+message CreatePageRequest {
+  string title = 1 [
+    (validate.rules).string.max_len = 80,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
+  // JSON object with what the page shows. It needs an array "blocks" of at most 12 objects, each with a string "id" and a string
+  // "type"; the type of a text is "text". It can't be larger than 64 KiB.
+  string content = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // The caller's chat that the page comes from, if any; also one that is not saved yet. If the caller read data in that chat with
+  // other permissions than now, only the caller can read the texts of the page through a link.
+  string conversation_id = 3 [(validate.rules).string = {
+    uuid: true
+    ignore_empty: true
+  }];
+  // The link that the texts are copied from, if any. If they can hold data that the caller can't read now, only the caller can read
+  // them through a link to the new page.
+  string share_id = 4 [(validate.rules).string = {
+    uuid: true
+    ignore_empty: true
+  }];
+}
+
+message CreatePageResponse {
+  Page page = 1;
+}
+
+message UpdatePageRequest {
+  string page_id = 1 [(validate.rules).string.min_len = 1];
+  // The revision that the change is based on. If the page has another one, the request fails with the code ABORTED.
+  int32 revision = 2 [(validate.rules).int32.gte = 1];
+  optional string title = 3 [
+    (validate.rules).string.max_len = 80,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
+  // All of the new content, as in CreatePageRequest.
+  optional string content = 4 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // The caller's chat that the change comes from, as in CreatePageRequest.
+  string conversation_id = 5 [(validate.rules).string = {
+    uuid: true
+    ignore_empty: true
+  }];
+}
+
+message UpdatePageResponse {
+  Page page = 1;
+}
+
+message DeletePageRequest {
+  string page_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+message DeletePageResponse {}
+
+// Share is a link to a copy of a page as it was when the link was made. Every PMM user who has the link can open it, and loads the
+// data with their own permissions.
+message Share {
+  string share_id = 1;
+  string title = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // The content that the page had, as in Page, but without its texts if texts_hidden is true. Empty in a list of links.
+  string content = 3 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // True if texts are left out, because they can hold data that the caller can't read. Only its author gets them, and users with at
+  // least the Grafana role that the author had when the texts were written, and with the same Access Role filters or no limits.
+  bool texts_hidden = 4;
+  // Login of the user who made it.
+  string author = 5;
+  // True if the caller made it.
+  bool is_author = 6;
+  // True if the caller can delete it: its author can, and PMM administrators.
+  bool can_delete = 7;
+  // Time when the link was made, which is also the end of the period that the copy shows.
+  google.protobuf.Timestamp created_at = 8;
+}
+
+message CreateShareRequest {
+  string page_id = 1 [(validate.rules).string.min_len = 1];
+  // The revision that the caller sees. If the page has another one, the request fails with the code ABORTED.
+  int32 revision = 2 [(validate.rules).int32.gte = 1];
+}
+
+message CreateShareResponse {
+  Share share = 1;
+}
+
+message ListSharesRequest {
+  string page_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+message ListSharesResponse {
+  // Links to the page without their content, the newest first.
+  repeated Share shares = 1;
+}
+
+message GetShareRequest {
+  string share_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+message GetShareResponse {
+  Share share = 1;
+}
+
+message DeleteShareRequest {
+  string share_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+message DeleteShareResponse {}
+
 // Investigation is the saved record of a problem: what it was, its cause and its fix, with the data that shows it.
 message Investigation {
   string investigation_id = 1;
@@ -267,6 +419,9 @@ message Investigation {
   bool shareable = 15;
   // True if the caller can delete it: its author can, and PMM administrators if it is shared.
   bool can_delete = 16;
+  // True if its texts can hold data that the caller could read when it was saved, but can't read now. PMM Assistant doesn't give such
+  // texts to the model.
+  bool beyond_access = 17;
 }
 
 message ListInvestigationsRequest {
@@ -406,7 +561,8 @@ message DeleteInvestigationRequest {
 
 message DeleteInvestigationResponse {}
 
-// AssistantService manages the model provider of the PMM Assistant, and what its users save: chats, pins and investigations.
+// AssistantService manages the model provider of the PMM Assistant, and what its users save: chats, pages with their links, pins and
+// investigations.
 service AssistantService {
   // GetSettings returns the settings of the PMM Assistant.
   rpc GetSettings(GetSettingsRequest) returns (GetSettingsResponse) {
@@ -512,7 +668,7 @@ service AssistantService {
     option (google.api.http) = {get: "/v1/assistant/pins"};
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "List PMM Assistant pins"
-      description: "Returns the charts and lists that the user who asks has pinned, in their order."
+      description: "Returns the charts, lists and pages that the user who asks has pinned, in their order."
     };
   }
   // CreatePin saves a new pin of the caller after the others.
@@ -523,7 +679,7 @@ service AssistantService {
     };
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Create a PMM Assistant pin"
-      description: "Pins a chart or list, without its data. A user can have 30 pins."
+      description: "Pins a chart or list, without its data, or a page. A user can have 30 pins."
     };
   }
   // ReorderPins changes the order of the caller's pins.
@@ -545,7 +701,7 @@ service AssistantService {
     };
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Rename a PMM Assistant pin"
-      description: "Changes the title of a pin."
+      description: "Changes the title of the pin of a chart or list. The pin of a page has the title of the page."
     };
   }
   // DeletePin deletes one of the caller's pins.
@@ -553,7 +709,88 @@ service AssistantService {
     option (google.api.http) = {delete: "/v1/assistant/pins/{pin_id}"};
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Delete a PMM Assistant pin"
-      description: "Deletes a pin."
+      description: "Deletes a pin. The page of a pin stays."
+    };
+  }
+  // ListPages returns the caller's pages, without their content.
+  rpc ListPages(ListPagesRequest) returns (ListPagesResponse) {
+    option (google.api.http) = {get: "/v1/assistant/pages"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "List PMM Assistant pages"
+      description: "Returns the pages of the user who asks, the last changed first, without their content."
+    };
+  }
+  // GetPage returns one of the caller's pages with its content.
+  rpc GetPage(GetPageRequest) returns (GetPageResponse) {
+    option (google.api.http) = {get: "/v1/assistant/pages/{page_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get a PMM Assistant page"
+      description: "Returns a page of the user who asks, with its content. The page of another user is not found, for administrators too."
+    };
+  }
+  // CreatePage saves a new page of the caller.
+  rpc CreatePage(CreatePageRequest) returns (CreatePageResponse) {
+    option (google.api.http) = {
+      post: "/v1/assistant/pages"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Create a PMM Assistant page"
+      description: "Saves a new page, without the data of its blocks. A user can have 100 pages. PMM deletes a page 90 days after its last change, unless it is pinned or has a link."
+    };
+  }
+  // UpdatePage changes the title or the content of one of the caller's pages. The links to the page stay as they are.
+  rpc UpdatePage(UpdatePageRequest) returns (UpdatePageResponse) {
+    option (google.api.http) = {
+      put: "/v1/assistant/pages/{page_id}"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Change a PMM Assistant page"
+      description: "Changes the title or the content of a page. Fields that are not set stay unchanged. It fails if the page changed after the revision in the request. The links to the page keep showing what it was when they were made."
+    };
+  }
+  // DeletePage deletes one of the caller's pages with its pin and its links.
+  rpc DeletePage(DeletePageRequest) returns (DeletePageResponse) {
+    option (google.api.http) = {delete: "/v1/assistant/pages/{page_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Delete a PMM Assistant page"
+      description: "Deletes a page, its pin and its links."
+    };
+  }
+  // CreateShare makes a link to one of the caller's pages as it is now.
+  rpc CreateShare(CreateShareRequest) returns (CreateShareResponse) {
+    option (google.api.http) = {
+      post: "/v1/assistant/pages/{page_id}/shares"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Create a link to a PMM Assistant page"
+      description: "Makes a link to a copy of the page as it is now. Every PMM user who has the link can open it, and loads the data with their own permissions. A user can have 100 links."
+    };
+  }
+  // ListShares returns the links to one of the caller's pages, without their content.
+  rpc ListShares(ListSharesRequest) returns (ListSharesResponse) {
+    option (google.api.http) = {get: "/v1/assistant/pages/{page_id}/shares"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "List the links to a PMM Assistant page"
+      description: "Returns the links to a page of the user who asks, the newest first, without their content."
+    };
+  }
+  // GetShare returns the copy of a page that a link shows. The caller can be any user.
+  rpc GetShare(GetShareRequest) returns (GetShareResponse) {
+    option (google.api.http) = {get: "/v1/assistant/shares/{share_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Open a link to a PMM Assistant page"
+      description: "Returns the copy of the page that was made with the link. Texts can hold data that their author read, so they are left out for a user with a lower Grafana role than the author had, or with other Access Role filters."
+    };
+  }
+  // DeleteShare deletes a link of the caller, or for PMM administrators the one of any user.
+  rpc DeleteShare(DeleteShareRequest) returns (DeleteShareResponse) {
+    option (google.api.http) = {delete: "/v1/assistant/shares/{share_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Delete a link to a PMM Assistant page"
+      description: "Deletes a link of the user who asks. PMM administrators can also delete the links of others. The page stays."
     };
   }
   // ListInvestigations returns the investigations that the caller can read, without their evidence.

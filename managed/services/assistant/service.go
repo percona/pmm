@@ -14,7 +14,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 // Package assistant holds the model provider of the PMM Assistant and relays its requests. It also stores what users save: chats,
-// pins and investigations. The chat itself, with its tools, runs in PMM's UI.
+// pages with their links, pins and investigations. The chat itself, with its tools, runs in PMM's UI.
 package assistant
 
 import (

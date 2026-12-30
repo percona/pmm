@@ -22,18 +22,24 @@ import "time"
 // MaxAssistantPins is how many pins a user can have.
 const MaxAssistantPins = 30
 
-// AssistantPin is a chart or list that a user keeps on the PMM Assistant page.
+// AssistantPin is a chart or list, or a page of the user, that a user keeps on the Home page.
 //
 //reform:assistant_pins
 type AssistantPin struct {
 	ID string `reform:"id,pk"`
 	// UserID is the ID of the Grafana user who has the pin, the only one who can read it.
-	UserID int           `reform:"user_id"`
-	Title  AssistantText `reform:"title"`
-	// Block is the JSON object with what the UI loads and shows. It has no data.
+	UserID int `reform:"user_id"`
+	// Title is empty for the pin of a page, which has the title of the page.
+	Title AssistantText `reform:"title"`
+	// Block is the JSON object with what the UI loads and shows. It has no data. Empty for the pin of a page.
 	Block     AssistantText `reform:"block"`
 	Position  int           `reform:"position"`
 	CreatedAt time.Time     `reform:"created_at"`
+	// PageID is the ID of the pinned page; nil for the pin of a chart or list.
+	PageID *string `reform:"page_id"`
+
+	// Page is the page with PageID. It is not a column.
+	Page *AssistantPage
 }
 
 // AfterFind implements reform.AfterFinder interface.

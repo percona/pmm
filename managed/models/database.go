@@ -1464,6 +1464,42 @@ var databaseSchema = [][]string{
 		`CREATE INDEX assistant_investigations_user_id_idx ON assistant_investigations (user_id)`,
 		`CREATE INDEX assistant_investigations_conversation_id_idx ON assistant_investigations (conversation_id)`,
 	},
+	136: {
+		`CREATE TABLE assistant_pages (
+			id VARCHAR NOT NULL,
+			user_id INTEGER NOT NULL,
+			title VARCHAR NOT NULL,
+			content TEXT NOT NULL,
+			revision INTEGER NOT NULL,
+			access_filters TEXT,
+			access_role INTEGER,
+			created_at TIMESTAMP NOT NULL,
+			updated_at TIMESTAMP NOT NULL,
+			released_at TIMESTAMP,
+
+			PRIMARY KEY (id)
+		)`,
+		`CREATE INDEX assistant_pages_user_id_idx ON assistant_pages (user_id)`,
+		`CREATE INDEX assistant_pages_updated_at_idx ON assistant_pages (updated_at)`,
+		`CREATE TABLE assistant_shares (
+			id VARCHAR NOT NULL,
+			page_id VARCHAR NOT NULL REFERENCES assistant_pages (id) ON DELETE CASCADE,
+			user_id INTEGER NOT NULL,
+			author VARCHAR NOT NULL,
+			title VARCHAR NOT NULL,
+			content TEXT NOT NULL,
+			author_filters TEXT,
+			author_role INTEGER,
+			created_at TIMESTAMP NOT NULL,
+
+			PRIMARY KEY (id)
+		)`,
+		`CREATE INDEX assistant_shares_page_id_idx ON assistant_shares (page_id)`,
+		`CREATE INDEX assistant_shares_user_id_idx ON assistant_shares (user_id)`,
+		`ALTER TABLE assistant_pins
+			ADD COLUMN page_id VARCHAR UNIQUE REFERENCES assistant_pages (id) ON DELETE CASCADE,
+			ADD CONSTRAINT block_xor_page_id CHECK ((block = '') <> (page_id IS NULL))`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

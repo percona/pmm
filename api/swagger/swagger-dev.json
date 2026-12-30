@@ -7269,6 +7269,11 @@
                       "description": "True if the caller can delete it: its author can, and PMM administrators if it is shared.",
                       "type": "boolean",
                       "x-order": 15
+                    },
+                    "beyond_access": {
+                      "description": "True if its texts can hold data that the caller could read when it was saved, but can't read now. PMM Assistant doesn't give such\ntexts to the model.",
+                      "type": "boolean",
+                      "x-order": 16
                     }
                   },
                   "x-order": 0
@@ -7413,6 +7418,11 @@
                       "description": "True if the caller can delete it: its author can, and PMM administrators if it is shared.",
                       "type": "boolean",
                       "x-order": 15
+                    },
+                    "beyond_access": {
+                      "description": "True if its texts can hold data that the caller could read when it was saved, but can't read now. PMM Assistant doesn't give such\ntexts to the model.",
+                      "type": "boolean",
+                      "x-order": 16
                     }
                   },
                   "x-order": 0
@@ -7602,6 +7612,11 @@
                       "description": "True if the caller can delete it: its author can, and PMM administrators if it is shared.",
                       "type": "boolean",
                       "x-order": 15
+                    },
+                    "beyond_access": {
+                      "description": "True if its texts can hold data that the caller could read when it was saved, but can't read now. PMM Assistant doesn't give such\ntexts to the model.",
+                      "type": "boolean",
+                      "x-order": 16
                     }
                   },
                   "x-order": 0
@@ -7854,6 +7869,11 @@
                         "description": "True if the caller can delete it: its author can, and PMM administrators if it is shared.",
                         "type": "boolean",
                         "x-order": 15
+                      },
+                      "beyond_access": {
+                        "description": "True if its texts can hold data that the caller could read when it was saved, but can't read now. PMM Assistant doesn't give such\ntexts to the model.",
+                        "type": "boolean",
+                        "x-order": 16
                       }
                     }
                   },
@@ -7896,28 +7916,28 @@
         }
       }
     },
-    "/v1/assistant/pins": {
+    "/v1/assistant/pages": {
       "get": {
-        "description": "Returns the charts and lists that the user who asks has pinned, in their order.",
+        "description": "Returns the pages of the user who asks, the last changed first, without their content.",
         "tags": [
           "AssistantService"
         ],
-        "summary": "List PMM Assistant pins",
-        "operationId": "ListPins",
+        "summary": "List PMM Assistant pages",
+        "operationId": "ListPages",
         "responses": {
           "200": {
             "description": "A successful response.",
             "schema": {
               "type": "object",
               "properties": {
-                "pins": {
-                  "description": "Pins of the caller, in the order that the caller gave them.",
+                "pages": {
+                  "description": "Pages of the caller without their content, the last changed first.",
                   "type": "array",
                   "items": {
-                    "description": "Pin is a chart or list of an answer that a user keeps on the PMM Assistant page. Only that user can read or change it.",
+                    "description": "Page is an answer of the PMM Assistant as a page of blocks that its user can edit. Only that user can read or change it.",
                     "type": "object",
                     "properties": {
-                      "pin_id": {
+                      "page_id": {
                         "type": "string",
                         "x-order": 0
                       },
@@ -7925,15 +7945,42 @@
                         "type": "string",
                         "x-order": 1
                       },
-                      "block": {
-                        "description": "JSON object with what to show: the arguments of the tool pmm_ui_show_block. It has no data: PMM's UI loads it with the\npermissions of the user.",
+                      "content": {
+                        "description": "JSON object with what the page shows: its range and its blocks. A block is a text or the arguments of the tool\npmm_ui_show_block, without data: PMM's UI loads it with the permissions of the user. Empty in a list of pages.",
                         "type": "string",
                         "x-order": 2
+                      },
+                      "revision": {
+                        "description": "Goes up with each change of the title or the content. A change has to name the one that it is based on.",
+                        "type": "integer",
+                        "format": "int32",
+                        "x-order": 3
+                      },
+                      "pin_id": {
+                        "description": "ID of the pin of the page; empty if it is not pinned.",
+                        "type": "string",
+                        "x-order": 4
                       },
                       "created_at": {
                         "type": "string",
                         "format": "date-time",
-                        "x-order": 3
+                        "x-order": 5
+                      },
+                      "updated_at": {
+                        "description": "Time of the last change of the title or the content.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 6
+                      },
+                      "texts_shareable": {
+                        "description": "True if other users can get the texts of the page through a new link, as Share.texts_hidden says. False if the texts can hold\ndata that the caller read with different permissions: then a new link shows them only to the caller.",
+                        "type": "boolean",
+                        "x-order": 7
+                      },
+                      "beyond_access": {
+                        "description": "True if the texts can hold data that the caller could read when they were written, but can't read now. PMM Assistant doesn't give\nsuch texts to the model. Only GetPage sets it.",
+                        "type": "boolean",
+                        "x-order": 8
                       }
                     }
                   },
@@ -7976,12 +8023,12 @@
         }
       },
       "post": {
-        "description": "Pins a chart or list, without its data. A user can have 30 pins.",
+        "description": "Saves a new page, without the data of its blocks. A user can have 100 pages. PMM deletes a page 90 days after its last change, unless it is pinned or has a link.",
         "tags": [
           "AssistantService"
         ],
-        "summary": "Create a PMM Assistant pin",
-        "operationId": "CreatePin",
+        "summary": "Create a PMM Assistant page",
+        "operationId": "CreatePage",
         "parameters": [
           {
             "name": "body",
@@ -7994,10 +8041,817 @@
                   "type": "string",
                   "x-order": 0
                 },
+                "content": {
+                  "description": "JSON object with what the page shows. It needs an array \"blocks\" of at most 12 objects, each with a string \"id\" and a string\n\"type\"; the type of a text is \"text\". It can't be larger than 64 KiB.",
+                  "type": "string",
+                  "x-order": 1
+                },
+                "conversation_id": {
+                  "description": "The caller's chat that the page comes from, if any; also one that is not saved yet. If the caller read data in that chat with\nother permissions than now, only the caller can read the texts of the page through a link.",
+                  "type": "string",
+                  "x-order": 2
+                },
+                "share_id": {
+                  "description": "The link that the texts are copied from, if any. If they can hold data that the caller can't read now, only the caller can read\nthem through a link to the new page.",
+                  "type": "string",
+                  "x-order": 3
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "page": {
+                  "description": "Page is an answer of the PMM Assistant as a page of blocks that its user can edit. Only that user can read or change it.",
+                  "type": "object",
+                  "properties": {
+                    "page_id": {
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "title": {
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "content": {
+                      "description": "JSON object with what the page shows: its range and its blocks. A block is a text or the arguments of the tool\npmm_ui_show_block, without data: PMM's UI loads it with the permissions of the user. Empty in a list of pages.",
+                      "type": "string",
+                      "x-order": 2
+                    },
+                    "revision": {
+                      "description": "Goes up with each change of the title or the content. A change has to name the one that it is based on.",
+                      "type": "integer",
+                      "format": "int32",
+                      "x-order": 3
+                    },
+                    "pin_id": {
+                      "description": "ID of the pin of the page; empty if it is not pinned.",
+                      "type": "string",
+                      "x-order": 4
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 5
+                    },
+                    "updated_at": {
+                      "description": "Time of the last change of the title or the content.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 6
+                    },
+                    "texts_shareable": {
+                      "description": "True if other users can get the texts of the page through a new link, as Share.texts_hidden says. False if the texts can hold\ndata that the caller read with different permissions: then a new link shows them only to the caller.",
+                      "type": "boolean",
+                      "x-order": 7
+                    },
+                    "beyond_access": {
+                      "description": "True if the texts can hold data that the caller could read when they were written, but can't read now. PMM Assistant doesn't give\nsuch texts to the model. Only GetPage sets it.",
+                      "type": "boolean",
+                      "x-order": 8
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/assistant/pages/{page_id}": {
+      "get": {
+        "description": "Returns a page of the user who asks, with its content. The page of another user is not found, for administrators too.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Get a PMM Assistant page",
+        "operationId": "GetPage",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "page_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "page": {
+                  "description": "Page is an answer of the PMM Assistant as a page of blocks that its user can edit. Only that user can read or change it.",
+                  "type": "object",
+                  "properties": {
+                    "page_id": {
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "title": {
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "content": {
+                      "description": "JSON object with what the page shows: its range and its blocks. A block is a text or the arguments of the tool\npmm_ui_show_block, without data: PMM's UI loads it with the permissions of the user. Empty in a list of pages.",
+                      "type": "string",
+                      "x-order": 2
+                    },
+                    "revision": {
+                      "description": "Goes up with each change of the title or the content. A change has to name the one that it is based on.",
+                      "type": "integer",
+                      "format": "int32",
+                      "x-order": 3
+                    },
+                    "pin_id": {
+                      "description": "ID of the pin of the page; empty if it is not pinned.",
+                      "type": "string",
+                      "x-order": 4
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 5
+                    },
+                    "updated_at": {
+                      "description": "Time of the last change of the title or the content.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 6
+                    },
+                    "texts_shareable": {
+                      "description": "True if other users can get the texts of the page through a new link, as Share.texts_hidden says. False if the texts can hold\ndata that the caller read with different permissions: then a new link shows them only to the caller.",
+                      "type": "boolean",
+                      "x-order": 7
+                    },
+                    "beyond_access": {
+                      "description": "True if the texts can hold data that the caller could read when they were written, but can't read now. PMM Assistant doesn't give\nsuch texts to the model. Only GetPage sets it.",
+                      "type": "boolean",
+                      "x-order": 8
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "description": "Changes the title or the content of a page. Fields that are not set stay unchanged. It fails if the page changed after the revision in the request. The links to the page keep showing what it was when they were made.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Change a PMM Assistant page",
+        "operationId": "UpdatePage",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "page_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "revision": {
+                  "description": "The revision that the change is based on. If the page has another one, the request fails with the code ABORTED.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "title": {
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 1
+                },
+                "content": {
+                  "description": "All of the new content, as in CreatePageRequest.",
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 2
+                },
+                "conversation_id": {
+                  "description": "The caller's chat that the change comes from, as in CreatePageRequest.",
+                  "type": "string",
+                  "x-order": 3
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "page": {
+                  "description": "Page is an answer of the PMM Assistant as a page of blocks that its user can edit. Only that user can read or change it.",
+                  "type": "object",
+                  "properties": {
+                    "page_id": {
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "title": {
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "content": {
+                      "description": "JSON object with what the page shows: its range and its blocks. A block is a text or the arguments of the tool\npmm_ui_show_block, without data: PMM's UI loads it with the permissions of the user. Empty in a list of pages.",
+                      "type": "string",
+                      "x-order": 2
+                    },
+                    "revision": {
+                      "description": "Goes up with each change of the title or the content. A change has to name the one that it is based on.",
+                      "type": "integer",
+                      "format": "int32",
+                      "x-order": 3
+                    },
+                    "pin_id": {
+                      "description": "ID of the pin of the page; empty if it is not pinned.",
+                      "type": "string",
+                      "x-order": 4
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 5
+                    },
+                    "updated_at": {
+                      "description": "Time of the last change of the title or the content.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 6
+                    },
+                    "texts_shareable": {
+                      "description": "True if other users can get the texts of the page through a new link, as Share.texts_hidden says. False if the texts can hold\ndata that the caller read with different permissions: then a new link shows them only to the caller.",
+                      "type": "boolean",
+                      "x-order": 7
+                    },
+                    "beyond_access": {
+                      "description": "True if the texts can hold data that the caller could read when they were written, but can't read now. PMM Assistant doesn't give\nsuch texts to the model. Only GetPage sets it.",
+                      "type": "boolean",
+                      "x-order": 8
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "description": "Deletes a page, its pin and its links.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Delete a PMM Assistant page",
+        "operationId": "DeletePage",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "page_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/assistant/pages/{page_id}/shares": {
+      "get": {
+        "description": "Returns the links to a page of the user who asks, the newest first, without their content.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "List the links to a PMM Assistant page",
+        "operationId": "ListShares",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "page_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "shares": {
+                  "description": "Links to the page without their content, the newest first.",
+                  "type": "array",
+                  "items": {
+                    "description": "Share is a link to a copy of a page as it was when the link was made. Every PMM user who has the link can open it, and loads the\ndata with their own permissions.",
+                    "type": "object",
+                    "properties": {
+                      "share_id": {
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "title": {
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "content": {
+                        "description": "The content that the page had, as in Page, but without its texts if texts_hidden is true. Empty in a list of links.",
+                        "type": "string",
+                        "x-order": 2
+                      },
+                      "texts_hidden": {
+                        "description": "True if texts are left out, because they can hold data that the caller can't read. Only its author gets them, and users with at\nleast the Grafana role that the author had when the texts were written, and with the same Access Role filters or no limits.",
+                        "type": "boolean",
+                        "x-order": 3
+                      },
+                      "author": {
+                        "description": "Login of the user who made it.",
+                        "type": "string",
+                        "x-order": 4
+                      },
+                      "is_author": {
+                        "description": "True if the caller made it.",
+                        "type": "boolean",
+                        "x-order": 5
+                      },
+                      "can_delete": {
+                        "description": "True if the caller can delete it: its author can, and PMM administrators.",
+                        "type": "boolean",
+                        "x-order": 6
+                      },
+                      "created_at": {
+                        "description": "Time when the link was made, which is also the end of the period that the copy shows.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 7
+                      }
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "description": "Makes a link to a copy of the page as it is now. Every PMM user who has the link can open it, and loads the data with their own permissions. A user can have 100 links.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Create a link to a PMM Assistant page",
+        "operationId": "CreateShare",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "page_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "revision": {
+                  "description": "The revision that the caller sees. If the page has another one, the request fails with the code ABORTED.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "share": {
+                  "description": "Share is a link to a copy of a page as it was when the link was made. Every PMM user who has the link can open it, and loads the\ndata with their own permissions.",
+                  "type": "object",
+                  "properties": {
+                    "share_id": {
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "title": {
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "content": {
+                      "description": "The content that the page had, as in Page, but without its texts if texts_hidden is true. Empty in a list of links.",
+                      "type": "string",
+                      "x-order": 2
+                    },
+                    "texts_hidden": {
+                      "description": "True if texts are left out, because they can hold data that the caller can't read. Only its author gets them, and users with at\nleast the Grafana role that the author had when the texts were written, and with the same Access Role filters or no limits.",
+                      "type": "boolean",
+                      "x-order": 3
+                    },
+                    "author": {
+                      "description": "Login of the user who made it.",
+                      "type": "string",
+                      "x-order": 4
+                    },
+                    "is_author": {
+                      "description": "True if the caller made it.",
+                      "type": "boolean",
+                      "x-order": 5
+                    },
+                    "can_delete": {
+                      "description": "True if the caller can delete it: its author can, and PMM administrators.",
+                      "type": "boolean",
+                      "x-order": 6
+                    },
+                    "created_at": {
+                      "description": "Time when the link was made, which is also the end of the period that the copy shows.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 7
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/assistant/pins": {
+      "get": {
+        "description": "Returns the charts, lists and pages that the user who asks has pinned, in their order.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "List PMM Assistant pins",
+        "operationId": "ListPins",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "pins": {
+                  "description": "Pins of the caller, in the order that the caller gave them.",
+                  "type": "array",
+                  "items": {
+                    "description": "Pin is a chart or list of an answer, or a page, that a user keeps on the Home page. Only that user can read or change it.",
+                    "type": "object",
+                    "properties": {
+                      "pin_id": {
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "title": {
+                        "description": "For the pin of a page, the title of the page.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "block": {
+                        "description": "JSON object with what to show: the arguments of the tool pmm_ui_show_block. It has no data: PMM's UI loads it with the\npermissions of the user. Empty for the pin of a page.",
+                        "type": "string",
+                        "x-order": 2
+                      },
+                      "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 3
+                      },
+                      "page": {
+                        "description": "Page is an answer of the PMM Assistant as a page of blocks that its user can edit. Only that user can read or change it.",
+                        "type": "object",
+                        "properties": {
+                          "page_id": {
+                            "type": "string",
+                            "x-order": 0
+                          },
+                          "title": {
+                            "type": "string",
+                            "x-order": 1
+                          },
+                          "content": {
+                            "description": "JSON object with what the page shows: its range and its blocks. A block is a text or the arguments of the tool\npmm_ui_show_block, without data: PMM's UI loads it with the permissions of the user. Empty in a list of pages.",
+                            "type": "string",
+                            "x-order": 2
+                          },
+                          "revision": {
+                            "description": "Goes up with each change of the title or the content. A change has to name the one that it is based on.",
+                            "type": "integer",
+                            "format": "int32",
+                            "x-order": 3
+                          },
+                          "pin_id": {
+                            "description": "ID of the pin of the page; empty if it is not pinned.",
+                            "type": "string",
+                            "x-order": 4
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "x-order": 5
+                          },
+                          "updated_at": {
+                            "description": "Time of the last change of the title or the content.",
+                            "type": "string",
+                            "format": "date-time",
+                            "x-order": 6
+                          },
+                          "texts_shareable": {
+                            "description": "True if other users can get the texts of the page through a new link, as Share.texts_hidden says. False if the texts can hold\ndata that the caller read with different permissions: then a new link shows them only to the caller.",
+                            "type": "boolean",
+                            "x-order": 7
+                          },
+                          "beyond_access": {
+                            "description": "True if the texts can hold data that the caller could read when they were written, but can't read now. PMM Assistant doesn't give\nsuch texts to the model. Only GetPage sets it.",
+                            "type": "boolean",
+                            "x-order": 8
+                          }
+                        },
+                        "x-order": 4
+                      }
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "description": "Pins a chart or list, without its data, or a page. A user can have 30 pins.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Create a PMM Assistant pin",
+        "operationId": "CreatePin",
+        "parameters": [
+          {
+            "description": "CreatePinRequest has either a title and a block, or the ID of a page.",
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "description": "CreatePinRequest has either a title and a block, or the ID of a page.",
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "x-order": 0
+                },
                 "block": {
                   "description": "JSON object with what to show: the arguments of the tool pmm_ui_show_block.",
                   "type": "string",
                   "x-order": 1
+                },
+                "page_id": {
+                  "description": "Page of the caller to pin. A page has at most one pin: if it is pinned already, the response has that pin.",
+                  "type": "string",
+                  "x-order": 2
                 }
               }
             }
@@ -8010,7 +8864,7 @@
               "type": "object",
               "properties": {
                 "pin": {
-                  "description": "Pin is a chart or list of an answer that a user keeps on the PMM Assistant page. Only that user can read or change it.",
+                  "description": "Pin is a chart or list of an answer, or a page, that a user keeps on the Home page. Only that user can read or change it.",
                   "type": "object",
                   "properties": {
                     "pin_id": {
@@ -8018,11 +8872,12 @@
                       "x-order": 0
                     },
                     "title": {
+                      "description": "For the pin of a page, the title of the page.",
                       "type": "string",
                       "x-order": 1
                     },
                     "block": {
-                      "description": "JSON object with what to show: the arguments of the tool pmm_ui_show_block. It has no data: PMM's UI loads it with the\npermissions of the user.",
+                      "description": "JSON object with what to show: the arguments of the tool pmm_ui_show_block. It has no data: PMM's UI loads it with the\npermissions of the user. Empty for the pin of a page.",
                       "type": "string",
                       "x-order": 2
                     },
@@ -8030,6 +8885,58 @@
                       "type": "string",
                       "format": "date-time",
                       "x-order": 3
+                    },
+                    "page": {
+                      "description": "Page is an answer of the PMM Assistant as a page of blocks that its user can edit. Only that user can read or change it.",
+                      "type": "object",
+                      "properties": {
+                        "page_id": {
+                          "type": "string",
+                          "x-order": 0
+                        },
+                        "title": {
+                          "type": "string",
+                          "x-order": 1
+                        },
+                        "content": {
+                          "description": "JSON object with what the page shows: its range and its blocks. A block is a text or the arguments of the tool\npmm_ui_show_block, without data: PMM's UI loads it with the permissions of the user. Empty in a list of pages.",
+                          "type": "string",
+                          "x-order": 2
+                        },
+                        "revision": {
+                          "description": "Goes up with each change of the title or the content. A change has to name the one that it is based on.",
+                          "type": "integer",
+                          "format": "int32",
+                          "x-order": 3
+                        },
+                        "pin_id": {
+                          "description": "ID of the pin of the page; empty if it is not pinned.",
+                          "type": "string",
+                          "x-order": 4
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "x-order": 5
+                        },
+                        "updated_at": {
+                          "description": "Time of the last change of the title or the content.",
+                          "type": "string",
+                          "format": "date-time",
+                          "x-order": 6
+                        },
+                        "texts_shareable": {
+                          "description": "True if other users can get the texts of the page through a new link, as Share.texts_hidden says. False if the texts can hold\ndata that the caller read with different permissions: then a new link shows them only to the caller.",
+                          "type": "boolean",
+                          "x-order": 7
+                        },
+                        "beyond_access": {
+                          "description": "True if the texts can hold data that the caller could read when they were written, but can't read now. PMM Assistant doesn't give\nsuch texts to the model. Only GetPage sets it.",
+                          "type": "boolean",
+                          "x-order": 8
+                        }
+                      },
+                      "x-order": 4
                     }
                   },
                   "x-order": 0
@@ -8073,7 +8980,7 @@
     },
     "/v1/assistant/pins/{pin_id}": {
       "put": {
-        "description": "Changes the title of a pin.",
+        "description": "Changes the title of the pin of a chart or list. The pin of a page has the title of the page.",
         "tags": [
           "AssistantService"
         ],
@@ -8108,7 +9015,7 @@
               "type": "object",
               "properties": {
                 "pin": {
-                  "description": "Pin is a chart or list of an answer that a user keeps on the PMM Assistant page. Only that user can read or change it.",
+                  "description": "Pin is a chart or list of an answer, or a page, that a user keeps on the Home page. Only that user can read or change it.",
                   "type": "object",
                   "properties": {
                     "pin_id": {
@@ -8116,11 +9023,12 @@
                       "x-order": 0
                     },
                     "title": {
+                      "description": "For the pin of a page, the title of the page.",
                       "type": "string",
                       "x-order": 1
                     },
                     "block": {
-                      "description": "JSON object with what to show: the arguments of the tool pmm_ui_show_block. It has no data: PMM's UI loads it with the\npermissions of the user.",
+                      "description": "JSON object with what to show: the arguments of the tool pmm_ui_show_block. It has no data: PMM's UI loads it with the\npermissions of the user. Empty for the pin of a page.",
                       "type": "string",
                       "x-order": 2
                     },
@@ -8128,6 +9036,58 @@
                       "type": "string",
                       "format": "date-time",
                       "x-order": 3
+                    },
+                    "page": {
+                      "description": "Page is an answer of the PMM Assistant as a page of blocks that its user can edit. Only that user can read or change it.",
+                      "type": "object",
+                      "properties": {
+                        "page_id": {
+                          "type": "string",
+                          "x-order": 0
+                        },
+                        "title": {
+                          "type": "string",
+                          "x-order": 1
+                        },
+                        "content": {
+                          "description": "JSON object with what the page shows: its range and its blocks. A block is a text or the arguments of the tool\npmm_ui_show_block, without data: PMM's UI loads it with the permissions of the user. Empty in a list of pages.",
+                          "type": "string",
+                          "x-order": 2
+                        },
+                        "revision": {
+                          "description": "Goes up with each change of the title or the content. A change has to name the one that it is based on.",
+                          "type": "integer",
+                          "format": "int32",
+                          "x-order": 3
+                        },
+                        "pin_id": {
+                          "description": "ID of the pin of the page; empty if it is not pinned.",
+                          "type": "string",
+                          "x-order": 4
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "x-order": 5
+                        },
+                        "updated_at": {
+                          "description": "Time of the last change of the title or the content.",
+                          "type": "string",
+                          "format": "date-time",
+                          "x-order": 6
+                        },
+                        "texts_shareable": {
+                          "description": "True if other users can get the texts of the page through a new link, as Share.texts_hidden says. False if the texts can hold\ndata that the caller read with different permissions: then a new link shows them only to the caller.",
+                          "type": "boolean",
+                          "x-order": 7
+                        },
+                        "beyond_access": {
+                          "description": "True if the texts can hold data that the caller could read when they were written, but can't read now. PMM Assistant doesn't give\nsuch texts to the model. Only GetPage sets it.",
+                          "type": "boolean",
+                          "x-order": 8
+                        }
+                      },
+                      "x-order": 4
                     }
                   },
                   "x-order": 0
@@ -8169,7 +9129,7 @@
         }
       },
       "delete": {
-        "description": "Deletes a pin.",
+        "description": "Deletes a pin. The page of a pin stays.",
         "tags": [
           "AssistantService"
         ],
@@ -8261,7 +9221,7 @@
                 "pins": {
                   "type": "array",
                   "items": {
-                    "description": "Pin is a chart or list of an answer that a user keeps on the PMM Assistant page. Only that user can read or change it.",
+                    "description": "Pin is a chart or list of an answer, or a page, that a user keeps on the Home page. Only that user can read or change it.",
                     "type": "object",
                     "properties": {
                       "pin_id": {
@@ -8269,11 +9229,12 @@
                         "x-order": 0
                       },
                       "title": {
+                        "description": "For the pin of a page, the title of the page.",
                         "type": "string",
                         "x-order": 1
                       },
                       "block": {
-                        "description": "JSON object with what to show: the arguments of the tool pmm_ui_show_block. It has no data: PMM's UI loads it with the\npermissions of the user.",
+                        "description": "JSON object with what to show: the arguments of the tool pmm_ui_show_block. It has no data: PMM's UI loads it with the\npermissions of the user. Empty for the pin of a page.",
                         "type": "string",
                         "x-order": 2
                       },
@@ -8281,6 +9242,58 @@
                         "type": "string",
                         "format": "date-time",
                         "x-order": 3
+                      },
+                      "page": {
+                        "description": "Page is an answer of the PMM Assistant as a page of blocks that its user can edit. Only that user can read or change it.",
+                        "type": "object",
+                        "properties": {
+                          "page_id": {
+                            "type": "string",
+                            "x-order": 0
+                          },
+                          "title": {
+                            "type": "string",
+                            "x-order": 1
+                          },
+                          "content": {
+                            "description": "JSON object with what the page shows: its range and its blocks. A block is a text or the arguments of the tool\npmm_ui_show_block, without data: PMM's UI loads it with the permissions of the user. Empty in a list of pages.",
+                            "type": "string",
+                            "x-order": 2
+                          },
+                          "revision": {
+                            "description": "Goes up with each change of the title or the content. A change has to name the one that it is based on.",
+                            "type": "integer",
+                            "format": "int32",
+                            "x-order": 3
+                          },
+                          "pin_id": {
+                            "description": "ID of the pin of the page; empty if it is not pinned.",
+                            "type": "string",
+                            "x-order": 4
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "x-order": 5
+                          },
+                          "updated_at": {
+                            "description": "Time of the last change of the title or the content.",
+                            "type": "string",
+                            "format": "date-time",
+                            "x-order": 6
+                          },
+                          "texts_shareable": {
+                            "description": "True if other users can get the texts of the page through a new link, as Share.texts_hidden says. False if the texts can hold\ndata that the caller read with different permissions: then a new link shows them only to the caller.",
+                            "type": "boolean",
+                            "x-order": 7
+                          },
+                          "beyond_access": {
+                            "description": "True if the texts can hold data that the caller could read when they were written, but can't read now. PMM Assistant doesn't give\nsuch texts to the model. Only GetPage sets it.",
+                            "type": "boolean",
+                            "x-order": 8
+                          }
+                        },
+                        "x-order": 4
                       }
                     }
                   },
@@ -8564,6 +9577,166 @@
                   "x-order": 1
                 }
               }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/assistant/shares/{share_id}": {
+      "get": {
+        "description": "Returns the copy of the page that was made with the link. Texts can hold data that their author read, so they are left out for a user with a lower Grafana role than the author had, or with other Access Role filters.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Open a link to a PMM Assistant page",
+        "operationId": "GetShare",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "share_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "share": {
+                  "description": "Share is a link to a copy of a page as it was when the link was made. Every PMM user who has the link can open it, and loads the\ndata with their own permissions.",
+                  "type": "object",
+                  "properties": {
+                    "share_id": {
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "title": {
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "content": {
+                      "description": "The content that the page had, as in Page, but without its texts if texts_hidden is true. Empty in a list of links.",
+                      "type": "string",
+                      "x-order": 2
+                    },
+                    "texts_hidden": {
+                      "description": "True if texts are left out, because they can hold data that the caller can't read. Only its author gets them, and users with at\nleast the Grafana role that the author had when the texts were written, and with the same Access Role filters or no limits.",
+                      "type": "boolean",
+                      "x-order": 3
+                    },
+                    "author": {
+                      "description": "Login of the user who made it.",
+                      "type": "string",
+                      "x-order": 4
+                    },
+                    "is_author": {
+                      "description": "True if the caller made it.",
+                      "type": "boolean",
+                      "x-order": 5
+                    },
+                    "can_delete": {
+                      "description": "True if the caller can delete it: its author can, and PMM administrators.",
+                      "type": "boolean",
+                      "x-order": 6
+                    },
+                    "created_at": {
+                      "description": "Time when the link was made, which is also the end of the period that the copy shows.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 7
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "description": "Deletes a link of the user who asks. PMM administrators can also delete the links of others. The page stays.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Delete a link to a PMM Assistant page",
+        "operationId": "DeleteShare",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "share_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object"
             }
           },
           "default": {
@@ -47545,7 +48718,7 @@
       "name": "AccessControlService"
     },
     {
-      "description": "AssistantService manages the model provider of the PMM Assistant, and what its users save: chats, pins and investigations.",
+      "description": "AssistantService manages the model provider of the PMM Assistant, and what its users save: chats, pages with their links, pins and\ninvestigations.",
       "name": "AssistantService"
     },
     {

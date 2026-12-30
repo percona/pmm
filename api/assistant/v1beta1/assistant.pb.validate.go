@@ -3047,6 +3047,176 @@ var _ interface {
 	ErrorName() string
 } = DeleteAllConversationsResponseValidationError{}
 
+// Validate checks the field values on Page with the rules defined in the proto
+// definition for this message. If any rules are violated, the first error
+// encountered is returned, or nil if there are no violations.
+func (m *Page) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on Page with the rules defined in the
+// proto definition for this message. If any rules are violated, the result is
+// a list of violation errors wrapped in PageMultiError, or nil if none found.
+func (m *Page) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *Page) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for PageId
+
+	// no validation rules for Title
+
+	// no validation rules for Content
+
+	// no validation rules for Revision
+
+	// no validation rules for PinId
+
+	if all {
+		switch v := interface{}(m.GetCreatedAt()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, PageValidationError{
+					field:  "CreatedAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, PageValidationError{
+					field:  "CreatedAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetCreatedAt()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return PageValidationError{
+				field:  "CreatedAt",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetUpdatedAt()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, PageValidationError{
+					field:  "UpdatedAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, PageValidationError{
+					field:  "UpdatedAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetUpdatedAt()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return PageValidationError{
+				field:  "UpdatedAt",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	// no validation rules for TextsShareable
+
+	// no validation rules for BeyondAccess
+
+	if len(errors) > 0 {
+		return PageMultiError(errors)
+	}
+
+	return nil
+}
+
+// PageMultiError is an error wrapping multiple validation errors returned by
+// Page.ValidateAll() if the designated constraints aren't met.
+type PageMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m PageMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m PageMultiError) AllErrors() []error { return m }
+
+// PageValidationError is the validation error returned by Page.Validate if the
+// designated constraints aren't met.
+type PageValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e PageValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e PageValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e PageValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e PageValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e PageValidationError) ErrorName() string { return "PageValidationError" }
+
+// Error satisfies the builtin error interface
+func (e PageValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sPage.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = PageValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = PageValidationError{}
+
 // Validate checks the field values on Pin with the rules defined in the proto
 // definition for this message. If any rules are violated, the first error
 // encountered is returned, or nil if there are no violations.
@@ -3097,6 +3267,35 @@ func (m *Pin) validate(all bool) error {
 		if err := v.Validate(); err != nil {
 			return PinValidationError{
 				field:  "CreatedAt",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetPage()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, PinValidationError{
+					field:  "Page",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, PinValidationError{
+					field:  "Page",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetPage()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return PinValidationError{
+				field:  "Page",
 				reason: "embedded message failed validation",
 				cause:  err,
 			}
@@ -3458,8 +3657,30 @@ func (m *CreatePinRequest) validate(all bool) error {
 		errors = append(errors, err)
 	}
 
+	if m.GetPageId() != "" {
+		if err := m._validateUuid(m.GetPageId()); err != nil {
+			err = CreatePinRequestValidationError{
+				field:  "PageId",
+				reason: "value must be a valid UUID",
+				cause:  err,
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+	}
+
 	if len(errors) > 0 {
 		return CreatePinRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+func (m *CreatePinRequest) _validateUuid(uuid string) error {
+	if matched := _assistant_uuidPattern.MatchString(uuid); !matched {
+		return errors.New("invalid uuid format")
 	}
 
 	return nil
@@ -4371,6 +4592,2373 @@ var _ interface {
 	ErrorName() string
 } = DeletePinResponseValidationError{}
 
+// Validate checks the field values on ListPagesRequest with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *ListPagesRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ListPagesRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ListPagesRequestMultiError, or nil if none found.
+func (m *ListPagesRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ListPagesRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if len(errors) > 0 {
+		return ListPagesRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// ListPagesRequestMultiError is an error wrapping multiple validation errors
+// returned by ListPagesRequest.ValidateAll() if the designated constraints
+// aren't met.
+type ListPagesRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ListPagesRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ListPagesRequestMultiError) AllErrors() []error { return m }
+
+// ListPagesRequestValidationError is the validation error returned by
+// ListPagesRequest.Validate if the designated constraints aren't met.
+type ListPagesRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ListPagesRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ListPagesRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ListPagesRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ListPagesRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ListPagesRequestValidationError) ErrorName() string { return "ListPagesRequestValidationError" }
+
+// Error satisfies the builtin error interface
+func (e ListPagesRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sListPagesRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ListPagesRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ListPagesRequestValidationError{}
+
+// Validate checks the field values on ListPagesResponse with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *ListPagesResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ListPagesResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ListPagesResponseMultiError, or nil if none found.
+func (m *ListPagesResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ListPagesResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	for idx, item := range m.GetPages() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ListPagesResponseValidationError{
+						field:  fmt.Sprintf("Pages[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ListPagesResponseValidationError{
+						field:  fmt.Sprintf("Pages[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ListPagesResponseValidationError{
+					field:  fmt.Sprintf("Pages[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if len(errors) > 0 {
+		return ListPagesResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// ListPagesResponseMultiError is an error wrapping multiple validation errors
+// returned by ListPagesResponse.ValidateAll() if the designated constraints
+// aren't met.
+type ListPagesResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ListPagesResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ListPagesResponseMultiError) AllErrors() []error { return m }
+
+// ListPagesResponseValidationError is the validation error returned by
+// ListPagesResponse.Validate if the designated constraints aren't met.
+type ListPagesResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ListPagesResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ListPagesResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ListPagesResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ListPagesResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ListPagesResponseValidationError) ErrorName() string {
+	return "ListPagesResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ListPagesResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sListPagesResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ListPagesResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ListPagesResponseValidationError{}
+
+// Validate checks the field values on GetPageRequest with the rules defined in
+// the proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
+func (m *GetPageRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetPageRequest with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// result is a list of violation errors wrapped in GetPageRequestMultiError,
+// or nil if none found.
+func (m *GetPageRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetPageRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetPageId()) < 1 {
+		err := GetPageRequestValidationError{
+			field:  "PageId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return GetPageRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetPageRequestMultiError is an error wrapping multiple validation errors
+// returned by GetPageRequest.ValidateAll() if the designated constraints
+// aren't met.
+type GetPageRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetPageRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetPageRequestMultiError) AllErrors() []error { return m }
+
+// GetPageRequestValidationError is the validation error returned by
+// GetPageRequest.Validate if the designated constraints aren't met.
+type GetPageRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetPageRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetPageRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetPageRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetPageRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetPageRequestValidationError) ErrorName() string { return "GetPageRequestValidationError" }
+
+// Error satisfies the builtin error interface
+func (e GetPageRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetPageRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetPageRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetPageRequestValidationError{}
+
+// Validate checks the field values on GetPageResponse with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *GetPageResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetPageResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetPageResponseMultiError, or nil if none found.
+func (m *GetPageResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetPageResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if all {
+		switch v := interface{}(m.GetPage()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, GetPageResponseValidationError{
+					field:  "Page",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, GetPageResponseValidationError{
+					field:  "Page",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetPage()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return GetPageResponseValidationError{
+				field:  "Page",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return GetPageResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetPageResponseMultiError is an error wrapping multiple validation errors
+// returned by GetPageResponse.ValidateAll() if the designated constraints
+// aren't met.
+type GetPageResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetPageResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetPageResponseMultiError) AllErrors() []error { return m }
+
+// GetPageResponseValidationError is the validation error returned by
+// GetPageResponse.Validate if the designated constraints aren't met.
+type GetPageResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetPageResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetPageResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetPageResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetPageResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetPageResponseValidationError) ErrorName() string { return "GetPageResponseValidationError" }
+
+// Error satisfies the builtin error interface
+func (e GetPageResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetPageResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetPageResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetPageResponseValidationError{}
+
+// Validate checks the field values on CreatePageRequest with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *CreatePageRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on CreatePageRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// CreatePageRequestMultiError, or nil if none found.
+func (m *CreatePageRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *CreatePageRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetTitle()) > 80 {
+		err := CreatePageRequestValidationError{
+			field:  "Title",
+			reason: "value length must be at most 80 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	// no validation rules for Content
+
+	if m.GetConversationId() != "" {
+		if err := m._validateUuid(m.GetConversationId()); err != nil {
+			err = CreatePageRequestValidationError{
+				field:  "ConversationId",
+				reason: "value must be a valid UUID",
+				cause:  err,
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+	}
+
+	if m.GetShareId() != "" {
+		if err := m._validateUuid(m.GetShareId()); err != nil {
+			err = CreatePageRequestValidationError{
+				field:  "ShareId",
+				reason: "value must be a valid UUID",
+				cause:  err,
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+	}
+
+	if len(errors) > 0 {
+		return CreatePageRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+func (m *CreatePageRequest) _validateUuid(uuid string) error {
+	if matched := _assistant_uuidPattern.MatchString(uuid); !matched {
+		return errors.New("invalid uuid format")
+	}
+
+	return nil
+}
+
+// CreatePageRequestMultiError is an error wrapping multiple validation errors
+// returned by CreatePageRequest.ValidateAll() if the designated constraints
+// aren't met.
+type CreatePageRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m CreatePageRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m CreatePageRequestMultiError) AllErrors() []error { return m }
+
+// CreatePageRequestValidationError is the validation error returned by
+// CreatePageRequest.Validate if the designated constraints aren't met.
+type CreatePageRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e CreatePageRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e CreatePageRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e CreatePageRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e CreatePageRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e CreatePageRequestValidationError) ErrorName() string {
+	return "CreatePageRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e CreatePageRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sCreatePageRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = CreatePageRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = CreatePageRequestValidationError{}
+
+// Validate checks the field values on CreatePageResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *CreatePageResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on CreatePageResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// CreatePageResponseMultiError, or nil if none found.
+func (m *CreatePageResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *CreatePageResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if all {
+		switch v := interface{}(m.GetPage()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, CreatePageResponseValidationError{
+					field:  "Page",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, CreatePageResponseValidationError{
+					field:  "Page",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetPage()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return CreatePageResponseValidationError{
+				field:  "Page",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return CreatePageResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// CreatePageResponseMultiError is an error wrapping multiple validation errors
+// returned by CreatePageResponse.ValidateAll() if the designated constraints
+// aren't met.
+type CreatePageResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m CreatePageResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m CreatePageResponseMultiError) AllErrors() []error { return m }
+
+// CreatePageResponseValidationError is the validation error returned by
+// CreatePageResponse.Validate if the designated constraints aren't met.
+type CreatePageResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e CreatePageResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e CreatePageResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e CreatePageResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e CreatePageResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e CreatePageResponseValidationError) ErrorName() string {
+	return "CreatePageResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e CreatePageResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sCreatePageResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = CreatePageResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = CreatePageResponseValidationError{}
+
+// Validate checks the field values on UpdatePageRequest with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *UpdatePageRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on UpdatePageRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// UpdatePageRequestMultiError, or nil if none found.
+func (m *UpdatePageRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *UpdatePageRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetPageId()) < 1 {
+		err := UpdatePageRequestValidationError{
+			field:  "PageId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if m.GetRevision() < 1 {
+		err := UpdatePageRequestValidationError{
+			field:  "Revision",
+			reason: "value must be greater than or equal to 1",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if m.GetConversationId() != "" {
+		if err := m._validateUuid(m.GetConversationId()); err != nil {
+			err = UpdatePageRequestValidationError{
+				field:  "ConversationId",
+				reason: "value must be a valid UUID",
+				cause:  err,
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+	}
+
+	if m.Title != nil {
+		if utf8.RuneCountInString(m.GetTitle()) > 80 {
+			err := UpdatePageRequestValidationError{
+				field:  "Title",
+				reason: "value length must be at most 80 runes",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+	}
+
+	if m.Content != nil {
+		// no validation rules for Content
+	}
+
+	if len(errors) > 0 {
+		return UpdatePageRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+func (m *UpdatePageRequest) _validateUuid(uuid string) error {
+	if matched := _assistant_uuidPattern.MatchString(uuid); !matched {
+		return errors.New("invalid uuid format")
+	}
+
+	return nil
+}
+
+// UpdatePageRequestMultiError is an error wrapping multiple validation errors
+// returned by UpdatePageRequest.ValidateAll() if the designated constraints
+// aren't met.
+type UpdatePageRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m UpdatePageRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m UpdatePageRequestMultiError) AllErrors() []error { return m }
+
+// UpdatePageRequestValidationError is the validation error returned by
+// UpdatePageRequest.Validate if the designated constraints aren't met.
+type UpdatePageRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e UpdatePageRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e UpdatePageRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e UpdatePageRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e UpdatePageRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e UpdatePageRequestValidationError) ErrorName() string {
+	return "UpdatePageRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e UpdatePageRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sUpdatePageRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = UpdatePageRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = UpdatePageRequestValidationError{}
+
+// Validate checks the field values on UpdatePageResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *UpdatePageResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on UpdatePageResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// UpdatePageResponseMultiError, or nil if none found.
+func (m *UpdatePageResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *UpdatePageResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if all {
+		switch v := interface{}(m.GetPage()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, UpdatePageResponseValidationError{
+					field:  "Page",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, UpdatePageResponseValidationError{
+					field:  "Page",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetPage()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return UpdatePageResponseValidationError{
+				field:  "Page",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return UpdatePageResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// UpdatePageResponseMultiError is an error wrapping multiple validation errors
+// returned by UpdatePageResponse.ValidateAll() if the designated constraints
+// aren't met.
+type UpdatePageResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m UpdatePageResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m UpdatePageResponseMultiError) AllErrors() []error { return m }
+
+// UpdatePageResponseValidationError is the validation error returned by
+// UpdatePageResponse.Validate if the designated constraints aren't met.
+type UpdatePageResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e UpdatePageResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e UpdatePageResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e UpdatePageResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e UpdatePageResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e UpdatePageResponseValidationError) ErrorName() string {
+	return "UpdatePageResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e UpdatePageResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sUpdatePageResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = UpdatePageResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = UpdatePageResponseValidationError{}
+
+// Validate checks the field values on DeletePageRequest with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *DeletePageRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on DeletePageRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// DeletePageRequestMultiError, or nil if none found.
+func (m *DeletePageRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *DeletePageRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetPageId()) < 1 {
+		err := DeletePageRequestValidationError{
+			field:  "PageId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return DeletePageRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// DeletePageRequestMultiError is an error wrapping multiple validation errors
+// returned by DeletePageRequest.ValidateAll() if the designated constraints
+// aren't met.
+type DeletePageRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m DeletePageRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m DeletePageRequestMultiError) AllErrors() []error { return m }
+
+// DeletePageRequestValidationError is the validation error returned by
+// DeletePageRequest.Validate if the designated constraints aren't met.
+type DeletePageRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e DeletePageRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e DeletePageRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e DeletePageRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e DeletePageRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e DeletePageRequestValidationError) ErrorName() string {
+	return "DeletePageRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e DeletePageRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sDeletePageRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = DeletePageRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = DeletePageRequestValidationError{}
+
+// Validate checks the field values on DeletePageResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *DeletePageResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on DeletePageResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// DeletePageResponseMultiError, or nil if none found.
+func (m *DeletePageResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *DeletePageResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if len(errors) > 0 {
+		return DeletePageResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// DeletePageResponseMultiError is an error wrapping multiple validation errors
+// returned by DeletePageResponse.ValidateAll() if the designated constraints
+// aren't met.
+type DeletePageResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m DeletePageResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m DeletePageResponseMultiError) AllErrors() []error { return m }
+
+// DeletePageResponseValidationError is the validation error returned by
+// DeletePageResponse.Validate if the designated constraints aren't met.
+type DeletePageResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e DeletePageResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e DeletePageResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e DeletePageResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e DeletePageResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e DeletePageResponseValidationError) ErrorName() string {
+	return "DeletePageResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e DeletePageResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sDeletePageResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = DeletePageResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = DeletePageResponseValidationError{}
+
+// Validate checks the field values on Share with the rules defined in the
+// proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
+func (m *Share) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on Share with the rules defined in the
+// proto definition for this message. If any rules are violated, the result is
+// a list of violation errors wrapped in ShareMultiError, or nil if none found.
+func (m *Share) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *Share) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for ShareId
+
+	// no validation rules for Title
+
+	// no validation rules for Content
+
+	// no validation rules for TextsHidden
+
+	// no validation rules for Author
+
+	// no validation rules for IsAuthor
+
+	// no validation rules for CanDelete
+
+	if all {
+		switch v := interface{}(m.GetCreatedAt()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, ShareValidationError{
+					field:  "CreatedAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, ShareValidationError{
+					field:  "CreatedAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetCreatedAt()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return ShareValidationError{
+				field:  "CreatedAt",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return ShareMultiError(errors)
+	}
+
+	return nil
+}
+
+// ShareMultiError is an error wrapping multiple validation errors returned by
+// Share.ValidateAll() if the designated constraints aren't met.
+type ShareMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ShareMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ShareMultiError) AllErrors() []error { return m }
+
+// ShareValidationError is the validation error returned by Share.Validate if
+// the designated constraints aren't met.
+type ShareValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ShareValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ShareValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ShareValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ShareValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ShareValidationError) ErrorName() string { return "ShareValidationError" }
+
+// Error satisfies the builtin error interface
+func (e ShareValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sShare.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ShareValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ShareValidationError{}
+
+// Validate checks the field values on CreateShareRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *CreateShareRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on CreateShareRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// CreateShareRequestMultiError, or nil if none found.
+func (m *CreateShareRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *CreateShareRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetPageId()) < 1 {
+		err := CreateShareRequestValidationError{
+			field:  "PageId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if m.GetRevision() < 1 {
+		err := CreateShareRequestValidationError{
+			field:  "Revision",
+			reason: "value must be greater than or equal to 1",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return CreateShareRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// CreateShareRequestMultiError is an error wrapping multiple validation errors
+// returned by CreateShareRequest.ValidateAll() if the designated constraints
+// aren't met.
+type CreateShareRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m CreateShareRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m CreateShareRequestMultiError) AllErrors() []error { return m }
+
+// CreateShareRequestValidationError is the validation error returned by
+// CreateShareRequest.Validate if the designated constraints aren't met.
+type CreateShareRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e CreateShareRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e CreateShareRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e CreateShareRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e CreateShareRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e CreateShareRequestValidationError) ErrorName() string {
+	return "CreateShareRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e CreateShareRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sCreateShareRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = CreateShareRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = CreateShareRequestValidationError{}
+
+// Validate checks the field values on CreateShareResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *CreateShareResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on CreateShareResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// CreateShareResponseMultiError, or nil if none found.
+func (m *CreateShareResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *CreateShareResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if all {
+		switch v := interface{}(m.GetShare()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, CreateShareResponseValidationError{
+					field:  "Share",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, CreateShareResponseValidationError{
+					field:  "Share",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetShare()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return CreateShareResponseValidationError{
+				field:  "Share",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return CreateShareResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// CreateShareResponseMultiError is an error wrapping multiple validation
+// errors returned by CreateShareResponse.ValidateAll() if the designated
+// constraints aren't met.
+type CreateShareResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m CreateShareResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m CreateShareResponseMultiError) AllErrors() []error { return m }
+
+// CreateShareResponseValidationError is the validation error returned by
+// CreateShareResponse.Validate if the designated constraints aren't met.
+type CreateShareResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e CreateShareResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e CreateShareResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e CreateShareResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e CreateShareResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e CreateShareResponseValidationError) ErrorName() string {
+	return "CreateShareResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e CreateShareResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sCreateShareResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = CreateShareResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = CreateShareResponseValidationError{}
+
+// Validate checks the field values on ListSharesRequest with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *ListSharesRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ListSharesRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ListSharesRequestMultiError, or nil if none found.
+func (m *ListSharesRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ListSharesRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetPageId()) < 1 {
+		err := ListSharesRequestValidationError{
+			field:  "PageId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return ListSharesRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// ListSharesRequestMultiError is an error wrapping multiple validation errors
+// returned by ListSharesRequest.ValidateAll() if the designated constraints
+// aren't met.
+type ListSharesRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ListSharesRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ListSharesRequestMultiError) AllErrors() []error { return m }
+
+// ListSharesRequestValidationError is the validation error returned by
+// ListSharesRequest.Validate if the designated constraints aren't met.
+type ListSharesRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ListSharesRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ListSharesRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ListSharesRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ListSharesRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ListSharesRequestValidationError) ErrorName() string {
+	return "ListSharesRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ListSharesRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sListSharesRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ListSharesRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ListSharesRequestValidationError{}
+
+// Validate checks the field values on ListSharesResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *ListSharesResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ListSharesResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ListSharesResponseMultiError, or nil if none found.
+func (m *ListSharesResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ListSharesResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	for idx, item := range m.GetShares() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ListSharesResponseValidationError{
+						field:  fmt.Sprintf("Shares[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ListSharesResponseValidationError{
+						field:  fmt.Sprintf("Shares[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ListSharesResponseValidationError{
+					field:  fmt.Sprintf("Shares[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if len(errors) > 0 {
+		return ListSharesResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// ListSharesResponseMultiError is an error wrapping multiple validation errors
+// returned by ListSharesResponse.ValidateAll() if the designated constraints
+// aren't met.
+type ListSharesResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ListSharesResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ListSharesResponseMultiError) AllErrors() []error { return m }
+
+// ListSharesResponseValidationError is the validation error returned by
+// ListSharesResponse.Validate if the designated constraints aren't met.
+type ListSharesResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ListSharesResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ListSharesResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ListSharesResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ListSharesResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ListSharesResponseValidationError) ErrorName() string {
+	return "ListSharesResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ListSharesResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sListSharesResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ListSharesResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ListSharesResponseValidationError{}
+
+// Validate checks the field values on GetShareRequest with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *GetShareRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetShareRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetShareRequestMultiError, or nil if none found.
+func (m *GetShareRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetShareRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetShareId()) < 1 {
+		err := GetShareRequestValidationError{
+			field:  "ShareId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return GetShareRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetShareRequestMultiError is an error wrapping multiple validation errors
+// returned by GetShareRequest.ValidateAll() if the designated constraints
+// aren't met.
+type GetShareRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetShareRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetShareRequestMultiError) AllErrors() []error { return m }
+
+// GetShareRequestValidationError is the validation error returned by
+// GetShareRequest.Validate if the designated constraints aren't met.
+type GetShareRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetShareRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetShareRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetShareRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetShareRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetShareRequestValidationError) ErrorName() string { return "GetShareRequestValidationError" }
+
+// Error satisfies the builtin error interface
+func (e GetShareRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetShareRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetShareRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetShareRequestValidationError{}
+
+// Validate checks the field values on GetShareResponse with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *GetShareResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetShareResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetShareResponseMultiError, or nil if none found.
+func (m *GetShareResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetShareResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if all {
+		switch v := interface{}(m.GetShare()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, GetShareResponseValidationError{
+					field:  "Share",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, GetShareResponseValidationError{
+					field:  "Share",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetShare()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return GetShareResponseValidationError{
+				field:  "Share",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return GetShareResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetShareResponseMultiError is an error wrapping multiple validation errors
+// returned by GetShareResponse.ValidateAll() if the designated constraints
+// aren't met.
+type GetShareResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetShareResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetShareResponseMultiError) AllErrors() []error { return m }
+
+// GetShareResponseValidationError is the validation error returned by
+// GetShareResponse.Validate if the designated constraints aren't met.
+type GetShareResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetShareResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetShareResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetShareResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetShareResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetShareResponseValidationError) ErrorName() string { return "GetShareResponseValidationError" }
+
+// Error satisfies the builtin error interface
+func (e GetShareResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetShareResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetShareResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetShareResponseValidationError{}
+
+// Validate checks the field values on DeleteShareRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *DeleteShareRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on DeleteShareRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// DeleteShareRequestMultiError, or nil if none found.
+func (m *DeleteShareRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *DeleteShareRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetShareId()) < 1 {
+		err := DeleteShareRequestValidationError{
+			field:  "ShareId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return DeleteShareRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// DeleteShareRequestMultiError is an error wrapping multiple validation errors
+// returned by DeleteShareRequest.ValidateAll() if the designated constraints
+// aren't met.
+type DeleteShareRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m DeleteShareRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m DeleteShareRequestMultiError) AllErrors() []error { return m }
+
+// DeleteShareRequestValidationError is the validation error returned by
+// DeleteShareRequest.Validate if the designated constraints aren't met.
+type DeleteShareRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e DeleteShareRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e DeleteShareRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e DeleteShareRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e DeleteShareRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e DeleteShareRequestValidationError) ErrorName() string {
+	return "DeleteShareRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e DeleteShareRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sDeleteShareRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = DeleteShareRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = DeleteShareRequestValidationError{}
+
+// Validate checks the field values on DeleteShareResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *DeleteShareResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on DeleteShareResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// DeleteShareResponseMultiError, or nil if none found.
+func (m *DeleteShareResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *DeleteShareResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if len(errors) > 0 {
+		return DeleteShareResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// DeleteShareResponseMultiError is an error wrapping multiple validation
+// errors returned by DeleteShareResponse.ValidateAll() if the designated
+// constraints aren't met.
+type DeleteShareResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m DeleteShareResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m DeleteShareResponseMultiError) AllErrors() []error { return m }
+
+// DeleteShareResponseValidationError is the validation error returned by
+// DeleteShareResponse.Validate if the designated constraints aren't met.
+type DeleteShareResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e DeleteShareResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e DeleteShareResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e DeleteShareResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e DeleteShareResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e DeleteShareResponseValidationError) ErrorName() string {
+	return "DeleteShareResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e DeleteShareResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sDeleteShareResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = DeleteShareResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = DeleteShareResponseValidationError{}
+
 // Validate checks the field values on Investigation with the rules defined in
 // the proto definition for this message. If any rules are violated, the first
 // error encountered is returned, or nil if there are no violations.
@@ -4476,6 +7064,8 @@ func (m *Investigation) validate(all bool) error {
 	// no validation rules for Shareable
 
 	// no validation rules for CanDelete
+
+	// no validation rules for BeyondAccess
 
 	if len(errors) > 0 {
 		return InvestigationMultiError(errors)

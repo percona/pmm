@@ -57,7 +57,10 @@ CreatePinParams contains all the parameters to send to the API endpoint
 	Typically these are written to a http.Request.
 */
 type CreatePinParams struct {
-	// Body.
+	/* Body.
+
+	   CreatePinRequest has either a title and a block, or the ID of a page.
+	*/
 	Body CreatePinBody
 
 	timeout    time.Duration

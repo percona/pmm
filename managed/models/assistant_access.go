@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	"gopkg.in/reform.v1"
 )
@@ -65,6 +66,33 @@ type AssistantUser struct {
 // hasAccess reports whether the user can read just what a user with the filters and the role can.
 func (u AssistantUser) hasAccess(filters AssistantFilters, role AssistantRole) bool {
 	return u.Filters == filters && u.Role == role
+}
+
+// hasAccessOf reports whether the user can read just what the user could during all of the conversation.
+func (u AssistantUser) hasAccessOf(conversation *AssistantConversation) bool {
+	return !conversation.MixedAccess && u.hasAccess(conversation.UserFilters, conversation.UserRole)
+}
+
+// covers reports whether the user can read all that a user with the filters and the role can; false if these are unknown. It is
+// the rule of assistantCovered.
+func (u AssistantUser) covers(filters *AssistantFilters, role *AssistantRole) bool {
+	return filters != nil && role != nil && *role <= u.Role && (u.Filters == AssistantNoFilters || u.Filters == *filters)
+}
+
+// isAdmin reports whether the user is a PMM administrator, who can delete what others share.
+func (u AssistantUser) isAdmin() bool {
+	return u.Role >= AssistantRoleAdmin
+}
+
+// assistantCovered selects the rows whose author could read nothing that a user with the filters $2 and the role $3 can't. It selects
+// no row without the author's access.
+const assistantCovered = "author_role <= $3 AND ($2 = '" + string(AssistantNoFilters) + "' OR author_filters = $2)"
+
+// assistantListColumns returns the columns of a view for a list, which doesn't show the one that can be large: it is empty.
+func assistantListColumns(view reform.View, large string) string {
+	columns := view.Columns()
+	columns[slices.Index(columns, large)] = "''"
+	return strings.Join(columns, ", ")
 }
 
 // assistantUserLockClass is the first key of the advisory locks that lockAssistantUser takes, "AST" in ASCII.

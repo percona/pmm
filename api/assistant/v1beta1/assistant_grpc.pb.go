@@ -35,6 +35,15 @@ const (
 	AssistantService_ReorderPins_FullMethodName            = "/assistant.v1beta1.AssistantService/ReorderPins"
 	AssistantService_RenamePin_FullMethodName              = "/assistant.v1beta1.AssistantService/RenamePin"
 	AssistantService_DeletePin_FullMethodName              = "/assistant.v1beta1.AssistantService/DeletePin"
+	AssistantService_ListPages_FullMethodName              = "/assistant.v1beta1.AssistantService/ListPages"
+	AssistantService_GetPage_FullMethodName                = "/assistant.v1beta1.AssistantService/GetPage"
+	AssistantService_CreatePage_FullMethodName             = "/assistant.v1beta1.AssistantService/CreatePage"
+	AssistantService_UpdatePage_FullMethodName             = "/assistant.v1beta1.AssistantService/UpdatePage"
+	AssistantService_DeletePage_FullMethodName             = "/assistant.v1beta1.AssistantService/DeletePage"
+	AssistantService_CreateShare_FullMethodName            = "/assistant.v1beta1.AssistantService/CreateShare"
+	AssistantService_ListShares_FullMethodName             = "/assistant.v1beta1.AssistantService/ListShares"
+	AssistantService_GetShare_FullMethodName               = "/assistant.v1beta1.AssistantService/GetShare"
+	AssistantService_DeleteShare_FullMethodName            = "/assistant.v1beta1.AssistantService/DeleteShare"
 	AssistantService_ListInvestigations_FullMethodName     = "/assistant.v1beta1.AssistantService/ListInvestigations"
 	AssistantService_GetInvestigation_FullMethodName       = "/assistant.v1beta1.AssistantService/GetInvestigation"
 	AssistantService_CreateInvestigation_FullMethodName    = "/assistant.v1beta1.AssistantService/CreateInvestigation"
@@ -46,7 +55,8 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// AssistantService manages the model provider of the PMM Assistant, and what its users save: chats, pins and investigations.
+// AssistantService manages the model provider of the PMM Assistant, and what its users save: chats, pages with their links, pins and
+// investigations.
 type AssistantServiceClient interface {
 	// GetSettings returns the settings of the PMM Assistant.
 	GetSettings(ctx context.Context, in *GetSettingsRequest, opts ...grpc.CallOption) (*GetSettingsResponse, error)
@@ -78,6 +88,24 @@ type AssistantServiceClient interface {
 	RenamePin(ctx context.Context, in *RenamePinRequest, opts ...grpc.CallOption) (*RenamePinResponse, error)
 	// DeletePin deletes one of the caller's pins.
 	DeletePin(ctx context.Context, in *DeletePinRequest, opts ...grpc.CallOption) (*DeletePinResponse, error)
+	// ListPages returns the caller's pages, without their content.
+	ListPages(ctx context.Context, in *ListPagesRequest, opts ...grpc.CallOption) (*ListPagesResponse, error)
+	// GetPage returns one of the caller's pages with its content.
+	GetPage(ctx context.Context, in *GetPageRequest, opts ...grpc.CallOption) (*GetPageResponse, error)
+	// CreatePage saves a new page of the caller.
+	CreatePage(ctx context.Context, in *CreatePageRequest, opts ...grpc.CallOption) (*CreatePageResponse, error)
+	// UpdatePage changes the title or the content of one of the caller's pages. The links to the page stay as they are.
+	UpdatePage(ctx context.Context, in *UpdatePageRequest, opts ...grpc.CallOption) (*UpdatePageResponse, error)
+	// DeletePage deletes one of the caller's pages with its pin and its links.
+	DeletePage(ctx context.Context, in *DeletePageRequest, opts ...grpc.CallOption) (*DeletePageResponse, error)
+	// CreateShare makes a link to one of the caller's pages as it is now.
+	CreateShare(ctx context.Context, in *CreateShareRequest, opts ...grpc.CallOption) (*CreateShareResponse, error)
+	// ListShares returns the links to one of the caller's pages, without their content.
+	ListShares(ctx context.Context, in *ListSharesRequest, opts ...grpc.CallOption) (*ListSharesResponse, error)
+	// GetShare returns the copy of a page that a link shows. The caller can be any user.
+	GetShare(ctx context.Context, in *GetShareRequest, opts ...grpc.CallOption) (*GetShareResponse, error)
+	// DeleteShare deletes a link of the caller, or for PMM administrators the one of any user.
+	DeleteShare(ctx context.Context, in *DeleteShareRequest, opts ...grpc.CallOption) (*DeleteShareResponse, error)
 	// ListInvestigations returns the investigations that the caller can read, without their evidence.
 	ListInvestigations(ctx context.Context, in *ListInvestigationsRequest, opts ...grpc.CallOption) (*ListInvestigationsResponse, error)
 	// GetInvestigation returns an investigation that the caller can read, with its evidence.
@@ -249,6 +277,96 @@ func (c *assistantServiceClient) DeletePin(ctx context.Context, in *DeletePinReq
 	return out, nil
 }
 
+func (c *assistantServiceClient) ListPages(ctx context.Context, in *ListPagesRequest, opts ...grpc.CallOption) (*ListPagesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPagesResponse)
+	err := c.cc.Invoke(ctx, AssistantService_ListPages_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) GetPage(ctx context.Context, in *GetPageRequest, opts ...grpc.CallOption) (*GetPageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetPageResponse)
+	err := c.cc.Invoke(ctx, AssistantService_GetPage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) CreatePage(ctx context.Context, in *CreatePageRequest, opts ...grpc.CallOption) (*CreatePageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreatePageResponse)
+	err := c.cc.Invoke(ctx, AssistantService_CreatePage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) UpdatePage(ctx context.Context, in *UpdatePageRequest, opts ...grpc.CallOption) (*UpdatePageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdatePageResponse)
+	err := c.cc.Invoke(ctx, AssistantService_UpdatePage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) DeletePage(ctx context.Context, in *DeletePageRequest, opts ...grpc.CallOption) (*DeletePageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeletePageResponse)
+	err := c.cc.Invoke(ctx, AssistantService_DeletePage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) CreateShare(ctx context.Context, in *CreateShareRequest, opts ...grpc.CallOption) (*CreateShareResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateShareResponse)
+	err := c.cc.Invoke(ctx, AssistantService_CreateShare_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) ListShares(ctx context.Context, in *ListSharesRequest, opts ...grpc.CallOption) (*ListSharesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSharesResponse)
+	err := c.cc.Invoke(ctx, AssistantService_ListShares_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) GetShare(ctx context.Context, in *GetShareRequest, opts ...grpc.CallOption) (*GetShareResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetShareResponse)
+	err := c.cc.Invoke(ctx, AssistantService_GetShare_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) DeleteShare(ctx context.Context, in *DeleteShareRequest, opts ...grpc.CallOption) (*DeleteShareResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteShareResponse)
+	err := c.cc.Invoke(ctx, AssistantService_DeleteShare_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *assistantServiceClient) ListInvestigations(ctx context.Context, in *ListInvestigationsRequest, opts ...grpc.CallOption) (*ListInvestigationsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListInvestigationsResponse)
@@ -303,7 +421,8 @@ func (c *assistantServiceClient) DeleteInvestigation(ctx context.Context, in *De
 // All implementations must embed UnimplementedAssistantServiceServer
 // for forward compatibility.
 //
-// AssistantService manages the model provider of the PMM Assistant, and what its users save: chats, pins and investigations.
+// AssistantService manages the model provider of the PMM Assistant, and what its users save: chats, pages with their links, pins and
+// investigations.
 type AssistantServiceServer interface {
 	// GetSettings returns the settings of the PMM Assistant.
 	GetSettings(context.Context, *GetSettingsRequest) (*GetSettingsResponse, error)
@@ -335,6 +454,24 @@ type AssistantServiceServer interface {
 	RenamePin(context.Context, *RenamePinRequest) (*RenamePinResponse, error)
 	// DeletePin deletes one of the caller's pins.
 	DeletePin(context.Context, *DeletePinRequest) (*DeletePinResponse, error)
+	// ListPages returns the caller's pages, without their content.
+	ListPages(context.Context, *ListPagesRequest) (*ListPagesResponse, error)
+	// GetPage returns one of the caller's pages with its content.
+	GetPage(context.Context, *GetPageRequest) (*GetPageResponse, error)
+	// CreatePage saves a new page of the caller.
+	CreatePage(context.Context, *CreatePageRequest) (*CreatePageResponse, error)
+	// UpdatePage changes the title or the content of one of the caller's pages. The links to the page stay as they are.
+	UpdatePage(context.Context, *UpdatePageRequest) (*UpdatePageResponse, error)
+	// DeletePage deletes one of the caller's pages with its pin and its links.
+	DeletePage(context.Context, *DeletePageRequest) (*DeletePageResponse, error)
+	// CreateShare makes a link to one of the caller's pages as it is now.
+	CreateShare(context.Context, *CreateShareRequest) (*CreateShareResponse, error)
+	// ListShares returns the links to one of the caller's pages, without their content.
+	ListShares(context.Context, *ListSharesRequest) (*ListSharesResponse, error)
+	// GetShare returns the copy of a page that a link shows. The caller can be any user.
+	GetShare(context.Context, *GetShareRequest) (*GetShareResponse, error)
+	// DeleteShare deletes a link of the caller, or for PMM administrators the one of any user.
+	DeleteShare(context.Context, *DeleteShareRequest) (*DeleteShareResponse, error)
 	// ListInvestigations returns the investigations that the caller can read, without their evidence.
 	ListInvestigations(context.Context, *ListInvestigationsRequest) (*ListInvestigationsResponse, error)
 	// GetInvestigation returns an investigation that the caller can read, with its evidence.
@@ -414,6 +551,42 @@ func (UnimplementedAssistantServiceServer) RenamePin(context.Context, *RenamePin
 
 func (UnimplementedAssistantServiceServer) DeletePin(context.Context, *DeletePinRequest) (*DeletePinResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeletePin not implemented")
+}
+
+func (UnimplementedAssistantServiceServer) ListPages(context.Context, *ListPagesRequest) (*ListPagesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPages not implemented")
+}
+
+func (UnimplementedAssistantServiceServer) GetPage(context.Context, *GetPageRequest) (*GetPageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetPage not implemented")
+}
+
+func (UnimplementedAssistantServiceServer) CreatePage(context.Context, *CreatePageRequest) (*CreatePageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreatePage not implemented")
+}
+
+func (UnimplementedAssistantServiceServer) UpdatePage(context.Context, *UpdatePageRequest) (*UpdatePageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdatePage not implemented")
+}
+
+func (UnimplementedAssistantServiceServer) DeletePage(context.Context, *DeletePageRequest) (*DeletePageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeletePage not implemented")
+}
+
+func (UnimplementedAssistantServiceServer) CreateShare(context.Context, *CreateShareRequest) (*CreateShareResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateShare not implemented")
+}
+
+func (UnimplementedAssistantServiceServer) ListShares(context.Context, *ListSharesRequest) (*ListSharesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListShares not implemented")
+}
+
+func (UnimplementedAssistantServiceServer) GetShare(context.Context, *GetShareRequest) (*GetShareResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetShare not implemented")
+}
+
+func (UnimplementedAssistantServiceServer) DeleteShare(context.Context, *DeleteShareRequest) (*DeleteShareResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteShare not implemented")
 }
 
 func (UnimplementedAssistantServiceServer) ListInvestigations(context.Context, *ListInvestigationsRequest) (*ListInvestigationsResponse, error) {
@@ -726,6 +899,168 @@ func _AssistantService_DeletePin_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AssistantService_ListPages_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPagesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).ListPages(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_ListPages_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).ListPages(ctx, req.(*ListPagesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_GetPage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetPageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).GetPage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_GetPage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).GetPage(ctx, req.(*GetPageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_CreatePage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreatePageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).CreatePage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_CreatePage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).CreatePage(ctx, req.(*CreatePageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_UpdatePage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdatePageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).UpdatePage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_UpdatePage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).UpdatePage(ctx, req.(*UpdatePageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_DeletePage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeletePageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).DeletePage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_DeletePage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).DeletePage(ctx, req.(*DeletePageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_CreateShare_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateShareRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).CreateShare(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_CreateShare_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).CreateShare(ctx, req.(*CreateShareRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_ListShares_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSharesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).ListShares(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_ListShares_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).ListShares(ctx, req.(*ListSharesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_GetShare_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetShareRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).GetShare(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_GetShare_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).GetShare(ctx, req.(*GetShareRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_DeleteShare_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteShareRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).DeleteShare(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_DeleteShare_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).DeleteShare(ctx, req.(*DeleteShareRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AssistantService_ListInvestigations_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListInvestigationsRequest)
 	if err := dec(in); err != nil {
@@ -882,6 +1217,42 @@ var AssistantService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeletePin",
 			Handler:    _AssistantService_DeletePin_Handler,
+		},
+		{
+			MethodName: "ListPages",
+			Handler:    _AssistantService_ListPages_Handler,
+		},
+		{
+			MethodName: "GetPage",
+			Handler:    _AssistantService_GetPage_Handler,
+		},
+		{
+			MethodName: "CreatePage",
+			Handler:    _AssistantService_CreatePage_Handler,
+		},
+		{
+			MethodName: "UpdatePage",
+			Handler:    _AssistantService_UpdatePage_Handler,
+		},
+		{
+			MethodName: "DeletePage",
+			Handler:    _AssistantService_DeletePage_Handler,
+		},
+		{
+			MethodName: "CreateShare",
+			Handler:    _AssistantService_CreateShare_Handler,
+		},
+		{
+			MethodName: "ListShares",
+			Handler:    _AssistantService_ListShares_Handler,
+		},
+		{
+			MethodName: "GetShare",
+			Handler:    _AssistantService_GetShare_Handler,
+		},
+		{
+			MethodName: "DeleteShare",
+			Handler:    _AssistantService_DeleteShare_Handler,
 		},
 		{
 			MethodName: "ListInvestigations",

@@ -1242,22 +1242,143 @@ func (*DeleteAllConversationsResponse) Descriptor() ([]byte, []int) {
 	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{22}
 }
 
-// Pin is a chart or list of an answer that a user keeps on the PMM Assistant page. Only that user can read or change it.
+// Page is an answer of the PMM Assistant as a page of blocks that its user can edit. Only that user can read or change it.
+type Page struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	PageId string                 `protobuf:"bytes,1,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
+	Title  string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	// JSON object with what the page shows: its range and its blocks. A block is a text or the arguments of the tool
+	// pmm_ui_show_block, without data: PMM's UI loads it with the permissions of the user. Empty in a list of pages.
+	Content string `protobuf:"bytes,3,opt,name=content,proto3" json:"content,omitempty"`
+	// Goes up with each change of the title or the content. A change has to name the one that it is based on.
+	Revision int32 `protobuf:"varint,4,opt,name=revision,proto3" json:"revision,omitempty"`
+	// ID of the pin of the page; empty if it is not pinned.
+	PinId     string                 `protobuf:"bytes,5,opt,name=pin_id,json=pinId,proto3" json:"pin_id,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Time of the last change of the title or the content.
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// True if other users can get the texts of the page through a new link, as Share.texts_hidden says. False if the texts can hold
+	// data that the caller read with different permissions: then a new link shows them only to the caller.
+	TextsShareable bool `protobuf:"varint,8,opt,name=texts_shareable,json=textsShareable,proto3" json:"texts_shareable,omitempty"`
+	// True if the texts can hold data that the caller could read when they were written, but can't read now. PMM Assistant doesn't give
+	// such texts to the model. Only GetPage sets it.
+	BeyondAccess  bool `protobuf:"varint,9,opt,name=beyond_access,json=beyondAccess,proto3" json:"beyond_access,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Page) Reset() {
+	*x = Page{}
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Page) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Page) ProtoMessage() {}
+
+func (x *Page) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Page.ProtoReflect.Descriptor instead.
+func (*Page) Descriptor() ([]byte, []int) {
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *Page) GetPageId() string {
+	if x != nil {
+		return x.PageId
+	}
+	return ""
+}
+
+func (x *Page) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *Page) GetContent() string {
+	if x != nil {
+		return x.Content
+	}
+	return ""
+}
+
+func (x *Page) GetRevision() int32 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+func (x *Page) GetPinId() string {
+	if x != nil {
+		return x.PinId
+	}
+	return ""
+}
+
+func (x *Page) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *Page) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *Page) GetTextsShareable() bool {
+	if x != nil {
+		return x.TextsShareable
+	}
+	return false
+}
+
+func (x *Page) GetBeyondAccess() bool {
+	if x != nil {
+		return x.BeyondAccess
+	}
+	return false
+}
+
+// Pin is a chart or list of an answer, or a page, that a user keeps on the Home page. Only that user can read or change it.
 type Pin struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	PinId string                 `protobuf:"bytes,1,opt,name=pin_id,json=pinId,proto3" json:"pin_id,omitempty"`
-	Title string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	// For the pin of a page, the title of the page.
+	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	// JSON object with what to show: the arguments of the tool pmm_ui_show_block. It has no data: PMM's UI loads it with the
-	// permissions of the user.
-	Block         string                 `protobuf:"bytes,3,opt,name=block,proto3" json:"block,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// permissions of the user. Empty for the pin of a page.
+	Block     string                 `protobuf:"bytes,3,opt,name=block,proto3" json:"block,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// The pinned page, with its content; not set for the pin of a chart or list.
+	Page          *Page `protobuf:"bytes,5,opt,name=page,proto3" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Pin) Reset() {
 	*x = Pin{}
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[23]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1269,7 +1390,7 @@ func (x *Pin) String() string {
 func (*Pin) ProtoMessage() {}
 
 func (x *Pin) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[23]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1282,7 +1403,7 @@ func (x *Pin) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Pin.ProtoReflect.Descriptor instead.
 func (*Pin) Descriptor() ([]byte, []int) {
-	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{23}
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *Pin) GetPinId() string {
@@ -1313,6 +1434,13 @@ func (x *Pin) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Pin) GetPage() *Page {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
 type ListPinsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1321,7 +1449,7 @@ type ListPinsRequest struct {
 
 func (x *ListPinsRequest) Reset() {
 	*x = ListPinsRequest{}
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[24]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1333,7 +1461,7 @@ func (x *ListPinsRequest) String() string {
 func (*ListPinsRequest) ProtoMessage() {}
 
 func (x *ListPinsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[24]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1346,7 +1474,7 @@ func (x *ListPinsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPinsRequest.ProtoReflect.Descriptor instead.
 func (*ListPinsRequest) Descriptor() ([]byte, []int) {
-	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{24}
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{25}
 }
 
 type ListPinsResponse struct {
@@ -1359,7 +1487,7 @@ type ListPinsResponse struct {
 
 func (x *ListPinsResponse) Reset() {
 	*x = ListPinsResponse{}
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[25]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1371,7 +1499,7 @@ func (x *ListPinsResponse) String() string {
 func (*ListPinsResponse) ProtoMessage() {}
 
 func (x *ListPinsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[25]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1384,7 +1512,7 @@ func (x *ListPinsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPinsResponse.ProtoReflect.Descriptor instead.
 func (*ListPinsResponse) Descriptor() ([]byte, []int) {
-	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{25}
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListPinsResponse) GetPins() []*Pin {
@@ -1394,18 +1522,21 @@ func (x *ListPinsResponse) GetPins() []*Pin {
 	return nil
 }
 
+// CreatePinRequest has either a title and a block, or the ID of a page.
 type CreatePinRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Title string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
 	// JSON object with what to show: the arguments of the tool pmm_ui_show_block.
-	Block         string `protobuf:"bytes,2,opt,name=block,proto3" json:"block,omitempty"`
+	Block string `protobuf:"bytes,2,opt,name=block,proto3" json:"block,omitempty"`
+	// Page of the caller to pin. A page has at most one pin: if it is pinned already, the response has that pin.
+	PageId        string `protobuf:"bytes,3,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreatePinRequest) Reset() {
 	*x = CreatePinRequest{}
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[26]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1417,7 +1548,7 @@ func (x *CreatePinRequest) String() string {
 func (*CreatePinRequest) ProtoMessage() {}
 
 func (x *CreatePinRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[26]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1430,7 +1561,7 @@ func (x *CreatePinRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePinRequest.ProtoReflect.Descriptor instead.
 func (*CreatePinRequest) Descriptor() ([]byte, []int) {
-	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{26}
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *CreatePinRequest) GetTitle() string {
@@ -1447,6 +1578,13 @@ func (x *CreatePinRequest) GetBlock() string {
 	return ""
 }
 
+func (x *CreatePinRequest) GetPageId() string {
+	if x != nil {
+		return x.PageId
+	}
+	return ""
+}
+
 type CreatePinResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Pin           *Pin                   `protobuf:"bytes,1,opt,name=pin,proto3" json:"pin,omitempty"`
@@ -1456,7 +1594,7 @@ type CreatePinResponse struct {
 
 func (x *CreatePinResponse) Reset() {
 	*x = CreatePinResponse{}
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[27]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1468,7 +1606,7 @@ func (x *CreatePinResponse) String() string {
 func (*CreatePinResponse) ProtoMessage() {}
 
 func (x *CreatePinResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[27]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1481,7 +1619,7 @@ func (x *CreatePinResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePinResponse.ProtoReflect.Descriptor instead.
 func (*CreatePinResponse) Descriptor() ([]byte, []int) {
-	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{27}
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *CreatePinResponse) GetPin() *Pin {
@@ -1501,7 +1639,7 @@ type RenamePinRequest struct {
 
 func (x *RenamePinRequest) Reset() {
 	*x = RenamePinRequest{}
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[28]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1513,7 +1651,7 @@ func (x *RenamePinRequest) String() string {
 func (*RenamePinRequest) ProtoMessage() {}
 
 func (x *RenamePinRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[28]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1526,7 +1664,7 @@ func (x *RenamePinRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenamePinRequest.ProtoReflect.Descriptor instead.
 func (*RenamePinRequest) Descriptor() ([]byte, []int) {
-	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{28}
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *RenamePinRequest) GetPinId() string {
@@ -1552,7 +1690,7 @@ type RenamePinResponse struct {
 
 func (x *RenamePinResponse) Reset() {
 	*x = RenamePinResponse{}
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[29]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1564,7 +1702,7 @@ func (x *RenamePinResponse) String() string {
 func (*RenamePinResponse) ProtoMessage() {}
 
 func (x *RenamePinResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[29]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1577,7 +1715,7 @@ func (x *RenamePinResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenamePinResponse.ProtoReflect.Descriptor instead.
 func (*RenamePinResponse) Descriptor() ([]byte, []int) {
-	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{29}
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *RenamePinResponse) GetPin() *Pin {
@@ -1597,7 +1735,7 @@ type ReorderPinsRequest struct {
 
 func (x *ReorderPinsRequest) Reset() {
 	*x = ReorderPinsRequest{}
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[30]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1609,7 +1747,7 @@ func (x *ReorderPinsRequest) String() string {
 func (*ReorderPinsRequest) ProtoMessage() {}
 
 func (x *ReorderPinsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[30]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1622,7 +1760,7 @@ func (x *ReorderPinsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReorderPinsRequest.ProtoReflect.Descriptor instead.
 func (*ReorderPinsRequest) Descriptor() ([]byte, []int) {
-	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{30}
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ReorderPinsRequest) GetPinIds() []string {
@@ -1641,7 +1779,7 @@ type ReorderPinsResponse struct {
 
 func (x *ReorderPinsResponse) Reset() {
 	*x = ReorderPinsResponse{}
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[31]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1653,7 +1791,7 @@ func (x *ReorderPinsResponse) String() string {
 func (*ReorderPinsResponse) ProtoMessage() {}
 
 func (x *ReorderPinsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[31]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1666,7 +1804,7 @@ func (x *ReorderPinsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReorderPinsResponse.ProtoReflect.Descriptor instead.
 func (*ReorderPinsResponse) Descriptor() ([]byte, []int) {
-	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{31}
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ReorderPinsResponse) GetPins() []*Pin {
@@ -1685,7 +1823,7 @@ type DeletePinRequest struct {
 
 func (x *DeletePinRequest) Reset() {
 	*x = DeletePinRequest{}
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[32]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1697,7 +1835,7 @@ func (x *DeletePinRequest) String() string {
 func (*DeletePinRequest) ProtoMessage() {}
 
 func (x *DeletePinRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[32]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1710,7 +1848,7 @@ func (x *DeletePinRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePinRequest.ProtoReflect.Descriptor instead.
 func (*DeletePinRequest) Descriptor() ([]byte, []int) {
-	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{32}
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *DeletePinRequest) GetPinId() string {
@@ -1728,7 +1866,7 @@ type DeletePinResponse struct {
 
 func (x *DeletePinResponse) Reset() {
 	*x = DeletePinResponse{}
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[33]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1740,7 +1878,7 @@ func (x *DeletePinResponse) String() string {
 func (*DeletePinResponse) ProtoMessage() {}
 
 func (x *DeletePinResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[33]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1753,7 +1891,960 @@ func (x *DeletePinResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePinResponse.ProtoReflect.Descriptor instead.
 func (*DeletePinResponse) Descriptor() ([]byte, []int) {
-	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{33}
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{34}
+}
+
+type ListPagesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPagesRequest) Reset() {
+	*x = ListPagesRequest{}
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPagesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPagesRequest) ProtoMessage() {}
+
+func (x *ListPagesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPagesRequest.ProtoReflect.Descriptor instead.
+func (*ListPagesRequest) Descriptor() ([]byte, []int) {
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{35}
+}
+
+type ListPagesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Pages of the caller without their content, the last changed first.
+	Pages         []*Page `protobuf:"bytes,1,rep,name=pages,proto3" json:"pages,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPagesResponse) Reset() {
+	*x = ListPagesResponse{}
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPagesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPagesResponse) ProtoMessage() {}
+
+func (x *ListPagesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPagesResponse.ProtoReflect.Descriptor instead.
+func (*ListPagesResponse) Descriptor() ([]byte, []int) {
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *ListPagesResponse) GetPages() []*Page {
+	if x != nil {
+		return x.Pages
+	}
+	return nil
+}
+
+type GetPageRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PageId        string                 `protobuf:"bytes,1,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPageRequest) Reset() {
+	*x = GetPageRequest{}
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPageRequest) ProtoMessage() {}
+
+func (x *GetPageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPageRequest.ProtoReflect.Descriptor instead.
+func (*GetPageRequest) Descriptor() ([]byte, []int) {
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *GetPageRequest) GetPageId() string {
+	if x != nil {
+		return x.PageId
+	}
+	return ""
+}
+
+type GetPageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Page          *Page                  `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPageResponse) Reset() {
+	*x = GetPageResponse{}
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPageResponse) ProtoMessage() {}
+
+func (x *GetPageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPageResponse.ProtoReflect.Descriptor instead.
+func (*GetPageResponse) Descriptor() ([]byte, []int) {
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *GetPageResponse) GetPage() *Page {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+type CreatePageRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Title string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	// JSON object with what the page shows. It needs an array "blocks" of at most 12 objects, each with a string "id" and a string
+	// "type"; the type of a text is "text". It can't be larger than 64 KiB.
+	Content string `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	// The caller's chat that the page comes from, if any; also one that is not saved yet. If the caller read data in that chat with
+	// other permissions than now, only the caller can read the texts of the page through a link.
+	ConversationId string `protobuf:"bytes,3,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
+	// The link that the texts are copied from, if any. If they can hold data that the caller can't read now, only the caller can read
+	// them through a link to the new page.
+	ShareId       string `protobuf:"bytes,4,opt,name=share_id,json=shareId,proto3" json:"share_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreatePageRequest) Reset() {
+	*x = CreatePageRequest{}
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreatePageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreatePageRequest) ProtoMessage() {}
+
+func (x *CreatePageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreatePageRequest.ProtoReflect.Descriptor instead.
+func (*CreatePageRequest) Descriptor() ([]byte, []int) {
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *CreatePageRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *CreatePageRequest) GetContent() string {
+	if x != nil {
+		return x.Content
+	}
+	return ""
+}
+
+func (x *CreatePageRequest) GetConversationId() string {
+	if x != nil {
+		return x.ConversationId
+	}
+	return ""
+}
+
+func (x *CreatePageRequest) GetShareId() string {
+	if x != nil {
+		return x.ShareId
+	}
+	return ""
+}
+
+type CreatePageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Page          *Page                  `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreatePageResponse) Reset() {
+	*x = CreatePageResponse{}
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreatePageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreatePageResponse) ProtoMessage() {}
+
+func (x *CreatePageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreatePageResponse.ProtoReflect.Descriptor instead.
+func (*CreatePageResponse) Descriptor() ([]byte, []int) {
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *CreatePageResponse) GetPage() *Page {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+type UpdatePageRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	PageId string                 `protobuf:"bytes,1,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
+	// The revision that the change is based on. If the page has another one, the request fails with the code ABORTED.
+	Revision int32   `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	Title    *string `protobuf:"bytes,3,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	// All of the new content, as in CreatePageRequest.
+	Content *string `protobuf:"bytes,4,opt,name=content,proto3,oneof" json:"content,omitempty"`
+	// The caller's chat that the change comes from, as in CreatePageRequest.
+	ConversationId string `protobuf:"bytes,5,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *UpdatePageRequest) Reset() {
+	*x = UpdatePageRequest{}
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdatePageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdatePageRequest) ProtoMessage() {}
+
+func (x *UpdatePageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdatePageRequest.ProtoReflect.Descriptor instead.
+func (*UpdatePageRequest) Descriptor() ([]byte, []int) {
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *UpdatePageRequest) GetPageId() string {
+	if x != nil {
+		return x.PageId
+	}
+	return ""
+}
+
+func (x *UpdatePageRequest) GetRevision() int32 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+func (x *UpdatePageRequest) GetTitle() string {
+	if x != nil && x.Title != nil {
+		return *x.Title
+	}
+	return ""
+}
+
+func (x *UpdatePageRequest) GetContent() string {
+	if x != nil && x.Content != nil {
+		return *x.Content
+	}
+	return ""
+}
+
+func (x *UpdatePageRequest) GetConversationId() string {
+	if x != nil {
+		return x.ConversationId
+	}
+	return ""
+}
+
+type UpdatePageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Page          *Page                  `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdatePageResponse) Reset() {
+	*x = UpdatePageResponse{}
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdatePageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdatePageResponse) ProtoMessage() {}
+
+func (x *UpdatePageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdatePageResponse.ProtoReflect.Descriptor instead.
+func (*UpdatePageResponse) Descriptor() ([]byte, []int) {
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *UpdatePageResponse) GetPage() *Page {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+type DeletePageRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PageId        string                 `protobuf:"bytes,1,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeletePageRequest) Reset() {
+	*x = DeletePageRequest{}
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeletePageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeletePageRequest) ProtoMessage() {}
+
+func (x *DeletePageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeletePageRequest.ProtoReflect.Descriptor instead.
+func (*DeletePageRequest) Descriptor() ([]byte, []int) {
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *DeletePageRequest) GetPageId() string {
+	if x != nil {
+		return x.PageId
+	}
+	return ""
+}
+
+type DeletePageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeletePageResponse) Reset() {
+	*x = DeletePageResponse{}
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeletePageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeletePageResponse) ProtoMessage() {}
+
+func (x *DeletePageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeletePageResponse.ProtoReflect.Descriptor instead.
+func (*DeletePageResponse) Descriptor() ([]byte, []int) {
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{44}
+}
+
+// Share is a link to a copy of a page as it was when the link was made. Every PMM user who has the link can open it, and loads the
+// data with their own permissions.
+type Share struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	ShareId string                 `protobuf:"bytes,1,opt,name=share_id,json=shareId,proto3" json:"share_id,omitempty"`
+	Title   string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	// The content that the page had, as in Page, but without its texts if texts_hidden is true. Empty in a list of links.
+	Content string `protobuf:"bytes,3,opt,name=content,proto3" json:"content,omitempty"`
+	// True if texts are left out, because they can hold data that the caller can't read. Only its author gets them, and users with at
+	// least the Grafana role that the author had when the texts were written, and with the same Access Role filters or no limits.
+	TextsHidden bool `protobuf:"varint,4,opt,name=texts_hidden,json=textsHidden,proto3" json:"texts_hidden,omitempty"`
+	// Login of the user who made it.
+	Author string `protobuf:"bytes,5,opt,name=author,proto3" json:"author,omitempty"`
+	// True if the caller made it.
+	IsAuthor bool `protobuf:"varint,6,opt,name=is_author,json=isAuthor,proto3" json:"is_author,omitempty"`
+	// True if the caller can delete it: its author can, and PMM administrators.
+	CanDelete bool `protobuf:"varint,7,opt,name=can_delete,json=canDelete,proto3" json:"can_delete,omitempty"`
+	// Time when the link was made, which is also the end of the period that the copy shows.
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Share) Reset() {
+	*x = Share{}
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Share) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Share) ProtoMessage() {}
+
+func (x *Share) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Share.ProtoReflect.Descriptor instead.
+func (*Share) Descriptor() ([]byte, []int) {
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *Share) GetShareId() string {
+	if x != nil {
+		return x.ShareId
+	}
+	return ""
+}
+
+func (x *Share) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *Share) GetContent() string {
+	if x != nil {
+		return x.Content
+	}
+	return ""
+}
+
+func (x *Share) GetTextsHidden() bool {
+	if x != nil {
+		return x.TextsHidden
+	}
+	return false
+}
+
+func (x *Share) GetAuthor() string {
+	if x != nil {
+		return x.Author
+	}
+	return ""
+}
+
+func (x *Share) GetIsAuthor() bool {
+	if x != nil {
+		return x.IsAuthor
+	}
+	return false
+}
+
+func (x *Share) GetCanDelete() bool {
+	if x != nil {
+		return x.CanDelete
+	}
+	return false
+}
+
+func (x *Share) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+type CreateShareRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	PageId string                 `protobuf:"bytes,1,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
+	// The revision that the caller sees. If the page has another one, the request fails with the code ABORTED.
+	Revision      int32 `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateShareRequest) Reset() {
+	*x = CreateShareRequest{}
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateShareRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateShareRequest) ProtoMessage() {}
+
+func (x *CreateShareRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateShareRequest.ProtoReflect.Descriptor instead.
+func (*CreateShareRequest) Descriptor() ([]byte, []int) {
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *CreateShareRequest) GetPageId() string {
+	if x != nil {
+		return x.PageId
+	}
+	return ""
+}
+
+func (x *CreateShareRequest) GetRevision() int32 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+type CreateShareResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Share         *Share                 `protobuf:"bytes,1,opt,name=share,proto3" json:"share,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateShareResponse) Reset() {
+	*x = CreateShareResponse{}
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateShareResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateShareResponse) ProtoMessage() {}
+
+func (x *CreateShareResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateShareResponse.ProtoReflect.Descriptor instead.
+func (*CreateShareResponse) Descriptor() ([]byte, []int) {
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *CreateShareResponse) GetShare() *Share {
+	if x != nil {
+		return x.Share
+	}
+	return nil
+}
+
+type ListSharesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PageId        string                 `protobuf:"bytes,1,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSharesRequest) Reset() {
+	*x = ListSharesRequest{}
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSharesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSharesRequest) ProtoMessage() {}
+
+func (x *ListSharesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSharesRequest.ProtoReflect.Descriptor instead.
+func (*ListSharesRequest) Descriptor() ([]byte, []int) {
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *ListSharesRequest) GetPageId() string {
+	if x != nil {
+		return x.PageId
+	}
+	return ""
+}
+
+type ListSharesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Links to the page without their content, the newest first.
+	Shares        []*Share `protobuf:"bytes,1,rep,name=shares,proto3" json:"shares,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSharesResponse) Reset() {
+	*x = ListSharesResponse{}
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSharesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSharesResponse) ProtoMessage() {}
+
+func (x *ListSharesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSharesResponse.ProtoReflect.Descriptor instead.
+func (*ListSharesResponse) Descriptor() ([]byte, []int) {
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *ListSharesResponse) GetShares() []*Share {
+	if x != nil {
+		return x.Shares
+	}
+	return nil
+}
+
+type GetShareRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ShareId       string                 `protobuf:"bytes,1,opt,name=share_id,json=shareId,proto3" json:"share_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetShareRequest) Reset() {
+	*x = GetShareRequest{}
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetShareRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetShareRequest) ProtoMessage() {}
+
+func (x *GetShareRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetShareRequest.ProtoReflect.Descriptor instead.
+func (*GetShareRequest) Descriptor() ([]byte, []int) {
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *GetShareRequest) GetShareId() string {
+	if x != nil {
+		return x.ShareId
+	}
+	return ""
+}
+
+type GetShareResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Share         *Share                 `protobuf:"bytes,1,opt,name=share,proto3" json:"share,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetShareResponse) Reset() {
+	*x = GetShareResponse{}
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetShareResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetShareResponse) ProtoMessage() {}
+
+func (x *GetShareResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetShareResponse.ProtoReflect.Descriptor instead.
+func (*GetShareResponse) Descriptor() ([]byte, []int) {
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *GetShareResponse) GetShare() *Share {
+	if x != nil {
+		return x.Share
+	}
+	return nil
+}
+
+type DeleteShareRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ShareId       string                 `protobuf:"bytes,1,opt,name=share_id,json=shareId,proto3" json:"share_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteShareRequest) Reset() {
+	*x = DeleteShareRequest{}
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteShareRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteShareRequest) ProtoMessage() {}
+
+func (x *DeleteShareRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteShareRequest.ProtoReflect.Descriptor instead.
+func (*DeleteShareRequest) Descriptor() ([]byte, []int) {
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *DeleteShareRequest) GetShareId() string {
+	if x != nil {
+		return x.ShareId
+	}
+	return ""
+}
+
+type DeleteShareResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteShareResponse) Reset() {
+	*x = DeleteShareResponse{}
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteShareResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteShareResponse) ProtoMessage() {}
+
+func (x *DeleteShareResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteShareResponse.ProtoReflect.Descriptor instead.
+func (*DeleteShareResponse) Descriptor() ([]byte, []int) {
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{53}
 }
 
 // Investigation is the saved record of a problem: what it was, its cause and its fix, with the data that shows it.
@@ -1785,14 +2876,17 @@ type Investigation struct {
 	// when it was saved.
 	Shareable bool `protobuf:"varint,15,opt,name=shareable,proto3" json:"shareable,omitempty"`
 	// True if the caller can delete it: its author can, and PMM administrators if it is shared.
-	CanDelete     bool `protobuf:"varint,16,opt,name=can_delete,json=canDelete,proto3" json:"can_delete,omitempty"`
+	CanDelete bool `protobuf:"varint,16,opt,name=can_delete,json=canDelete,proto3" json:"can_delete,omitempty"`
+	// True if its texts can hold data that the caller could read when it was saved, but can't read now. PMM Assistant doesn't give such
+	// texts to the model.
+	BeyondAccess  bool `protobuf:"varint,17,opt,name=beyond_access,json=beyondAccess,proto3" json:"beyond_access,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Investigation) Reset() {
 	*x = Investigation{}
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[34]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1804,7 +2898,7 @@ func (x *Investigation) String() string {
 func (*Investigation) ProtoMessage() {}
 
 func (x *Investigation) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[34]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1817,7 +2911,7 @@ func (x *Investigation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Investigation.ProtoReflect.Descriptor instead.
 func (*Investigation) Descriptor() ([]byte, []int) {
-	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{34}
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *Investigation) GetInvestigationId() string {
@@ -1932,6 +3026,13 @@ func (x *Investigation) GetCanDelete() bool {
 	return false
 }
 
+func (x *Investigation) GetBeyondAccess() bool {
+	if x != nil {
+		return x.BeyondAccess
+	}
+	return false
+}
+
 type ListInvestigationsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Maximum number of results per page.
@@ -1952,7 +3053,7 @@ type ListInvestigationsRequest struct {
 
 func (x *ListInvestigationsRequest) Reset() {
 	*x = ListInvestigationsRequest{}
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[35]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1964,7 +3065,7 @@ func (x *ListInvestigationsRequest) String() string {
 func (*ListInvestigationsRequest) ProtoMessage() {}
 
 func (x *ListInvestigationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[35]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1977,7 +3078,7 @@ func (x *ListInvestigationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInvestigationsRequest.ProtoReflect.Descriptor instead.
 func (*ListInvestigationsRequest) Descriptor() ([]byte, []int) {
-	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{35}
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ListInvestigationsRequest) GetPageSize() int32 {
@@ -2036,7 +3137,7 @@ type ListInvestigationsResponse struct {
 
 func (x *ListInvestigationsResponse) Reset() {
 	*x = ListInvestigationsResponse{}
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[36]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2048,7 +3149,7 @@ func (x *ListInvestigationsResponse) String() string {
 func (*ListInvestigationsResponse) ProtoMessage() {}
 
 func (x *ListInvestigationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[36]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2061,7 +3162,7 @@ func (x *ListInvestigationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInvestigationsResponse.ProtoReflect.Descriptor instead.
 func (*ListInvestigationsResponse) Descriptor() ([]byte, []int) {
-	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{36}
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ListInvestigationsResponse) GetTotalItems() int32 {
@@ -2094,7 +3195,7 @@ type GetInvestigationRequest struct {
 
 func (x *GetInvestigationRequest) Reset() {
 	*x = GetInvestigationRequest{}
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[37]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2106,7 +3207,7 @@ func (x *GetInvestigationRequest) String() string {
 func (*GetInvestigationRequest) ProtoMessage() {}
 
 func (x *GetInvestigationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[37]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2119,7 +3220,7 @@ func (x *GetInvestigationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetInvestigationRequest.ProtoReflect.Descriptor instead.
 func (*GetInvestigationRequest) Descriptor() ([]byte, []int) {
-	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{37}
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *GetInvestigationRequest) GetInvestigationId() string {
@@ -2140,7 +3241,7 @@ type GetInvestigationResponse struct {
 
 func (x *GetInvestigationResponse) Reset() {
 	*x = GetInvestigationResponse{}
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[38]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2152,7 +3253,7 @@ func (x *GetInvestigationResponse) String() string {
 func (*GetInvestigationResponse) ProtoMessage() {}
 
 func (x *GetInvestigationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[38]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2165,7 +3266,7 @@ func (x *GetInvestigationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetInvestigationResponse.ProtoReflect.Descriptor instead.
 func (*GetInvestigationResponse) Descriptor() ([]byte, []int) {
-	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{38}
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *GetInvestigationResponse) GetInvestigation() *Investigation {
@@ -2207,7 +3308,7 @@ type CreateInvestigationRequest struct {
 
 func (x *CreateInvestigationRequest) Reset() {
 	*x = CreateInvestigationRequest{}
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[39]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2219,7 +3320,7 @@ func (x *CreateInvestigationRequest) String() string {
 func (*CreateInvestigationRequest) ProtoMessage() {}
 
 func (x *CreateInvestigationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[39]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2232,7 +3333,7 @@ func (x *CreateInvestigationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateInvestigationRequest.ProtoReflect.Descriptor instead.
 func (*CreateInvestigationRequest) Descriptor() ([]byte, []int) {
-	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{39}
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *CreateInvestigationRequest) GetTitle() string {
@@ -2314,7 +3415,7 @@ type CreateInvestigationResponse struct {
 
 func (x *CreateInvestigationResponse) Reset() {
 	*x = CreateInvestigationResponse{}
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[40]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2326,7 +3427,7 @@ func (x *CreateInvestigationResponse) String() string {
 func (*CreateInvestigationResponse) ProtoMessage() {}
 
 func (x *CreateInvestigationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[40]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2339,7 +3440,7 @@ func (x *CreateInvestigationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateInvestigationResponse.ProtoReflect.Descriptor instead.
 func (*CreateInvestigationResponse) Descriptor() ([]byte, []int) {
-	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{40}
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *CreateInvestigationResponse) GetInvestigation() *Investigation {
@@ -2366,7 +3467,7 @@ type UpdateInvestigationRequest struct {
 
 func (x *UpdateInvestigationRequest) Reset() {
 	*x = UpdateInvestigationRequest{}
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[41]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2378,7 +3479,7 @@ func (x *UpdateInvestigationRequest) String() string {
 func (*UpdateInvestigationRequest) ProtoMessage() {}
 
 func (x *UpdateInvestigationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[41]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2391,7 +3492,7 @@ func (x *UpdateInvestigationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateInvestigationRequest.ProtoReflect.Descriptor instead.
 func (*UpdateInvestigationRequest) Descriptor() ([]byte, []int) {
-	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{41}
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *UpdateInvestigationRequest) GetInvestigationId() string {
@@ -2452,7 +3553,7 @@ type UpdateInvestigationResponse struct {
 
 func (x *UpdateInvestigationResponse) Reset() {
 	*x = UpdateInvestigationResponse{}
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[42]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2464,7 +3565,7 @@ func (x *UpdateInvestigationResponse) String() string {
 func (*UpdateInvestigationResponse) ProtoMessage() {}
 
 func (x *UpdateInvestigationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[42]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2477,7 +3578,7 @@ func (x *UpdateInvestigationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateInvestigationResponse.ProtoReflect.Descriptor instead.
 func (*UpdateInvestigationResponse) Descriptor() ([]byte, []int) {
-	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{42}
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *UpdateInvestigationResponse) GetInvestigation() *Investigation {
@@ -2496,7 +3597,7 @@ type DeleteInvestigationRequest struct {
 
 func (x *DeleteInvestigationRequest) Reset() {
 	*x = DeleteInvestigationRequest{}
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[43]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2508,7 +3609,7 @@ func (x *DeleteInvestigationRequest) String() string {
 func (*DeleteInvestigationRequest) ProtoMessage() {}
 
 func (x *DeleteInvestigationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[43]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2521,7 +3622,7 @@ func (x *DeleteInvestigationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteInvestigationRequest.ProtoReflect.Descriptor instead.
 func (*DeleteInvestigationRequest) Descriptor() ([]byte, []int) {
-	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{43}
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *DeleteInvestigationRequest) GetInvestigationId() string {
@@ -2539,7 +3640,7 @@ type DeleteInvestigationResponse struct {
 
 func (x *DeleteInvestigationResponse) Reset() {
 	*x = DeleteInvestigationResponse{}
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[44]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2551,7 +3652,7 @@ func (x *DeleteInvestigationResponse) String() string {
 func (*DeleteInvestigationResponse) ProtoMessage() {}
 
 func (x *DeleteInvestigationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[44]
+	mi := &file_assistant_v1beta1_assistant_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2564,7 +3665,7 @@ func (x *DeleteInvestigationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteInvestigationResponse.ProtoReflect.Descriptor instead.
 func (*DeleteInvestigationResponse) Descriptor() ([]byte, []int) {
-	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{44}
+	return file_assistant_v1beta1_assistant_proto_rawDescGZIP(), []int{64}
 }
 
 var File_assistant_v1beta1_assistant_proto protoreflect.FileDescriptor
@@ -2655,19 +3756,33 @@ const file_assistant_v1beta1_assistant_proto_rawDesc = "" +
 	"\x0fconversation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x0econversationId\"\x1c\n" +
 	"\x1aDeleteConversationResponse\"\x1f\n" +
 	"\x1dDeleteAllConversationsRequest\" \n" +
-	"\x1eDeleteAllConversationsResponse\"\x8f\x01\n" +
+	"\x1eDeleteAllConversationsResponse\"\xd2\x02\n" +
+	"\x04Page\x12\x17\n" +
+	"\apage_id\x18\x01 \x01(\tR\x06pageId\x12\x1a\n" +
+	"\x05title\x18\x02 \x01(\tB\x04\x88\xb5\x18\x01R\x05title\x12\x1e\n" +
+	"\acontent\x18\x03 \x01(\tB\x04\x88\xb5\x18\x01R\acontent\x12\x1a\n" +
+	"\brevision\x18\x04 \x01(\x05R\brevision\x12\x15\n" +
+	"\x06pin_id\x18\x05 \x01(\tR\x05pinId\x129\n" +
+	"\n" +
+	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12'\n" +
+	"\x0ftexts_shareable\x18\b \x01(\bR\x0etextsShareable\x12#\n" +
+	"\rbeyond_access\x18\t \x01(\bR\fbeyondAccess\"\xbc\x01\n" +
 	"\x03Pin\x12\x15\n" +
 	"\x06pin_id\x18\x01 \x01(\tR\x05pinId\x12\x1a\n" +
 	"\x05title\x18\x02 \x01(\tB\x04\x88\xb5\x18\x01R\x05title\x12\x1a\n" +
 	"\x05block\x18\x03 \x01(\tB\x04\x88\xb5\x18\x01R\x05block\x129\n" +
 	"\n" +
-	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x11\n" +
+	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12+\n" +
+	"\x04page\x18\x05 \x01(\v2\x17.assistant.v1beta1.PageR\x04page\"\x11\n" +
 	"\x0fListPinsRequest\">\n" +
 	"\x10ListPinsResponse\x12*\n" +
-	"\x04pins\x18\x01 \x03(\v2\x16.assistant.v1beta1.PinR\x04pins\"[\n" +
+	"\x04pins\x18\x01 \x03(\v2\x16.assistant.v1beta1.PinR\x04pins\"\x81\x01\n" +
 	"\x10CreatePinRequest\x12\"\n" +
 	"\x05title\x18\x01 \x01(\tB\f\xfaB\x05r\x03\x18\xc8\x01\x88\xb5\x18\x01R\x05title\x12#\n" +
-	"\x05block\x18\x02 \x01(\tB\r\xfaB\x06r\x04(\x80\x80\x01\x88\xb5\x18\x01R\x05block\"=\n" +
+	"\x05block\x18\x02 \x01(\tB\r\xfaB\x06r\x04(\x80\x80\x01\x88\xb5\x18\x01R\x05block\x12$\n" +
+	"\apage_id\x18\x03 \x01(\tB\v\xfaB\br\x06\xd0\x01\x01\xb0\x01\x01R\x06pageId\"=\n" +
 	"\x11CreatePinResponse\x12(\n" +
 	"\x03pin\x18\x01 \x01(\v2\x16.assistant.v1beta1.PinR\x03pin\"V\n" +
 	"\x10RenamePinRequest\x12\x1e\n" +
@@ -2681,7 +3796,62 @@ const file_assistant_v1beta1_assistant_proto_rawDesc = "" +
 	"\x04pins\x18\x01 \x03(\v2\x16.assistant.v1beta1.PinR\x04pins\"2\n" +
 	"\x10DeletePinRequest\x12\x1e\n" +
 	"\x06pin_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x05pinId\"\x13\n" +
-	"\x11DeletePinResponse\"\xb3\x04\n" +
+	"\x11DeletePinResponse\"\x12\n" +
+	"\x10ListPagesRequest\"B\n" +
+	"\x11ListPagesResponse\x12-\n" +
+	"\x05pages\x18\x01 \x03(\v2\x17.assistant.v1beta1.PageR\x05pages\"2\n" +
+	"\x0eGetPageRequest\x12 \n" +
+	"\apage_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x06pageId\">\n" +
+	"\x0fGetPageResponse\x12+\n" +
+	"\x04page\x18\x01 \x01(\v2\x17.assistant.v1beta1.PageR\x04page\"\xb4\x01\n" +
+	"\x11CreatePageRequest\x12!\n" +
+	"\x05title\x18\x01 \x01(\tB\v\xfaB\x04r\x02\x18P\x88\xb5\x18\x01R\x05title\x12\x1e\n" +
+	"\acontent\x18\x02 \x01(\tB\x04\x88\xb5\x18\x01R\acontent\x124\n" +
+	"\x0fconversation_id\x18\x03 \x01(\tB\v\xfaB\br\x06\xd0\x01\x01\xb0\x01\x01R\x0econversationId\x12&\n" +
+	"\bshare_id\x18\x04 \x01(\tB\v\xfaB\br\x06\xd0\x01\x01\xb0\x01\x01R\ashareId\"A\n" +
+	"\x12CreatePageResponse\x12+\n" +
+	"\x04page\x18\x01 \x01(\v2\x17.assistant.v1beta1.PageR\x04page\"\xf3\x01\n" +
+	"\x11UpdatePageRequest\x12 \n" +
+	"\apage_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x06pageId\x12#\n" +
+	"\brevision\x18\x02 \x01(\x05B\a\xfaB\x04\x1a\x02(\x01R\brevision\x12&\n" +
+	"\x05title\x18\x03 \x01(\tB\v\xfaB\x04r\x02\x18P\x88\xb5\x18\x01H\x00R\x05title\x88\x01\x01\x12#\n" +
+	"\acontent\x18\x04 \x01(\tB\x04\x88\xb5\x18\x01H\x01R\acontent\x88\x01\x01\x124\n" +
+	"\x0fconversation_id\x18\x05 \x01(\tB\v\xfaB\br\x06\xd0\x01\x01\xb0\x01\x01R\x0econversationIdB\b\n" +
+	"\x06_titleB\n" +
+	"\n" +
+	"\b_content\"A\n" +
+	"\x12UpdatePageResponse\x12+\n" +
+	"\x04page\x18\x01 \x01(\v2\x17.assistant.v1beta1.PageR\x04page\"5\n" +
+	"\x11DeletePageRequest\x12 \n" +
+	"\apage_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x06pageId\"\x14\n" +
+	"\x12DeletePageResponse\"\x90\x02\n" +
+	"\x05Share\x12\x19\n" +
+	"\bshare_id\x18\x01 \x01(\tR\ashareId\x12\x1a\n" +
+	"\x05title\x18\x02 \x01(\tB\x04\x88\xb5\x18\x01R\x05title\x12\x1e\n" +
+	"\acontent\x18\x03 \x01(\tB\x04\x88\xb5\x18\x01R\acontent\x12!\n" +
+	"\ftexts_hidden\x18\x04 \x01(\bR\vtextsHidden\x12\x16\n" +
+	"\x06author\x18\x05 \x01(\tR\x06author\x12\x1b\n" +
+	"\tis_author\x18\x06 \x01(\bR\bisAuthor\x12\x1d\n" +
+	"\n" +
+	"can_delete\x18\a \x01(\bR\tcanDelete\x129\n" +
+	"\n" +
+	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"[\n" +
+	"\x12CreateShareRequest\x12 \n" +
+	"\apage_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x06pageId\x12#\n" +
+	"\brevision\x18\x02 \x01(\x05B\a\xfaB\x04\x1a\x02(\x01R\brevision\"E\n" +
+	"\x13CreateShareResponse\x12.\n" +
+	"\x05share\x18\x01 \x01(\v2\x18.assistant.v1beta1.ShareR\x05share\"5\n" +
+	"\x11ListSharesRequest\x12 \n" +
+	"\apage_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x06pageId\"F\n" +
+	"\x12ListSharesResponse\x120\n" +
+	"\x06shares\x18\x01 \x03(\v2\x18.assistant.v1beta1.ShareR\x06shares\"5\n" +
+	"\x0fGetShareRequest\x12\"\n" +
+	"\bshare_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\ashareId\"B\n" +
+	"\x10GetShareResponse\x12.\n" +
+	"\x05share\x18\x01 \x01(\v2\x18.assistant.v1beta1.ShareR\x05share\"8\n" +
+	"\x12DeleteShareRequest\x12\"\n" +
+	"\bshare_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\ashareId\"\x15\n" +
+	"\x13DeleteShareResponse\"\xd8\x04\n" +
 	"\rInvestigation\x12)\n" +
 	"\x10investigation_id\x18\x01 \x01(\tR\x0finvestigationId\x12\x1a\n" +
 	"\x05title\x18\x02 \x01(\tB\x04\x88\xb5\x18\x01R\x05title\x12\x16\n" +
@@ -2703,7 +3873,8 @@ const file_assistant_v1beta1_assistant_proto_rawDesc = "" +
 	"updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1c\n" +
 	"\tshareable\x18\x0f \x01(\bR\tshareable\x12\x1d\n" +
 	"\n" +
-	"can_delete\x18\x10 \x01(\bR\tcanDelete\"\xc1\x02\n" +
+	"can_delete\x18\x10 \x01(\bR\tcanDelete\x12#\n" +
+	"\rbeyond_access\x18\x11 \x01(\bR\fbeyondAccess\"\xc1\x02\n" +
 	"\x19ListInvestigationsRequest\x12)\n" +
 	"\tpage_size\x18\x01 \x01(\x05B\a\xfaB\x04\x1a\x02(\x01H\x00R\bpageSize\x88\x01\x01\x12+\n" +
 	"\n" +
@@ -2761,7 +3932,7 @@ const file_assistant_v1beta1_assistant_proto_rawDesc = "" +
 	"\rinvestigation\x18\x01 \x01(\v2 .assistant.v1beta1.InvestigationR\rinvestigation\"P\n" +
 	"\x1aDeleteInvestigationRequest\x122\n" +
 	"\x10investigation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x0finvestigationId\"\x1d\n" +
-	"\x1bDeleteInvestigationResponse2\xcc.\n" +
+	"\x1bDeleteInvestigationResponse2\xe4D\n" +
 	"\x10AssistantService\x12\xa4\x02\n" +
 	"\vGetSettings\x12%.assistant.v1beta1.GetSettingsRequest\x1a&.assistant.v1beta1.GetSettingsResponse\"\xc5\x01\x92A\xa3\x01\x12\x1aGet PMM Assistant settings\x1a\x84\x01Returns the model provider that the PMM Assistant uses. Callers who are not administrators get only whether it is on, and its model.\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/assistant/settings\x12\x8d\x02\n" +
 	"\x0eChangeSettings\x12(.assistant.v1beta1.ChangeSettingsRequest\x1a).assistant.v1beta1.ChangeSettingsResponse\"\xa5\x01\x92A\x80\x01\x12\x1dChange PMM Assistant settings\x1a_Changes the model provider that the PMM Assistant uses. Fields that are not set stay unchanged.\x82\xd3\xe4\x93\x02\x1b:\x01*\x1a\x16/v1/assistant/settings\x12\xfd\x01\n" +
@@ -2772,12 +3943,25 @@ const file_assistant_v1beta1_assistant_proto_rawDesc = "" +
 	"\x0eAppendMessages\x12(.assistant.v1beta1.AppendMessagesRequest\x1a).assistant.v1beta1.AppendMessagesResponse\"\xa5\x02\x92A\xe0\x01\x12,Add messages to a PMM Assistant conversation\x1a\xaf\x01Saves messages from a position on, and replaces the answers that are there. It fails if the messages there belong to another exchange, because the chat went on somewhere else.\x82\xd3\xe4\x93\x02;:\x01*\"6/v1/assistant/conversations/{conversation_id}/messages\x12\x80\x02\n" +
 	"\x12RenameConversation\x12,.assistant.v1beta1.RenameConversationRequest\x1a-.assistant.v1beta1.RenameConversationResponse\"\x8c\x01\x92AQ\x12#Rename a PMM Assistant conversation\x1a*Changes the title of a saved conversation.\x82\xd3\xe4\x93\x022:\x01*\x1a-/v1/assistant/conversations/{conversation_id}\x12\x81\x02\n" +
 	"\x12DeleteConversation\x12,.assistant.v1beta1.DeleteConversationRequest\x1a-.assistant.v1beta1.DeleteConversationResponse\"\x8d\x01\x92AU\x12#Delete a PMM Assistant conversation\x1a.Deletes a saved conversation and its messages.\x82\xd3\xe4\x93\x02/*-/v1/assistant/conversations/{conversation_id}\x12\x99\x02\n" +
-	"\x16DeleteAllConversations\x120.assistant.v1beta1.DeleteAllConversationsRequest\x1a1.assistant.v1beta1.DeleteAllConversationsResponse\"\x99\x01\x92As\x12&Delete all PMM Assistant conversations\x1aIDeletes the saved conversations of the user who asks, and their messages.\x82\xd3\xe4\x93\x02\x1d*\x1b/v1/assistant/conversations\x12\xdd\x01\n" +
-	"\bListPins\x12\".assistant.v1beta1.ListPinsRequest\x1a#.assistant.v1beta1.ListPinsResponse\"\x87\x01\x92Aj\x12\x17List PMM Assistant pins\x1aOReturns the charts and lists that the user who asks has pinned, in their order.\x82\xd3\xe4\x93\x02\x14\x12\x12/v1/assistant/pins\x12\xd6\x01\n" +
-	"\tCreatePin\x12#.assistant.v1beta1.CreatePinRequest\x1a$.assistant.v1beta1.CreatePinResponse\"~\x92A^\x12\x1aCreate a PMM Assistant pin\x1a@Pins a chart or list, without its data. A user can have 30 pins.\x82\xd3\xe4\x93\x02\x17:\x01*\"\x12/v1/assistant/pins\x12\x8b\x02\n" +
-	"\vReorderPins\x12%.assistant.v1beta1.ReorderPinsRequest\x1a&.assistant.v1beta1.ReorderPinsResponse\"\xac\x01\x92A\x83\x01\x12\x1aReorder PMM Assistant pins\x1aeChanges the order of the pins. It fails if the IDs are not the ones of all pins of the user who asks.\x82\xd3\xe4\x93\x02\x1f:\x01*\"\x1a/v1/assistant/pins:reorder\x12\xba\x01\n" +
-	"\tRenamePin\x12#.assistant.v1beta1.RenamePinRequest\x1a$.assistant.v1beta1.RenamePinResponse\"b\x92A9\x12\x1aRename a PMM Assistant pin\x1a\x1bChanges the title of a pin.\x82\xd3\xe4\x93\x02 :\x01*\x1a\x1b/v1/assistant/pins/{pin_id}\x12\xaa\x01\n" +
-	"\tDeletePin\x12#.assistant.v1beta1.DeletePinRequest\x1a$.assistant.v1beta1.DeletePinResponse\"R\x92A,\x12\x1aDelete a PMM Assistant pin\x1a\x0eDeletes a pin.\x82\xd3\xe4\x93\x02\x1d*\x1b/v1/assistant/pins/{pin_id}\x12\xc0\x02\n" +
+	"\x16DeleteAllConversations\x120.assistant.v1beta1.DeleteAllConversationsRequest\x1a1.assistant.v1beta1.DeleteAllConversationsResponse\"\x99\x01\x92As\x12&Delete all PMM Assistant conversations\x1aIDeletes the saved conversations of the user who asks, and their messages.\x82\xd3\xe4\x93\x02\x1d*\x1b/v1/assistant/conversations\x12\xe4\x01\n" +
+	"\bListPins\x12\".assistant.v1beta1.ListPinsRequest\x1a#.assistant.v1beta1.ListPinsResponse\"\x8e\x01\x92Aq\x12\x17List PMM Assistant pins\x1aVReturns the charts, lists and pages that the user who asks has pinned, in their order.\x82\xd3\xe4\x93\x02\x14\x12\x12/v1/assistant/pins\x12\xe2\x01\n" +
+	"\tCreatePin\x12#.assistant.v1beta1.CreatePinRequest\x1a$.assistant.v1beta1.CreatePinResponse\"\x89\x01\x92Ai\x12\x1aCreate a PMM Assistant pin\x1aKPins a chart or list, without its data, or a page. A user can have 30 pins.\x82\xd3\xe4\x93\x02\x17:\x01*\"\x12/v1/assistant/pins\x12\x8b\x02\n" +
+	"\vReorderPins\x12%.assistant.v1beta1.ReorderPinsRequest\x1a&.assistant.v1beta1.ReorderPinsResponse\"\xac\x01\x92A\x83\x01\x12\x1aReorder PMM Assistant pins\x1aeChanges the order of the pins. It fails if the IDs are not the ones of all pins of the user who asks.\x82\xd3\xe4\x93\x02\x1f:\x01*\"\x1a/v1/assistant/pins:reorder\x12\xfd\x01\n" +
+	"\tRenamePin\x12#.assistant.v1beta1.RenamePinRequest\x1a$.assistant.v1beta1.RenamePinResponse\"\xa4\x01\x92A{\x12\x1aRename a PMM Assistant pin\x1a]Changes the title of the pin of a chart or list. The pin of a page has the title of the page.\x82\xd3\xe4\x93\x02 :\x01*\x1a\x1b/v1/assistant/pins/{pin_id}\x12\xc3\x01\n" +
+	"\tDeletePin\x12#.assistant.v1beta1.DeletePinRequest\x1a$.assistant.v1beta1.DeletePinResponse\"k\x92AE\x12\x1aDelete a PMM Assistant pin\x1a'Deletes a pin. The page of a pin stays.\x82\xd3\xe4\x93\x02\x1d*\x1b/v1/assistant/pins/{pin_id}\x12\xe9\x01\n" +
+	"\tListPages\x12#.assistant.v1beta1.ListPagesRequest\x1a$.assistant.v1beta1.ListPagesResponse\"\x90\x01\x92Ar\x12\x18List PMM Assistant pages\x1aVReturns the pages of the user who asks, the last changed first, without their content.\x82\xd3\xe4\x93\x02\x15\x12\x13/v1/assistant/pages\x12\x8d\x02\n" +
+	"\aGetPage\x12!.assistant.v1beta1.GetPageRequest\x1a\".assistant.v1beta1.GetPageResponse\"\xba\x01\x92A\x91\x01\x12\x18Get a PMM Assistant page\x1auReturns a page of the user who asks, with its content. The page of another user is not found, for administrators too.\x82\xd3\xe4\x93\x02\x1f\x12\x1d/v1/assistant/pages/{page_id}\x12\xbf\x02\n" +
+	"\n" +
+	"CreatePage\x12$.assistant.v1beta1.CreatePageRequest\x1a%.assistant.v1beta1.CreatePageResponse\"\xe3\x01\x92A\xc1\x01\x12\x1bCreate a PMM Assistant page\x1a\xa1\x01Saves a new page, without the data of its blocks. A user can have 100 pages. PMM deletes a page 90 days after its last change, unless it is pinned or has a link.\x82\xd3\xe4\x93\x02\x18:\x01*\"\x13/v1/assistant/pages\x12\xff\x02\n" +
+	"\n" +
+	"UpdatePage\x12$.assistant.v1beta1.UpdatePageRequest\x1a%.assistant.v1beta1.UpdatePageResponse\"\xa3\x02\x92A\xf7\x01\x12\x1bChange a PMM Assistant page\x1a\xd7\x01Changes the title or the content of a page. Fields that are not set stay unchanged. It fails if the page changed after the revision in the request. The links to the page keep showing what it was when they were made.\x82\xd3\xe4\x93\x02\":\x01*\x1a\x1d/v1/assistant/pages/{page_id}\x12\xc8\x01\n" +
+	"\n" +
+	"DeletePage\x12$.assistant.v1beta1.DeletePageRequest\x1a%.assistant.v1beta1.DeletePageResponse\"m\x92AE\x12\x1bDelete a PMM Assistant page\x1a&Deletes a page, its pin and its links.\x82\xd3\xe4\x93\x02\x1f*\x1d/v1/assistant/pages/{page_id}\x12\xe3\x02\n" +
+	"\vCreateShare\x12%.assistant.v1beta1.CreateShareRequest\x1a&.assistant.v1beta1.CreateShareResponse\"\x84\x02\x92A\xd1\x01\x12%Create a link to a PMM Assistant page\x1a\xa7\x01Makes a link to a copy of the page as it is now. Every PMM user who has the link can open it, and loads the data with their own permissions. A user can have 100 links.\x82\xd3\xe4\x93\x02):\x01*\"$/v1/assistant/pages/{page_id}/shares\x12\x90\x02\n" +
+	"\n" +
+	"ListShares\x12$.assistant.v1beta1.ListSharesRequest\x1a%.assistant.v1beta1.ListSharesResponse\"\xb4\x01\x92A\x84\x01\x12&List the links to a PMM Assistant page\x1aZReturns the links to a page of the user who asks, the newest first, without their content.\x82\xd3\xe4\x93\x02&\x12$/v1/assistant/pages/{page_id}/shares\x12\x80\x03\n" +
+	"\bGetShare\x12\".assistant.v1beta1.GetShareRequest\x1a#.assistant.v1beta1.GetShareResponse\"\xaa\x02\x92A\xff\x01\x12#Open a link to a PMM Assistant page\x1a\xd7\x01Returns the copy of the page that was made with the link. Texts can hold data that their author read, so they are left out for a user with a lower Grafana role than the author had, or with other Access Role filters.\x82\xd3\xe4\x93\x02!\x12\x1f/v1/assistant/shares/{share_id}\x12\x9f\x02\n" +
+	"\vDeleteShare\x12%.assistant.v1beta1.DeleteShareRequest\x1a&.assistant.v1beta1.DeleteShareResponse\"\xc0\x01\x92A\x95\x01\x12%Delete a link to a PMM Assistant page\x1alDeletes a link of the user who asks. PMM administrators can also delete the links of others. The page stays.\x82\xd3\xe4\x93\x02!*\x1f/v1/assistant/shares/{share_id}\x12\xc0\x02\n" +
 	"\x12ListInvestigations\x12,.assistant.v1beta1.ListInvestigationsRequest\x1a-.assistant.v1beta1.ListInvestigationsResponse\"\xcc\x01\x92A\x9a\x01\x12+List or search PMM Assistant investigations\x1akReturns the investigations that the user who asks can read, the last changed first, without their evidence.\x82\xd3\xe4\x93\x02(:\x01*\"#/v1/assistant/investigations:search\x12\xc7\x02\n" +
 	"\x10GetInvestigation\x12*.assistant.v1beta1.GetInvestigationRequest\x1a+.assistant.v1beta1.GetInvestigationResponse\"\xd9\x01\x92A\x9e\x01\x12!Get a PMM Assistant investigation\x1ayReturns an investigation with its evidence. One that the user who asks can not read is not found, for administrators too.\x82\xd3\xe4\x93\x021\x12//v1/assistant/investigations/{investigation_id}\x12\x90\x03\n" +
 	"\x13CreateInvestigation\x12-.assistant.v1beta1.CreateInvestigationRequest\x1a..assistant.v1beta1.CreateInvestigationResponse\"\x99\x02\x92A\xee\x01\x12$Create a PMM Assistant investigation\x1a\xc5\x01Saves an investigation. Only its author can read it, unless it is shared: then users with at least the author's Grafana role can read it too, if they have the same Access Role filters or no limits.\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/v1/assistant/investigations\x12\xb2\x03\n" +
@@ -2799,7 +3983,7 @@ func file_assistant_v1beta1_assistant_proto_rawDescGZIP() []byte {
 }
 
 var (
-	file_assistant_v1beta1_assistant_proto_msgTypes = make([]protoimpl.MessageInfo, 45)
+	file_assistant_v1beta1_assistant_proto_msgTypes = make([]protoimpl.MessageInfo, 65)
 	file_assistant_v1beta1_assistant_proto_goTypes  = []any{
 		(*Settings)(nil),                       // 0: assistant.v1beta1.Settings
 		(*GetSettingsRequest)(nil),             // 1: assistant.v1beta1.GetSettingsRequest
@@ -2824,38 +4008,58 @@ var (
 		(*DeleteConversationResponse)(nil),     // 20: assistant.v1beta1.DeleteConversationResponse
 		(*DeleteAllConversationsRequest)(nil),  // 21: assistant.v1beta1.DeleteAllConversationsRequest
 		(*DeleteAllConversationsResponse)(nil), // 22: assistant.v1beta1.DeleteAllConversationsResponse
-		(*Pin)(nil),                            // 23: assistant.v1beta1.Pin
-		(*ListPinsRequest)(nil),                // 24: assistant.v1beta1.ListPinsRequest
-		(*ListPinsResponse)(nil),               // 25: assistant.v1beta1.ListPinsResponse
-		(*CreatePinRequest)(nil),               // 26: assistant.v1beta1.CreatePinRequest
-		(*CreatePinResponse)(nil),              // 27: assistant.v1beta1.CreatePinResponse
-		(*RenamePinRequest)(nil),               // 28: assistant.v1beta1.RenamePinRequest
-		(*RenamePinResponse)(nil),              // 29: assistant.v1beta1.RenamePinResponse
-		(*ReorderPinsRequest)(nil),             // 30: assistant.v1beta1.ReorderPinsRequest
-		(*ReorderPinsResponse)(nil),            // 31: assistant.v1beta1.ReorderPinsResponse
-		(*DeletePinRequest)(nil),               // 32: assistant.v1beta1.DeletePinRequest
-		(*DeletePinResponse)(nil),              // 33: assistant.v1beta1.DeletePinResponse
-		(*Investigation)(nil),                  // 34: assistant.v1beta1.Investigation
-		(*ListInvestigationsRequest)(nil),      // 35: assistant.v1beta1.ListInvestigationsRequest
-		(*ListInvestigationsResponse)(nil),     // 36: assistant.v1beta1.ListInvestigationsResponse
-		(*GetInvestigationRequest)(nil),        // 37: assistant.v1beta1.GetInvestigationRequest
-		(*GetInvestigationResponse)(nil),       // 38: assistant.v1beta1.GetInvestigationResponse
-		(*CreateInvestigationRequest)(nil),     // 39: assistant.v1beta1.CreateInvestigationRequest
-		(*CreateInvestigationResponse)(nil),    // 40: assistant.v1beta1.CreateInvestigationResponse
-		(*UpdateInvestigationRequest)(nil),     // 41: assistant.v1beta1.UpdateInvestigationRequest
-		(*UpdateInvestigationResponse)(nil),    // 42: assistant.v1beta1.UpdateInvestigationResponse
-		(*DeleteInvestigationRequest)(nil),     // 43: assistant.v1beta1.DeleteInvestigationRequest
-		(*DeleteInvestigationResponse)(nil),    // 44: assistant.v1beta1.DeleteInvestigationResponse
-		(*timestamppb.Timestamp)(nil),          // 45: google.protobuf.Timestamp
+		(*Page)(nil),                           // 23: assistant.v1beta1.Page
+		(*Pin)(nil),                            // 24: assistant.v1beta1.Pin
+		(*ListPinsRequest)(nil),                // 25: assistant.v1beta1.ListPinsRequest
+		(*ListPinsResponse)(nil),               // 26: assistant.v1beta1.ListPinsResponse
+		(*CreatePinRequest)(nil),               // 27: assistant.v1beta1.CreatePinRequest
+		(*CreatePinResponse)(nil),              // 28: assistant.v1beta1.CreatePinResponse
+		(*RenamePinRequest)(nil),               // 29: assistant.v1beta1.RenamePinRequest
+		(*RenamePinResponse)(nil),              // 30: assistant.v1beta1.RenamePinResponse
+		(*ReorderPinsRequest)(nil),             // 31: assistant.v1beta1.ReorderPinsRequest
+		(*ReorderPinsResponse)(nil),            // 32: assistant.v1beta1.ReorderPinsResponse
+		(*DeletePinRequest)(nil),               // 33: assistant.v1beta1.DeletePinRequest
+		(*DeletePinResponse)(nil),              // 34: assistant.v1beta1.DeletePinResponse
+		(*ListPagesRequest)(nil),               // 35: assistant.v1beta1.ListPagesRequest
+		(*ListPagesResponse)(nil),              // 36: assistant.v1beta1.ListPagesResponse
+		(*GetPageRequest)(nil),                 // 37: assistant.v1beta1.GetPageRequest
+		(*GetPageResponse)(nil),                // 38: assistant.v1beta1.GetPageResponse
+		(*CreatePageRequest)(nil),              // 39: assistant.v1beta1.CreatePageRequest
+		(*CreatePageResponse)(nil),             // 40: assistant.v1beta1.CreatePageResponse
+		(*UpdatePageRequest)(nil),              // 41: assistant.v1beta1.UpdatePageRequest
+		(*UpdatePageResponse)(nil),             // 42: assistant.v1beta1.UpdatePageResponse
+		(*DeletePageRequest)(nil),              // 43: assistant.v1beta1.DeletePageRequest
+		(*DeletePageResponse)(nil),             // 44: assistant.v1beta1.DeletePageResponse
+		(*Share)(nil),                          // 45: assistant.v1beta1.Share
+		(*CreateShareRequest)(nil),             // 46: assistant.v1beta1.CreateShareRequest
+		(*CreateShareResponse)(nil),            // 47: assistant.v1beta1.CreateShareResponse
+		(*ListSharesRequest)(nil),              // 48: assistant.v1beta1.ListSharesRequest
+		(*ListSharesResponse)(nil),             // 49: assistant.v1beta1.ListSharesResponse
+		(*GetShareRequest)(nil),                // 50: assistant.v1beta1.GetShareRequest
+		(*GetShareResponse)(nil),               // 51: assistant.v1beta1.GetShareResponse
+		(*DeleteShareRequest)(nil),             // 52: assistant.v1beta1.DeleteShareRequest
+		(*DeleteShareResponse)(nil),            // 53: assistant.v1beta1.DeleteShareResponse
+		(*Investigation)(nil),                  // 54: assistant.v1beta1.Investigation
+		(*ListInvestigationsRequest)(nil),      // 55: assistant.v1beta1.ListInvestigationsRequest
+		(*ListInvestigationsResponse)(nil),     // 56: assistant.v1beta1.ListInvestigationsResponse
+		(*GetInvestigationRequest)(nil),        // 57: assistant.v1beta1.GetInvestigationRequest
+		(*GetInvestigationResponse)(nil),       // 58: assistant.v1beta1.GetInvestigationResponse
+		(*CreateInvestigationRequest)(nil),     // 59: assistant.v1beta1.CreateInvestigationRequest
+		(*CreateInvestigationResponse)(nil),    // 60: assistant.v1beta1.CreateInvestigationResponse
+		(*UpdateInvestigationRequest)(nil),     // 61: assistant.v1beta1.UpdateInvestigationRequest
+		(*UpdateInvestigationResponse)(nil),    // 62: assistant.v1beta1.UpdateInvestigationResponse
+		(*DeleteInvestigationRequest)(nil),     // 63: assistant.v1beta1.DeleteInvestigationRequest
+		(*DeleteInvestigationResponse)(nil),    // 64: assistant.v1beta1.DeleteInvestigationResponse
+		(*timestamppb.Timestamp)(nil),          // 65: google.protobuf.Timestamp
 	}
 )
 
 var file_assistant_v1beta1_assistant_proto_depIdxs = []int32{
 	0,  // 0: assistant.v1beta1.GetSettingsResponse.settings:type_name -> assistant.v1beta1.Settings
 	0,  // 1: assistant.v1beta1.ChangeSettingsResponse.settings:type_name -> assistant.v1beta1.Settings
-	45, // 2: assistant.v1beta1.Conversation.created_at:type_name -> google.protobuf.Timestamp
-	45, // 3: assistant.v1beta1.Conversation.updated_at:type_name -> google.protobuf.Timestamp
-	45, // 4: assistant.v1beta1.ConversationMessage.created_at:type_name -> google.protobuf.Timestamp
+	65, // 2: assistant.v1beta1.Conversation.created_at:type_name -> google.protobuf.Timestamp
+	65, // 3: assistant.v1beta1.Conversation.updated_at:type_name -> google.protobuf.Timestamp
+	65, // 4: assistant.v1beta1.ConversationMessage.created_at:type_name -> google.protobuf.Timestamp
 	7,  // 5: assistant.v1beta1.ListConversationsResponse.conversations:type_name -> assistant.v1beta1.Conversation
 	7,  // 6: assistant.v1beta1.GetConversationResponse.conversation:type_name -> assistant.v1beta1.Conversation
 	8,  // 7: assistant.v1beta1.GetConversationResponse.messages:type_name -> assistant.v1beta1.ConversationMessage
@@ -2864,62 +4068,91 @@ var file_assistant_v1beta1_assistant_proto_depIdxs = []int32{
 	8,  // 10: assistant.v1beta1.AppendMessagesRequest.messages:type_name -> assistant.v1beta1.ConversationMessage
 	7,  // 11: assistant.v1beta1.AppendMessagesResponse.conversation:type_name -> assistant.v1beta1.Conversation
 	7,  // 12: assistant.v1beta1.RenameConversationResponse.conversation:type_name -> assistant.v1beta1.Conversation
-	45, // 13: assistant.v1beta1.Pin.created_at:type_name -> google.protobuf.Timestamp
-	23, // 14: assistant.v1beta1.ListPinsResponse.pins:type_name -> assistant.v1beta1.Pin
-	23, // 15: assistant.v1beta1.CreatePinResponse.pin:type_name -> assistant.v1beta1.Pin
-	23, // 16: assistant.v1beta1.RenamePinResponse.pin:type_name -> assistant.v1beta1.Pin
-	23, // 17: assistant.v1beta1.ReorderPinsResponse.pins:type_name -> assistant.v1beta1.Pin
-	45, // 18: assistant.v1beta1.Investigation.created_at:type_name -> google.protobuf.Timestamp
-	45, // 19: assistant.v1beta1.Investigation.updated_at:type_name -> google.protobuf.Timestamp
-	34, // 20: assistant.v1beta1.ListInvestigationsResponse.investigations:type_name -> assistant.v1beta1.Investigation
-	34, // 21: assistant.v1beta1.GetInvestigationResponse.investigation:type_name -> assistant.v1beta1.Investigation
-	34, // 22: assistant.v1beta1.CreateInvestigationResponse.investigation:type_name -> assistant.v1beta1.Investigation
-	34, // 23: assistant.v1beta1.UpdateInvestigationResponse.investigation:type_name -> assistant.v1beta1.Investigation
-	1,  // 24: assistant.v1beta1.AssistantService.GetSettings:input_type -> assistant.v1beta1.GetSettingsRequest
-	3,  // 25: assistant.v1beta1.AssistantService.ChangeSettings:input_type -> assistant.v1beta1.ChangeSettingsRequest
-	5,  // 26: assistant.v1beta1.AssistantService.TestConnection:input_type -> assistant.v1beta1.TestConnectionRequest
-	9,  // 27: assistant.v1beta1.AssistantService.ListConversations:input_type -> assistant.v1beta1.ListConversationsRequest
-	11, // 28: assistant.v1beta1.AssistantService.GetConversation:input_type -> assistant.v1beta1.GetConversationRequest
-	13, // 29: assistant.v1beta1.AssistantService.CreateConversation:input_type -> assistant.v1beta1.CreateConversationRequest
-	15, // 30: assistant.v1beta1.AssistantService.AppendMessages:input_type -> assistant.v1beta1.AppendMessagesRequest
-	17, // 31: assistant.v1beta1.AssistantService.RenameConversation:input_type -> assistant.v1beta1.RenameConversationRequest
-	19, // 32: assistant.v1beta1.AssistantService.DeleteConversation:input_type -> assistant.v1beta1.DeleteConversationRequest
-	21, // 33: assistant.v1beta1.AssistantService.DeleteAllConversations:input_type -> assistant.v1beta1.DeleteAllConversationsRequest
-	24, // 34: assistant.v1beta1.AssistantService.ListPins:input_type -> assistant.v1beta1.ListPinsRequest
-	26, // 35: assistant.v1beta1.AssistantService.CreatePin:input_type -> assistant.v1beta1.CreatePinRequest
-	30, // 36: assistant.v1beta1.AssistantService.ReorderPins:input_type -> assistant.v1beta1.ReorderPinsRequest
-	28, // 37: assistant.v1beta1.AssistantService.RenamePin:input_type -> assistant.v1beta1.RenamePinRequest
-	32, // 38: assistant.v1beta1.AssistantService.DeletePin:input_type -> assistant.v1beta1.DeletePinRequest
-	35, // 39: assistant.v1beta1.AssistantService.ListInvestigations:input_type -> assistant.v1beta1.ListInvestigationsRequest
-	37, // 40: assistant.v1beta1.AssistantService.GetInvestigation:input_type -> assistant.v1beta1.GetInvestigationRequest
-	39, // 41: assistant.v1beta1.AssistantService.CreateInvestigation:input_type -> assistant.v1beta1.CreateInvestigationRequest
-	41, // 42: assistant.v1beta1.AssistantService.UpdateInvestigation:input_type -> assistant.v1beta1.UpdateInvestigationRequest
-	43, // 43: assistant.v1beta1.AssistantService.DeleteInvestigation:input_type -> assistant.v1beta1.DeleteInvestigationRequest
-	2,  // 44: assistant.v1beta1.AssistantService.GetSettings:output_type -> assistant.v1beta1.GetSettingsResponse
-	4,  // 45: assistant.v1beta1.AssistantService.ChangeSettings:output_type -> assistant.v1beta1.ChangeSettingsResponse
-	6,  // 46: assistant.v1beta1.AssistantService.TestConnection:output_type -> assistant.v1beta1.TestConnectionResponse
-	10, // 47: assistant.v1beta1.AssistantService.ListConversations:output_type -> assistant.v1beta1.ListConversationsResponse
-	12, // 48: assistant.v1beta1.AssistantService.GetConversation:output_type -> assistant.v1beta1.GetConversationResponse
-	14, // 49: assistant.v1beta1.AssistantService.CreateConversation:output_type -> assistant.v1beta1.CreateConversationResponse
-	16, // 50: assistant.v1beta1.AssistantService.AppendMessages:output_type -> assistant.v1beta1.AppendMessagesResponse
-	18, // 51: assistant.v1beta1.AssistantService.RenameConversation:output_type -> assistant.v1beta1.RenameConversationResponse
-	20, // 52: assistant.v1beta1.AssistantService.DeleteConversation:output_type -> assistant.v1beta1.DeleteConversationResponse
-	22, // 53: assistant.v1beta1.AssistantService.DeleteAllConversations:output_type -> assistant.v1beta1.DeleteAllConversationsResponse
-	25, // 54: assistant.v1beta1.AssistantService.ListPins:output_type -> assistant.v1beta1.ListPinsResponse
-	27, // 55: assistant.v1beta1.AssistantService.CreatePin:output_type -> assistant.v1beta1.CreatePinResponse
-	31, // 56: assistant.v1beta1.AssistantService.ReorderPins:output_type -> assistant.v1beta1.ReorderPinsResponse
-	29, // 57: assistant.v1beta1.AssistantService.RenamePin:output_type -> assistant.v1beta1.RenamePinResponse
-	33, // 58: assistant.v1beta1.AssistantService.DeletePin:output_type -> assistant.v1beta1.DeletePinResponse
-	36, // 59: assistant.v1beta1.AssistantService.ListInvestigations:output_type -> assistant.v1beta1.ListInvestigationsResponse
-	38, // 60: assistant.v1beta1.AssistantService.GetInvestigation:output_type -> assistant.v1beta1.GetInvestigationResponse
-	40, // 61: assistant.v1beta1.AssistantService.CreateInvestigation:output_type -> assistant.v1beta1.CreateInvestigationResponse
-	42, // 62: assistant.v1beta1.AssistantService.UpdateInvestigation:output_type -> assistant.v1beta1.UpdateInvestigationResponse
-	44, // 63: assistant.v1beta1.AssistantService.DeleteInvestigation:output_type -> assistant.v1beta1.DeleteInvestigationResponse
-	44, // [44:64] is the sub-list for method output_type
-	24, // [24:44] is the sub-list for method input_type
-	24, // [24:24] is the sub-list for extension type_name
-	24, // [24:24] is the sub-list for extension extendee
-	0,  // [0:24] is the sub-list for field type_name
+	65, // 13: assistant.v1beta1.Page.created_at:type_name -> google.protobuf.Timestamp
+	65, // 14: assistant.v1beta1.Page.updated_at:type_name -> google.protobuf.Timestamp
+	65, // 15: assistant.v1beta1.Pin.created_at:type_name -> google.protobuf.Timestamp
+	23, // 16: assistant.v1beta1.Pin.page:type_name -> assistant.v1beta1.Page
+	24, // 17: assistant.v1beta1.ListPinsResponse.pins:type_name -> assistant.v1beta1.Pin
+	24, // 18: assistant.v1beta1.CreatePinResponse.pin:type_name -> assistant.v1beta1.Pin
+	24, // 19: assistant.v1beta1.RenamePinResponse.pin:type_name -> assistant.v1beta1.Pin
+	24, // 20: assistant.v1beta1.ReorderPinsResponse.pins:type_name -> assistant.v1beta1.Pin
+	23, // 21: assistant.v1beta1.ListPagesResponse.pages:type_name -> assistant.v1beta1.Page
+	23, // 22: assistant.v1beta1.GetPageResponse.page:type_name -> assistant.v1beta1.Page
+	23, // 23: assistant.v1beta1.CreatePageResponse.page:type_name -> assistant.v1beta1.Page
+	23, // 24: assistant.v1beta1.UpdatePageResponse.page:type_name -> assistant.v1beta1.Page
+	65, // 25: assistant.v1beta1.Share.created_at:type_name -> google.protobuf.Timestamp
+	45, // 26: assistant.v1beta1.CreateShareResponse.share:type_name -> assistant.v1beta1.Share
+	45, // 27: assistant.v1beta1.ListSharesResponse.shares:type_name -> assistant.v1beta1.Share
+	45, // 28: assistant.v1beta1.GetShareResponse.share:type_name -> assistant.v1beta1.Share
+	65, // 29: assistant.v1beta1.Investigation.created_at:type_name -> google.protobuf.Timestamp
+	65, // 30: assistant.v1beta1.Investigation.updated_at:type_name -> google.protobuf.Timestamp
+	54, // 31: assistant.v1beta1.ListInvestigationsResponse.investigations:type_name -> assistant.v1beta1.Investigation
+	54, // 32: assistant.v1beta1.GetInvestigationResponse.investigation:type_name -> assistant.v1beta1.Investigation
+	54, // 33: assistant.v1beta1.CreateInvestigationResponse.investigation:type_name -> assistant.v1beta1.Investigation
+	54, // 34: assistant.v1beta1.UpdateInvestigationResponse.investigation:type_name -> assistant.v1beta1.Investigation
+	1,  // 35: assistant.v1beta1.AssistantService.GetSettings:input_type -> assistant.v1beta1.GetSettingsRequest
+	3,  // 36: assistant.v1beta1.AssistantService.ChangeSettings:input_type -> assistant.v1beta1.ChangeSettingsRequest
+	5,  // 37: assistant.v1beta1.AssistantService.TestConnection:input_type -> assistant.v1beta1.TestConnectionRequest
+	9,  // 38: assistant.v1beta1.AssistantService.ListConversations:input_type -> assistant.v1beta1.ListConversationsRequest
+	11, // 39: assistant.v1beta1.AssistantService.GetConversation:input_type -> assistant.v1beta1.GetConversationRequest
+	13, // 40: assistant.v1beta1.AssistantService.CreateConversation:input_type -> assistant.v1beta1.CreateConversationRequest
+	15, // 41: assistant.v1beta1.AssistantService.AppendMessages:input_type -> assistant.v1beta1.AppendMessagesRequest
+	17, // 42: assistant.v1beta1.AssistantService.RenameConversation:input_type -> assistant.v1beta1.RenameConversationRequest
+	19, // 43: assistant.v1beta1.AssistantService.DeleteConversation:input_type -> assistant.v1beta1.DeleteConversationRequest
+	21, // 44: assistant.v1beta1.AssistantService.DeleteAllConversations:input_type -> assistant.v1beta1.DeleteAllConversationsRequest
+	25, // 45: assistant.v1beta1.AssistantService.ListPins:input_type -> assistant.v1beta1.ListPinsRequest
+	27, // 46: assistant.v1beta1.AssistantService.CreatePin:input_type -> assistant.v1beta1.CreatePinRequest
+	31, // 47: assistant.v1beta1.AssistantService.ReorderPins:input_type -> assistant.v1beta1.ReorderPinsRequest
+	29, // 48: assistant.v1beta1.AssistantService.RenamePin:input_type -> assistant.v1beta1.RenamePinRequest
+	33, // 49: assistant.v1beta1.AssistantService.DeletePin:input_type -> assistant.v1beta1.DeletePinRequest
+	35, // 50: assistant.v1beta1.AssistantService.ListPages:input_type -> assistant.v1beta1.ListPagesRequest
+	37, // 51: assistant.v1beta1.AssistantService.GetPage:input_type -> assistant.v1beta1.GetPageRequest
+	39, // 52: assistant.v1beta1.AssistantService.CreatePage:input_type -> assistant.v1beta1.CreatePageRequest
+	41, // 53: assistant.v1beta1.AssistantService.UpdatePage:input_type -> assistant.v1beta1.UpdatePageRequest
+	43, // 54: assistant.v1beta1.AssistantService.DeletePage:input_type -> assistant.v1beta1.DeletePageRequest
+	46, // 55: assistant.v1beta1.AssistantService.CreateShare:input_type -> assistant.v1beta1.CreateShareRequest
+	48, // 56: assistant.v1beta1.AssistantService.ListShares:input_type -> assistant.v1beta1.ListSharesRequest
+	50, // 57: assistant.v1beta1.AssistantService.GetShare:input_type -> assistant.v1beta1.GetShareRequest
+	52, // 58: assistant.v1beta1.AssistantService.DeleteShare:input_type -> assistant.v1beta1.DeleteShareRequest
+	55, // 59: assistant.v1beta1.AssistantService.ListInvestigations:input_type -> assistant.v1beta1.ListInvestigationsRequest
+	57, // 60: assistant.v1beta1.AssistantService.GetInvestigation:input_type -> assistant.v1beta1.GetInvestigationRequest
+	59, // 61: assistant.v1beta1.AssistantService.CreateInvestigation:input_type -> assistant.v1beta1.CreateInvestigationRequest
+	61, // 62: assistant.v1beta1.AssistantService.UpdateInvestigation:input_type -> assistant.v1beta1.UpdateInvestigationRequest
+	63, // 63: assistant.v1beta1.AssistantService.DeleteInvestigation:input_type -> assistant.v1beta1.DeleteInvestigationRequest
+	2,  // 64: assistant.v1beta1.AssistantService.GetSettings:output_type -> assistant.v1beta1.GetSettingsResponse
+	4,  // 65: assistant.v1beta1.AssistantService.ChangeSettings:output_type -> assistant.v1beta1.ChangeSettingsResponse
+	6,  // 66: assistant.v1beta1.AssistantService.TestConnection:output_type -> assistant.v1beta1.TestConnectionResponse
+	10, // 67: assistant.v1beta1.AssistantService.ListConversations:output_type -> assistant.v1beta1.ListConversationsResponse
+	12, // 68: assistant.v1beta1.AssistantService.GetConversation:output_type -> assistant.v1beta1.GetConversationResponse
+	14, // 69: assistant.v1beta1.AssistantService.CreateConversation:output_type -> assistant.v1beta1.CreateConversationResponse
+	16, // 70: assistant.v1beta1.AssistantService.AppendMessages:output_type -> assistant.v1beta1.AppendMessagesResponse
+	18, // 71: assistant.v1beta1.AssistantService.RenameConversation:output_type -> assistant.v1beta1.RenameConversationResponse
+	20, // 72: assistant.v1beta1.AssistantService.DeleteConversation:output_type -> assistant.v1beta1.DeleteConversationResponse
+	22, // 73: assistant.v1beta1.AssistantService.DeleteAllConversations:output_type -> assistant.v1beta1.DeleteAllConversationsResponse
+	26, // 74: assistant.v1beta1.AssistantService.ListPins:output_type -> assistant.v1beta1.ListPinsResponse
+	28, // 75: assistant.v1beta1.AssistantService.CreatePin:output_type -> assistant.v1beta1.CreatePinResponse
+	32, // 76: assistant.v1beta1.AssistantService.ReorderPins:output_type -> assistant.v1beta1.ReorderPinsResponse
+	30, // 77: assistant.v1beta1.AssistantService.RenamePin:output_type -> assistant.v1beta1.RenamePinResponse
+	34, // 78: assistant.v1beta1.AssistantService.DeletePin:output_type -> assistant.v1beta1.DeletePinResponse
+	36, // 79: assistant.v1beta1.AssistantService.ListPages:output_type -> assistant.v1beta1.ListPagesResponse
+	38, // 80: assistant.v1beta1.AssistantService.GetPage:output_type -> assistant.v1beta1.GetPageResponse
+	40, // 81: assistant.v1beta1.AssistantService.CreatePage:output_type -> assistant.v1beta1.CreatePageResponse
+	42, // 82: assistant.v1beta1.AssistantService.UpdatePage:output_type -> assistant.v1beta1.UpdatePageResponse
+	44, // 83: assistant.v1beta1.AssistantService.DeletePage:output_type -> assistant.v1beta1.DeletePageResponse
+	47, // 84: assistant.v1beta1.AssistantService.CreateShare:output_type -> assistant.v1beta1.CreateShareResponse
+	49, // 85: assistant.v1beta1.AssistantService.ListShares:output_type -> assistant.v1beta1.ListSharesResponse
+	51, // 86: assistant.v1beta1.AssistantService.GetShare:output_type -> assistant.v1beta1.GetShareResponse
+	53, // 87: assistant.v1beta1.AssistantService.DeleteShare:output_type -> assistant.v1beta1.DeleteShareResponse
+	56, // 88: assistant.v1beta1.AssistantService.ListInvestigations:output_type -> assistant.v1beta1.ListInvestigationsResponse
+	58, // 89: assistant.v1beta1.AssistantService.GetInvestigation:output_type -> assistant.v1beta1.GetInvestigationResponse
+	60, // 90: assistant.v1beta1.AssistantService.CreateInvestigation:output_type -> assistant.v1beta1.CreateInvestigationResponse
+	62, // 91: assistant.v1beta1.AssistantService.UpdateInvestigation:output_type -> assistant.v1beta1.UpdateInvestigationResponse
+	64, // 92: assistant.v1beta1.AssistantService.DeleteInvestigation:output_type -> assistant.v1beta1.DeleteInvestigationResponse
+	64, // [64:93] is the sub-list for method output_type
+	35, // [35:64] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_assistant_v1beta1_assistant_proto_init() }
@@ -2929,15 +4162,16 @@ func file_assistant_v1beta1_assistant_proto_init() {
 	}
 	file_assistant_v1beta1_assistant_proto_msgTypes[3].OneofWrappers = []any{}
 	file_assistant_v1beta1_assistant_proto_msgTypes[9].OneofWrappers = []any{}
-	file_assistant_v1beta1_assistant_proto_msgTypes[35].OneofWrappers = []any{}
 	file_assistant_v1beta1_assistant_proto_msgTypes[41].OneofWrappers = []any{}
+	file_assistant_v1beta1_assistant_proto_msgTypes[55].OneofWrappers = []any{}
+	file_assistant_v1beta1_assistant_proto_msgTypes[61].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_assistant_v1beta1_assistant_proto_rawDesc), len(file_assistant_v1beta1_assistant_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   45,
+			NumMessages:   65,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

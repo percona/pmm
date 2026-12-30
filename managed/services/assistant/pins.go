@@ -42,11 +42,17 @@ func (s *Service) ListPins(ctx context.Context, _ *assistantv1beta1.ListPinsRequ
 	return &assistantv1beta1.ListPinsResponse{Pins: convertPins(pins)}, nil
 }
 
-// CreatePin saves a new pin of the caller.
+// CreatePin saves a new pin of the caller: of a block, or of a page.
 func (s *Service) CreatePin(ctx context.Context, req *assistantv1beta1.CreatePinRequest) (*assistantv1beta1.CreatePinResponse, error) {
 	userID, err := s.callerID(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if req.PageId != "" {
+		if req.Title != "" || req.Block != "" {
+			return nil, status.Error(codes.InvalidArgument, "A pin has either a title and a block, or a page.")
+		}
+		return s.createPagePin(ctx, userID, req.PageId)
 	}
 	title, err := parseTitle(req.Title)
 	if err != nil {
@@ -64,6 +70,22 @@ func (s *Service) CreatePin(ctx context.Context, req *assistantv1beta1.CreatePin
 		pin, err = models.CreateAssistantPin(tx, userID, title, models.AssistantText(req.Block))
 		return err
 	})
+	if err != nil {
+		return nil, convertPinError(err)
+	}
+	return &assistantv1beta1.CreatePinResponse{Pin: convertPin(pin)}, nil
+}
+
+func (s *Service) createPagePin(ctx context.Context, userID int, pageID string) (*assistantv1beta1.CreatePinResponse, error) {
+	var pin *models.AssistantPin
+	err := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		var err error
+		pin, err = models.CreateAssistantPagePin(tx, userID, pageID)
+		return err
+	})
+	if errors.Is(err, models.ErrNotFound) {
+		return nil, convertPageError(err)
+	}
 	if err != nil {
 		return nil, convertPinError(err)
 	}
@@ -118,7 +140,9 @@ func (s *Service) DeletePin(ctx context.Context, req *assistantv1beta1.DeletePin
 	if err != nil {
 		return nil, err
 	}
-	err = models.DeleteAssistantPin(s.db.WithContext(ctx), userID, req.PinId)
+	err = s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		return models.DeleteAssistantPin(tx, userID, req.PinId)
+	})
 	if err != nil {
 		return nil, convertPinError(err)
 	}
@@ -134,12 +158,16 @@ func convertPins(pins []*models.AssistantPin) []*assistantv1beta1.Pin {
 }
 
 func convertPin(p *models.AssistantPin) *assistantv1beta1.Pin {
-	return &assistantv1beta1.Pin{
+	res := &assistantv1beta1.Pin{
 		PinId:     p.ID,
 		Title:     string(p.Title),
 		Block:     string(p.Block),
 		CreatedAt: timestamppb.New(p.CreatedAt),
 	}
+	if p.Page != nil {
+		res.Title, res.Page = string(p.Page.Title), convertPage(p.Page)
+	}
+	return res
 }
 
 func convertPinError(err error) error {
@@ -150,6 +178,8 @@ func convertPinError(err error) error {
 		return status.Errorf(codes.FailedPrecondition, "You can have %d pins. Remove one first.", models.MaxAssistantPins)
 	case errors.Is(err, models.ErrAssistantPinsChanged):
 		return status.Error(codes.Aborted, "Your pins changed somewhere else. Refresh the page.")
+	case errors.Is(err, models.ErrAssistantPinOfPage):
+		return status.Error(codes.InvalidArgument, "Rename the page instead.")
 	default:
 		return err
 	}

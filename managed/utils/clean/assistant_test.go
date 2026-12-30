@@ -37,6 +37,9 @@ func TestAssistantCleaner(t *testing.T) {
 		require.NoError(t, db.Insert(&models.AssistantConversation{
 			ID: string(title), UserID: 7, Title: title, CreatedAt: models.Now().Add(-200 * day), UpdatedAt: models.Now().Add(-age),
 		}))
+		require.NoError(t, db.Insert(&models.AssistantPage{
+			ID: string(title), UserID: 7, Title: title, CreatedAt: models.Now().Add(-200 * day), UpdatedAt: models.Now().Add(-age),
+		}))
 	}
 
 	// Two passes, as after a change of the leader.
@@ -47,5 +50,9 @@ func TestAssistantCleaner(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, conversations, 1)
 		assert.Equal(t, "new", conversations[0].ID)
+		pages, err := models.FindAssistantPages(db.Querier, 7)
+		require.NoError(t, err)
+		require.Len(t, pages, 1)
+		assert.Equal(t, "new", pages[0].ID)
 	}
 }

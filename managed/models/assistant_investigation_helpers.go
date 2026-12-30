@@ -36,7 +36,7 @@ var (
 
 // assistantReadable selects the investigations that a user ($1, with the filters $2 and the role $3) can read: the user's own ones,
 // and the shared ones whose evidence the user could have loaded too.
-const assistantReadable = "(user_id = $1 OR (shared AND author_role <= $3 AND ($2 = '" + string(AssistantNoFilters) + "' OR author_filters = $2)))"
+const assistantReadable = "(user_id = $1 OR (shared AND " + assistantCovered + "))"
 
 // AssistantInvestigationScope is whose investigations to find.
 type AssistantInvestigationScope string
@@ -87,14 +87,8 @@ func FindAssistantInvestigations(
 	q *reform.Querier, user AssistantUser, params FindAssistantInvestigationsParams, pageIndex, pageSize int,
 ) ([]*AssistantInvestigation, error) {
 	where, args := params.conditions(user)
-	// The evidence can be large, and a list doesn't show it.
-	columns := AssistantInvestigationTable.Columns()
-	for i, c := range columns {
-		if c == "evidence" {
-			columns[i] = "''"
-		}
-	}
-	query := "SELECT " + strings.Join(columns, ", ") + " FROM assistant_investigations " + where + " ORDER BY updated_at DESC, id"
+	query := "SELECT " + assistantListColumns(AssistantInvestigationTable, "evidence") + " FROM assistant_investigations " + where +
+		" ORDER BY updated_at DESC, id"
 	if pageSize > 0 {
 		args = append(args, pageSize, pageIndex*pageSize)
 		query += fmt.Sprintf(" LIMIT $%d OFFSET $%d", len(args)-1, len(args))
@@ -185,7 +179,7 @@ func CreateAssistantInvestigation(tx *reform.TX, user AssistantUser, investigati
 		case err != nil:
 			return err
 		default:
-			investigation.Shareable = !conversation.MixedAccess && user.hasAccess(conversation.UserFilters, conversation.UserRole)
+			investigation.Shareable = user.hasAccessOf(conversation)
 		}
 	}
 	if investigation.Shared {
@@ -263,9 +257,14 @@ func UpdateAssistantInvestigation(
 	return investigation, nil
 }
 
+// IsBeyondAccessOf reports whether the texts of the investigation can hold data that the user, who can open it, can't read now.
+func (i *AssistantInvestigation) IsBeyondAccessOf(user AssistantUser) bool {
+	return !i.Shareable || !user.covers(&i.AuthorFilters, &i.AuthorRole)
+}
+
 // CanBeDeletedBy reports whether a user who can read the investigation can delete it.
 func (i *AssistantInvestigation) CanBeDeletedBy(user AssistantUser) bool {
-	return i.UserID == user.ID || user.Role >= AssistantRoleAdmin
+	return i.UserID == user.ID || user.isAdmin()
 }
 
 // DeleteAssistantInvestigation deletes an investigation, or returns ErrNotFound if it does not exist or the user can't delete it.

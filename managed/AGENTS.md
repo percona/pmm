@@ -111,7 +111,7 @@ type Node struct {
 | `services/vmalert` | VMAlert alerting rules generation |
 | `services/grafana` | Grafana API client (users, dashboards, annotations), nginx `auth_request` rules |
 | `services/mcp` | Model Context Protocol endpoint (`/mcp`): read-only tools that call PMM's own REST API through the nginx loopback with the caller's credentials — never internal services or databases directly |
-| `services/assistant` | PMM Assistant: the model provider's settings, the streaming relay (`/v1/assistant/chat/completions`) that adds its key, and what users save: chats and pins, which only their user can read, and investigations, which can be shared with users whose Access Role filters and Grafana role allow it; the chat and its tools run in PMM UI |
+| `services/assistant` | PMM Assistant: the model provider's settings, the streaming relay (`/v1/assistant/chat/completions`) that adds its key, and what users save: chats, pins and pages, which only their user can read, links to copies of pages, which every user can open, but without the texts unless their Access Role filters and Grafana role allow it, and investigations, which can be shared with users by the same rule; the chat and its tools run in PMM UI |
 | `services/supervisord` | Supervisord config file generation and process control |
 | `services/ha` | Raft consensus, gossip protocol, leader election |
 | `services/telemetry` | Telemetry data collection and reporting to Percona |

@@ -84,7 +84,7 @@ func TestAssistantPins(t *testing.T) {
 		assert.Equal(t, []string{"D"}, titles(t, bob))
 
 		// The place of a deleted pin is not used again, so a new pin is the last one.
-		require.NoError(t, models.DeleteAssistantPin(q, alice, pins[0].ID))
+		require.NoError(t, db.InTransaction(func(tx *reform.TX) error { return models.DeleteAssistantPin(tx, alice, pins[0].ID) }))
 		create(t, alice, "E")
 		assert.Equal(t, []string{"B", "C", "E"}, titles(t, alice))
 	})
@@ -140,11 +140,78 @@ func TestAssistantPins(t *testing.T) {
 		assert.Equal(t, []string{"C", "A", "B"}, titles(t, alice))
 	})
 
+	t.Run("Pages", func(t *testing.T) {
+		user := newAssistantViewer(alice)
+		t.Cleanup(func() {
+			_, err := db.DeleteFrom(models.AssistantPageTable, "")
+			require.NoError(t, err)
+		})
+		a, b := newAssistantPage(t, db, user, "A", ""), newAssistantPage(t, db, user, "B", "")
+		create(t, alice, "Block")
+		pinB, pinA := newAssistantPagePin(t, db, b), newAssistantPagePin(t, db, a)
+		b.PinID = pinB.ID
+		assert.Equal(t, &models.AssistantPin{
+			ID: pinB.ID, UserID: alice, Position: 1, CreatedAt: pinB.CreatedAt, PageID: &b.ID, Page: b,
+		}, pinB)
+
+		// A page has one pin.
+		assert.Equal(t, pinB, newAssistantPagePin(t, db, b))
+		found, err := models.FindAssistantPins(q, alice)
+		require.NoError(t, err)
+		require.Len(t, found, 3)
+		assert.Nil(t, found[0].Page)
+		assert.Equal(t, []*models.AssistantPin{pinB, pinA}, found[1:])
+
+		// The pin follows its page, also in another order.
+		_, err = updateAssistantPage(db, user, b.ID, models.UpdateAssistantPageParams{Revision: 1, Title: new(models.AssistantText("B2"))})
+		require.NoError(t, err)
+		reordered, err := reorder(alice, pinB.ID, found[0].ID, pinA.ID)
+		require.NoError(t, err)
+		assert.Equal(t, models.AssistantText("B2"), reordered[0].Page.Title)
+		err = db.InTransaction(func(tx *reform.TX) error {
+			_, err := models.RenameAssistantPin(tx, alice, pinB.ID, "Mine")
+			return err
+		})
+		require.ErrorIs(t, err, models.ErrAssistantPinOfPage)
+
+		require.NoError(t, models.DeleteAssistantPage(q, alice, b.ID))
+		found, err = models.FindAssistantPins(q, alice)
+		require.NoError(t, err)
+		require.Len(t, found, 2)
+		assert.Equal(t, a.ID, *found[1].PageID)
+	})
+
+	t.Run("PageLimit", func(t *testing.T) {
+		user := newAssistantViewer(alice)
+		pinned, other := newAssistantPage(t, db, user, "A", ""), newAssistantPage(t, db, user, "B", "")
+		create(t, alice)
+		pin := newAssistantPagePin(t, db, pinned)
+		for range models.MaxAssistantPins - 1 {
+			create(t, alice, "Block")
+		}
+		err := db.InTransaction(func(tx *reform.TX) error {
+			_, err := models.CreateAssistantPagePin(tx, alice, other.ID)
+			return err
+		})
+		require.ErrorIs(t, err, models.ErrAssistantPinsFull)
+		assert.Equal(t, pin, newAssistantPagePin(t, db, pinned))
+	})
+
+	t.Run("BlockOrPage", func(t *testing.T) {
+		page := newAssistantPage(t, db, newAssistantViewer(alice), "A", "")
+		for _, pin := range []*models.AssistantPin{
+			{ID: "both", UserID: alice, Block: block, PageID: &page.ID, CreatedAt: models.Now()},
+			{ID: "neither", UserID: alice, CreatedAt: models.Now()},
+		} {
+			require.EqualError(t, db.Insert(pin), `pq: new row for relation "assistant_pins" violates check constraint "block_xor_page_id" (23514)`)
+		}
+	})
+
 	t.Run("AnotherUser", func(t *testing.T) {
 		id := create(t, alice, "A")[0].ID
 		want := fmt.Sprintf("assistant pin %s: not found", id)
 
-		err := models.DeleteAssistantPin(q, bob, id)
+		err := db.InTransaction(func(tx *reform.TX) error { return models.DeleteAssistantPin(tx, bob, id) })
 		require.ErrorIs(t, err, models.ErrNotFound)
 		require.EqualError(t, err, want)
 		err = db.InTransaction(func(tx *reform.TX) error {

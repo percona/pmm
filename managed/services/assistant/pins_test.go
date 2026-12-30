@@ -37,15 +37,20 @@ import (
 var pinTime = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 
 func pinRows(pins ...*models.AssistantPin) *sqlmock.Rows {
-	res := sqlmock.NewRows([]string{"id", "user_id", "title", "block", "position", "created_at"})
+	res := sqlmock.NewRows(models.AssistantPinTable.Columns())
 	for _, p := range pins {
-		res.AddRow(p.ID, p.UserID, string(p.Title), string(p.Block), p.Position, p.CreatedAt)
+		res.AddRow(p.ID, p.UserID, string(p.Title), string(p.Block), p.Position, p.CreatedAt, p.PageID)
 	}
 	return res
 }
 
 func newTestPin(id string, position int) *models.AssistantPin {
 	return &models.AssistantPin{ID: id, UserID: testUserID, Title: "Orders", Block: `{"type":"stat"}`, Position: position, CreatedAt: pinTime}
+}
+
+// newTestPagePin returns the pin of newTestPage.
+func newTestPagePin() *models.AssistantPin {
+	return &models.AssistantPin{ID: "p2", UserID: testUserID, Position: 1, CreatedAt: pinTime, PageID: new("g1")}
 }
 
 // pinCalls calls every method for pins with a valid request.
@@ -57,6 +62,10 @@ func pinCalls(s *Service) map[string]func(ctx context.Context) error {
 		},
 		"Create": func(ctx context.Context) error {
 			_, err := s.CreatePin(ctx, &assistantv1beta1.CreatePinRequest{Title: "Orders", Block: `{"type":"stat"}`})
+			return err
+		},
+		"CreateOfPage": func(ctx context.Context) error {
+			_, err := s.CreatePin(ctx, &assistantv1beta1.CreatePinRequest{PageId: "g1"})
 			return err
 		},
 		"Rename": func(ctx context.Context) error {
@@ -93,13 +102,19 @@ func TestListPins(t *testing.T) {
 	t.Parallel()
 
 	s, sqlMock := newConversationService(t)
+	deleted := &models.AssistantPin{ID: "p3", UserID: testUserID, PageID: new("g2"), CreatedAt: pinTime}
 	sqlMock.ExpectQuery(`SELECT .* FROM "assistant_pins" WHERE user_id = \$1 ORDER BY position`).WithArgs(testUserID).
-		WillReturnRows(pinRows(newTestPin("p1", 0)))
+		WillReturnRows(pinRows(newTestPin("p1", 0), newTestPagePin(), deleted))
+	sqlMock.ExpectQuery(`SELECT .* FROM assistant_pages WHERE id IN \(SELECT page_id FROM assistant_pins WHERE user_id = \$1\)`).
+		WithArgs(testUserID).WillReturnRows(pageRows(newTestPage()))
 
 	res, err := s.ListPins(t.Context(), &assistantv1beta1.ListPinsRequest{})
 	require.NoError(t, err)
 	assert.Equal(t, &assistantv1beta1.ListPinsResponse{
-		Pins: []*assistantv1beta1.Pin{{PinId: "p1", Title: "Orders", Block: `{"type":"stat"}`, CreatedAt: timestamppb.New(pinTime)}},
+		Pins: []*assistantv1beta1.Pin{
+			{PinId: "p1", Title: "Orders", Block: `{"type":"stat"}`, CreatedAt: timestamppb.New(pinTime)},
+			{PinId: "p2", Title: "Orders page", Page: convertPage(newTestPage()), CreatedAt: timestamppb.New(pinTime)},
+		},
 	}, res)
 }
 
@@ -118,7 +133,7 @@ func TestCreatePin(t *testing.T) {
 		s, sqlMock := newConversationService(t)
 		expectPins(sqlMock, newTestPin("p1", 4))
 		sqlMock.ExpectQuery(`INSERT INTO "assistant_pins"`).
-			WithArgs(sqlmock.AnyArg(), testUserID, "Slow queries", `{"type":"stat"}`, 5, sqlmock.AnyArg()).
+			WithArgs(sqlmock.AnyArg(), testUserID, "Slow queries", `{"type":"stat"}`, 5, sqlmock.AnyArg(), nil).
 			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow("p2"))
 		sqlMock.ExpectCommit()
 
@@ -159,6 +174,73 @@ func TestCreatePin(t *testing.T) {
 			tests.AssertGRPCError(t, status.New(codes.InvalidArgument, tt.want), err)
 		})
 	}
+}
+
+func TestCreatePinOfPage(t *testing.T) {
+	t.Parallel()
+
+	expectPage := func(sqlMock sqlmock.Sqlmock, pages ...*models.AssistantPage) {
+		sqlMock.ExpectBegin()
+		expectUserLock(sqlMock)
+		sqlMock.ExpectQuery(`SELECT .* FROM assistant_pages WHERE id = \$1 AND user_id = \$2 FOR SHARE`).WithArgs("g1", testUserID).
+			WillReturnRows(pageRows(pages...))
+	}
+
+	t.Run("Normal", func(t *testing.T) {
+		t.Parallel()
+
+		page := newTestPage()
+		page.PinID = ""
+		s, sqlMock := newConversationService(t)
+		expectPage(sqlMock, page)
+		sqlMock.ExpectQuery(`SELECT .* FROM "assistant_pins" WHERE user_id = \$1`).WithArgs(testUserID).
+			WillReturnRows(pinRows(newTestPin("p1", 4)))
+		sqlMock.ExpectQuery(`INSERT INTO "assistant_pins"`).
+			WithArgs(sqlmock.AnyArg(), testUserID, "", "", 5, sqlmock.AnyArg(), "g1").
+			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow("p2"))
+		sqlMock.ExpectCommit()
+
+		res, err := s.CreatePin(t.Context(), &assistantv1beta1.CreatePinRequest{PageId: "g1"})
+		require.NoError(t, err)
+		assert.Equal(t, "Orders page", res.Pin.Title)
+		assert.Empty(t, res.Pin.Block)
+		assert.Equal(t, string(page.Content), res.Pin.Page.Content)
+		assert.Equal(t, res.Pin.PinId, res.Pin.Page.PinId)
+		assert.True(t, res.Pin.Page.TextsShareable)
+	})
+
+	t.Run("NoPage", func(t *testing.T) {
+		t.Parallel()
+
+		s, sqlMock := newConversationService(t)
+		expectPage(sqlMock)
+		sqlMock.ExpectRollback()
+		tests.AssertGRPCError(t, status.New(codes.NotFound, "Page not found."), pinCalls(s)["CreateOfPage"](t.Context()))
+	})
+
+	for name, req := range map[string]*assistantv1beta1.CreatePinRequest{
+		"Title": {PageId: "g1", Title: "Orders"},
+		"Block": {PageId: "g1", Block: `{"type":"stat"}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			s, _ := newConversationService(t)
+			_, err := s.CreatePin(t.Context(), req)
+			tests.AssertGRPCError(t, status.New(codes.InvalidArgument, "A pin has either a title and a block, or a page."), err)
+		})
+	}
+}
+
+func TestRenamePinOfPage(t *testing.T) {
+	t.Parallel()
+
+	s, sqlMock := newConversationService(t)
+	sqlMock.ExpectBegin()
+	sqlMock.ExpectQuery(`SELECT .* FROM "assistant_pins" WHERE id = \$1 AND user_id = \$2 FOR UPDATE`).WithArgs("p1", testUserID).
+		WillReturnRows(pinRows(newTestPagePin()))
+	sqlMock.ExpectRollback()
+	tests.AssertGRPCError(t, status.New(codes.InvalidArgument, "Rename the page instead."), pinCalls(s)["Rename"](t.Context()))
 }
 
 func TestReorderPins(t *testing.T) {
@@ -207,8 +289,10 @@ func TestPinsOfAnotherUserAreNotFound(t *testing.T) {
 			sqlMock.ExpectRollback()
 		},
 		"Delete": func(sqlMock sqlmock.Sqlmock) {
-			sqlMock.ExpectExec(`DELETE FROM "assistant_pins" WHERE id = \$1 AND user_id = \$2`).WithArgs("p1", testUserID).
-				WillReturnResult(sqlmock.NewResult(0, 0))
+			sqlMock.ExpectBegin()
+			sqlMock.ExpectQuery(`SELECT .* FROM "assistant_pins" WHERE id = \$1 AND user_id = \$2`).WithArgs("p1", testUserID).
+				WillReturnRows(pinRows())
+			sqlMock.ExpectRollback()
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
