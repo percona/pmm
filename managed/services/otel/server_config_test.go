@@ -173,6 +173,35 @@ func TestSecretAttribute(t *testing.T) {
 	}
 }
 
+// "pass" and "pwd" are part of many other words, so they have their own rules.
+func TestSecretAttributeShortWords(t *testing.T) {
+	t.Parallel()
+
+	re := regexp.MustCompile(secretAttribute)
+	suffixes := []string{"", "Hash", "Key", "ID", "2", ".x", "_x", "-x"}
+	for word, prefixes := range map[string][]string{
+		"pass": {"", "db.", "db_", "db-", "db2"},
+		"Pass": {"", "db.", "db_", "db-", "db2", "db", "DB", "X"},
+		"PASS": {"", "DB.", "DB_", "DB-", "DB2"},
+		"pwd":  {"", "db.", "db_", "db-", "db2"},
+		"Pwd":  {"", "db.", "db_", "db-", "db2", "db", "DB", "X"},
+		"PWD":  {"", "DB.", "DB_", "DB-", "DB2"},
+	} {
+		for _, prefix := range prefixes {
+			for _, suffix := range suffixes {
+				if strings.ToUpper(word) == word {
+					suffix = strings.ReplaceAll(strings.ReplaceAll(suffix, "Hash", "_HASH"), "Key", "_KEY")
+					suffix = strings.ReplaceAll(suffix, "ID", "_ID")
+				}
+				assert.True(t, re.MatchString(prefix+word+suffix), prefix+word+suffix)
+			}
+		}
+	}
+	for _, name := range []string{"Passive", "Passport", "Compass", "ByPassed", "dbpasscount", "Passenger2"} {
+		assert.NotRegexp(t, re, name)
+	}
+}
+
 // The collector uses Go's regexp too, so this finds a wrong pattern without a collector.
 func TestRedactions(t *testing.T) {
 	t.Parallel()

@@ -64,7 +64,7 @@ const (
 	secretWords     = `(?:` + secretNames + `|[Aa]uthorization|[Cc]ookie|[Cc]redential)s?`
 	secretAttribute = `(?i:` + secretWords + `(?:$|[^a-z]))|` + secretWords + `[A-Z]` +
 		// These two are part of many other words, so they must be whole: "bypass" and "compass" don't match.
-		`|(?i:(?:^|[^a-z])(?:pass|pwd)(?:$|[^a-z]))|[a-z](?:Pass|Pwd)(?:$|[^a-z])|(?:^|[^A-Za-z])(?:pass|pwd)[A-Z]`
+		`|(?i:(?:^|[^a-z])(?:pass|pwd)(?:$|[^a-z]))|(?:Pass|Pwd)(?:$|[^a-z])|(?:^|[^A-Za-z])(?:pass|pwd)[A-Z]`
 )
 
 // redactions are the patterns that mask secrets in a text, applied in this order.

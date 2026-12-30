@@ -16,7 +16,7 @@ processors:
     redaction/keys:
         allow_all_keys: true
         blocked_key_patterns:
-            - (?i:(?:[Pp]ass(?:word|wd|phrase)|[Ss]ecret(?:[._-]?(?:[Aa]ccess[._-]?)?[Kk]ey)?|(?:[Aa]ccess|[Pp]rivate|[Ee]ncryption|[Aa]pi)[._-]?[Kk]ey|[Tt]oken|[Rr]equirepass|[Mm]asterauth|[Aa]uthorization|[Cc]ookie|[Cc]redential)s?(?:$$|[^a-z]))|(?:[Pp]ass(?:word|wd|phrase)|[Ss]ecret(?:[._-]?(?:[Aa]ccess[._-]?)?[Kk]ey)?|(?:[Aa]ccess|[Pp]rivate|[Ee]ncryption|[Aa]pi)[._-]?[Kk]ey|[Tt]oken|[Rr]equirepass|[Mm]asterauth|[Aa]uthorization|[Cc]ookie|[Cc]redential)s?[A-Z]|(?i:(?:^|[^a-z])(?:pass|pwd)(?:$$|[^a-z]))|[a-z](?:Pass|Pwd)(?:$$|[^a-z])|(?:^|[^A-Za-z])(?:pass|pwd)[A-Z]
+            - (?i:(?:[Pp]ass(?:word|wd|phrase)|[Ss]ecret(?:[._-]?(?:[Aa]ccess[._-]?)?[Kk]ey)?|(?:[Aa]ccess|[Pp]rivate|[Ee]ncryption|[Aa]pi)[._-]?[Kk]ey|[Tt]oken|[Rr]equirepass|[Mm]asterauth|[Aa]uthorization|[Cc]ookie|[Cc]redential)s?(?:$$|[^a-z]))|(?:[Pp]ass(?:word|wd|phrase)|[Ss]ecret(?:[._-]?(?:[Aa]ccess[._-]?)?[Kk]ey)?|(?:[Aa]ccess|[Pp]rivate|[Ee]ncryption|[Aa]pi)[._-]?[Kk]ey|[Tt]oken|[Rr]equirepass|[Mm]asterauth|[Aa]uthorization|[Cc]ookie|[Cc]redential)s?[A-Z]|(?i:(?:^|[^a-z])(?:pass|pwd)(?:$$|[^a-z]))|(?:Pass|Pwd)(?:$$|[^a-z])|(?:^|[^A-Za-z])(?:pass|pwd)[A-Z]
         summary: silent
     resource/identity:
         attributes:

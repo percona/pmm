@@ -34,11 +34,11 @@
     "name": "keys of the text patterns",
     "attributes": {
       "private_key": "hunter2", "access_key": "hunter2", "encryption_key": "hunter2", "requirepass": "hunter2", "masterauth": "hunter2",
-      "PGPASSWORD": "hunter2", "dbpassword": "hunter2"
+      "PGPASSWORD": "hunter2", "dbpassword": "hunter2", "PassHash": "hunter2", "PwdHash": "hunter2", "db2PassKey": "hunter2"
     },
     "stored": {
       "private_key": "****", "access_key": "****", "encryption_key": "****", "requirepass": "****", "masterauth": "****",
-      "PGPASSWORD": "****", "dbpassword": "****"
+      "PGPASSWORD": "****", "dbpassword": "****", "PassHash": "****", "PwdHash": "****", "db2PassKey": "****"
     }
   },
   {
