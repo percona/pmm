@@ -40,3 +40,8 @@ The files belonging to this database system will be owned by user "postgres".
 2026-12-29 13:06:02.200 CET [201] my user@my db STATEMENT:  select 'a@b FATAL: ' from t
 2026-12-29 13:06:03.300 CET [202] ERROR:  division by zero
 2026-12-29 13:06:03.300 CET [202] STATEMENT:  select 1/0, 'a@b FATAL: '
+2026-12-29 13:06:04.400 CET [203] a@b LOG:  ok
+2026-12-29 13:06:05.500 CET [204] app:ro@sales ERROR:  permission denied for table t
+2026-12-29 13:06:05.500 CET [204] app:ro@sales STATEMENT:  select 'x:y@b FATAL: ' from t
+2026-12-29 13:06:06.600 CET [205] app@tenant:1 ERROR:  permission denied for table u
+2026-12-29 13:06:07.700 CET [206] ERROR:  user x:y@b FATAL: is part of the message

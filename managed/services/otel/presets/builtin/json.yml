@@ -5,8 +5,9 @@ description: >-
 min_agent_version: 3.14.0
 selectable: true
 operators:
+  # json_parser alone would drop what follows the first object on a line.
   - type: json_parser
-    if: 'body matches "^\\s*{"'
+    if: 'body matches "^\\s*{" and fromJSON(body) != nil'
     parse_ints: true
     on_error: send_quiet
 
@@ -74,12 +75,29 @@ operators:
     preset: none
     mapping:
       trace: [trace, 10]
+      trace2: trace2
+      trace3: trace3
+      trace4: trace4
       debug: [debug, 20]
+      debug2: debug2
+      debug3: debug3
+      debug4: debug4
       info: [info, 30]
-      info2: notice
+      info2: [info2, notice]
+      info3: info3
+      info4: info4
       warn: [warn, warning, 40]
+      warn2: warn2
+      warn3: warn3
+      warn4: warn4
       error: [error, err, 50]
+      error2: error2
+      error3: error3
+      error4: error4
       fatal: [fatal, critical, crit, panic, alert, emergency, emerg, 60]
+      fatal2: fatal2
+      fatal3: fatal3
+      fatal4: fatal4
     drop_field: true
     on_error: send_quiet
 

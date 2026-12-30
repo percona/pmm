@@ -21,3 +21,11 @@
 {"ts":"2026-12-29T12:00:01Z","level":"info","msg":"cut off
 ["a","list"]
 not json
+{"level":"error","msg":"first"}{"level":"error","msg":"second object on the line"}
+{"level":"info","msg":"started"} panic: runtime error
+{"level":"warn2","msg":"numbered levels, as OpenTelemetry names them"}
+{"level":"INFO2","msg":"info2 is notice"}
+{"level":"trace4","msg":"trace4"}
+{"level":"debug3","msg":"debug3"}
+{"level":"error3","msg":"error3"}
+{"level":"fatal4","msg":"fatal4"}

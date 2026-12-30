@@ -182,5 +182,47 @@
     "attributes": {
       "pid": "202"
     }
+  },
+  {
+    "timestamp": "2026-12-29T12:06:04.4Z",
+    "severity_number": 9,
+    "severity_text": "LOG",
+    "body": "ok",
+    "attributes": {
+      "database": "b",
+      "pid": "203",
+      "user": "a"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:06:05.5Z",
+    "severity_number": 17,
+    "severity_text": "ERROR",
+    "body": "permission denied for table t\n2026-12-29 13:06:05.500 CET [204] app:ro@sales STATEMENT:  select 'x:y@b FATAL: ' from t",
+    "attributes": {
+      "database": "sales",
+      "pid": "204",
+      "user": "app:ro"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:06:06.6Z",
+    "severity_number": 17,
+    "severity_text": "ERROR",
+    "body": "permission denied for table u",
+    "attributes": {
+      "database": "tenant:1",
+      "pid": "205",
+      "user": "app"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:06:07.7Z",
+    "severity_number": 17,
+    "severity_text": "ERROR",
+    "body": "user x:y@b FATAL: is part of the message",
+    "attributes": {
+      "pid": "206"
+    }
   }
 ]

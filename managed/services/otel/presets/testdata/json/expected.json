@@ -171,5 +171,45 @@
     "severity_number": 0,
     "severity_text": "",
     "body": "not json"
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "{\"level\":\"error\",\"msg\":\"first\"}{\"level\":\"error\",\"msg\":\"second object on the line\"}"
+  },
+  {
+    "severity_number": 0,
+    "severity_text": "",
+    "body": "{\"level\":\"info\",\"msg\":\"started\"} panic: runtime error"
+  },
+  {
+    "severity_number": 14,
+    "severity_text": "warn2",
+    "body": "numbered levels, as OpenTelemetry names them"
+  },
+  {
+    "severity_number": 10,
+    "severity_text": "INFO2",
+    "body": "info2 is notice"
+  },
+  {
+    "severity_number": 4,
+    "severity_text": "trace4",
+    "body": "trace4"
+  },
+  {
+    "severity_number": 7,
+    "severity_text": "debug3",
+    "body": "debug3"
+  },
+  {
+    "severity_number": 19,
+    "severity_text": "error3",
+    "body": "error3"
+  },
+  {
+    "severity_number": 24,
+    "severity_text": "fatal4",
+    "body": "fatal4"
   }
 ]
