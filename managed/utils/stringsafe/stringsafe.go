@@ -13,6 +13,7 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
+// Package stringsafe escapes backslashes, control and non-printable characters, and invalid UTF-8 so strings print on one line.
 package stringsafe
 
 import (
@@ -20,6 +21,11 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+)
+
+const (
+	maxLatin1 = 0xff
+	maxBMP    = 0xffff
 )
 
 // Escape returns s with backslashes and non-printable characters replaced by escapes.
@@ -45,10 +51,10 @@ func Escape(s string) string {
 		case unicode.IsPrint(r):
 			b.WriteRune(r)
 		// Runes up to U+00FF are written as two hex digits.
-		case r <= 0xff:
+		case r <= maxLatin1:
 			fmt.Fprintf(&b, `\x%02x`, r)
 		// Runes up to U+FFFF are written as four hex digits.
-		case r <= 0xffff:
+		case r <= maxBMP:
 			fmt.Fprintf(&b, `\u%04x`, r)
 		// Runes above U+FFFF are written as eight hex digits.
 		default:
