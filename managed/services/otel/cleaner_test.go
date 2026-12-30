@@ -420,21 +420,23 @@ func TestCleanerKeepsTheDiskPauseBehindAnotherReason(t *testing.T) {
 func TestCleanerKeepsTheStateWithoutDisks(t *testing.T) {
 	t.Parallel()
 
-	tc := newTestCleaner(t, 1)
-	tc.expectStart(enabledRow, "disk", true)
-	tc.expectRead(errNoRight)
-	expectTable(tc.storage.hosts[0])
-	tc.storage.hosts[0].ExpectQuery(queryParts).WithArgs("otel").
-		WillReturnRows(sqlmock.NewRows([]string{"table", "id", "disk", "active", "size"}).AddRow("logs", "20261001", "default", 1, gb))
-	tc.storage.hosts[0].ExpectQuery(queryDisks).WithArgs("otel").
-		WillReturnError(denied("pmm: Not enough privileges. To execute this query, it's necessary to have the grant SELECT(name) ON system.disks"))
-	tc.expectToday()
-	tc.expectDrop("20261001")
-	tc.expectState("disk", 42)
-	_, err := tc.pass(t.Context())
-	require.Error(t, err)
-	assert.Equal(t, "PMM can't read system.disks in ClickHouse", clickHouseError(err))
-	assert.InDelta(t, 1, testutil.ToFloat64(tc.ingestPaused), 0)
+	for reason, paused := range map[string]float64{"disk": 1, "": 0} {
+		tc := newTestCleaner(t, 1)
+		tc.expectStart(enabledRow, reason, true)
+		tc.expectRead(errNoRight)
+		expectTable(tc.storage.hosts[0])
+		tc.storage.hosts[0].ExpectQuery(queryParts).WithArgs("otel").
+			WillReturnRows(sqlmock.NewRows([]string{"table", "id", "disk", "active", "size"}).AddRow("logs", "20261001", "default", 1, gb))
+		tc.storage.hosts[0].ExpectQuery(queryDisks).WithArgs("otel").
+			WillReturnError(denied("pmm: Not enough privileges. To execute this query, it's necessary to have the grant SELECT(name) ON system.disks"))
+		tc.expectToday()
+		tc.expectDrop("20261001")
+		tc.expectState(reason, 42)
+		_, err := tc.pass(t.Context())
+		require.Error(t, err)
+		assert.Equal(t, "PMM can't read system.disks in ClickHouse", clickHouseError(err))
+		assert.InDelta(t, paused, testutil.ToFloat64(tc.ingestPaused), 0)
+	}
 }
 
 func TestCleanerKeepsTheDiskPauseWithoutAllReplicas(t *testing.T) {
@@ -476,6 +478,60 @@ func TestCleanerKeepsTheDiskPauseWithoutAllReplicas(t *testing.T) {
 			require.EqualError(t, err, c.err)
 		})
 	}
+}
+
+func TestCleanerChecksTheOtherDisks(t *testing.T) {
+	t.Parallel()
+
+	for name, c := range map[string]struct {
+		settings, before string
+		first, last      uint64
+		after            string
+		used             int
+	}{
+		"Pause":          {settings: enabledRow, first: 40, last: 90, after: "disk", used: 90},
+		"Free":           {settings: enabledRow, first: 40, last: 50, used: 50},
+		"StayBetween":    {settings: enabledRow, before: "disk", first: 40, last: 77, after: "disk", used: 77},
+		"StayWithSpace":  {settings: enabledRow, before: "disk", first: 40, last: 30, after: "disk", used: 42},
+		"SwitchOff":      {settings: pauseOffRow, before: "disk", first: 40, last: 90, used: 90},
+		"SwitchOffSpace": {settings: pauseOffRow, before: "disk", first: 40, last: 30, used: 40},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			tc := newTestCleaner(t, 3)
+			tc.expectStart(c.settings, c.before, true)
+			tc.expectRead(errNoRight)
+			tc.expectHost(0, c.first, part{id: "20261010", size: 1})
+			tc.storage.hosts[1].ExpectQuery(queryParts).WithArgs("otel").
+				WillReturnRows(sqlmock.NewRows([]string{"table", "id", "disk", "active", "size"}))
+			tc.storage.hosts[1].ExpectQuery(queryDisks).WithArgs("otel").WillReturnError(errors.New("i/o timeout"))
+			tc.expectHost(2, c.last)
+			tc.expectToday()
+			tc.expectState(c.after, c.used)
+			evaluated, err := tc.pass(t.Context())
+			require.EqualError(t, err, "failed to read the disks: i/o timeout")
+			assert.True(t, evaluated)
+		})
+	}
+
+	t.Run("NoAnswerAndNoDisks", func(t *testing.T) {
+		t.Parallel()
+
+		tc := newTestCleaner(t, 2)
+		tc.expectStart(enabledRow, "disk", true)
+		tc.expectRead(errNoRight)
+		expectTable(tc.storage.hosts[0])
+		tc.storage.hosts[0].ExpectQuery(queryParts).WithArgs("otel").
+			WillReturnRows(sqlmock.NewRows([]string{"table", "id", "disk", "active", "size"}))
+		tc.storage.hosts[0].ExpectQuery(queryDisks).WithArgs("otel").WillReturnError(errors.New("i/o timeout"))
+		tc.storage.hosts[1].ExpectQuery(queryParts).WithArgs("otel").WillReturnError(errors.New("connection refused"))
+		tc.expectToday()
+		tc.expectState("disk", 42)
+		_, err := tc.pass(t.Context())
+		require.EqualError(t, err, "failed to read the disks: i/o timeout\n"+
+			"ingest stays paused until all ClickHouse replicas answer: 1 of 2 did not")
+	})
 }
 
 func TestCleanerMakesRoomOnlyWithSwitchOn(t *testing.T) {

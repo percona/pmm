@@ -284,19 +284,20 @@ func (c *Cleaner) clean(ctx context.Context, settings *models.Settings, state *m
 	c.overCap.Set(overCap)
 	dropErr := c.drop(ctx, plan.Drop, hosts)
 
+	unanswered := len(c.storage.hosts) - len(hosts)
+	missing := unanswered
 	var disks []Disk
 	var disksErr error
 	for _, h := range hosts {
 		disks = append(disks, h.disks...)
-		disksErr = cmp.Or(disksErr, h.disksErr)
+		if h.disksErr != nil {
+			missing++
+			disksErr = cmp.Or(disksErr, fmt.Errorf("failed to read the disks: %w", h.disksErr))
+		}
 	}
-	if disksErr != nil {
-		return errors.Join(dropErr, fmt.Errorf("failed to read the disks: %w", disksErr))
-	}
-	// A replica without an answer can be the one with the full disk.
-	missing := len(c.storage.hosts) - len(hosts)
+	// A replica without a result can be the one with the full disk.
 	keep := state.DiskPaused && missing > 0
-	if !keep {
+	if !keep && missing < len(c.storage.hosts) {
 		state.DiskUsedPercent = 0
 	}
 	for _, d := range disks {
@@ -307,11 +308,11 @@ func (c *Cleaner) clean(ctx context.Context, settings *models.Settings, state *m
 	if state.DiskPaused && dropErr == nil {
 		dropErr = c.drop(ctx, planRoom(hosts, today), hosts)
 	}
-	if keep {
-		dropErr = errors.Join(dropErr, fmt.Errorf("ingest stays paused until all ClickHouse replicas answer: %d of %d did not",
-			missing, len(c.storage.hosts)))
+	var keepErr error
+	if keep && unanswered > 0 {
+		keepErr = fmt.Errorf("ingest stays paused until all ClickHouse replicas answer: %d of %d did not", unanswered, len(c.storage.hosts))
 	}
-	return dropErr
+	return errors.Join(dropErr, disksErr, keepErr)
 }
 
 // drop drops the partitions and updates hosts. A partition that ClickHouse refuses to drop doesn't stop the others.

@@ -302,7 +302,7 @@ func (s *Storage) purge(ctx context.Context) error {
 type hostData struct {
 	partitions []Partition
 	disks      []Disk
-	// disksErr is why disks is empty. The partitions are still good.
+	// disksErr is why disks isn't complete. The partitions are still good.
 	disksErr error
 }
 
