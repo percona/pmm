@@ -11,6 +11,7 @@ The following questions are being answered related to personal and confidential 
       | PMM to DB Host                                                  | DSN and credentials for database access. A separate DB user is used (limited access) to retrieve metrics from the database.
       | DB Host to S3 compatible storage location                       | Database backup - optional if PMM Administrator configures it with Public Cloud (AWS, GCP, etc) as a possible storage location.
       | PMM Server to Percona Cloud                                     | Telemetry data is collected. </br/> PMM Server collects varying amounts of data from version to version, and no personal or confidential information is collected. See [Telemetry](../configure-pmm/advanced_settings.md#telemetry) for details on the data being transmitted.
+      | PMM Server to the model provider of [PMM Assistant](../use/pmm-assistant.md) | Optional and off by default. If a PMM administrator turns on PMM Assistant and connects a model, PMM Server sends the users' questions and the PMM data needed to answer them. This can include query texts with literal values, execution plans, table definitions, metrics, alerts, Advisor results, server configuration, and names of services, nodes, databases, users and client hosts. The administrator chooses the provider, which can be a server of your own. See [Data sent to the model provider](../use/pmm-assistant.md#data-sent-to-the-model-provider).
 
 
 2. Where is the data obtained from the DB host transmitted?
@@ -18,6 +19,8 @@ The following questions are being answered related to personal and confidential 
     All data gathered from the DB Host is transmitted to the PMM Server. It is possible to transmit DB backups to Cloud S3 storage (optional). 
 
     Telemetry data is sent to Percona Cloud. This does not contain any sensitive or personally identifiable information.
+
+    If a PMM administrator turns on PMM Assistant, PMM Server also sends the data that an answer needs to the model provider that the administrator chose (optional).
 
 3. What is the purpose and nature of data processing?
 
@@ -31,7 +34,13 @@ The following questions are being answered related to personal and confidential 
 
     - From the command line: use the `--disable-queryexamples` flag when adding MySQL or PostgreSQL (with pgstatmonitor) services via CLI.
 
-    All QAN data always remains within the PMM Server, and is never transmitted anywhere else.
+    QAN data remains within the PMM Server, unless a PMM administrator turns on [PMM Assistant](../use/pmm-assistant.md). The assistant then sends the QAN data that an answer needs, which can include query examples, to the model provider that the administrator chose.
+
+    PMM Server stores what users keep of the assistant in its internal database, unencrypted. This data can hold query texts and metrics:
+
+    - Chats, until 90 days after their last message or until the user deletes them.
+    - Pins, which hold the queries of a chart but not its data, until the user removes them.
+    - Saved investigations, with the data that they show, until their author or, for shared ones, a PMM administrator deletes them.
 
 4. What is the frequency and volume of processed data?
 
@@ -43,12 +52,11 @@ The following questions are being answered related to personal and confidential 
 
 5. What applications or third parties can access the data created and processed by the cloud service?
 
-    Third parties or other applications are not able to access the data gathered by the PMM Server.
-
+    Third parties or other applications are not able to access the data gathered by the PMM Server, except for the data that you choose to send out: database backups in S3 compatible storage, and the data that PMM Assistant sends to its model provider. Both are optional and off by default. AI clients that you connect to the [MCP endpoint](../api/mcp.md), which is off by default too, read PMM data with the credentials that you give them.
 
 6. Is Personal Data processed for other applications or parties, and should the data that is processed in the cloud service be available to other applications or 3rd parties?
 
-    PMM Server doesn't pass any gathered, personal or confidential data to any third party or other applications nor to Percona Cloud.
+    PMM Server doesn't pass any gathered, personal or confidential data to Percona Cloud. It passes such data to a third party only if a PMM administrator sets up database backups in external storage, or turns on PMM Assistant with the model of an external provider. What that party does with the data depends on your agreement with it.
 
 7. How safe is the encryption? 
 

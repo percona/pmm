@@ -267,6 +267,8 @@ nav:
 
       - Operations for MongoDB: use/mongodb-operations.md
 
+      - use/pmm-assistant.md
+
       - Percona Advisors:
           - Run Advisor checks and review results: advisors/advisors.md
           - Schedule Advisor checks: advisors/schedule-advisor-checks.md

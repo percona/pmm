@@ -25,12 +25,15 @@ PMM encrypts these fields of its internal database (`pmm-managed`):
 | Valkey TLS client certificate and key | `agents.valkey_options` | `ssl_cert`, `ssl_key` |
 | Backup location S3 credentials | `backup_locations.s3_config` | `access_key`, `secret_key` |
 | MongoDB users and keyfile of replica sets that [Operations for MongoDB](../../use/mongodb-operations.md) installs | `om_bootstrap_secrets` | `mongodb_username`, `mongodb_password`, `key_file`, `admin_username`, `admin_password` |
+| API key of the model provider for [PMM Assistant](../../use/pmm-assistant.md) | `assistant_settings` | `api_key` |
 
 Not encrypted, because they are not secret:
 
 - CA certificates (`tls_ca`, `ssl_ca`): they only verify the database server's certificate and are public.
 - The SSH public key that can be set on AMI deployments: PMM writes it to the `authorized_keys` file, and it is public by design.
 - Other settings and inventory data, such as addresses, ports, service names and labels.
+
+The saved chats, pins and investigations of [PMM Assistant](../../use/pmm-assistant.md#go-back-to-a-chat) are not encrypted either, although they can hold query text and metrics. PMM also stores this data unencrypted for Query Analytics and the dashboards. To protect it, restrict access to the `/srv` volume of PMM Server and to its backups, or encrypt the volume.
 
 Grafana stores its own secrets in its own database and encrypts them with its own key. To encrypt the PMM Client configuration file, see [Encrypt the PMM Client configuration file](client_config_encryption.md).
 
@@ -173,6 +176,7 @@ To start PMM Server without the lost key:
     - `agent <ID> <field>`: re-enter the credentials of the service that the agent monitors, or remove and re-add the service. PMM Server restores the credentials for its own PostgreSQL database itself, and doesn't list them.
     - `backup location <ID> s3_config`: go to **Backup > Storage locations**, edit the location, and enter its access key and secret key again.
     - `OM bootstrap secret <run ID> <field>`: the users and keyfile of a replica set that [Operations for MongoDB](../../use/mongodb-operations.md) installs. They matter only until PMM has registered the services of that replica set.
+    - `assistant settings 1 api_key`: enter the API key again in **Configuration > Settings > AI clients**.
 
 5. Remove `PMM_ENCRYPTION_ACCEPT_KEY_LOSS` from the container configuration. The setting accepts the loss only for the key that it names, so a key file that is replaced later is refused again.
 
