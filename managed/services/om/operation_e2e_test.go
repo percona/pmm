@@ -80,7 +80,8 @@ func awaitingConfirmationOp(t *testing.T, db *reform.DB, clusterID string) *mode
 }
 
 func TestE2EOperationLifecycle(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	reg := e2eRegistry(t)
 	svc := e2eService(t, db, reg)
 

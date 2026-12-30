@@ -1113,7 +1113,7 @@ message TriggerElevationFixResponse {
 message InstallPbmRequest {
   // The managed replica-set cluster to install Percona Backup for MongoDB on.
   string cluster_id = 1 [(validate.rules).string.min_len = 1];
-  // The Percona Backup for MongoDB release to install, as "2.17.0"; unset installs the release PMM ships.
+  // The Percona Backup for MongoDB release to install, as "2.18.0", the oldest PMM installs; unset installs the release PMM ships.
   optional string pbm_version = 2 [(validate.rules).string.pattern = "^[0-9]+\\.[0-9]+\\.[0-9]+$"];
 }
 
@@ -1242,6 +1242,310 @@ message DeleteBackupRequest {
 message DeleteBackupResponse {
   // The delete operation's id; poll GetOperation for its progress.
   string operation_id = 1;
+}
+
+// CheckRestoreRequest asks what a restore of a backup to its cluster would change.
+message CheckRestoreRequest {
+  // PMM's id of the backup to check.
+  string backup_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// CheckRestoreResponse acknowledges a restore check.
+message CheckRestoreResponse {
+  // The check operation's id; poll GetOperation for its progress, then read its report with GetRestoreCheck.
+  string operation_id = 1;
+}
+
+// AllowWritesRequest asks to lift the write block PMM left on a cluster after a restore.
+message AllowWritesRequest {
+  // The managed cluster.
+  string cluster_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// AllowWritesResponse acknowledges the operation, which awaits a confirmation.
+message AllowWritesResponse {
+  // The operation's id; confirm it with ConfirmOperation.
+  string operation_id = 1;
+  // Whether the restore, or an earlier abandoned one, may still be writing, as PMM cannot tell that it is over.
+  bool restore_may_be_writing = 2;
+}
+
+// MarkClusterRepairedRequest says that a partly restored cluster was repaired in another way.
+message MarkClusterRepairedRequest {
+  // The managed cluster.
+  string cluster_id = 1 [(validate.rules).string.min_len = 1];
+  // The word REPAIRED, the cluster's name and the first 8 characters of the failed restore's id, as PbmSummary gives it.
+  string confirm_phrase = 2 [(validate.rules).string.min_len = 1];
+}
+
+// MarkClusterRepairedResponse acknowledges the mark.
+message MarkClusterRepairedResponse {
+  // The operation that records who marked the cluster as repaired, and when.
+  string operation_id = 1;
+}
+
+// RunRestoreRequest asks to replace a cluster's data with a backup's.
+message RunRestoreRequest {
+  // PMM's id of the backup to restore.
+  string backup_id = 1 [(validate.rules).string.min_len = 1];
+  // The check of this backup, at most an hour old, whose databases the restore may drop.
+  string check_operation_id = 2 [(validate.rules).string.min_len = 1];
+}
+
+// RunRestoreResponse acknowledges a restore, which awaits a confirmation once PMM has checked the cluster.
+message RunRestoreResponse {
+  // The operation's id; read what it drops and the phrase to type with GetRestore, then confirm it with ConfirmOperation.
+  string operation_id = 1;
+}
+
+// RestoreState is how far a restore got, as far as PMM can tell.
+enum RestoreState {
+  RESTORE_STATE_UNSPECIFIED = 0;
+  RESTORE_STATE_PLANNED = 1;
+  RESTORE_STATE_SENDING = 2;
+  RESTORE_STATE_RUNNING = 3;
+  RESTORE_STATE_DONE = 4;
+  RESTORE_STATE_FAILED = 5;
+  RESTORE_STATE_LOST = 6;
+  RESTORE_STATE_UNFENCED = 7;
+  RESTORE_STATE_NOT_STARTED = 8;
+  RESTORE_STATE_UNKNOWN = 9;
+}
+
+// WriteBlockState is whether PMM's own write block is on, off, or was to go on without PMM having seen it on yet.
+enum WriteBlockState {
+  WRITE_BLOCK_STATE_UNSPECIFIED = 0;
+  WRITE_BLOCK_STATE_ON = 1;
+  WRITE_BLOCK_STATE_OFF = 2;
+  WRITE_BLOCK_STATE_UNKNOWN = 3;
+}
+
+// GetRestoreRequest asks for one restore.
+message GetRestoreRequest {
+  // The restore operation.
+  string operation_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// GetRestoreResponse is a restore: what it drops, how it stands and what it found.
+message GetRestoreResponse {
+  // The restore operation.
+  string operation_id = 1;
+  // The cluster.
+  string cluster_id = 2;
+  // PMM's id of the backup.
+  string backup_id = 3;
+  // The name Percona Backup for MongoDB gives the backup.
+  string backup_name = 4;
+  // How far the restore got.
+  RestoreState state = 5;
+  // The name Percona Backup for MongoDB gives the restore; unset until it was sent.
+  optional string pbm_name = 6;
+  // The status Percona Backup for MongoDB last gave, in its own word.
+  string pbm_status = 7;
+  // What to type to confirm or abandon the restore; unset until it awaits a confirmation.
+  optional string confirm_phrase = 8;
+  // Every database the restore drops.
+  repeated RestoreDatabase databases = 9;
+  // What to tell the person who confirms.
+  repeated RestoreFinding notices = 10;
+  // What the restore found on its way.
+  repeated RestoreFinding warnings = 11;
+  // The clients seen connected while the restore ran that may have written.
+  repeated RestoreClient clients = 12;
+  // Whether the restore began to drop data, so that the cluster is only partly restored unless it finished.
+  bool data_dropped = 13;
+  // Whether PMM has lost sight of the restore, which may go on.
+  bool silent = 14;
+  // The host of the member the restore waits for; it goes on when the member is back.
+  string waits_for = 15;
+  // The namespace the restore's error names.
+  string error_namespace = 16;
+  // How the cluster differs from the backup after the restore; unset until compared.
+  RestoreComparison comparison = 17;
+  // When Percona Backup for MongoDB was seen to have started it.
+  optional google.protobuf.Timestamp started_at = 18;
+  // When it was seen to have ended.
+  optional google.protobuf.Timestamp finished_at = 19;
+  // When PMM last looked at it.
+  optional google.protobuf.Timestamp updated_at = 20;
+  // Whether the restore may still be writing or may still start.
+  bool may_be_writing = 21;
+  // Whether a new restore may replace this failed one.
+  bool can_restore_again = 22;
+  // The check the restore was started from; a later check of the backup replaces its report.
+  string check_operation_id = 23;
+  // Whether PMM's write block is on for the restore's cluster.
+  WriteBlockState write_block = 24;
+  // Whether ResumeOperation takes this restore now.
+  bool can_resume = 25;
+  // Whether AbandonOperation without allow_writes would lift PMM's write block now.
+  bool abandon_allows_writes = 26;
+  // Why such an abandon would keep the block, empty when it would not.
+  string write_block_stays_reason = 27;
+  // When PMM began to send the restore to Percona Backup for MongoDB, unset while it surely did not.
+  optional google.protobuf.Timestamp sent_at = 28;
+  // The host PMM gets no answer from, empty when none.
+  string unanswered_host = 29;
+  // Since when PMM waits for that answer.
+  optional google.protobuf.Timestamp unanswered_since = 30;
+}
+
+// GetBackupRisksRequest asks which collections were renamed or dropped while a backup ran.
+message GetBackupRisksRequest {
+  // The backup.
+  string backup_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// GetBackupRisksResponse names the collections that make a backup doubtful.
+message GetBackupRisksResponse {
+  // Whether PMM knows namespaces_at_risk; only then does an empty list mean none.
+  bool namespaces_at_risk_known = 1;
+  // The collections of which the backup may lack data.
+  repeated string namespaces_at_risk = 2;
+  // Whether PMM knows restore_may_stop; only then does an empty list mean none.
+  bool restore_may_stop_known = 3;
+  // The collections that can stop a restore after the current data is deleted.
+  repeated string restore_may_stop = 4;
+}
+
+// GetRestoreCheckRequest asks for the report of a restore check.
+message GetRestoreCheckRequest {
+  // The check operation.
+  string operation_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// RestoreFinding is one thing to know before a restore.
+message RestoreFinding {
+  // The finding's code, such as "fcv_differs".
+  string code = 1;
+  // Whether the backup cannot be restored until this is solved.
+  bool blocking = 2;
+  // What was found and what to do.
+  string text = 3;
+}
+
+// RestoreDatabase is a database a restore drops.
+message RestoreDatabase {
+  // The database's name.
+  string name = 1;
+  // The database's size on disk.
+  optional int64 size_bytes = 2;
+}
+
+// RestoreDifference is one name that a backup and its cluster do not share, or in which they differ.
+message RestoreDifference {
+  // The database, namespace, user or role.
+  string name = 1;
+  // The index of the namespace, when it concerns one.
+  string index = 2;
+  // The options or index properties that differ, or that were not compared.
+  repeated string fields = 3;
+}
+
+// RestoreDifferences is one kind of difference.
+message RestoreDifferences {
+  // The first differences, by name.
+  repeated RestoreDifference items = 1;
+  // How many there are, listed or not.
+  int32 total = 2;
+}
+
+// RestoreNotCompared is something the comparison leaves open.
+message RestoreNotCompared {
+  // Its code, such as "users_not_recorded".
+  string code = 1;
+  // What was not compared and why.
+  string text = 2;
+  // Whether a part of the backup or the cluster was not known.
+  bool unknown = 3;
+  // The namespaces and indexes it concerns; unset when it concerns all or they are not known.
+  RestoreDifferences items = 4;
+}
+
+// RestoreComparisonResult is what a comparison of a cluster with a backup says; none looks at documents.
+enum RestoreComparisonResult {
+  RESTORE_COMPARISON_RESULT_UNSPECIFIED = 0;
+  RESTORE_COMPARISON_RESULT_DIFFERS = 1;
+  RESTORE_COMPARISON_RESULT_INCOMPLETE = 2;
+  RESTORE_COMPARISON_RESULT_MATCHES_COMPARED = 3;
+}
+
+// RestoreComparison is how a cluster differs from a backup.
+message RestoreComparison {
+  // What the comparison says as a whole.
+  RestoreComparisonResult result = 1;
+  // Every database a restore drops, in the backup or not.
+  repeated RestoreDatabase databases_dropped = 2;
+  // Databases a restore drops for good, as the backup lacks them.
+  RestoreDifferences databases_not_in_backup = 3;
+  // Namespaces a restore brings back.
+  RestoreDifferences namespaces_missing = 4;
+  // Namespaces a restore drops for good.
+  RestoreDifferences namespaces_extra = 5;
+  // Namespaces of the admin database that the backup lacks and a restore leaves.
+  RestoreDifferences namespaces_kept = 6;
+  // Namespaces whose type or options differ.
+  RestoreDifferences options_differ = 7;
+  // Indexes only the backup has.
+  RestoreDifferences indexes_missing = 8;
+  // Indexes only the cluster has.
+  RestoreDifferences indexes_extra = 9;
+  // Indexes whose key or properties differ.
+  RestoreDifferences indexes_differ = 10;
+  // Users only the cluster has, as "database.name".
+  RestoreDifferences users_removed = 11;
+  // Users only the backup has, as "database.name".
+  RestoreDifferences users_returning = 12;
+  // Roles only the cluster has, as "database.name".
+  RestoreDifferences roles_removed = 13;
+  // Roles only the backup has, as "database.name".
+  RestoreDifferences roles_returning = 14;
+  // What the comparison leaves open.
+  repeated RestoreNotCompared not_compared = 15;
+}
+
+// RestoreClient is the connections one application holds to the primary as one user.
+message RestoreClient {
+  // The name the application gives itself, which nothing proves.
+  string application = 1;
+  // The user, as "database.name"; empty for a connection that is not logged in.
+  string user = 2;
+  // How many connections, idle ones included.
+  int32 connections = 3;
+  // How many of them ran an operation.
+  int32 active = 4;
+}
+
+// GetRestoreCheckResponse is what a restore check found.
+message GetRestoreCheckResponse {
+  // The check operation.
+  string operation_id = 1;
+  // PMM's id of the backup.
+  string backup_id = 2;
+  // The cluster the backup is of.
+  string cluster_id = 3;
+  // The name Percona Backup for MongoDB gives the backup.
+  string backup_name = 4;
+  // When PMM made the report.
+  google.protobuf.Timestamp captured_at = 5;
+  // Whether no finding blocks a restore.
+  bool restorable = 6;
+  // What to know before a restore, the blocking findings first.
+  repeated RestoreFinding findings = 7;
+  // How the cluster differs from the backup; unset when the cluster could not be read.
+  RestoreComparison comparison = 8;
+  // The applications connected to the primary, the most connections first.
+  repeated RestoreClient clients = 9;
+  // How many connections all applications hold, listed or not.
+  int32 client_connections = 10;
+  // The time the backup restores to.
+  optional google.protobuf.Timestamp restore_to = 11;
+  // The cluster's newest write; unset when not known.
+  optional google.protobuf.Timestamp last_write = 12;
+  // Whether some clients are not listed.
+  bool clients_truncated = 13;
+  // When PMM last read which storage PBM uses; unset when never.
+  optional google.protobuf.Timestamp storage_read_at = 14;
 }
 
 // ConfirmUninstallLivePlanRequest asks to re-seal an uninstall plan that readiness blocked on drift to
@@ -1426,7 +1730,7 @@ message PbmSummary {
   string storage_type = 4;
   // Each backup agent the read saw across the cluster's members.
   repeated PbmAgent agents = 5;
-  // The backup or restore in progress, when one is running.
+  // The operation PBM names as running, unless it holds up nothing.
   PbmRunningOp running = 6;
   // Point-in-time recovery's configured and running state.
   PbmPitr pitr = 7;
@@ -1448,6 +1752,16 @@ message PbmSummary {
   string backup_owner = 15;
   // The configure state, beside the read state.
   PbmConfigureState configure = 16;
+  // Since when a restore left the cluster only partly restored, or may have, unset when none did; backups are refused meanwhile.
+  optional google.protobuf.Timestamp partly_restored_since = 17;
+  // Since when PMM's write block is on after a restore, unset when it is off.
+  optional google.protobuf.Timestamp writes_blocked_since = 18;
+  // What to type to mark a partly restored cluster as repaired; unset for any other cluster.
+  optional string mark_repaired_phrase = 19;
+  // Whether PMM did not see that restore delete data, so that the cluster may still be whole.
+  bool partly_restored_uncertain = 20;
+  // Whether the latest read found writes blocked on the cluster by someone other than PMM.
+  bool writes_blocked_elsewhere = 21;
 }
 
 // PbmConfigureState is how far a cluster's backup settings are applied to its backup agents.
@@ -1478,7 +1792,7 @@ message PbmAgent {
   bool storage_error = 5;
 }
 
-// PbmRunningOp is a backup or restore in progress.
+// PbmRunningOp is an operation that PBM names as running.
 message PbmRunningOp {
   // The operation type the read reported (e.g. "backup" or "restore").
   string type = 1;
@@ -1486,6 +1800,8 @@ message PbmRunningOp {
   string status = 2;
   // The backup the operation takes, restores or deletes.
   string name = 3;
+  // Whether the operation gave no sign of life for more than 30 seconds, which does not prove that it ended.
+  bool stalled = 4;
 }
 
 // PbmPitr is point-in-time recovery's state.
@@ -1909,7 +2225,7 @@ message GetBackupConfigurePlanRequest {
 message BackupConfigureChange {
   // The configuration key, dotted, such as storage.s3.bucket.
   string path = 1;
-  // The value PMM applied before, as JSON text; empty when it was not set.
+  // The value PMM applied before, as JSON text; empty when not set or not known.
   string old_value = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   // The value the change applies, as JSON text; empty when the change removes the key.
   string new_value = 3 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
@@ -1925,7 +2241,7 @@ message GetBackupConfigurePlanResponse {
   string cluster_id = 2;
   // Whether PMM applied backup settings to this cluster before.
   bool configured_before = 3;
-  // Each configuration key whose value changes, and each storage key.
+  // Each configuration key that changes, and each storage key.
   repeated BackupConfigureChange changes = 4;
   // What applying the change does, one sentence each.
   repeated string impact = 5;
@@ -1933,6 +2249,8 @@ message GetBackupConfigurePlanResponse {
   string pbm_version = 6;
   // Whether the backup settings changed after the change was proposed, so confirming it is refused.
   bool stale = 7;
+  // Whether PMM does not know which configuration the backup agent has.
+  bool current_unknown = 8;
 }
 
 // OmProject is a configuration-grouping project for managed clusters.
@@ -2049,12 +2367,14 @@ message Operation {
   // The om_bootstrap run an install operation created to carry out the install, once it
   // has one; unset while an install is still checking, and for kinds that run no bootstrap.
   optional string bootstrap_run_id = 20;
-  // Why a failed backup-agent operation failed, from the step it failed in.
+  // Why a backup-agent operation did not succeed.
   optional string error_detail = 21;
   // The host of the member the failed step ran on.
   optional string error_member_host = 22;
-  // The code of why a failed backup-agent operation failed.
+  // The code of why a backup-agent operation did not succeed.
   optional string failure_reason = 23;
+  // The operation that replaced this abandoned one; unset otherwise.
+  optional string superseded_by = 24;
 }
 
 // ResidualHostStatus is a host's cleanup outcome after a destructive operation is abandoned.
@@ -2183,12 +2503,18 @@ message AbandonOperationRequest {
   // The server-validated confirm phrase, for a kind that seals one on the operation; a
   // kind that seals none ignores it.
   optional string confirm_phrase = 3;
+  // Whether to lift an abandoned restore's write block; unset lifts it only when the cluster's data surely did not change.
+  optional bool allow_writes = 4;
 }
 
 // AbandonOperationResponse returns the operation as it now stands.
 message AbandonOperationResponse {
   // The operation.
   Operation operation = 1;
+  // The operation that lifts the write block of an abandoned restore, empty when none does.
+  string allow_writes_operation_id = 2;
+  // Whether PMM's write block stays on the cluster until somebody allows writes.
+  bool write_block_kept = 3;
 }
 
 // OmService provides the Operations for MongoDB topology and health API.
@@ -2774,6 +3100,81 @@ service OmService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Delete a backup"
       description: "Records a checking operation that deletes the backup from the storage for good, or returns the open one."
+    };
+  }
+
+  // GetBackupRisks returns the collections that were renamed or dropped while a backup ran.
+  rpc GetBackupRisks(GetBackupRisksRequest) returns (GetBackupRisksResponse) {
+    option (google.api.http) = {get: "/v1/om/backupRisks/{backup_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get a backup's risks"
+      description: "Returns, to admins only, the collections of which the backup may lack data and those that can stop its restore."
+    };
+  }
+
+  // CheckRestore checks what a restore of a backup to its cluster would change, and changes nothing.
+  rpc CheckRestore(CheckRestoreRequest) returns (CheckRestoreResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/backups/{backup_id}:checkRestore"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Check a restore"
+      description: "Records an operation that compares the backup with its cluster and changes nothing, or returns the open one."
+    };
+  }
+
+  // GetRestoreCheck returns the report of a restore check.
+  rpc GetRestoreCheck(GetRestoreCheckRequest) returns (GetRestoreCheckResponse) {
+    option (google.api.http) = {get: "/v1/om/restoreChecks/{operation_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get a restore check"
+      description: "Returns, to admins only, what blocks a restore of the backup and how the cluster differs from the backup."
+    };
+  }
+
+  // RunRestore replaces a cluster's data with a backup's, once confirmed.
+  rpc RunRestore(RunRestoreRequest) returns (RunRestoreResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/backups/{backup_id}:restore"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Restore a backup"
+      description: "Records an operation that, once confirmed, drops the cluster's databases and restores the backup."
+    };
+  }
+
+  // GetRestore returns one restore.
+  rpc GetRestore(GetRestoreRequest) returns (GetRestoreResponse) {
+    option (google.api.http) = {get: "/v1/om/restores/{operation_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get a restore"
+      description: "Returns, to admins only, what a restore drops, how it stands and how the cluster differs from the backup after it."
+    };
+  }
+
+  // AllowWrites lifts the write block PMM left on a cluster after a restore.
+  rpc AllowWrites(AllowWritesRequest) returns (AllowWritesResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/clusters/{cluster_id}:allowWrites"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Allow writes after a restore"
+      description: "Records an operation that, once confirmed, lifts PMM's own write block, or returns the open one."
+    };
+  }
+
+  // MarkClusterRepaired allows backups again on a partly restored cluster that was repaired in another way.
+  rpc MarkClusterRepaired(MarkClusterRepairedRequest) returns (MarkClusterRepairedResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/clusters/{cluster_id}:markRepaired"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Mark a cluster as repaired"
+      description: "Records that an admin repaired the data of a partly restored cluster in another way, and allows its backups again."
     };
   }
 }

@@ -73,6 +73,12 @@ func startGate(
 			outcome = StartRejected
 			return nil
 		}
+		if kind.BeforeLocks != nil {
+			err = beforeLocks(tx, op, kind)
+			if err != nil {
+				return err
+			}
+		}
 		err = acquireLocks(tx.Querier, op.ID, kind.LockSet(op))
 		if err != nil {
 			return err
@@ -116,6 +122,15 @@ func startGate(
 	return outcome, nil
 }
 
+// beforeLocks runs the kind's hook after a savepoint that returnToChecking goes back to.
+func beforeLocks(tx *reform.TX, op *models.OmOperation, kind OperationKind) error {
+	_, err := tx.Exec("SAVEPOINT before_locks")
+	if err != nil {
+		return fmt.Errorf("failed to set the start's savepoint: %w", err)
+	}
+	return kind.BeforeLocks(tx, op)
+}
+
 // openingCAS bumps the version to claim the attempt while keeping the status, so a second writer with
 // the same seen version is fenced; it does not set the final status.
 func openingCAS(tx *reform.TX, operationID string, from models.OmOperationStatus, seenVersion int32, confirm *ConfirmGuard) (bool, error) {
@@ -144,6 +159,12 @@ func openingCAS(tx *reform.TX, operationID string, from models.OmOperationStatus
 // returnToChecking releases the locks and moves the operation back to checking to be judged on a reading collected
 // after the return; invalidate also bumps the plan revision and drops the reviewed digest.
 func returnToChecking(tx *reform.TX, operationID string, invalidate bool, kind OperationKind) error {
+	if kind.BeforeLocks != nil {
+		_, err := tx.Exec("ROLLBACK TO SAVEPOINT before_locks")
+		if err != nil {
+			return fmt.Errorf("failed to undo what came before the locks: %w", err)
+		}
+	}
 	err := releaseLocks(tx.Querier, operationID)
 	if err != nil {
 		return err
@@ -179,6 +200,15 @@ func restartDeadline(tx *reform.TX, operationID string, deadline time.Duration) 
 	_, err := tx.Exec("UPDATE om_operations SET deadline_at = $1 WHERE id = $2", deadlineFromNow(deadline), operationID)
 	if err != nil {
 		return fmt.Errorf("failed to restart the deadline of operation %s: %w", operationID, err)
+	}
+	return nil
+}
+
+// clearDeadline leaves an operation without a deadline, for a last step that ends by itself.
+func clearDeadline(q *reform.Querier, operationID string) error {
+	_, err := q.Exec("UPDATE om_operations SET deadline_at = NULL WHERE id = $1", operationID)
+	if err != nil {
+		return fmt.Errorf("failed to clear the deadline of operation %s: %w", operationID, err)
 	}
 	return nil
 }

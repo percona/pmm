@@ -65,7 +65,8 @@ func installFactReader(perNode map[string]map[string]any) *fakeFactReader {
 }
 
 func TestInstallDriverRunsWhenNodesAreReady(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	reg := installRegistry(t)
 	op := checkingInstallOp(t, db, "node-a", "node-b")
 	reader := installFactReader(map[string]map[string]any{"node-a": nodeFacts(), "node-b": nodeFacts()})
@@ -104,7 +105,8 @@ func TestInstallDriverRunsWhenNodesAreReady(t *testing.T) {
 }
 
 func TestInstallOnEnterRunningIsIdempotent(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	op := checkingInstallOp(t, db, "node-a")
 
 	for range 2 {
@@ -123,7 +125,8 @@ func TestInstallOnEnterRunningIsIdempotent(t *testing.T) {
 }
 
 func TestInstallOnTerminalTombstonesRecords(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	op := checkingInstallOp(t, db, "node-a", "node-b")
 	require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
 		err := installOnEnterRunning(tx, op)
@@ -152,7 +155,8 @@ func TestInstallOnTerminalTombstonesRecords(t *testing.T) {
 }
 
 func TestInstallRecordsAutomationUser(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	op := checkingInstallOp(t, db, "node-a", "node-b")
 	require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, &models.OmBootstrapSecret{
 		RunID:              "run-abc",
@@ -189,7 +193,8 @@ func TestInstallRecordsAutomationUser(t *testing.T) {
 }
 
 func TestInstallRecordsAutomationUserIsIdempotent(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	op := checkingInstallOp(t, db, "node-a")
 	require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, &models.OmBootstrapSecret{
 		RunID: "run-abc", MongoDBUsername: bootstrapMongoDBUsername, MongoDBPassword: "monitoring-secret",
@@ -216,7 +221,8 @@ func TestInstallRecordsAutomationUserIsIdempotent(t *testing.T) {
 }
 
 func TestInstallDriverBlocksWhenANodeIsNotReady(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	reg := installRegistry(t)
 	op := checkingInstallOp(t, db, "node-a", "node-b")
 	unready := nodeFacts()
@@ -235,7 +241,8 @@ func TestInstallDriverBlocksWhenANodeIsNotReady(t *testing.T) {
 }
 
 func TestInstallDriverBlocksWhenANodeCannotElevate(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	reg := installRegistry(t)
 	op := checkingInstallOp(t, db, "node-a", "node-b")
 	blocked := nodeFacts()
@@ -254,7 +261,8 @@ func TestInstallDriverBlocksWhenANodeCannotElevate(t *testing.T) {
 }
 
 func TestInstallDriverRescansWhenANodeWasNotScanned(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	reg := installRegistry(t)
 	op := checkingInstallOp(t, db, "node-a", "node-b")
 	// node-b has no observation yet, so its facts read as absent; readiness cannot be judged, so the

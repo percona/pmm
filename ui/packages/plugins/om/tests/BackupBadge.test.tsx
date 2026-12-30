@@ -335,6 +335,9 @@ describe('BackupBadge', () => {
   it('marks a stale read', () => {
     render(<BackupBadge summary={summary({ stale: true })} />);
     expect(screen.getByTestId('om-pbm-stale')).toHaveTextContent('Stale');
+    expect(screen.getByTestId('om-pbm-stale').parentElement).toHaveStyle({
+      flexWrap: 'wrap',
+    });
   });
 
   it('shows no stale marker on a fresh read', () => {

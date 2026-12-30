@@ -73,6 +73,36 @@ func (_m *mockBackupStateScanner) startClusterScan(ctx context.Context, clusterI
 	return r0, r1
 }
 
+// startPbmScan provides a mock function with given fields: ctx, clusterID, idempotencyKey, reader
+func (_m *mockBackupStateScanner) startPbmScan(ctx context.Context, clusterID string, idempotencyKey string, reader string) (*scanRun, error) {
+	ret := _m.Called(ctx, clusterID, idempotencyKey, reader)
+
+	if len(ret) == 0 {
+		panic("no return value specified for startPbmScan")
+	}
+
+	var r0 *scanRun
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, string) (*scanRun, error)); ok {
+		return rf(ctx, clusterID, idempotencyKey, reader)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, string) *scanRun); ok {
+		r0 = rf(ctx, clusterID, idempotencyKey, reader)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*scanRun)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, string) error); ok {
+		r1 = rf(ctx, clusterID, idempotencyKey, reader)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
 // newMockBackupStateScanner creates a new instance of mockBackupStateScanner. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
 // The first argument is typically a *testing.T value.
 func newMockBackupStateScanner(t interface {

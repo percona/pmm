@@ -42,7 +42,8 @@ func (f *fakeOperationEffects) SettleRemovedNodes(_ context.Context, nodeIDs []s
 }
 
 func TestUninstallOnEnterRunningRefusesPbm(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	enter := func(clusterID string) (string, error) {
 		op := &models.OmOperation{ID: lockOperation(t, db.Querier, clusterID), Params: []byte(`{"cluster_id":"` + clusterID + `"}`)}
 		return op.ID, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
@@ -101,6 +102,7 @@ func TestUninstallOnEnterRunningRefusesPbm(t *testing.T) {
 		mock.ExpectExec(regexp.QuoteMeta("SELECT 1 FROM om_clusters")).WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectQuery(regexp.QuoteMeta("FROM om_operations")).WillReturnRows(sqlmock.NewRows([]string{"id", "kind"}))
 		mock.ExpectQuery(regexp.QuoteMeta("FROM om_locks")).WillReturnRows(sqlmock.NewRows([]string{"operation_id"}))
+		mock.ExpectQuery(regexp.QuoteMeta(`FROM "om_write_blocks"`)).WillReturnRows(sqlmock.NewRows([]string{"cluster_id"}))
 		mock.ExpectQuery(regexp.QuoteMeta("SELECT status FROM om_clusters")).
 			WillReturnRows(sqlmock.NewRows([]string{"status"}).AddRow(string(models.OmClusterMonitored)))
 		failNext(mock, "UPDATE om_operations SET deadline_at")
@@ -112,7 +114,8 @@ func TestUninstallOnEnterRunningRefusesPbm(t *testing.T) {
 }
 
 func TestUninstallOnSucceededDropsBackupSettings(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	for _, finish := range []struct {
 		name string
 		hook func(tx *reform.TX, op *models.OmOperation) error
@@ -171,7 +174,8 @@ func TestUninstallAfterSucceededSkipsAMemberWithoutANode(t *testing.T) {
 }
 
 func TestDeregisterClusterServices(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := uuid.New().String()
 	opID := uuid.New().String()
 

@@ -88,7 +88,7 @@ export function useRefreshBackupsOnChange(
 }
 
 /** Re-read what a trigger changes, or what its refusal shows to have changed. */
-function useInvalidateBackups() {
+export function useInvalidateBackups() {
   const queryClient = useQueryClient();
   const invalidateSettings = useInvalidateSettings();
   return () => {

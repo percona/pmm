@@ -218,7 +218,7 @@ func reprobeStep(
 			return resolveErr
 		}
 		if moved && mapStepResult(result) == models.OmStepFailed && result != StepResultRolledBack {
-			return failRunningOperation(tx, op.ID, *op.ClusterID, string(result), cachedEpoch)
+			return failRunningOperation(tx, op, kind, string(result), cachedEpoch)
 		}
 		if moved && result == StepResultRolledBack {
 			return rollBackRunningOperation(tx, op, kind)
@@ -328,14 +328,14 @@ func runDispatchedStep(
 			}
 			return RunOperationRolledBack, nil
 		}
-		return failStep(ctx, db, op, stepID, result, resultJSON, cachedEpoch)
+		return failStep(ctx, db, op, kind, stepID, result, resultJSON, cachedEpoch)
 	}
 }
 
 // failStep records a step's non-success result and fails its operation in one transaction, so a step
 // failure can never leave the operation running with the step already recorded failed.
 func failStep(
-	ctx context.Context, db *reform.DB, op *models.OmOperation,
+	ctx context.Context, db *reform.DB, op *models.OmOperation, kind OperationKind,
 	stepID string, result StepResultKind, resultJSON []byte, epoch int64,
 ) (RunOutcome, error) {
 	err := db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
@@ -343,7 +343,7 @@ func failStep(
 		if err != nil {
 			return err
 		}
-		return failRunningOperation(tx, op.ID, *op.ClusterID, string(result), epoch)
+		return failRunningOperation(tx, op, kind, string(result), epoch)
 	})
 	if err != nil {
 		return "", fmt.Errorf("failed to fail step: %w", err)
@@ -454,13 +454,13 @@ func rollBackRunningOperation(tx *reform.TX, op *models.OmOperation, kind Operat
 	return nil
 }
 
-// failRunningOperation moves a running operation to failed and raises operation_failed on its cluster,
+// failRunningOperation moves a running operation to failed, raises operation_failed on its cluster and runs onFailed,
 // so the step's failure both stops the run and surfaces to the shared attention gate.
-func failRunningOperation(tx *reform.TX, operationID, clusterID, reason string, epoch int64) error {
+func failRunningOperation(tx *reform.TX, op *models.OmOperation, kind OperationKind, reason string, epoch int64) error {
 	res, err := tx.Exec(
 		"UPDATE om_operations SET status = 'failed', error_code = $1, version = version + 1 "+
 			"WHERE id = $2 AND status = 'running' AND EXISTS (SELECT 1 FROM om_leader_lease WHERE epoch = $3)",
-		reason, operationID, epoch)
+		reason, op.ID, epoch)
 	if err != nil {
 		return err
 	}
@@ -469,7 +469,11 @@ func failRunningOperation(tx *reform.TX, operationID, clusterID, reason string, 
 		return err
 	}
 	var raised bool
-	return tx.QueryRow(
+	err = tx.QueryRow(
 		"SELECT om_attention_upsert($1::uuid, 'operation_failed', 'cluster', $1::uuid, '', '{}'::jsonb, '{}'::jsonb, now())",
-		clusterID).Scan(&raised)
+		*op.ClusterID).Scan(&raised)
+	if err != nil || kind.OnFailed == nil {
+		return err
+	}
+	return kind.OnFailed(tx, op)
 }

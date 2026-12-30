@@ -29,6 +29,9 @@ const (
 	AttentionIdentityMismatch   = "identity_mismatch"
 	AttentionOperationFailed    = "operation_failed"
 	AttentionCredentialsInvalid = "credentials_invalid"
+	// AttentionRestoreIncomplete stays until a later restore succeeds or an admin marks the cluster as repaired.
+	AttentionRestoreIncomplete = "restore_incomplete"
+	AttentionWritesBlocked     = "writes_blocked"
 )
 
 // AttentionBlock names the active attention row that blocks a kind from entering running.

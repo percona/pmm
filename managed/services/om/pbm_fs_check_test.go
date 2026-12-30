@@ -207,8 +207,9 @@ func assertPreviousCheckUnread(t *testing.T, hook *logrustest.Hook, operationID,
 }
 
 func TestPbmFsCheckStep(t *testing.T) {
+	t.Parallel()
 	t.Run("records the check, sends every read at once, then cleans up after the last before it passes", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, true)
 		key := run.step(t, db, run.runPlan(-1, pbmFsCheckStep), nil)
 		write := run.fsStep(key, 1, pbmHostStepFsCheckWrite, firstCheckID, firstCheckToken)
@@ -260,7 +261,7 @@ func TestPbmFsCheckStep(t *testing.T) {
 	})
 
 	t.Run("fails on a member the marker did not reach, whatever the cleanup gives, once every member cleaned up", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, true)
 		stored := storedCheck(run.op.DeadlineAt)
 		stored.Check.Write.Outcome = pbmFsCheckOk
@@ -293,7 +294,7 @@ func TestPbmFsCheckStep(t *testing.T) {
 	})
 
 	t.Run("fails on the writer when only its cleanup failed", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, true)
 		stored := readCheck(run.op.DeadlineAt, nil, "", "")
 		stored.Check.Cleanup.SubmissionID = "c"
@@ -314,7 +315,7 @@ func TestPbmFsCheckStep(t *testing.T) {
 	})
 
 	t.Run("fails on the members whose directories the writer's cleanup could not write in", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, true)
 		stored := readCheck(run.op.DeadlineAt, nil, "", "")
 		stored.Check.Cleanup.SubmissionID = "c"
@@ -345,7 +346,7 @@ func TestPbmFsCheckStep(t *testing.T) {
 	})
 
 	t.Run("repeats an attempt that failed only on lost steps under a new id, once it is cleaned up", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, true)
 		sentAt := time.Now().UTC().Add(-pbmRefusalWindow / 2).Truncate(time.Microsecond)
 		stored := readCheck(run.op.DeadlineAt, &sentAt, "", "")
@@ -390,7 +391,7 @@ func TestPbmFsCheckStep(t *testing.T) {
 			"when the agent stayed absent": {stored: readCheck(nil, &early, "", "no_outcome"), reason: hostStepRefusalTargetUnavailable},
 		} {
 			t.Run(name, func(t *testing.T) {
-				db := lockTestDB(t)
+				db := parallelTestDB(t)
 				run := newFsConfigureRun(t, db, true)
 				check := tc.stored.Check
 				check.DeadlineAt, check.LostSince = run.op.DeadlineAt, tc.since
@@ -412,7 +413,7 @@ func TestPbmFsCheckStep(t *testing.T) {
 	})
 
 	t.Run("a lost cleanup is sent again and the attempt repeated", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, false)
 		sentAt := time.Now().UTC().Add(-time.Minute)
 		stored := readCheck(run.op.DeadlineAt, &sentAt, "")
@@ -432,7 +433,7 @@ func TestPbmFsCheckStep(t *testing.T) {
 	})
 
 	t.Run("names every member that failed, members that failed alike together", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, true)
 		stored := storedCheck(run.op.DeadlineAt)
 		refusedAt, lastRefusal := time.Now().UTC().Add(-pbmRefusalWindow), time.Now().UTC().Add(-pbmRefusalGap/2)
@@ -466,7 +467,7 @@ func TestPbmFsCheckStep(t *testing.T) {
 	})
 
 	t.Run("a failed write sends no read and is still cleaned up", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, true)
 		key := run.step(t, db, run.runPlan(-1, pbmFsCheckStep), storedCheck(run.op.DeadlineAt))
 		run.observed("w", hostStepObserveBlocked, new(pbmReasonStorageDirMissing))
@@ -485,7 +486,7 @@ func TestPbmFsCheckStep(t *testing.T) {
 	})
 
 	t.Run("a refused write sends nothing more", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, true)
 		key := run.step(t, db, run.runPlan(-1, pbmFsCheckStep), nil)
 		run.backup.On("dispatchHostStep", mock.Anything, run.fsStep(key, 1, pbmHostStepFsCheckWrite, firstCheckID, firstCheckToken)).
@@ -499,7 +500,7 @@ func TestPbmFsCheckStep(t *testing.T) {
 	})
 
 	t.Run("rides out a pmm-agent that is not connected for the refusal window", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, false)
 		key := run.step(t, db, run.runPlan(-1, pbmFsCheckStep), nil)
 		write := run.fsStep(key, 1, pbmHostStepFsCheckWrite, firstCheckID, firstCheckToken)
@@ -530,7 +531,7 @@ func TestPbmFsCheckStep(t *testing.T) {
 	})
 
 	t.Run("checks a one-member replica set with its write and cleanup alone", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, false)
 		params := pbmParamsOf(run.op)
 		params.Members = params.Members[:1]
@@ -556,7 +557,7 @@ func TestPbmFsCheckStep(t *testing.T) {
 	})
 
 	t.Run("fails without a step on a member it cannot check", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, true)
 		params := pbmParamsOf(run.op)
 		params.Members[0].HostStep, params.Members[2].HostStep = false, false
@@ -574,7 +575,7 @@ func TestPbmFsCheckStep(t *testing.T) {
 	})
 
 	t.Run("fails on a stored configure without the directory to check", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, false)
 		params := pbmParamsOf(run.op)
 		params.Configure.StorageDirectory = ""
@@ -589,7 +590,7 @@ func TestPbmFsCheckStep(t *testing.T) {
 	})
 
 	t.Run("a refused cleanup fails the check, after riding out a pmm-agent that is not connected", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, true)
 		key := run.step(t, db, run.runPlan(-1, pbmFsCheckStep), readCheck(run.op.DeadlineAt, nil, "", ""))
 		cleanup := run.fsStep(key, 1, pbmHostStepFsCheckCleanup, storedCheckID, storedCheckToken, 1, 2)
@@ -613,7 +614,7 @@ func TestPbmFsCheckStep(t *testing.T) {
 	})
 
 	t.Run("a resume first sends the cleanups again that failed in the attempt before, whatever comes of them", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, true)
 		stored := readCheck(run.op.DeadlineAt, nil, pbmReasonStorageCheckTimedOut, pbmReasonStorageCheckTimedOut)
 		stored.Check.Cleanup.SubmissionID = "c"
@@ -655,7 +656,7 @@ func TestPbmFsCheckStep(t *testing.T) {
 	})
 
 	t.Run("a new attempt starts although the check before it cannot be decoded", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, true)
 		logger, hook := logrustest.NewNullLogger()
 		run.executor.l = logrus.NewEntry(logger)
@@ -709,7 +710,7 @@ func TestPbmFsCheckStep(t *testing.T) {
 	})
 
 	t.Run("a resume restarts an attempt still running, once it is cleaned up", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, true)
 		stored := storedCheck(new(run.op.DeadlineAt.Add(-time.Hour)))
 		stored.Check.Reads[0].SubmissionID = "r0"
@@ -742,7 +743,7 @@ func TestPbmFsCheckStep(t *testing.T) {
 	})
 
 	t.Run("an error keeps the check, and the next probe sends the same request", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, true)
 		key := run.step(t, db, run.runPlan(-1, pbmFsCheckStep), storedCheck(run.op.DeadlineAt))
 		run.backup.On("observeHostStep", mock.Anything, "w").Return(nil, errors.New("extensions unavailable")).Once()
@@ -775,7 +776,7 @@ func TestPbmFsCheckStep(t *testing.T) {
 	})
 
 	t.Run("refuses what it cannot run", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, false)
 		plan := run.runPlan(-1, pbmFsCheckStep)
 		key := run.step(t, db, plan, nil)
@@ -853,8 +854,10 @@ func TestPbmFsCheckTexts(t *testing.T) {
 }
 
 func TestPbmConfigureFsPlan(t *testing.T) {
+	t.Parallel()
 	t.Run("a filesystem configure seals the directory as set and checks it before the apply", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		op := f.configure(t, &omv1.UpdateBackupStorageRequest{Storage: fsStorageProto})
 		params := pbmParamsOf(op)
@@ -872,7 +875,8 @@ func TestPbmConfigureFsPlan(t *testing.T) {
 	})
 
 	t.Run("a filesystem configure is refused while a monitored member has no PBM installed by PMM", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		_, err := db.Exec("UPDATE om_owned_items SET state = 'removed' WHERE member_id = $1", f.memberIDs[1])
 		require.NoError(t, err)
@@ -890,7 +894,8 @@ func TestPbmConfigureFsPlan(t *testing.T) {
 	})
 
 	t.Run("a filesystem configure leaves out a member whose service was removed from PMM", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		_, err := db.Exec("UPDATE om_owned_items SET state = 'removed' WHERE member_id = $1", f.memberIDs[1])
 		require.NoError(t, err)
@@ -906,7 +911,8 @@ func TestPbmConfigureFsPlan(t *testing.T) {
 	})
 
 	t.Run("an S3 configure seals no directory and plans no check", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		op := f.configure(t, &omv1.UpdateBackupStorageRequest{Storage: hostStorageProto})
 		assert.NotContains(t, string(op.Params), "storage_directory")
@@ -919,7 +925,8 @@ func TestPbmConfigureFsPlan(t *testing.T) {
 }
 
 func TestPbmConfigureReopenRepeatsTheFsCheck(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	run := newFsConfigureRun(t, db, false)
 	verify, check, apply := run.runPlan(-1, pbmVerifyStep), run.runPlan(-1, pbmFsCheckStep), run.runPlan(-1, pbmConfigApplyStep)
 	insertStepResult(t, db, run.op, pbmFsCheckStep, models.OmStepSucceeded, pbmStepRef{})
@@ -952,7 +959,8 @@ func TestPbmConfigureReopenRepeatsTheFsCheck(t *testing.T) {
 }
 
 func TestPbmConfigureReopenOfAnS3Configure(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	run := newConfigureRun(t, db, canarySecretAccessKey)
 	insertStepResult(t, db, run.op, pbmConfigApplyStep, models.OmStepFailed, pbmStepRef{SubmissionID: "sub-1"})
 	keys, err := pbmConfigureReopenOnResume(db.Querier, run.op)
@@ -966,7 +974,8 @@ func TestPbmConfigureReopenOfAnS3Configure(t *testing.T) {
 }
 
 func TestPbmConfigureResumeRepeatsTheFsCheck(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	run := newFsConfigureRun(t, db, false)
 	kind := PbmConfigureKind(run.reg)
 	require.NoError(t, acquireLocks(db.Querier, run.op.ID, kind.LockSet(run.op)))
@@ -1044,7 +1053,8 @@ func TestPbmConfigureResumeRepeatsTheFsCheck(t *testing.T) {
 }
 
 func TestPbmConfigureFailedFsCheckSkipsTheApply(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	run := newFsConfigureRun(t, db, false)
 	kind := PbmConfigureKind(run.reg)
 	require.NoError(t, acquireLocks(db.Querier, run.op.ID, kind.LockSet(run.op)))
@@ -1065,7 +1075,8 @@ func TestPbmConfigureFailedFsCheckSkipsTheApply(t *testing.T) {
 }
 
 func TestPbmConfigureResumeAfterALeaderChange(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	run := newFsConfigureRun(t, db, false)
 	kind := PbmConfigureKind(run.reg)
 	require.NoError(t, acquireLocks(db.Querier, run.op.ID, kind.LockSet(run.op)))
@@ -1131,6 +1142,7 @@ func TestPbmConfigureResumeAfterALeaderChange(t *testing.T) {
 }
 
 func TestPbmConfigureResumeAfterAnAgentCheck(t *testing.T) {
+	t.Parallel()
 	// failedAt fails the configure at the step with the reference, after a succeeded verify for a later step, and resumes it.
 	failedAt := func(t *testing.T, db *reform.DB, run configureRun, kind OperationKind, step string, ref pbmStepRef) {
 		t.Helper()
@@ -1166,7 +1178,8 @@ func TestPbmConfigureResumeAfterAnAgentCheck(t *testing.T) {
 	}
 
 	t.Run("storage_agent_unmatched: a resume passes once the metrics name the members", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, false)
 		kind := PbmConfigureKind(run.reg)
 		epoch := acquireLease(t, db.Querier, "driver")
@@ -1186,7 +1199,8 @@ func TestPbmConfigureResumeAfterAnAgentCheck(t *testing.T) {
 	})
 
 	t.Run("storage_members_unchecked from the verify: a resume fails again on the stopped agent's record", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, false)
 		kind := PbmConfigureKind(run.reg)
 		epoch := acquireLease(t, db.Querier, "driver")
@@ -1213,7 +1227,8 @@ func TestPbmConfigureResumeAfterAnAgentCheck(t *testing.T) {
 	})
 
 	t.Run("storage_members_unchecked from the check: a resume fails again on the same sealed members", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, false)
 		kind := PbmConfigureKind(run.reg)
 		epoch := acquireLease(t, db.Querier, "driver")
@@ -1238,7 +1253,8 @@ func TestPbmConfigureResumeAfterAnAgentCheck(t *testing.T) {
 }
 
 func TestPbmFsCheckFailureCause(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	run := newFsConfigureRun(t, db, false)
 	ref := storedCheck(run.op.DeadlineAt)
 	ref.Check.Reads = []pbmFsCheckMember{{MemberIndex: 0, Outcome: pbmFsCheckFailed, Reason: pbmReasonStorageNotReadable}}
@@ -1257,6 +1273,7 @@ func TestPbmFsCheckFailureCause(t *testing.T) {
 }
 
 func TestPbmUncheckedMembersFailureCause(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		step   string
 		ref    pbmStepRef
@@ -1283,7 +1300,8 @@ func TestPbmUncheckedMembersFailureCause(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			db := lockTestDB(t)
+			t.Parallel()
+			db := parallelTestDB(t)
 			run := newFsConfigureRun(t, db, false)
 			insertStepResult(t, db, run.op, tc.step, models.OmStepFailed, tc.ref)
 			run.op.Status, run.op.ErrorCode = models.OmOperationFailed, new(string(StepResultFailed))

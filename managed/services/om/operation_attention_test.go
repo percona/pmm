@@ -42,7 +42,8 @@ func clearAttention(t *testing.T, q *reform.Querier, clusterID, reason, path str
 }
 
 func TestAttentionGateDefaultBlocksAny(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	raiseAttention(t, db.Querier, clusterID, AttentionDrift, "")
 
@@ -58,7 +59,8 @@ func TestAttentionGateDefaultBlocksAny(t *testing.T) {
 }
 
 func TestAttentionGateExemptAll(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	raiseAttention(t, db.Querier, clusterID, AttentionIdentityMismatch, "")
 
@@ -68,7 +70,8 @@ func TestAttentionGateExemptAll(t *testing.T) {
 }
 
 func TestAttentionGatePerReasonExempt(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	policy := AttentionPolicy{ExemptReasons: map[string]bool{AttentionDrift: true, AttentionIdentityMismatch: true}}
 
@@ -85,7 +88,8 @@ func TestAttentionGatePerReasonExempt(t *testing.T) {
 }
 
 func TestAttentionGateDeclaredPaths(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	policy := AttentionPolicy{DeclaredPaths: []string{"net.port"}}
 

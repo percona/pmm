@@ -16,6 +16,7 @@
 package om
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -47,13 +48,14 @@ func (s *Service) InstallPbm(ctx context.Context, req *omv1.InstallPbmRequest) (
 	if clusterID == "" {
 		return nil, status.Error(codes.InvalidArgument, "cluster_id is required")
 	}
+	version := cmp.Or(req.GetPbmVersion(), defaultPBMVersion)
+	if !pbmInstallable(version) {
+		return nil, status.Errorf(codes.InvalidArgument,
+			"PBM %s is older than %s, the oldest release PMM installs", version, pbmOldestRestorable)
+	}
 	existing, err := s.openPbmTrigger(ctx, clusterID, pbmInstallKind)
 	if err != nil || existing != "" {
 		return &omv1.InstallPbmResponse{OperationId: existing}, err
-	}
-	version := req.GetPbmVersion()
-	if version == "" {
-		version = defaultPBMVersion
 	}
 	targets, err := s.pbmTargets(ctx, clusterID, false)
 	if err != nil {
@@ -70,7 +72,8 @@ func (s *Service) InstallPbm(ctx context.Context, req *omv1.InstallPbmRequest) (
 		}
 		if owner == backupOwnerOperations {
 			return status.Errorf(codes.FailedPrecondition,
-				"PMM already installed Percona Backup for MongoDB on cluster %s; uninstall it before installing again", clusterID)
+				"PMM already installed Percona Backup for MongoDB on cluster %s; to install it again, uninstall it first, then "+
+					"install it and configure it once more; the backup settings and the backups are kept", clusterID)
 		}
 		err = sealPbmMembers(tx, params, targets, nil)
 		if err != nil {
@@ -113,6 +116,11 @@ func (s *Service) UninstallPbm(ctx context.Context, req *omv1.UninstallPbmReques
 		return nil, err
 	}
 	operationID, err := s.triggerPbm(ctx, clusterID, pbmUninstallKind, func(tx *reform.TX, params *pbmParams) error {
+		// Its user lifts the block.
+		err := refuseWriteBlocked(tx, clusterID)
+		if err != nil {
+			return err
+		}
 		live, err := livePbmItems(tx.Querier, clusterID)
 		if err != nil {
 			return status.Error(codes.Internal, err.Error())
@@ -195,7 +203,7 @@ func (s *Service) triggerPbm(
 		if err != nil {
 			return err
 		}
-		operationID, err = recordPbmOperation(tx, kind, params, pbmDeadline)
+		operationID, err = recordPbmOperation(tx, kind, models.OmTriggerUser, params, pbmDeadline)
 		return err
 	})
 	if err != nil {
@@ -205,7 +213,9 @@ func (s *Service) triggerPbm(
 }
 
 // recordPbmOperation records a checking operation with the sealed plan, on a scan requested as it begins.
-func recordPbmOperation(tx *reform.TX, kind string, params pbmParams, deadline time.Duration) (string, error) {
+func recordPbmOperation(
+	tx *reform.TX, kind string, trigger models.OmOperationTrigger, params pbmParams, deadline time.Duration,
+) (string, error) {
 	encoded, err := json.Marshal(params)
 	if err != nil {
 		return "", status.Errorf(codes.Internal, "failed to seal the backup-agent plan: %s", err)
@@ -221,7 +231,7 @@ func recordPbmOperation(tx *reform.TX, kind string, params pbmParams, deadline t
 		DeadlineAt:        deadlineFromNow(deadline),
 		Version:           1,
 		ParamsRevision:    1,
-		Trigger:           models.OmTriggerUser,
+		Trigger:           trigger,
 		Principal:         []byte(`{"actor":"operator"}`),
 		Params:            encoded,
 		ErrorFields:       []byte("{}"),
@@ -420,13 +430,14 @@ func openPbmOperation(tx *reform.TX, clusterID, kind string) (string, error) {
 }
 
 // refusePbmBusyCluster refuses while another operation holds the cluster's backup lock or the cluster exclusively.
-func refusePbmBusyCluster(tx *reform.TX, clusterID string) error {
+func refusePbmBusyCluster(tx *reform.TX, clusterID string, but ...string) error {
 	var holder string
 	var holderStatus models.OmOperationStatus
 	err := tx.QueryRow(
 		"SELECT o.id, o.status FROM om_locks l JOIN om_operations o ON o.id = l.operation_id WHERE l.resource_id = $1 "+
-			"AND (l.resource_kind = 'pbm_op' OR (l.resource_kind = 'cluster' AND l.mode = $2)) LIMIT 1",
-		clusterID, models.OmLockExclusive).Scan(&holder, &holderStatus)
+			"AND (l.resource_kind = 'pbm_op' OR (l.resource_kind = 'cluster' AND l.mode = $2)) "+
+			"AND NOT (l.operation_id::text = ANY($3)) LIMIT 1",
+		clusterID, models.OmLockExclusive, pq.Array(append([]string{}, but...))).Scan(&holder, &holderStatus)
 	if err != nil {
 		if errors.Is(err, reform.ErrNoRows) {
 			return nil

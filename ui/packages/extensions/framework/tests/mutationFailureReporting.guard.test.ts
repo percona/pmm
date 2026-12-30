@@ -121,6 +121,14 @@ const REPORTS_ITS_OWN_WAY: Record<string, string> = {
     'in-dialog OmError rendering the trigger mutation error; BackupOperation.tsx renders the rest',
   'plugins/om/src/components/BackupOperation.tsx':
     'in-dialog OmError rendering the refusal useOperationActions keeps',
+  'plugins/om/src/components/AllowWritesDialog.tsx':
+    'in-dialog OmError rendering the trigger and cancel mutation errors and the refusal useOperationActions keeps',
+  'plugins/om/src/components/MarkRepairedDialog.tsx':
+    'in-dialog OmError rendering the mutation error',
+  'plugins/om/src/components/RestoreDialog.tsx':
+    'in-dialog OmError rendering the check and restore mutation errors; the refusal of a later action too',
+  'plugins/om/src/restoreHooks.ts':
+    'returns the refused confirm, cancel, resume or abandon, which RestoreDialog.tsx renders as an in-dialog OmError',
   'plugins/om/src/ProjectsPage.tsx':
     'inline OmError rendering the create, rename and delete mutation errors',
 };

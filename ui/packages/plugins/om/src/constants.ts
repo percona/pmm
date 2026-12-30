@@ -281,6 +281,9 @@ const PBM_CONFIGURE_FAILED_CHIP: Record<PbmConfigureFailure, PbmConfigureChip> =
 /** The reason a checking or applied configure names members PMM has not read. */
 export const PBM_REASON_MEMBERS_UNREAD = 'members_unread';
 
+/** The reason settings wait to be applied while PMM does not know which ones PBM has. */
+export const PBM_REASON_CONFIG_UNKNOWN = 'config_unknown';
+
 /** The chip a configure state adds, by its reason when it failed; for applied, only while some members are unread; none for none or a state the UI does not know. */
 export const pbmConfigureChip = (
   configure: OmPbmConfigureState
@@ -693,6 +696,18 @@ export const PBM_STEP_LABEL: Record<string, string> = {
   backup_delete_check: 'Checking the backup in PBM',
   backup_delete: 'Deleting the backup',
   backup_delete_verify: 'Checking that the backup is gone',
+  restore_inventory: 'Reading the cluster',
+  restore_write_block: 'Checking whether PMM can block writes',
+  restore_preflight: 'Reading the backup in PBM',
+  restore_compare: 'Comparing the backup with the cluster',
+  restore_ready: 'Checking that nothing has changed',
+  restore_guard_on: 'Switching the write block on',
+  restore_start: 'Starting the restore',
+  restore_observe: 'Waiting for PBM to finish the restore',
+  restore_users: "Bringing back PMM's users",
+  restore_verify: 'Comparing the cluster with the backup',
+  restore_guard_off: 'Allowing writes again',
+  allow_writes: 'Allowing writes',
 };
 
 /** An uninstall step's position in {@link UNINSTALL_STEP_LABEL}; a step it does not know sorts last. */

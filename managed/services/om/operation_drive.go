@@ -76,7 +76,7 @@ func driveChecking(
 	}
 	block := runBlockingRules(checkSet, CheckContext{ClusterID: clusterScope(op), Facts: facts, SubjectFacts: subjectFacts})
 	if block.Blocked {
-		return failChecking(ctx, db, op, block.Reason, block.Path)
+		return failChecking(ctx, db, op, block)
 	}
 	if kind.RequiresVerify != nil && kind.RequiresVerify(op) {
 		if op.Status == models.OmOperationChecking {
@@ -298,13 +298,12 @@ func enterVerifyPending(ctx context.Context, db *reform.DB, op *models.OmOperati
 
 // failChecking moves a checking or verify_pending operation to failed with a stable error code naming the block, and
 // the subject the block names, when it names one, as the error's path.
-func failChecking(ctx context.Context, db *reform.DB, op *models.OmOperation, reason, path string) (StartOutcome, error) {
+func failChecking(ctx context.Context, db *reform.DB, op *models.OmOperation, block RuleResult) (StartOutcome, error) {
 	err := db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		_, err := tx.Exec(
 			"UPDATE om_operations SET status = 'failed', error_code = $1, version = version + 1, finished_at = now(), "+
-				"error_fields = jsonb_strip_nulls(jsonb_build_object('path', NULLIF($5::text, ''))) "+
-				"WHERE id = $2 AND status = $3 AND version = $4",
-			reason, op.ID, string(op.Status), op.Version, path)
+				"error_fields = $5 WHERE id = $2 AND status = $3 AND version = $4",
+			block.Reason, op.ID, string(op.Status), op.Version, encodeJSON(checkFailureFields{Path: block.Path, Versions: block.Versions}))
 		return err
 	})
 	if err != nil {

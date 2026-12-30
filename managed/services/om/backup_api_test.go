@@ -48,7 +48,8 @@ func insertBackup(t *testing.T, db *reform.DB, clusterID, name string, change fu
 }
 
 func TestListBackups(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	fixture := newPbmCluster(t, db)
 	svc := &Service{db: db}
 	list := func(t *testing.T) []*omv1.Backup {
@@ -119,6 +120,7 @@ func TestListBackups(t *testing.T) {
 }
 
 func TestListBackupsErrors(t *testing.T) {
+	t.Parallel()
 	clusterID := uuid.NewString()
 
 	t.Run("the cluster cannot be read", func(t *testing.T) {

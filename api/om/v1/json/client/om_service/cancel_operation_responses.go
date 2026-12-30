@@ -633,14 +633,17 @@ type CancelOperationOKBodyOperation struct {
 	// has one; unset while an install is still checking, and for kinds that run no bootstrap.
 	BootstrapRunID *string `json:"bootstrap_run_id,omitempty"`
 
-	// Why a failed backup-agent operation failed, from the step it failed in.
+	// Why a backup-agent operation did not succeed.
 	ErrorDetail *string `json:"error_detail,omitempty"`
 
 	// The host of the member the failed step ran on.
 	ErrorMemberHost *string `json:"error_member_host,omitempty"`
 
-	// The code of why a failed backup-agent operation failed.
+	// The code of why a backup-agent operation did not succeed.
 	FailureReason *string `json:"failure_reason,omitempty"`
+
+	// The operation that replaced this abandoned one; unset otherwise.
+	SupersededBy *string `json:"superseded_by,omitempty"`
 }
 
 // Validate validates this cancel operation OK body operation

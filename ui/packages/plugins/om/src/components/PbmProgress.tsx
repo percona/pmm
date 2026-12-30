@@ -51,12 +51,33 @@ export const PBM_STEP_ROWS: Record<string, StepMatrixRow[]> = {
     { step: 'backup_start', perMember: false },
     { step: 'backup_observe', perMember: false },
     { step: 'backup_manifest', perMember: false },
+    { step: 'refresh_backup_state', perMember: false },
   ],
   'backup.delete': [
     { step: 'backup_delete_check', perMember: false },
     { step: 'backup_delete', perMember: false },
     { step: 'backup_delete_verify', perMember: false },
+    { step: 'refresh_backup_state', perMember: false },
   ],
+  'restore.check': [
+    { step: 'restore_inventory', perMember: false },
+    { step: 'restore_write_block', perMember: false },
+    { step: 'restore_preflight', perMember: false },
+    { step: 'restore_compare', perMember: false },
+  ],
+  'restore.run': [
+    { step: 'restore_inventory', perMember: false },
+    { step: 'restore_preflight', perMember: false },
+    { step: 'restore_ready', perMember: false },
+    { step: 'restore_guard_on', perMember: false },
+    { step: 'restore_start', perMember: false },
+    { step: 'restore_observe', perMember: false },
+    { step: 'restore_users', perMember: false },
+    { step: 'restore_verify', perMember: false },
+    { step: 'restore_guard_off', perMember: false },
+    { step: 'refresh_backup_state', perMember: false },
+  ],
+  'cluster.allow_writes': [{ step: 'allow_writes', perMember: false }],
 };
 
 /** Steps only some plans run, a filesystem configure's shared-directory check: the operation says which once it runs one. */
@@ -131,7 +152,12 @@ export const PbmProgress = ({
   steps: OmOperationStep[];
 }) => {
   const summaries = useClusterPbmSummaries();
-  const rows = pbmStepRows(operation.kind, allSteps);
+  // One that succeeded under an earlier version may have had fewer steps.
+  const rows = pbmStepRows(operation.kind, allSteps).filter(
+    ({ step }) =>
+      operation.status !== 'succeeded' ||
+      allSteps.some((ran) => ran.step === step)
+  );
   const active = isOperationProgressing(operation);
   const steps = pbmShownSteps(rows, allSteps, active);
   const members = pbmByClusterId(summaries.data).get(clusterId)?.members ?? [];

@@ -18,6 +18,8 @@ package om
 import (
 	"context"
 	"errors"
+	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -27,6 +29,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gopkg.in/reform.v1"
 
+	omv1 "github.com/percona/pmm/api/om/v1"
 	"github.com/percona/pmm/managed/models"
 )
 
@@ -92,7 +95,8 @@ func stepCount(t *testing.T, db *reform.DB, operationID string) int {
 }
 
 func TestRunnerDrivesCheckingThroughToSuccess(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 
@@ -108,7 +112,8 @@ func TestRunnerDrivesCheckingThroughToSuccess(t *testing.T) {
 }
 
 func TestRunnerDrivesRunningToSuccess(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := runningWithLock(t, db, clusterID)
 
@@ -123,7 +128,8 @@ func TestRunnerDrivesRunningToSuccess(t *testing.T) {
 }
 
 func TestRunnerDrivesCancellingToCancelled(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := runningWithLock(t, db, clusterID)
 	kind := runnerKind()
@@ -145,7 +151,8 @@ func TestRunnerDrivesCancellingToCancelled(t *testing.T) {
 }
 
 func TestRunnerReprobesCancellingStuckStep(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := runningWithLock(t, db, clusterID)
 	kind := runnerKind()
@@ -175,7 +182,8 @@ func TestRunnerReprobesCancellingStuckStep(t *testing.T) {
 }
 
 func TestRunnerCancelsPastAPlannedStep(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := runningWithLock(t, db, clusterID)
 	kind := runnerKind()
@@ -204,7 +212,8 @@ func TestRunnerCancelsPastAPlannedStep(t *testing.T) {
 }
 
 func TestRunnerSkipsUnregisteredKind(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 
@@ -219,7 +228,8 @@ func TestRunnerSkipsUnregisteredKind(t *testing.T) {
 }
 
 func TestRunnerNonLeaderDoesNothing(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := runningWithLock(t, db, clusterID)
 
@@ -235,7 +245,8 @@ func TestRunnerNonLeaderDoesNothing(t *testing.T) {
 }
 
 func TestRunnerExecutorErrorLeavesOperationRunning(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := runningWithLock(t, db, clusterID)
 
@@ -250,7 +261,8 @@ func TestRunnerExecutorErrorLeavesOperationRunning(t *testing.T) {
 }
 
 func TestRunnerCheckInputsErrorLeavesOperationChecking(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 
@@ -262,4 +274,142 @@ func TestRunnerCheckInputsErrorLeavesOperationChecking(t *testing.T) {
 	var status string
 	require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", op.ID).Scan(&status))
 	assert.Equal(t, string(models.OmOperationChecking), status)
+}
+
+func TestRunnerEndsACheckWhoseAgentsAreGone(t *testing.T) {
+	t.Parallel()
+	both, none := map[string]bool{"node-id-0": true, "node-id-1": true}, map[string]bool{}
+	first, second := map[string]bool{"node-id-0": true}, map[string]bool{"node-id-1": true}
+	waits := fakeCheckProvider{set: CheckSet{Facts: []CheckFact{{Name: "state"}}}}
+	unavailable := func(host string) string {
+		return "the pmm-agent of " + host + " is not connected; check that it runs and reaches PMM, then try again"
+	}
+	// step is one tick of the driver: what passed since the one before, the agents connected at it and what else is so.
+	type step struct {
+		passed    time.Duration
+		connected map[string]bool
+		follower  bool
+		leaseLost bool
+		checks    CheckProvider
+	}
+	for name, tc := range map[string]struct {
+		kind   func(*OperationKind)
+		steps  []step
+		reason string
+		text   string
+	}{
+		"every member's": {
+			steps:  []step{{connected: none}, {passed: 50 * time.Second, connected: none}, {passed: 20 * time.Second, connected: none}},
+			reason: "no_agent_connected",
+			text:   "no member's pmm-agent is connected; check that pmm-agent runs on the members and reaches PMM, then try again",
+		},
+		"one member's": {
+			steps:  []step{{connected: first}, {passed: 2 * time.Minute, connected: first}},
+			reason: "target_unavailable", text: unavailable(pbmTestHosts[1]),
+		},
+		"the first one's for longer than the second's": {
+			steps:  []step{{connected: second}, {passed: 50 * time.Second, connected: none}, {passed: 20 * time.Second, connected: none}},
+			reason: "target_unavailable", text: unavailable(pbmTestHosts[0]),
+		},
+		"none's": {steps: []step{{connected: both}, {passed: 2 * time.Minute, connected: both}}},
+		"one that was back meanwhile": {
+			steps: []step{{connected: none}, {passed: 50 * time.Second, connected: both}, {passed: 50 * time.Second, connected: none}},
+		},
+		"two that were away one after the other": {
+			steps: []step{{connected: first}, {passed: 50 * time.Second, connected: second}, {passed: 50 * time.Second, connected: first}},
+		},
+		"those a leader saw before it was a follower": {
+			steps: []step{{connected: none}, {passed: 50 * time.Second, connected: both, follower: true}, {passed: 50 * time.Second, connected: none}},
+		},
+		"those of before a tick that could not renew the lease": {
+			steps: []step{{connected: none}, {passed: 50 * time.Second, connected: both, leaseLost: true}, {passed: 50 * time.Second, connected: none}},
+		},
+		"those of before a tick that waited for no scan": {
+			steps: []step{
+				{connected: none},
+				{passed: 50 * time.Second, connected: none, checks: fakeCheckProvider{err: errConnectionReset}},
+				{passed: 50 * time.Second, connected: none},
+			},
+		},
+		"those of a kind that waits": {
+			kind:  func(kind *OperationKind) { kind.AgentNodes = nil },
+			steps: []step{{connected: none}, {passed: 2 * time.Minute, connected: none}},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			run := newRestoreCheck(t)
+			params := pbmParamsOf(run.op)
+			for i := range params.Members {
+				params.Members[i].NodeID, params.Members[i].HostStep = "node-id-"+strconv.Itoa(i), i < 2
+			}
+			_, err := run.db.Exec("UPDATE om_operations SET status = 'checking', params = $1 WHERE id = $2", encodeJSON(params), run.op.ID)
+			require.NoError(t, err)
+			kind := RestoreCheckKind()
+			if tc.kind != nil {
+				tc.kind(&kind)
+			}
+			registry := NewOperationRegistry()
+			require.NoError(t, registry.Register(kind))
+			var now step
+			runner := newTestRunner(t, run.db, registry, waits, fakeExecutorProvider{}).
+				WithAgents(func() (map[string]bool, error) { return now.connected, nil })
+			svc := &Service{db: run.db, operationRegistry: registry, l: runner.l}
+			var op *omv1.Operation
+			for i, next := range tc.steps {
+				now = next
+				for _, since := range runner.agentsGone {
+					for subject, from := range since {
+						since[subject] = from.Add(-next.passed)
+					}
+				}
+				runner.WithLeader(fakeHA{leader: !next.follower}, "driver")
+				runner.checks = waits
+				if next.checks != nil {
+					runner.checks = next.checks
+				}
+				ctx, cancel := context.WithCancel(t.Context())
+				if next.leaseLost {
+					cancel()
+				}
+				runner.Tick(ctx)
+				cancel()
+				resp, err := svc.GetOperation(t.Context(), &omv1.GetOperationRequest{OperationId: run.op.ID})
+				require.NoError(t, err)
+				op = resp.Operation
+				if i < len(tc.steps)-1 {
+					require.Equal(t, "checking", op.Status, "step %d", i)
+				}
+			}
+			if tc.reason == "" {
+				assert.Equal(t, "checking", op.Status)
+				return
+			}
+			assert.Equal(t, "abandoned", op.Status)
+			assert.Equal(t, tc.reason, op.GetFailureReason())
+			assert.Equal(t, tc.text, op.GetErrorDetail())
+			assert.Empty(t, runner.agentsGone)
+			require.NoError(t, run.db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error { return refusePbmWork(tx, run.clusterID) }))
+		})
+	}
+}
+
+// connectedAgents are the ids of the pmm-agents that are connected.
+type connectedAgents []string
+
+func (c connectedAgents) IsConnected(id string) bool { return slices.Contains(c, id) }
+
+func TestTheRunnerReadsTheServicesAgents(t *testing.T) {
+	t.Parallel()
+	db := parallelTestDB(t)
+	svc := &Service{db: db, l: logrus.WithField("test", t.Name()), settingsRegistry: models.NewOmSettingsRegistry(), operationRegistry: NewOperationRegistry()}
+	node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{NodeName: "node-a"})
+	require.NoError(t, err)
+	agent, err := models.CreatePMMAgent(db.Querier, node.NodeID, nil)
+	require.NoError(t, err)
+	svc.WithAgentRegistry(connectedAgents{agent.AgentID}).WithOperationRunner("http://127.0.0.1:1", "token")
+	require.NotNil(t, svc.operationRunner)
+	connected, err := svc.operationRunner.agents()
+	require.NoError(t, err)
+	assert.Equal(t, map[string]bool{node.NodeID: true}, connected)
 }

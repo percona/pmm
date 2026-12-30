@@ -62,6 +62,7 @@ func pbmVectors(t *testing.T, file string) []pbmRenderVector {
 }
 
 func TestRenderPbmConfigVectors(t *testing.T) {
+	t.Parallel()
 	files, err := filepath.Glob(filepath.Join("testdata", "pbm_config", "*.json"))
 	require.NoError(t, err)
 	require.Len(t, files, 6)
@@ -172,6 +173,7 @@ func TestPbmConfigVersionHoldsNoValue(t *testing.T) {
 }
 
 func TestPbmRenderKeepsKeyValuesOut(t *testing.T) {
+	t.Parallel()
 	document := func(keys bool) map[string]any {
 		s3 := map[string]any{"bucket": "pmm", "prefix": "p/c", "region": "us-east-1"}
 		if keys {

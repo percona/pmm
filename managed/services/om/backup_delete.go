@@ -44,6 +44,9 @@ var backupDeletableTypes = []string{backupTypeLogical, "physical", "external"}
 // backupDeleteWait bounds how long a delete waits for PBM to stop listing the backup.
 const backupDeleteWait = 10 * time.Minute
 
+// backupDeleteBegins is how long PBM may take to begin a delete that was sent.
+const backupDeleteBegins = time.Minute
+
 // Steps of a delete, each on the replica set.
 const (
 	backupDeleteCheckStep  = "backup_delete_check"
@@ -95,15 +98,18 @@ func BackupDeleteKind() OperationKind {
 		Subjects:       pbmSubjects,
 		ReopenOnResume: backupDeleteReopenOnResume,
 		OnSucceeded:    backupDeleteOnSucceeded,
+		OnFailed:       backupDeleteOnFailed,
 		OnTerminal:     backupDeleteOnTerminal,
 	}
 }
 
-// backupDeleteSteps checks the backup in PBM's list, deletes it, then reads PBM until it no longer lists it.
+// backupDeleteSteps checks the backup in PBM's list, deletes it, reads PBM until the backup is gone, then reads the backup
+// state again.
 func backupDeleteSteps(op *models.OmOperation) []StepPlan {
 	params := pbmParamsOf(op)
 	return []StepPlan{
 		pbmRunStep(params, backupDeleteCheckStep), pbmRunStep(params, backupDeleteStep), pbmRunStep(params, backupDeleteVerifyStep),
+		pbmRunStep(params, pbmRefreshStep),
 	}
 }
 
@@ -127,19 +133,30 @@ func backupDeleteReopenOnResume(q *reform.Querier, op *models.OmOperation) ([]St
 	return keys, nil
 }
 
-// backupDeleteOnSucceeded marks the record deleted, which keeps it out of the list.
+// backupDeleteOnSucceeded marks the record deleted, which keeps it out of the list until PBM lists the backup again, and
+// drops its restore checks.
 func backupDeleteOnSucceeded(tx *reform.TX, op *models.OmOperation) error {
-	return changeDeletedBackup(tx, op, func(backup *models.OmBackup) {
+	err := changeDeletedBackup(tx, op, func(backup *models.OmBackup) {
 		backup.Status, backup.DeletedAt, backup.MissingSince = models.OmBackupDeleted, new(models.Now()), nil
 	})
+	if err != nil {
+		return err
+	}
+	return dropOrphanedRestoreChecks(tx, pbmParamsOf(op).ClusterID)
 }
 
-// backupDeleteOnTerminal frees the record of a delete that was given up.
+// backupDeleteOnFailed keeps the record held, as a resume can still delete the backup, and marks it when the delete was sent.
+func backupDeleteOnFailed(tx *reform.TX, op *models.OmOperation) error {
+	return changeDeletedBackup(tx, op, func(*models.OmBackup) {})
+}
+
+// backupDeleteOnTerminal frees the record of a delete that was given up; one that was sent leaves its mark on it.
 func backupDeleteOnTerminal(tx *reform.TX, op *models.OmOperation) error {
 	return changeDeletedBackup(tx, op, func(backup *models.OmBackup) { backup.DeleteOperationID = nil })
 }
 
-// changeDeletedBackup changes the record a delete holds, under the cluster's lock.
+// changeDeletedBackup changes the record a delete holds, under the cluster's lock, and marks it when the delete may have
+// removed files of the backup.
 func changeDeletedBackup(tx *reform.TX, op *models.OmOperation, change func(*models.OmBackup)) error {
 	params := pbmParamsOf(op)
 	if params.Delete == nil {
@@ -154,6 +171,18 @@ func changeDeletedBackup(tx *reform.TX, op *models.OmOperation, change func(*mod
 		return fmt.Errorf("%s %s: failed to read the backup's record: %w", op.Kind, op.ID, err)
 	}
 	change(backup)
+	var reached bool
+	err = tx.QueryRow("SELECT EXISTS (SELECT 1 FROM om_operation_steps s WHERE s.operation_id = $1 AND s.step = $2 AND "+backupDeleteReached+")",
+		op.ID, backupDeleteStep).Scan(&reached)
+	if err != nil {
+		return fmt.Errorf("%s %s: failed to read the delete step: %w", op.Kind, op.ID, err)
+	}
+	if reached {
+		err = setBackupWarning(backup, backupWarningDeleteSent, true)
+		if err != nil {
+			return err
+		}
+	}
 	return saveBackup(tx, backup)
 }
 
@@ -194,7 +223,7 @@ func (s *Service) DeleteBackup(ctx context.Context, req *omv1.DeleteBackupReques
 			return err
 		}
 		params.Delete = &backupDeleteParams{BackupID: backup.ID, Name: backup.Name}
-		operationID, err = recordPbmOperation(tx, backupDeleteKind, params, pbmDeadline)
+		operationID, err = recordPbmOperation(tx, backupDeleteKind, models.OmTriggerUser, params, pbmDeadline)
 		if err != nil {
 			return err
 		}
@@ -216,7 +245,7 @@ func (s *Service) DeleteBackup(ctx context.Context, req *omv1.DeleteBackupReques
 func refuseBackupDelete(
 	tx *reform.TX, reg *models.OmSettingsRegistry, backupID string,
 ) (*models.OmCluster, *models.OmBackup, error) {
-	backup, err := findListedBackup(tx, backupID)
+	backup, err := findListedBackup(tx.Querier, backupID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -225,7 +254,7 @@ func refuseBackupDelete(
 		return nil, nil, err
 	}
 	// Read again under the cluster's lock, which every writer of its records holds.
-	backup, err = findListedBackup(tx, backupID)
+	backup, err = findListedBackup(tx.Querier, backupID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -259,16 +288,19 @@ func refuseBackupDelete(
 		return nil, nil, status.Errorf(codes.FailedPrecondition, "backup %s is incremental, and PBM deletes an incremental "+
 			"backup together with every backup that builds on it, so PMM does not delete it", backup.Name)
 	}
-	err = refuseSharedFoundBackup(tx, backup)
+	err = refuseSharedFoundBackup(tx, backup, backupSharedNotDeleted)
 	if err != nil {
 		return nil, nil, enactError(err)
 	}
 	return cluster, backup, nil
 }
 
-// refuseSharedFoundBackup refuses, with a pbmRefusalError, a backup PMM did not take while a location PBM on its cluster
-// can work on overlaps one of another cluster, whose backup it may be.
-func refuseSharedFoundBackup(tx *reform.TX, backup *models.OmBackup) error {
+// backupSharedNotDeleted is what PMM does with a found backup that may be another cluster's instead of deleting it.
+const backupSharedNotDeleted = "does not delete it; delete it with the pbm CLI if it is this cluster's"
+
+// refuseSharedFoundBackup refuses, with a pbmRefusalError that ends with what PMM does instead, a backup PMM did not take
+// while a location PBM on its cluster can work on overlaps one of another cluster, whose backup it may be.
+func refuseSharedFoundBackup(tx *reform.TX, backup *models.OmBackup, instead string) error {
 	if backup.Origin != models.OmBackupFound {
 		return nil
 	}
@@ -284,8 +316,8 @@ func refuseSharedFoundBackup(tx *reform.TX, backup *models.OmBackup) error {
 		other := sharedLocation(backup.ClusterID, location.storage, locations)
 		if other != nil {
 			return &pbmRefusalError{reason: pbmReasonLocationShared, text: fmt.Sprintf(
-				"PMM cannot tell which cluster backup %s belongs to, as the storage path of cluster %s overlaps a path of %s so PMM "+
-					"does not delete it; delete it with the pbm CLI if it is this cluster's", backup.Name, backup.ClusterID, other.owner())}
+				"PMM cannot tell which cluster backup %s belongs to, as the storage path of cluster %s overlaps a path of %s so PMM %s",
+				backup.Name, backup.ClusterID, other.owner(), instead)}
 		}
 	}
 	return nil
@@ -313,12 +345,12 @@ func pbmConfiguredAt(q *reform.Querier, clusterID string) (*time.Time, error) {
 }
 
 // findListedBackup returns a backup's record unless PMM deleted the backup.
-func findListedBackup(tx *reform.TX, backupID string) (*models.OmBackup, error) {
+func findListedBackup(q *reform.Querier, backupID string) (*models.OmBackup, error) {
 	notFound := status.Errorf(codes.NotFound, "backup %s was not found", backupID)
 	if !models.IsUUID(backupID) {
 		return nil, notFound
 	}
-	backup, err := models.FindOmBackupByID(tx.Querier, backupID)
+	backup, err := models.FindOmBackupByID(q, backupID)
 	if errors.Is(err, models.ErrNotFound) || (err == nil && backup.DeletedAt != nil) {
 		return nil, notFound
 	}
@@ -362,13 +394,15 @@ func (e *pbmStepExecutor) runBackupDeleteCheckStep(
 	switch {
 	case !found.Configured:
 		ref.Reason = pbmReasonNotConfigured
-	case backupListChanging(found):
+	case backupListChanging(found) && !found.Running.Stalled:
 		return pbmStepResult(StepResultTimedOut, ref)
+	case backupListChanging(found):
+		ref.Reason = pbmReasonResyncStalled
 	case sent:
 		// The verify step waits for a delete that PBM still runs.
 		ref.Gone = true
-	case backupPbmBusy(found):
-		ref.Reason = pbmReasonPbmBusy
+	case backupPbmBusy(found) != "":
+		ref.Reason = backupPbmBusy(found)
 	case backupIsStalled(found, ref.Backup) && !countStall(&ref, true):
 		// An agent that is only slow may still write to the backup.
 		return pbmStepResult(StepResultTimedOut, ref)
@@ -443,7 +477,7 @@ func (e *pbmStepExecutor) runBackupDeleteStep(
 		if err != nil {
 			return err
 		}
-		err = refuseSharedFoundBackup(tx, backup)
+		err = refuseSharedFoundBackup(tx, backup, backupSharedNotDeleted)
 		if err != nil {
 			return err
 		}
@@ -483,6 +517,13 @@ func (e *pbmStepExecutor) runBackupDeleteStep(
 // refusedDelete keeps on the reference what the sends before one that om_backup refused may have done, and returns how
 // the step ends: a refusal other than an absent member passes when one of them may have reached PBM.
 func refusedDelete(kind StepResultKind, ref *pbmStepRef, dispatch int) StepResultKind {
+	if ref.Reason == pbmReasonDispatchRefused {
+		// The next step reads whether PBM got it.
+		if kind == StepResultBlocked {
+			return StepResultOk
+		}
+		return kind
+	}
 	resent, moved := ref.Sent.Sends > 1, ref.Dispatch != dispatch
 	ref.SendLost = ref.SendLost || (resent && moved)
 	if !resent || moved {
@@ -588,9 +629,14 @@ func (e *pbmStepExecutor) runBackupDeleteVerifyStep(
 		return pbmStepResult(kind, ref)
 	}
 	listed := slices.ContainsFunc(found.Snapshots, func(snapshot backupSnapshot) bool { return snapshot.Name == ref.Backup })
+	if found.Configured && found.Running == nil && !ref.StalledDelete && age >= backupDeleteBegins {
+		ref.DeleteOver = true
+	}
 	switch {
 	case !found.Configured:
 		ref.Reason, kind = pbmReasonNotConfigured, StepResultFailed
+	case backupListChanging(found) && found.Running.Stalled && age >= backupDeleteWait:
+		ref.Reason, kind = pbmReasonResyncStalled, StepResultFailed
 	case backupListChanging(found):
 		kind = StepResultTimedOut
 	case listed && age >= backupDeleteWait:

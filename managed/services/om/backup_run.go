@@ -67,7 +67,8 @@ func BackupRunKind() OperationKind {
 	}
 }
 
-// backupRunSteps checks PBM is ready, starts the backup, watches it to its end, then records its namespaces.
+// backupRunSteps checks PBM is ready, starts the backup, watches it to its end, records its namespaces, then reads the backup
+// state again.
 func backupRunSteps(op *models.OmOperation) []StepPlan {
 	params := pbmParamsOf(op)
 	return []StepPlan{
@@ -75,6 +76,7 @@ func backupRunSteps(op *models.OmOperation) []StepPlan {
 		pbmRunStep(params, backupStartStep),
 		pbmRunStep(params, backupObserveStep),
 		pbmRunStep(params, backupManifestStep),
+		pbmRunStep(params, pbmRefreshStep),
 	}
 }
 
@@ -127,7 +129,7 @@ func (s *Service) RunBackup(ctx context.Context, req *omv1.RunBackupRequest) (*o
 			return enactError(err)
 		}
 		params.Run = &backupRunParams{Type: backupTypeLogical, Prefix: prefix}
-		operationID, err = recordPbmOperation(tx, backupRunKind, params, backupRunDeadline)
+		operationID, err = recordPbmOperation(tx, backupRunKind, models.OmTriggerUser, params, backupRunDeadline)
 		return err
 	})
 	if err != nil {
@@ -157,6 +159,10 @@ func refuseBackupRun(tx *reform.TX, reg *models.OmSettingsRegistry, clusterID st
 	if err != nil || existing != "" {
 		return cluster, existing, err
 	}
+	err = refusePartlyRestored(tx.Querier, clusterID)
+	if err != nil {
+		return nil, "", err
+	}
 	return cluster, "", refusePbmBusyCluster(tx, clusterID)
 }
 
@@ -170,27 +176,15 @@ func (s *Service) refuseUnreadyBackup(ctx context.Context, clusterID string) err
 	if err != nil {
 		return status.Error(codes.Internal, err.Error())
 	}
-	locations, err := readBackupLocations(s.db.Querier)
+	err = s.refuseUnappliedSettings(ctx, clusterID, reads, "backed up")
 	if err != nil {
-		return status.Error(codes.Internal, err.Error())
-	}
-	configure, err := pbmConfigureState(ctx, s.db.Querier, s.l, s.settingsRegistry, s.pbmFactReader, clusterID, reads, locations)
-	if err != nil {
-		return status.Error(codes.Internal, err.Error())
-	}
-	switch configure.State {
-	case pbmConfigureApplied:
-	case pbmConfigureNone:
-		return status.Errorf(codes.FailedPrecondition, "PBM on cluster %s has no backup storage applied yet", clusterID)
-	case pbmConfigureCannotApply:
-		return status.Errorf(codes.FailedPrecondition,
-			"the backup settings of cluster %s cannot be applied: %s", clusterID, configure.Detail)
-	default:
-		return status.Errorf(codes.FailedPrecondition,
-			"the backup settings of cluster %s are not applied to PBM yet; apply them first", clusterID)
+		return err
 	}
 	if summary.State != pbmStateRead || summary.ReadAt == nil || summary.Stale {
 		return nil
+	}
+	if summary.Running != nil && summary.Running.Stalled {
+		return status.Errorf(codes.FailedPrecondition, "cluster %s: %s", clusterID, pbmStalledText(pbmStalledReason(summary.Running.Type), ""))
 	}
 	if summary.Running != nil {
 		return status.Errorf(codes.FailedPrecondition, "PBM on cluster %s is running a %s", clusterID, summary.Running.Type)
@@ -207,6 +201,34 @@ func (s *Service) refuseUnreadyBackup(ctx context.Context, clusterID string) err
 	if factBool(facts, factPbmClusterStorageNotInitialized) {
 		return status.Errorf(codes.FailedPrecondition, "PBM on cluster %s has not initialized its storage; check that "+
 			"the bucket exists, then apply the backup settings again", clusterID)
+	}
+	return nil
+}
+
+// refuseUnappliedSettings refuses what is to be done to a cluster, as a participle, while its backup settings are not
+// applied to PBM.
+func (s *Service) refuseUnappliedSettings(ctx context.Context, clusterID string, reads pbmMemberReads, done string) error {
+	locations, err := readBackupLocations(s.db.Querier)
+	if err != nil {
+		return status.Error(codes.Internal, err.Error())
+	}
+	configure, err := pbmConfigureState(ctx, s.db.Querier, s.l, s.settingsRegistry, s.pbmFactReader, clusterID, reads, locations)
+	if err != nil {
+		return status.Error(codes.Internal, err.Error())
+	}
+	switch configure.State {
+	case pbmConfigureApplied:
+	case pbmConfigureNone:
+		return status.Errorf(codes.FailedPrecondition, "PBM on cluster %s has no backup storage applied yet", clusterID)
+	case pbmConfigureCannotApply:
+		return status.Errorf(codes.FailedPrecondition,
+			"the backup settings of cluster %s cannot be applied: %s", clusterID, configure.Detail)
+	default:
+		if configure.Reason == pbmReasonConfigUnknown {
+			return status.Errorf(codes.FailedPrecondition, "cluster %s cannot be %s: %s", clusterID, done, configure.Detail)
+		}
+		return status.Errorf(codes.FailedPrecondition,
+			"the backup settings of cluster %s are not applied to PBM yet; apply them first", clusterID)
 	}
 	return nil
 }

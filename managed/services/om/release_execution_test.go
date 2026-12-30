@@ -82,7 +82,8 @@ func insertReleaseStep(t *testing.T, db *reform.DB, op *models.OmOperation, key 
 }
 
 func TestReleaseExecutorDispatchesTheFirstMember(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	op := releaseRunningOp(t, db, []string{"node-a", "node-b"})
 	fake := &fakeDropRunner{}
 	executor := &releaseStepExecutor{db: db, dbops: fake, op: op, l: logrus.WithField("test", t.Name())}
@@ -105,6 +106,7 @@ func TestReleaseExecutorDispatchesTheFirstMember(t *testing.T) {
 }
 
 func TestReleaseExecutorMapsOutcome(t *testing.T) {
+	t.Parallel()
 	ok, blocked, failed := dbopsResultOK, dbopsResultBlocked, dbopsResultFailed
 	for _, tc := range []struct {
 		name   string
@@ -117,7 +119,8 @@ func TestReleaseExecutorMapsOutcome(t *testing.T) {
 		{"failed", &extensionsDbopsRun{Status: dbopsRunDone, ResultKind: &failed}, StepResultFailed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			db := lockTestDB(t)
+			t.Parallel()
+			db := parallelTestDB(t)
 			op := releaseRunningOp(t, db, []string{"node-a"})
 			key := op.ID + "/drop/1"
 			insertReleaseStep(t, db, op, key, []byte(`{"run_id":"drop-1","member_index":0}`))
@@ -133,7 +136,8 @@ func TestReleaseExecutorMapsOutcome(t *testing.T) {
 }
 
 func TestReleaseExecutorAdvancesToTheNextMemberOnNotPrimary(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	op := releaseRunningOp(t, db, []string{"node-a", "node-b"})
 	key := op.ID + "/drop/1"
 	insertReleaseStep(t, db, op, key, []byte(`{"run_id":"drop-1","member_index":0}`))
@@ -153,7 +157,8 @@ func TestReleaseExecutorAdvancesToTheNextMemberOnNotPrimary(t *testing.T) {
 }
 
 func TestReleaseExecutorFailsWhenNoMemberIsPrimary(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	op := releaseRunningOp(t, db, []string{"node-a"})
 	key := op.ID + "/drop/1"
 	insertReleaseStep(t, db, op, key, []byte(`{"run_id":"drop-1","member_index":0}`))

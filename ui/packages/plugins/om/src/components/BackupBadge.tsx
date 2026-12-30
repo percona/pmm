@@ -49,7 +49,12 @@ export const BackupBadge = ({ summary }: { summary?: OmPbmSummary }) => {
     />
   );
   return (
-    <Stack direction="row" alignItems="center" gap={0.75}>
+    <Stack
+      direction="row"
+      alignItems="center"
+      gap={0.75}
+      sx={{ flexWrap: 'wrap', minWidth: 0 }}
+    >
       {summary.reason && state === 'unreadable' ? (
         <Tooltip title={summary.reason}>{chip}</Tooltip>
       ) : (

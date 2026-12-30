@@ -41,11 +41,31 @@ const (
 	backupWarningStalled = "stalled"
 	// A backup without a namespace that existed when it ended.
 	backupWarningNamespacesMissing = backupReasonNamespacesMissing
+	// A backup that was taken outside PMM while a restore had left the cluster half done.
+	backupWarningPartlyRestored = "cluster_partly_restored"
+	// A finished backup that PBM shows with an error, as when it cannot read all of its files.
+	backupWarningPbmError = "pbm_error"
+	// A backup of which PMM sent a delete that did not succeed, so that PMM does not know whether all of its files are there.
+	backupWarningDeleteSent = "delete_sent"
+)
+
+// Warning codes of a manifest: collections or indexes were changed while the backup ran, or that could not be told.
+const (
+	backupWarningDDL        = "ddl_during_backup" //nolint:gosec
+	backupWarningDDLUnknown = "ddl_unknown"
+)
+
+// Warning codes PMM gives for the lists of a manifest: namespaces of which the backup may lack data, and those that can stop
+// its restore after the current data is deleted.
+const (
+	backupWarningAtRisk  = "namespaces_at_risk"
+	backupWarningMayStop = "restore_may_stop"
 )
 
 // backupRecordWarnings are the codes that the warnings of a manifest neither give nor take off.
 var backupRecordWarnings = []string{
 	backupWarningAdopted, backupWarningSelective, backupWarningIncompatible, backupWarningStalled, backupWarningNamespacesMissing,
+	backupWarningPartlyRestored, backupWarningDeleteSent, backupWarningPbmError,
 }
 
 // backupVersion matches the version of a PBM or MongoDB release or package.
@@ -166,20 +186,17 @@ func recordStalledBackup(tx *reform.TX, clusterID, name string) error {
 // recordBackupManifest records what a backup holds, over what an earlier read did, and its warnings beside the ones PMM
 // gave the record itself.
 func recordBackupManifest(tx *reform.TX, clusterID, name string, found *pbmHostStepResult) error {
-	namespaces := found.Namespaces
-	if namespaces == nil {
-		namespaces = []backupNamespace{}
-	}
-	for _, namespace := range namespaces {
+	for _, namespace := range found.Namespaces {
 		for i, index := range namespace.Indexes {
 			namespace.Indexes[i].HasCollation, namespace.Indexes[i].Collation = index.Collation != nil, nil
 		}
 	}
-	manifest, err := json.Marshal(namespaces)
+	manifest, err := json.Marshal(found.Namespaces)
 	if err != nil {
 		return fmt.Errorf("failed to encode the manifest of backup %s: %w", name, err)
 	}
 	var backupID string
+	var risks backupRisks
 	err = updateBackup(tx, clusterID, name, func(backup *models.OmBackup) error {
 		backupID = backup.ID
 		warnings, err := backup.WarningCodes()
@@ -193,6 +210,18 @@ func recordBackupManifest(tx *reform.TX, clusterID, name string, found *pbmHostS
 			}
 		}
 		backup.Warnings = encodeJSON(warnings)
+		risks, err = recordedRisks(tx, backup.ID, found)
+		if err != nil {
+			return err
+		}
+		err = setBackupWarning(backup, backupWarningAtRisk, risks.AtRisk != nil && len(*risks.AtRisk) > 0)
+		if err != nil {
+			return err
+		}
+		err = setBackupWarning(backup, backupWarningMayStop, risks.MayStop != nil && len(*risks.MayStop) > 0)
+		if err != nil {
+			return err
+		}
 		if !backupLacksNamespaces(found) {
 			return nil
 		}
@@ -205,11 +234,32 @@ func recordBackupManifest(tx *reform.TX, clusterID, name string, found *pbmHostS
 	err = tx.Save(&models.OmBackupManifest{
 		BackupID: backupID, NamespacesSource: found.NamespacesSource, Manifest: manifest, NamespaceCount: found.NamespaceCount,
 		IndexCount: found.IndexCount, Truncated: found.Truncated || backupListCapped(found), CapturedAt: models.Now(),
+		Users: encodeNames(found.Users), Roles: encodeNames(found.Roles),
+		StructureChangesAfter: found.StructureChangesAfter, AccountChangesAfter: found.AccountChangesAfter,
+		ChangedDuring: encodeChangedDuring(found), NamespacesAtRisk: encodeNames(risks.AtRisk), RestoreMayStop: encodeNames(risks.MayStop),
 	})
 	if err != nil {
 		return fmt.Errorf("failed to record the manifest of backup %s: %w", name, err)
 	}
 	return nil
+}
+
+// encodeChangedDuring encodes which namespaces came or went while a backup ran, or nothing when a list of them is absent.
+func encodeChangedDuring(found *pbmHostStepResult) []byte {
+	if found.NamespacesCreated == nil || found.NamespacesRemoved == nil || found.NamespacesUnsettled == nil {
+		return nil
+	}
+	return encodeJSON(namespacesDuring{
+		Created: *found.NamespacesCreated, Removed: *found.NamespacesRemoved, Unsettled: *found.NamespacesUnsettled,
+	})
+}
+
+// encodeNames encodes a list of names, or nothing when there is no list.
+func encodeNames(names *[]string) []byte {
+	if names == nil {
+		return nil
+	}
+	return encodeJSON(*names)
 }
 
 // updateBackup changes the cluster's backup of the name under the cluster's lock.

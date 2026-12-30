@@ -34,6 +34,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/sirupsen/logrus"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"gopkg.in/reform.v1"
 
@@ -54,12 +55,21 @@ const (
 	pbmHostStepDescribeBackup = "pbm_describe_backup"
 	pbmHostStepManifest       = "backup_manifest"
 	pbmHostStepDeleteBackup   = "pbm_delete_backup"
+	pbmHostStepInventory      = "cluster_inventory"
+	pbmHostStepWriteBlock     = "write_block"
+
+	pbmHostStepRestoreStart    = "pbm_restore_start"
+	pbmHostStepRestoreState    = "restore_state"
+	pbmHostStepRestoreWithdraw = "pbm_restore_withdraw"
+	pbmHostStepAgentRestart    = "pbm_agent_restart"
+	pbmHostStepUsersUpsert     = "users_upsert"
+	pbmHostStepUserLogin       = "user_login"
 )
 
 // pbmAnyMemberSteps are the host steps any member with a connected pmm-agent can run.
 var pbmAnyMemberSteps = []string{
 	pbmHostStepAgents, pbmHostStepStatus, pbmHostStepBackupStart, pbmHostStepDescribeBackup, pbmHostStepManifest,
-	pbmHostStepDeleteBackup,
+	pbmHostStepDeleteBackup, pbmHostStepInventory, pbmHostStepWriteBlock, pbmHostStepRestoreState, pbmHostStepRestoreWithdraw,
 }
 
 // hostStepRefusalTargetUnavailable is the refusal reason om_backup gives when the member's pmm-agent is not connected.
@@ -91,6 +101,7 @@ const (
 
 // Reasons pmm-managed names for a host step om_backup gave none for.
 const (
+	pbmReasonDispatchRefused  = "dispatch_refused"
 	pbmReasonNoAgentConnected = "no_agent_connected"
 	pbmReasonStepLost         = "step_lost"
 	pbmReasonNoOutcome        = "no_outcome"
@@ -116,6 +127,7 @@ var pbmReasonTexts = map[string]string{
 	pbmReasonAgentsNotReady:          "not every backup agent reported healthy",
 	pbmReasonNoAgentConnected:        "no member's pmm-agent is connected",
 	pbmReasonStepLost:                "the step's task record was lost",
+	pbmReasonDispatchRefused:         "PMM Extensions did not take the step; resume, or start the operation again",
 	pbmReasonPbmBusy:                 "PBM was running another operation on the cluster and refused the new configuration or the storage resync after it",
 	pbmReasonConfigRefused:           "PBM refused the configuration",
 	pbmReasonMaskedValue:             "the configuration held a masked value and was not applied",
@@ -150,6 +162,19 @@ type extensionsPbmHostStepParams struct {
 	Name          string `json:"name,omitempty"`
 	StartTS       int64  `json:"start_ts,omitempty"`
 	LastWriteTS   int64  `json:"last_write_ts,omitempty"`
+	// WithNamespaces asks a describe step for the names the backup's files hold too.
+	WithNamespaces bool `json:"with_namespaces,omitempty"`
+	// Action is what a write_block or an agent step does, and Login who the former logs in as instead of the agent's user.
+	Action string           `json:"action,omitempty"`
+	Login  *writeBlockLogin `json:"login,omitempty"`
+	// SettledCommands are the restore commands that wait in PBM and that no agent can take any more.
+	SettledCommands []string `json:"settled_commands,omitempty"`
+	// SendBefore is the time from which on a restore's start sends nothing, by the clock of the host it runs on.
+	SendBefore int64 `json:"send_before,omitempty"`
+	// Username is the user a users_upsert step writes or a user_login step tries, whose password is the request's secret.
+	Username  string               `json:"username,omitempty"`
+	Roles     []extensionsRoleSpec `json:"roles,omitempty"`
+	RolesMode string               `json:"roles_mode,omitempty"`
 }
 
 // extensionsPbmHostStepRequest submits one backup-agent host step; the secret is the agent user's password to an
@@ -189,6 +214,47 @@ type pbmHostStepResult struct {
 	Form       string     `json:"form,omitempty"`
 	Path       string     `json:"path,omitempty"`
 	Members    []int      `json:"members,omitempty"`
+
+	// Inventory is what a cluster_inventory step read, whose fields have names other results use too.
+	Inventory *clusterInventory `json:"-"`
+	// WriteBlock is what a write_block step found and left.
+	WriteBlock *writeBlockResult `json:"-"`
+	// RestoreState is what a restore_state step read, and AgentProcess what an agent step found or started.
+	RestoreState *restoreState `json:"-"`
+	AgentProcess *agentProcess `json:"-"`
+
+	// Username is the user of a users_upsert or user_login step.
+	Username string `json:"username,omitempty"`
+	// LoggedIn says whether MongoDB let the user of a user_login step in, and Primary whether the member was the primary then.
+	LoggedIn *bool `json:"logged_in,omitempty"`
+	Primary  *bool `json:"primary,omitempty"`
+}
+
+// UnmarshalJSON decodes a result by the step kind it names.
+func (r *pbmHostStepResult) UnmarshalJSON(data []byte) error {
+	var tag struct {
+		Kind string `json:"kind"`
+	}
+	err := json.Unmarshal(data, &tag)
+	if err != nil {
+		return err
+	}
+	switch tag.Kind {
+	case pbmHostStepInventory:
+		r.Kind, r.Inventory = tag.Kind, &clusterInventory{}
+		return json.Unmarshal(data, r.Inventory)
+	case pbmHostStepWriteBlock:
+		r.Kind, r.WriteBlock = tag.Kind, &writeBlockResult{}
+		return json.Unmarshal(data, r.WriteBlock)
+	case pbmHostStepRestoreState:
+		r.Kind, r.RestoreState = tag.Kind, &restoreState{}
+		return json.Unmarshal(data, r.RestoreState)
+	case pbmHostStepAgentRestart:
+		r.Kind, r.AgentProcess = tag.Kind, &agentProcess{}
+		return json.Unmarshal(data, r.AgentProcess)
+	}
+	type plain pbmHostStepResult
+	return json.Unmarshal(data, (*plain)(r))
 }
 
 // pbmAgent is one backup agent a step read: from its heartbeat document in an agents read, or as PBM's status lists it,
@@ -236,6 +302,7 @@ func (c *backupClient) observeHostStep(ctx context.Context, submissionID string)
 type pbmStepRef struct {
 	RunID           string      `json:"run_id,omitempty"`
 	SubmissionID    string      `json:"submission_id,omitempty"`
+	SubmittedAt     *time.Time  `json:"submitted_at,omitempty"`
 	MemberIndex     int         `json:"member_index,omitempty"`
 	Tried           int         `json:"tried,omitempty"`
 	Dispatch        int         `json:"dispatch,omitempty"`
@@ -277,6 +344,8 @@ type pbmStepRef struct {
 	FailedReads  int        `json:"failed_reads,omitempty"`
 	FailingSince *time.Time `json:"failing_since,omitempty"`
 	Blocked      []int      `json:"blocked,omitempty"`
+	// NoPrimary are the members that answered that the replica set has no primary.
+	NoPrimary []int `json:"no_primary,omitempty"`
 	// ReadStatus says that a watch's next read is of PBM's status; StalledAt and StalledReads are since when, and in how
 	// many reads, that status has shown the backup stalled.
 	ReadStatus   bool       `json:"read_status,omitempty"`
@@ -286,6 +355,32 @@ type pbmStepRef struct {
 	Sent *backupSendRef `json:"sent,omitempty"`
 	// Gone says that PBM no longer lists the backup an earlier send of the delete may have removed.
 	Gone bool `json:"gone,omitempty"`
+	// Listed says that PBM lists the backup a restore check describes next.
+	Listed bool `json:"listed,omitempty"`
+	// LockLeft says that a restore that did not start left its lock in PBM, which holds up backups.
+	LockLeft bool `json:"lock_left,omitempty"`
+	// StalledDelete says that PBM still named a delete PMM sent whose agent gave no sign of life.
+	StalledDelete bool `json:"stalled_delete,omitempty"`
+	// DeleteOver says that PBM named no delete any more some time after PMM sent one, so its lock is gone.
+	DeleteOver bool `json:"delete_over,omitempty"`
+	// Automation says that the write_block step logs in as PMM's automation user.
+	Automation bool `json:"automation,omitempty"`
+	// MayBlock says that a switch of the write block may have worked, and BlockStays that only a person lifts it then.
+	MayBlock   bool `json:"may_block,omitempty"`
+	BlockStays bool `json:"block_stays,omitempty"`
+	// Unanswered is the member that had not answered when a step of a restore failed, and BegunAt when its step began.
+	Unanswered string     `json:"unanswered,omitempty"`
+	BegunAt    *time.Time `json:"begun_at,omitempty"`
+	// NotConnected is the member a step for a user was refused for, and NotConnectedAt since when, while PMM looks for the primary.
+	NotConnected   int        `json:"not_connected,omitempty"`
+	NotConnectedAt *time.Time `json:"not_connected_at,omitempty"`
+	// AnswerDue is when a healthy member has answered the host step in flight.
+	AnswerDue *time.Time `json:"answer_due,omitempty"`
+	// WritesBlocked says that PMM's write block was on when the step failed.
+	WritesBlocked bool `json:"writes_blocked,omitempty"`
+	// Dropped says that a failed restore had begun to drop data, and ErrorCode is PBM's error of it.
+	Dropped   bool   `json:"dropped,omitempty"`
+	ErrorCode string `json:"error_code,omitempty"`
 }
 
 // pbmFailureCause is why a backup-agent operation failed: the code its text is for, the text and the member's host.
@@ -295,11 +390,13 @@ type pbmFailureCause struct {
 	host   *string
 }
 
-// pbmFailureOf returns why a failed backup-agent operation failed: the reason of the step that failed it, with that
-// reason's text, or its error code when pmm-managed has no text for the step's reason; empty for any other operation.
+// pbmFailureOf returns why a backup-agent operation failed, one of a kind that then ends by itself included: its failed step's
+// reason and text, or its error code when pmm-managed has no text for the reason; empty for any other operation.
 func pbmFailureOf(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) pbmFailureCause {
-	if !slices.Contains(pbmKinds, op.Kind) ||
-		op.Status != models.OmOperationFailed || op.ErrorCode == nil {
+	// A restore that was abandoned stays readable, and with it why it failed.
+	ended := op.Status == models.OmOperationAbandoned && (slices.Contains(pbmEndedKinds, op.Kind) || op.Kind == restoreRunKind)
+	failed := op.Status == models.OmOperationFailed || ended
+	if !slices.Contains(pbmKinds, op.Kind) || !failed || op.ErrorCode == nil {
 		return pbmFailureCause{}
 	}
 	cause := pbmFailureCause{reason: *op.ErrorCode}
@@ -309,8 +406,17 @@ func pbmFailureOf(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) pb
 		cause.detail = &detail
 		return cause
 	}
+	if *op.ErrorCode == pbmReasonVersionTooOld {
+		detail := pbmReasonDetail(pbmStepRef{Reason: pbmReasonVersionTooOld}, op.Kind, params)
+		cause.detail = &detail
+		return cause
+	}
 	if *op.ErrorCode == reasonOperationTimedOut && op.Kind == backupRunKind {
 		cause.detail = backupTimeoutFailure(q, l, op)
+		return cause
+	}
+	if *op.ErrorCode == reasonOperationTimedOut && op.Kind == restoreRunKind {
+		cause.detail = restoreTimeoutDetail(q, op.ID)
 		return cause
 	}
 	if *op.ErrorCode == reasonOperationTimedOut {
@@ -359,30 +465,61 @@ func pbmFailureOf(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) pb
 	return cause
 }
 
+// pbmEndedKinds are the kinds whose failed operations end by themselves.
+var pbmEndedKinds = []string{restoreCheckKind, allowWritesKind}
+
 // pbmAgentKinds are the kinds whose readiness check reads the state of the backup agents PMM installed.
-var pbmAgentKinds = []string{pbmConfigureKind, backupRunKind, backupDeleteKind}
+var pbmAgentKinds = []string{pbmConfigureKind, backupRunKind, backupDeleteKind, restoreCheckKind, restoreRunKind}
 
 // pbmConfigureCheckReasons are the readiness blocks of those kinds that pmm-managed has a text for.
-var pbmConfigureCheckReasons = []string{pbmReasonAgentMissing, pbmReasonVersionMismatch, pbmReasonKeyFileTooOpen}
+var pbmConfigureCheckReasons = []string{
+	pbmReasonAgentMissing, pbmReasonVersionMismatch, pbmReasonKeyFileTooOpen, pbmReasonNoAgentConnected, hostStepRefusalTargetUnavailable,
+}
 
 // pbmCheckFailureDetail returns the text of such a readiness block, naming the member a storage key file check
-// failed on.
+// failed on or whose pmm-agent is not connected.
 func pbmCheckFailureDetail(op *models.OmOperation, params pbmParams) string {
-	if *op.ErrorCode != pbmReasonKeyFileTooOpen {
+	var fields checkFailureFields
+	err := json.Unmarshal(op.ErrorFields, &fields)
+	if err != nil {
+		fields = checkFailureFields{}
+	}
+	switch *op.ErrorCode {
+	case pbmReasonKeyFileTooOpen, hostStepRefusalTargetUnavailable:
+	case pbmReasonVersionMismatch:
+		return pbmVersionMismatchDetail(params, fields.Versions)
+	case pbmReasonNoAgentConnected:
+		return pbmReasonTexts[pbmReasonNoAgentConnected] + "; check that pmm-agent runs on the members and reaches PMM, then try again"
+	default:
 		return pbmReasonTexts[*op.ErrorCode]
 	}
 	where := "a member"
-	var fields struct {
-		Path string `json:"path"`
+	member, ok := pbmMemberByID(params, fields.Path)
+	if ok {
+		where = member.Host
 	}
-	if json.Unmarshal(op.ErrorFields, &fields) == nil {
-		if member, ok := pbmMemberByID(params, fields.Path); ok {
-			where = member.Host
-		}
+	if *op.ErrorCode == hostStepRefusalTargetUnavailable {
+		return fmt.Sprintf("the pmm-agent of %s is not connected; check that it runs and reaches PMM, then try again", where)
 	}
 	return fmt.Sprintf("on %s, %s must be a directory (not a link) owned by root that only root can write, and the storage key "+
 		"file %s in it, if present, a regular file (not a link) owned by root with mode 0600",
 		where, path.Dir(pbmStorageKeyFile), path.Base(pbmStorageKeyFile))
+}
+
+// pbmVersionMismatchDetail names each member that runs another PBM release than the sealed one, with the version found there.
+func pbmVersionMismatchDetail(params pbmParams, versions map[string]string) string {
+	var found []string
+	for _, member := range params.Members {
+		version, other := versions[member.MemberID]
+		if other {
+			found = append(found, member.Host+" runs "+cmp.Or(version, "an unknown version"))
+		}
+	}
+	if len(found) == 0 {
+		return pbmReasonTexts[pbmReasonVersionMismatch]
+	}
+	return fmt.Sprintf("every member must run PBM %s, the release PMM installed, but %s; install PBM %s there, then try again",
+		params.PbmVersion, strings.Join(found, ", "), params.PbmVersion)
 }
 
 // pbmKnownReason reports whether pmm-managed has a text of its own for a step's reason.
@@ -390,7 +527,7 @@ func pbmKnownReason(reason string) bool {
 	_, ok := pbmReasonTexts[reason]
 	return ok || slices.Contains(pbmFsCheckReasons, reason) || slices.Contains([]string{
 		pbmReasonAgentStale, pbmReasonAgentUnconnected, pbmReasonAgentVersion, pbmReasonAgentsMissing,
-		pbmReasonStateNotRefreshed, pbmReasonStorageUnreachable,
+		pbmReasonStateNotRefreshed, pbmReasonStorageUnreachable, pbmReasonVersionTooOld,
 	}, reason)
 }
 
@@ -433,6 +570,9 @@ func pbmReasonDetail(ref pbmStepRef, kind string, params pbmParams) string {
 		return fmt.Sprintf("%s has not reported in the last %d s", agent, pbmAgentMaxHeartbeatAge)
 	case pbmReasonAgentUnconnected:
 		return agent + " reports a failed connection check"
+	case pbmReasonVersionTooOld:
+		return fmt.Sprintf("this install is for PBM %s, but the oldest release PMM installs is %s; abandon it, then install PBM again",
+			params.PbmVersion, pbmOldestRestorable)
 	case pbmReasonAgentVersion:
 		return agent + " does not run PBM " + params.PbmVersion
 	case pbmReasonAgentsMissing:
@@ -482,16 +622,17 @@ func reasonCode(reason *string) string {
 
 // pbmStepExecutor runs the backup-agent kinds' steps: the user steps through om_dbops, the host steps through om_backup.
 type pbmStepExecutor struct {
-	db       *reform.DB
-	settings *models.OmSettingsRegistry
-	dbops    serviceUserRunner
-	backup   pbmHostStepRunner
-	scans    backupStateScanner
-	reader   factObservationReader
-	metrics  metricsFactReader
-	random   io.Reader
-	op       *models.OmOperation
-	l        *logrus.Entry
+	db           *reform.DB
+	settings     *models.OmSettingsRegistry
+	dbops        serviceUserRunner
+	backup       pbmHostStepRunner
+	scans        backupStateScanner
+	reader       factObservationReader
+	metrics      metricsFactReader
+	random       io.Reader
+	op           *models.OmOperation
+	l            *logrus.Entry
+	stateUpdater agentStateUpdater
 }
 
 // Run dispatches the step on its first probe and reconciles the dispatch on each later one.
@@ -531,6 +672,9 @@ func (e *pbmStepExecutor) Run(ctx context.Context, plan StepPlan, idempotencyKey
 	case pbmConfigApplyStep:
 		return e.runApplyStep(ctx, step.ID, idempotencyKey, step.Epoch, params, ref)
 	case pbmRefreshStep:
+		if slices.Contains(pbmSummaryRefreshKinds, e.op.Kind) {
+			return e.runSummaryRefresh(ctx, idempotencyKey, params, ref)
+		}
 		return e.runRefreshStep(ctx, idempotencyKey, params, ref)
 	case backupPreflightStep:
 		return e.runBackupPreflightStep(ctx, idempotencyKey, step.Epoch, params, ref)
@@ -540,6 +684,22 @@ func (e *pbmStepExecutor) Run(ctx context.Context, plan StepPlan, idempotencyKey
 		return e.runBackupObserveStep(ctx, idempotencyKey, step.Epoch, params, ref)
 	case backupManifestStep:
 		return e.runBackupManifestStep(ctx, idempotencyKey, step.Epoch, params, ref)
+	case restorePreflightStep:
+		return e.runBeforeRestore(ctx, plan.Step, step.ID, params, ref, func(ref pbmStepRef) (StepResultKind, []byte, error) {
+			return e.runRestorePreflightStep(ctx, idempotencyKey, step.Epoch, params, ref)
+		})
+	case restoreInventoryStep:
+		return e.runBeforeRestore(ctx, plan.Step, step.ID, params, ref, func(ref pbmStepRef) (StepResultKind, []byte, error) {
+			return e.runRestoreInventoryStep(ctx, idempotencyKey, step.Epoch, params, ref)
+		})
+	case restoreWriteBlockStep:
+		return e.runRestoreWriteBlockStep(ctx, idempotencyKey, step.Epoch, params, ref)
+	case restoreCompareStep:
+		return e.runRestoreCompareStep(ctx, params, ref)
+	case restoreReadyStep, restoreGuardOnStep, restoreStartStep, restoreObserveStep, restoreUsersStep, restoreVerifyStep, restoreGuardOffStep:
+		return e.runRestoreRunStep(ctx, plan.Step, idempotencyKey, step.Epoch, params)
+	case allowWritesStep:
+		return e.runAllowWritesStep(ctx, idempotencyKey, step.Epoch, params, ref)
 	case backupDeleteCheckStep:
 		return e.runBackupDeleteCheckStep(ctx, idempotencyKey, step.Epoch, params, ref)
 	case backupDeleteStep:
@@ -742,6 +902,9 @@ func (e *pbmStepExecutor) runMemberStep(
 			return "", nil, err
 		}
 		return result, encoded, nil
+	}
+	if install && !pbmInstallable(params.PbmVersion) {
+		return pbmStepResult(StepResultFailed, pbmStepRef{Reason: pbmReasonVersionTooOld})
 	}
 	req := extensionsPbmHostStepRequest{
 		StepKind: pbmHostStepUninstall,
@@ -1028,6 +1191,14 @@ func (e *pbmStepExecutor) submit(
 	targets int, secrets ...string,
 ) (StepResultKind, []byte, error) {
 	resp, err := e.sendHostStep(ctx, req, idempotencyKey, epoch, member)
+	if status.Code(err) == codes.Aborted {
+		ref.MayHaveReached = ref.MayHaveReached || req.StepKind == pbmHostStepConfigApply
+		kind, first := ref.conflicted(time.Now().UTC())
+		if first {
+			e.l.WithField("operation_id", e.op.ID).WithError(withoutSecrets(err, secrets...)).Warnf("PMM Extensions did not take %s", req.StepKind)
+		}
+		return pbmStepResult(kind, ref)
+	}
 	if err != nil {
 		return "", nil, withoutSecrets(err, secrets...)
 	}
@@ -1070,10 +1241,25 @@ func (e *pbmStepExecutor) sendHostStep(
 	return e.backup.dispatchHostStep(ctx, req)
 }
 
+// conflicted counts a send that PMM Extensions answered with a conflict, which may have come after they submitted it, and reports whether
+// it is the first: it is tried again for pbmRefusalWindow, as a new leader may be taking over, then the step is blocked.
+func (ref *pbmStepRef) conflicted(now time.Time) (StepResultKind, bool) {
+	first := ref.Reason != pbmReasonDispatchRefused || ref.LastRefusal == nil || now.Sub(*ref.LastRefusal) > pbmRefusalGap
+	if first {
+		ref.Refused, ref.RefusedAt = 0, &now
+	}
+	ref.Refused++
+	ref.LastRefusal, ref.Reason = &now, pbmReasonDispatchRefused
+	if now.Sub(*ref.RefusedAt) >= pbmRefusalWindow {
+		return StepResultBlocked, first
+	}
+	return StepResultTimedOut, first
+}
+
 // refusedTarget re-probes a step om_backup refused for a pmm-agent that is not connected, moving a read on to its
 // next target, and blocks it once each target refused and the refusals have lasted pbmRefusalWindow without a gap.
 func refusedTarget(ref pbmStepRef, targets int, anyMember bool, now time.Time) (StepResultKind, []byte, error) {
-	if ref.LastRefusal == nil || now.Sub(*ref.LastRefusal) > pbmRefusalGap {
+	if ref.Reason == pbmReasonDispatchRefused || ref.LastRefusal == nil || now.Sub(*ref.LastRefusal) > pbmRefusalGap {
 		ref.Refused, ref.RefusedAt = 0, &now
 	}
 	ref.Refused++
@@ -1192,7 +1378,11 @@ func (e *pbmStepExecutor) secretPayload(secretID string) (string, error) {
 // measuredElevation reads the member's current elevation from the operation's readiness scan, or none when no
 // fact is present, so om_backup's privilege gate refuses rather than assumes root.
 func (e *pbmStepExecutor) measuredElevation(ctx context.Context, memberID string) (string, error) {
-	facts, _, err := e.reader.Observation(ctx, subjectKindMember, memberID, e.op.Kind+"_check")
+	profile := e.op.Kind + "_check"
+	if e.op.Kind == allowWritesKind {
+		profile = restoreRunProfile
+	}
+	facts, _, err := e.reader.Observation(ctx, subjectKindMember, memberID, profile)
 	if err != nil {
 		return "", fmt.Errorf("%s %s: failed to read the elevation of member %s: %w", e.op.Kind, e.op.ID, memberID, err)
 	}

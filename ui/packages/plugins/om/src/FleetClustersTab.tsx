@@ -60,8 +60,9 @@ import { ServiceLink } from './components/ServiceLink';
 import { Duration, Percent } from './components/Metric';
 import { Age } from './components/Age';
 import { BackupBadge } from './components/BackupBadge';
+import { ClusterRestoreChips } from './components/ClusterRestoreState';
 import { PbmActions } from './components/PbmActions';
-import { BackupsButton } from './components/BackupsDialog';
+import { BackupsButton, BackupsDialog } from './components/BackupsDialog';
 import { BackupSettingsButton } from './components/BackupSettingsDialog';
 import { RowDialogHost } from './components/RowDialogHost';
 import { PbmAtRestIcon } from './components/PbmNotices';
@@ -372,21 +373,32 @@ function useColumns(
           const summary = pbmSummaryOf(original.om_cluster_id, pbmByCluster);
           if (summary) {
             return (
-              <Stack direction="row" alignItems="center" gap={0.5}>
-                <BackupBadge summary={summary} />
-                <PbmAtRestIcon members={unencryptedPbmMembers(summary)} />
-                <BackupsButton
-                  summary={summary}
-                  clusterName={original.cluster_name ?? null}
-                />
-                <BackupSettingsButton
-                  clusterId={summary.cluster_id}
-                  clusterName={original.cluster_name ?? null}
-                />
-                <PbmActions
-                  summary={summary}
-                  clusterName={original.cluster_name ?? null}
-                />
+              <Stack gap={0.5}>
+                <ClusterRestoreChips summary={summary} />
+                <Stack direction="row" alignItems="center" gap={0.5}>
+                  <BackupBadge summary={summary} />
+                  <PbmAtRestIcon members={unencryptedPbmMembers(summary)} />
+                  <BackupsButton
+                    summary={summary}
+                    clusterName={original.cluster_name ?? null}
+                  />
+                  <BackupSettingsButton
+                    clusterId={summary.cluster_id}
+                    clusterName={original.cluster_name ?? null}
+                  />
+                  <PbmActions
+                    summary={summary}
+                    clusterName={original.cluster_name ?? null}
+                    renderBackups={(onClose) => (
+                      <BackupsDialog
+                        clusterId={summary.cluster_id}
+                        clusterName={original.cluster_name ?? null}
+                        choosing
+                        onClose={onClose}
+                      />
+                    )}
+                  />
+                </Stack>
               </Stack>
             );
           }

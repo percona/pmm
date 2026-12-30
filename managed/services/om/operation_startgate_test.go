@@ -59,7 +59,8 @@ func opRow(t *testing.T, db *reform.DB, id string) (string, int32, int32, int) {
 }
 
 func TestStartGateRuns(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 
@@ -73,7 +74,8 @@ func TestStartGateRuns(t *testing.T) {
 }
 
 func TestStartGateRejectsStaleVersion(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 
@@ -88,7 +90,8 @@ func TestStartGateRejectsStaleVersion(t *testing.T) {
 }
 
 func TestStartGateStaleInputReturnsCheckingAndInvalidates(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 	_, err := db.Exec("UPDATE om_operations SET report_digest = 'reviewed' WHERE id = $1", op.ID)
@@ -112,7 +115,8 @@ func TestStartGateStaleInputReturnsCheckingAndInvalidates(t *testing.T) {
 }
 
 func TestStartGateBlockedByAttention(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 	raiseAttention(t, db.Querier, clusterID, AttentionDrift, "")
@@ -130,7 +134,8 @@ func TestStartGateBlockedByAttention(t *testing.T) {
 }
 
 func TestStartGateFromQueuedWithSubjects(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := &models.OmOperation{
 		ID: uuid.New().String(), Kind: "test", KindVersion: 1, ClusterID: &clusterID,
@@ -149,7 +154,8 @@ func TestStartGateFromQueuedWithSubjects(t *testing.T) {
 }
 
 func TestStartGateConfirmFencesPlan(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	digest := "abc123"
 	newConfirmOp := func() *models.OmOperation {
@@ -179,7 +185,8 @@ func TestStartGateConfirmFencesPlan(t *testing.T) {
 }
 
 func TestStartGateLockConflictQueues(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	holder := lockOperation(t, db.Querier, clusterID)
 	require.NoError(t, acquireLocks(db.Querier, holder, []LockResource{{Kind: "cluster", ID: clusterID, Mode: models.OmLockExclusive}}))

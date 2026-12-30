@@ -9682,6 +9682,3366 @@ var _ interface {
 	ErrorName() string
 } = DeleteBackupResponseValidationError{}
 
+// Validate checks the field values on CheckRestoreRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *CheckRestoreRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on CheckRestoreRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// CheckRestoreRequestMultiError, or nil if none found.
+func (m *CheckRestoreRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *CheckRestoreRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetBackupId()) < 1 {
+		err := CheckRestoreRequestValidationError{
+			field:  "BackupId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return CheckRestoreRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// CheckRestoreRequestMultiError is an error wrapping multiple validation
+// errors returned by CheckRestoreRequest.ValidateAll() if the designated
+// constraints aren't met.
+type CheckRestoreRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m CheckRestoreRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m CheckRestoreRequestMultiError) AllErrors() []error { return m }
+
+// CheckRestoreRequestValidationError is the validation error returned by
+// CheckRestoreRequest.Validate if the designated constraints aren't met.
+type CheckRestoreRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e CheckRestoreRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e CheckRestoreRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e CheckRestoreRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e CheckRestoreRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e CheckRestoreRequestValidationError) ErrorName() string {
+	return "CheckRestoreRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e CheckRestoreRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sCheckRestoreRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = CheckRestoreRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = CheckRestoreRequestValidationError{}
+
+// Validate checks the field values on CheckRestoreResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *CheckRestoreResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on CheckRestoreResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// CheckRestoreResponseMultiError, or nil if none found.
+func (m *CheckRestoreResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *CheckRestoreResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for OperationId
+
+	if len(errors) > 0 {
+		return CheckRestoreResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// CheckRestoreResponseMultiError is an error wrapping multiple validation
+// errors returned by CheckRestoreResponse.ValidateAll() if the designated
+// constraints aren't met.
+type CheckRestoreResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m CheckRestoreResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m CheckRestoreResponseMultiError) AllErrors() []error { return m }
+
+// CheckRestoreResponseValidationError is the validation error returned by
+// CheckRestoreResponse.Validate if the designated constraints aren't met.
+type CheckRestoreResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e CheckRestoreResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e CheckRestoreResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e CheckRestoreResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e CheckRestoreResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e CheckRestoreResponseValidationError) ErrorName() string {
+	return "CheckRestoreResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e CheckRestoreResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sCheckRestoreResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = CheckRestoreResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = CheckRestoreResponseValidationError{}
+
+// Validate checks the field values on AllowWritesRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *AllowWritesRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on AllowWritesRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// AllowWritesRequestMultiError, or nil if none found.
+func (m *AllowWritesRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *AllowWritesRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetClusterId()) < 1 {
+		err := AllowWritesRequestValidationError{
+			field:  "ClusterId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return AllowWritesRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// AllowWritesRequestMultiError is an error wrapping multiple validation errors
+// returned by AllowWritesRequest.ValidateAll() if the designated constraints
+// aren't met.
+type AllowWritesRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m AllowWritesRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m AllowWritesRequestMultiError) AllErrors() []error { return m }
+
+// AllowWritesRequestValidationError is the validation error returned by
+// AllowWritesRequest.Validate if the designated constraints aren't met.
+type AllowWritesRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e AllowWritesRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e AllowWritesRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e AllowWritesRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e AllowWritesRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e AllowWritesRequestValidationError) ErrorName() string {
+	return "AllowWritesRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e AllowWritesRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sAllowWritesRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = AllowWritesRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = AllowWritesRequestValidationError{}
+
+// Validate checks the field values on AllowWritesResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *AllowWritesResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on AllowWritesResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// AllowWritesResponseMultiError, or nil if none found.
+func (m *AllowWritesResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *AllowWritesResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for OperationId
+
+	// no validation rules for RestoreMayBeWriting
+
+	if len(errors) > 0 {
+		return AllowWritesResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// AllowWritesResponseMultiError is an error wrapping multiple validation
+// errors returned by AllowWritesResponse.ValidateAll() if the designated
+// constraints aren't met.
+type AllowWritesResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m AllowWritesResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m AllowWritesResponseMultiError) AllErrors() []error { return m }
+
+// AllowWritesResponseValidationError is the validation error returned by
+// AllowWritesResponse.Validate if the designated constraints aren't met.
+type AllowWritesResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e AllowWritesResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e AllowWritesResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e AllowWritesResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e AllowWritesResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e AllowWritesResponseValidationError) ErrorName() string {
+	return "AllowWritesResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e AllowWritesResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sAllowWritesResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = AllowWritesResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = AllowWritesResponseValidationError{}
+
+// Validate checks the field values on MarkClusterRepairedRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *MarkClusterRepairedRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on MarkClusterRepairedRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// MarkClusterRepairedRequestMultiError, or nil if none found.
+func (m *MarkClusterRepairedRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *MarkClusterRepairedRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetClusterId()) < 1 {
+		err := MarkClusterRepairedRequestValidationError{
+			field:  "ClusterId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if utf8.RuneCountInString(m.GetConfirmPhrase()) < 1 {
+		err := MarkClusterRepairedRequestValidationError{
+			field:  "ConfirmPhrase",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return MarkClusterRepairedRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// MarkClusterRepairedRequestMultiError is an error wrapping multiple
+// validation errors returned by MarkClusterRepairedRequest.ValidateAll() if
+// the designated constraints aren't met.
+type MarkClusterRepairedRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m MarkClusterRepairedRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m MarkClusterRepairedRequestMultiError) AllErrors() []error { return m }
+
+// MarkClusterRepairedRequestValidationError is the validation error returned
+// by MarkClusterRepairedRequest.Validate if the designated constraints aren't met.
+type MarkClusterRepairedRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e MarkClusterRepairedRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e MarkClusterRepairedRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e MarkClusterRepairedRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e MarkClusterRepairedRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e MarkClusterRepairedRequestValidationError) ErrorName() string {
+	return "MarkClusterRepairedRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e MarkClusterRepairedRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sMarkClusterRepairedRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = MarkClusterRepairedRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = MarkClusterRepairedRequestValidationError{}
+
+// Validate checks the field values on MarkClusterRepairedResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *MarkClusterRepairedResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on MarkClusterRepairedResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// MarkClusterRepairedResponseMultiError, or nil if none found.
+func (m *MarkClusterRepairedResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *MarkClusterRepairedResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for OperationId
+
+	if len(errors) > 0 {
+		return MarkClusterRepairedResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// MarkClusterRepairedResponseMultiError is an error wrapping multiple
+// validation errors returned by MarkClusterRepairedResponse.ValidateAll() if
+// the designated constraints aren't met.
+type MarkClusterRepairedResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m MarkClusterRepairedResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m MarkClusterRepairedResponseMultiError) AllErrors() []error { return m }
+
+// MarkClusterRepairedResponseValidationError is the validation error returned
+// by MarkClusterRepairedResponse.Validate if the designated constraints
+// aren't met.
+type MarkClusterRepairedResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e MarkClusterRepairedResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e MarkClusterRepairedResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e MarkClusterRepairedResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e MarkClusterRepairedResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e MarkClusterRepairedResponseValidationError) ErrorName() string {
+	return "MarkClusterRepairedResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e MarkClusterRepairedResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sMarkClusterRepairedResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = MarkClusterRepairedResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = MarkClusterRepairedResponseValidationError{}
+
+// Validate checks the field values on RunRestoreRequest with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *RunRestoreRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on RunRestoreRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// RunRestoreRequestMultiError, or nil if none found.
+func (m *RunRestoreRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *RunRestoreRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetBackupId()) < 1 {
+		err := RunRestoreRequestValidationError{
+			field:  "BackupId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if utf8.RuneCountInString(m.GetCheckOperationId()) < 1 {
+		err := RunRestoreRequestValidationError{
+			field:  "CheckOperationId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return RunRestoreRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// RunRestoreRequestMultiError is an error wrapping multiple validation errors
+// returned by RunRestoreRequest.ValidateAll() if the designated constraints
+// aren't met.
+type RunRestoreRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m RunRestoreRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m RunRestoreRequestMultiError) AllErrors() []error { return m }
+
+// RunRestoreRequestValidationError is the validation error returned by
+// RunRestoreRequest.Validate if the designated constraints aren't met.
+type RunRestoreRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e RunRestoreRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e RunRestoreRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e RunRestoreRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e RunRestoreRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e RunRestoreRequestValidationError) ErrorName() string {
+	return "RunRestoreRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e RunRestoreRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sRunRestoreRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = RunRestoreRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = RunRestoreRequestValidationError{}
+
+// Validate checks the field values on RunRestoreResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *RunRestoreResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on RunRestoreResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// RunRestoreResponseMultiError, or nil if none found.
+func (m *RunRestoreResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *RunRestoreResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for OperationId
+
+	if len(errors) > 0 {
+		return RunRestoreResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// RunRestoreResponseMultiError is an error wrapping multiple validation errors
+// returned by RunRestoreResponse.ValidateAll() if the designated constraints
+// aren't met.
+type RunRestoreResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m RunRestoreResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m RunRestoreResponseMultiError) AllErrors() []error { return m }
+
+// RunRestoreResponseValidationError is the validation error returned by
+// RunRestoreResponse.Validate if the designated constraints aren't met.
+type RunRestoreResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e RunRestoreResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e RunRestoreResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e RunRestoreResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e RunRestoreResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e RunRestoreResponseValidationError) ErrorName() string {
+	return "RunRestoreResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e RunRestoreResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sRunRestoreResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = RunRestoreResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = RunRestoreResponseValidationError{}
+
+// Validate checks the field values on GetRestoreRequest with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *GetRestoreRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetRestoreRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetRestoreRequestMultiError, or nil if none found.
+func (m *GetRestoreRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetRestoreRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetOperationId()) < 1 {
+		err := GetRestoreRequestValidationError{
+			field:  "OperationId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return GetRestoreRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetRestoreRequestMultiError is an error wrapping multiple validation errors
+// returned by GetRestoreRequest.ValidateAll() if the designated constraints
+// aren't met.
+type GetRestoreRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetRestoreRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetRestoreRequestMultiError) AllErrors() []error { return m }
+
+// GetRestoreRequestValidationError is the validation error returned by
+// GetRestoreRequest.Validate if the designated constraints aren't met.
+type GetRestoreRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetRestoreRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetRestoreRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetRestoreRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetRestoreRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetRestoreRequestValidationError) ErrorName() string {
+	return "GetRestoreRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetRestoreRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetRestoreRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetRestoreRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetRestoreRequestValidationError{}
+
+// Validate checks the field values on GetRestoreResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *GetRestoreResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetRestoreResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetRestoreResponseMultiError, or nil if none found.
+func (m *GetRestoreResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetRestoreResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for OperationId
+
+	// no validation rules for ClusterId
+
+	// no validation rules for BackupId
+
+	// no validation rules for BackupName
+
+	// no validation rules for State
+
+	// no validation rules for PbmStatus
+
+	for idx, item := range m.GetDatabases() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, GetRestoreResponseValidationError{
+						field:  fmt.Sprintf("Databases[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, GetRestoreResponseValidationError{
+						field:  fmt.Sprintf("Databases[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return GetRestoreResponseValidationError{
+					field:  fmt.Sprintf("Databases[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	for idx, item := range m.GetNotices() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, GetRestoreResponseValidationError{
+						field:  fmt.Sprintf("Notices[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, GetRestoreResponseValidationError{
+						field:  fmt.Sprintf("Notices[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return GetRestoreResponseValidationError{
+					field:  fmt.Sprintf("Notices[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	for idx, item := range m.GetWarnings() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, GetRestoreResponseValidationError{
+						field:  fmt.Sprintf("Warnings[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, GetRestoreResponseValidationError{
+						field:  fmt.Sprintf("Warnings[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return GetRestoreResponseValidationError{
+					field:  fmt.Sprintf("Warnings[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	for idx, item := range m.GetClients() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, GetRestoreResponseValidationError{
+						field:  fmt.Sprintf("Clients[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, GetRestoreResponseValidationError{
+						field:  fmt.Sprintf("Clients[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return GetRestoreResponseValidationError{
+					field:  fmt.Sprintf("Clients[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	// no validation rules for DataDropped
+
+	// no validation rules for Silent
+
+	// no validation rules for WaitsFor
+
+	// no validation rules for ErrorNamespace
+
+	if all {
+		switch v := interface{}(m.GetComparison()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, GetRestoreResponseValidationError{
+					field:  "Comparison",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, GetRestoreResponseValidationError{
+					field:  "Comparison",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetComparison()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return GetRestoreResponseValidationError{
+				field:  "Comparison",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	// no validation rules for MayBeWriting
+
+	// no validation rules for CanRestoreAgain
+
+	// no validation rules for CheckOperationId
+
+	// no validation rules for WriteBlock
+
+	// no validation rules for CanResume
+
+	// no validation rules for AbandonAllowsWrites
+
+	// no validation rules for WriteBlockStaysReason
+
+	// no validation rules for UnansweredHost
+
+	if m.PbmName != nil {
+		// no validation rules for PbmName
+	}
+
+	if m.ConfirmPhrase != nil {
+		// no validation rules for ConfirmPhrase
+	}
+
+	if m.StartedAt != nil {
+		if all {
+			switch v := interface{}(m.GetStartedAt()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, GetRestoreResponseValidationError{
+						field:  "StartedAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, GetRestoreResponseValidationError{
+						field:  "StartedAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetStartedAt()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return GetRestoreResponseValidationError{
+					field:  "StartedAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if m.FinishedAt != nil {
+		if all {
+			switch v := interface{}(m.GetFinishedAt()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, GetRestoreResponseValidationError{
+						field:  "FinishedAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, GetRestoreResponseValidationError{
+						field:  "FinishedAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetFinishedAt()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return GetRestoreResponseValidationError{
+					field:  "FinishedAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if m.UpdatedAt != nil {
+		if all {
+			switch v := interface{}(m.GetUpdatedAt()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, GetRestoreResponseValidationError{
+						field:  "UpdatedAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, GetRestoreResponseValidationError{
+						field:  "UpdatedAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetUpdatedAt()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return GetRestoreResponseValidationError{
+					field:  "UpdatedAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if m.SentAt != nil {
+		if all {
+			switch v := interface{}(m.GetSentAt()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, GetRestoreResponseValidationError{
+						field:  "SentAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, GetRestoreResponseValidationError{
+						field:  "SentAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetSentAt()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return GetRestoreResponseValidationError{
+					field:  "SentAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if m.UnansweredSince != nil {
+		if all {
+			switch v := interface{}(m.GetUnansweredSince()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, GetRestoreResponseValidationError{
+						field:  "UnansweredSince",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, GetRestoreResponseValidationError{
+						field:  "UnansweredSince",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetUnansweredSince()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return GetRestoreResponseValidationError{
+					field:  "UnansweredSince",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return GetRestoreResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetRestoreResponseMultiError is an error wrapping multiple validation errors
+// returned by GetRestoreResponse.ValidateAll() if the designated constraints
+// aren't met.
+type GetRestoreResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetRestoreResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetRestoreResponseMultiError) AllErrors() []error { return m }
+
+// GetRestoreResponseValidationError is the validation error returned by
+// GetRestoreResponse.Validate if the designated constraints aren't met.
+type GetRestoreResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetRestoreResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetRestoreResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetRestoreResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetRestoreResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetRestoreResponseValidationError) ErrorName() string {
+	return "GetRestoreResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetRestoreResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetRestoreResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetRestoreResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetRestoreResponseValidationError{}
+
+// Validate checks the field values on GetBackupRisksRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *GetBackupRisksRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetBackupRisksRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetBackupRisksRequestMultiError, or nil if none found.
+func (m *GetBackupRisksRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetBackupRisksRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetBackupId()) < 1 {
+		err := GetBackupRisksRequestValidationError{
+			field:  "BackupId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return GetBackupRisksRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetBackupRisksRequestMultiError is an error wrapping multiple validation
+// errors returned by GetBackupRisksRequest.ValidateAll() if the designated
+// constraints aren't met.
+type GetBackupRisksRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetBackupRisksRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetBackupRisksRequestMultiError) AllErrors() []error { return m }
+
+// GetBackupRisksRequestValidationError is the validation error returned by
+// GetBackupRisksRequest.Validate if the designated constraints aren't met.
+type GetBackupRisksRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetBackupRisksRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetBackupRisksRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetBackupRisksRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetBackupRisksRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetBackupRisksRequestValidationError) ErrorName() string {
+	return "GetBackupRisksRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetBackupRisksRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetBackupRisksRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetBackupRisksRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetBackupRisksRequestValidationError{}
+
+// Validate checks the field values on GetBackupRisksResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *GetBackupRisksResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetBackupRisksResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetBackupRisksResponseMultiError, or nil if none found.
+func (m *GetBackupRisksResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetBackupRisksResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for NamespacesAtRiskKnown
+
+	// no validation rules for RestoreMayStopKnown
+
+	if len(errors) > 0 {
+		return GetBackupRisksResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetBackupRisksResponseMultiError is an error wrapping multiple validation
+// errors returned by GetBackupRisksResponse.ValidateAll() if the designated
+// constraints aren't met.
+type GetBackupRisksResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetBackupRisksResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetBackupRisksResponseMultiError) AllErrors() []error { return m }
+
+// GetBackupRisksResponseValidationError is the validation error returned by
+// GetBackupRisksResponse.Validate if the designated constraints aren't met.
+type GetBackupRisksResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetBackupRisksResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetBackupRisksResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetBackupRisksResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetBackupRisksResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetBackupRisksResponseValidationError) ErrorName() string {
+	return "GetBackupRisksResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetBackupRisksResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetBackupRisksResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetBackupRisksResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetBackupRisksResponseValidationError{}
+
+// Validate checks the field values on GetRestoreCheckRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *GetRestoreCheckRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetRestoreCheckRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetRestoreCheckRequestMultiError, or nil if none found.
+func (m *GetRestoreCheckRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetRestoreCheckRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetOperationId()) < 1 {
+		err := GetRestoreCheckRequestValidationError{
+			field:  "OperationId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return GetRestoreCheckRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetRestoreCheckRequestMultiError is an error wrapping multiple validation
+// errors returned by GetRestoreCheckRequest.ValidateAll() if the designated
+// constraints aren't met.
+type GetRestoreCheckRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetRestoreCheckRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetRestoreCheckRequestMultiError) AllErrors() []error { return m }
+
+// GetRestoreCheckRequestValidationError is the validation error returned by
+// GetRestoreCheckRequest.Validate if the designated constraints aren't met.
+type GetRestoreCheckRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetRestoreCheckRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetRestoreCheckRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetRestoreCheckRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetRestoreCheckRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetRestoreCheckRequestValidationError) ErrorName() string {
+	return "GetRestoreCheckRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetRestoreCheckRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetRestoreCheckRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetRestoreCheckRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetRestoreCheckRequestValidationError{}
+
+// Validate checks the field values on RestoreFinding with the rules defined in
+// the proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
+func (m *RestoreFinding) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on RestoreFinding with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// result is a list of violation errors wrapped in RestoreFindingMultiError,
+// or nil if none found.
+func (m *RestoreFinding) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *RestoreFinding) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Code
+
+	// no validation rules for Blocking
+
+	// no validation rules for Text
+
+	if len(errors) > 0 {
+		return RestoreFindingMultiError(errors)
+	}
+
+	return nil
+}
+
+// RestoreFindingMultiError is an error wrapping multiple validation errors
+// returned by RestoreFinding.ValidateAll() if the designated constraints
+// aren't met.
+type RestoreFindingMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m RestoreFindingMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m RestoreFindingMultiError) AllErrors() []error { return m }
+
+// RestoreFindingValidationError is the validation error returned by
+// RestoreFinding.Validate if the designated constraints aren't met.
+type RestoreFindingValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e RestoreFindingValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e RestoreFindingValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e RestoreFindingValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e RestoreFindingValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e RestoreFindingValidationError) ErrorName() string { return "RestoreFindingValidationError" }
+
+// Error satisfies the builtin error interface
+func (e RestoreFindingValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sRestoreFinding.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = RestoreFindingValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = RestoreFindingValidationError{}
+
+// Validate checks the field values on RestoreDatabase with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *RestoreDatabase) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on RestoreDatabase with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// RestoreDatabaseMultiError, or nil if none found.
+func (m *RestoreDatabase) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *RestoreDatabase) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Name
+
+	if m.SizeBytes != nil {
+		// no validation rules for SizeBytes
+	}
+
+	if len(errors) > 0 {
+		return RestoreDatabaseMultiError(errors)
+	}
+
+	return nil
+}
+
+// RestoreDatabaseMultiError is an error wrapping multiple validation errors
+// returned by RestoreDatabase.ValidateAll() if the designated constraints
+// aren't met.
+type RestoreDatabaseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m RestoreDatabaseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m RestoreDatabaseMultiError) AllErrors() []error { return m }
+
+// RestoreDatabaseValidationError is the validation error returned by
+// RestoreDatabase.Validate if the designated constraints aren't met.
+type RestoreDatabaseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e RestoreDatabaseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e RestoreDatabaseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e RestoreDatabaseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e RestoreDatabaseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e RestoreDatabaseValidationError) ErrorName() string { return "RestoreDatabaseValidationError" }
+
+// Error satisfies the builtin error interface
+func (e RestoreDatabaseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sRestoreDatabase.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = RestoreDatabaseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = RestoreDatabaseValidationError{}
+
+// Validate checks the field values on RestoreDifference with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *RestoreDifference) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on RestoreDifference with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// RestoreDifferenceMultiError, or nil if none found.
+func (m *RestoreDifference) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *RestoreDifference) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Name
+
+	// no validation rules for Index
+
+	if len(errors) > 0 {
+		return RestoreDifferenceMultiError(errors)
+	}
+
+	return nil
+}
+
+// RestoreDifferenceMultiError is an error wrapping multiple validation errors
+// returned by RestoreDifference.ValidateAll() if the designated constraints
+// aren't met.
+type RestoreDifferenceMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m RestoreDifferenceMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m RestoreDifferenceMultiError) AllErrors() []error { return m }
+
+// RestoreDifferenceValidationError is the validation error returned by
+// RestoreDifference.Validate if the designated constraints aren't met.
+type RestoreDifferenceValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e RestoreDifferenceValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e RestoreDifferenceValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e RestoreDifferenceValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e RestoreDifferenceValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e RestoreDifferenceValidationError) ErrorName() string {
+	return "RestoreDifferenceValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e RestoreDifferenceValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sRestoreDifference.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = RestoreDifferenceValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = RestoreDifferenceValidationError{}
+
+// Validate checks the field values on RestoreDifferences with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *RestoreDifferences) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on RestoreDifferences with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// RestoreDifferencesMultiError, or nil if none found.
+func (m *RestoreDifferences) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *RestoreDifferences) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	for idx, item := range m.GetItems() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, RestoreDifferencesValidationError{
+						field:  fmt.Sprintf("Items[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, RestoreDifferencesValidationError{
+						field:  fmt.Sprintf("Items[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return RestoreDifferencesValidationError{
+					field:  fmt.Sprintf("Items[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	// no validation rules for Total
+
+	if len(errors) > 0 {
+		return RestoreDifferencesMultiError(errors)
+	}
+
+	return nil
+}
+
+// RestoreDifferencesMultiError is an error wrapping multiple validation errors
+// returned by RestoreDifferences.ValidateAll() if the designated constraints
+// aren't met.
+type RestoreDifferencesMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m RestoreDifferencesMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m RestoreDifferencesMultiError) AllErrors() []error { return m }
+
+// RestoreDifferencesValidationError is the validation error returned by
+// RestoreDifferences.Validate if the designated constraints aren't met.
+type RestoreDifferencesValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e RestoreDifferencesValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e RestoreDifferencesValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e RestoreDifferencesValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e RestoreDifferencesValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e RestoreDifferencesValidationError) ErrorName() string {
+	return "RestoreDifferencesValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e RestoreDifferencesValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sRestoreDifferences.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = RestoreDifferencesValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = RestoreDifferencesValidationError{}
+
+// Validate checks the field values on RestoreNotCompared with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *RestoreNotCompared) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on RestoreNotCompared with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// RestoreNotComparedMultiError, or nil if none found.
+func (m *RestoreNotCompared) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *RestoreNotCompared) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Code
+
+	// no validation rules for Text
+
+	// no validation rules for Unknown
+
+	if all {
+		switch v := interface{}(m.GetItems()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, RestoreNotComparedValidationError{
+					field:  "Items",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, RestoreNotComparedValidationError{
+					field:  "Items",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetItems()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return RestoreNotComparedValidationError{
+				field:  "Items",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return RestoreNotComparedMultiError(errors)
+	}
+
+	return nil
+}
+
+// RestoreNotComparedMultiError is an error wrapping multiple validation errors
+// returned by RestoreNotCompared.ValidateAll() if the designated constraints
+// aren't met.
+type RestoreNotComparedMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m RestoreNotComparedMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m RestoreNotComparedMultiError) AllErrors() []error { return m }
+
+// RestoreNotComparedValidationError is the validation error returned by
+// RestoreNotCompared.Validate if the designated constraints aren't met.
+type RestoreNotComparedValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e RestoreNotComparedValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e RestoreNotComparedValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e RestoreNotComparedValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e RestoreNotComparedValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e RestoreNotComparedValidationError) ErrorName() string {
+	return "RestoreNotComparedValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e RestoreNotComparedValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sRestoreNotCompared.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = RestoreNotComparedValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = RestoreNotComparedValidationError{}
+
+// Validate checks the field values on RestoreComparison with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *RestoreComparison) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on RestoreComparison with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// RestoreComparisonMultiError, or nil if none found.
+func (m *RestoreComparison) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *RestoreComparison) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Result
+
+	for idx, item := range m.GetDatabasesDropped() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, RestoreComparisonValidationError{
+						field:  fmt.Sprintf("DatabasesDropped[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, RestoreComparisonValidationError{
+						field:  fmt.Sprintf("DatabasesDropped[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return RestoreComparisonValidationError{
+					field:  fmt.Sprintf("DatabasesDropped[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if all {
+		switch v := interface{}(m.GetDatabasesNotInBackup()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "DatabasesNotInBackup",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "DatabasesNotInBackup",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetDatabasesNotInBackup()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return RestoreComparisonValidationError{
+				field:  "DatabasesNotInBackup",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetNamespacesMissing()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "NamespacesMissing",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "NamespacesMissing",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetNamespacesMissing()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return RestoreComparisonValidationError{
+				field:  "NamespacesMissing",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetNamespacesExtra()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "NamespacesExtra",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "NamespacesExtra",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetNamespacesExtra()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return RestoreComparisonValidationError{
+				field:  "NamespacesExtra",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetNamespacesKept()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "NamespacesKept",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "NamespacesKept",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetNamespacesKept()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return RestoreComparisonValidationError{
+				field:  "NamespacesKept",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetOptionsDiffer()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "OptionsDiffer",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "OptionsDiffer",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetOptionsDiffer()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return RestoreComparisonValidationError{
+				field:  "OptionsDiffer",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetIndexesMissing()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "IndexesMissing",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "IndexesMissing",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetIndexesMissing()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return RestoreComparisonValidationError{
+				field:  "IndexesMissing",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetIndexesExtra()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "IndexesExtra",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "IndexesExtra",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetIndexesExtra()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return RestoreComparisonValidationError{
+				field:  "IndexesExtra",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetIndexesDiffer()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "IndexesDiffer",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "IndexesDiffer",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetIndexesDiffer()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return RestoreComparisonValidationError{
+				field:  "IndexesDiffer",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetUsersRemoved()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "UsersRemoved",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "UsersRemoved",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetUsersRemoved()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return RestoreComparisonValidationError{
+				field:  "UsersRemoved",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetUsersReturning()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "UsersReturning",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "UsersReturning",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetUsersReturning()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return RestoreComparisonValidationError{
+				field:  "UsersReturning",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetRolesRemoved()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "RolesRemoved",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "RolesRemoved",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetRolesRemoved()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return RestoreComparisonValidationError{
+				field:  "RolesRemoved",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetRolesReturning()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "RolesReturning",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, RestoreComparisonValidationError{
+					field:  "RolesReturning",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetRolesReturning()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return RestoreComparisonValidationError{
+				field:  "RolesReturning",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	for idx, item := range m.GetNotCompared() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, RestoreComparisonValidationError{
+						field:  fmt.Sprintf("NotCompared[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, RestoreComparisonValidationError{
+						field:  fmt.Sprintf("NotCompared[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return RestoreComparisonValidationError{
+					field:  fmt.Sprintf("NotCompared[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if len(errors) > 0 {
+		return RestoreComparisonMultiError(errors)
+	}
+
+	return nil
+}
+
+// RestoreComparisonMultiError is an error wrapping multiple validation errors
+// returned by RestoreComparison.ValidateAll() if the designated constraints
+// aren't met.
+type RestoreComparisonMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m RestoreComparisonMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m RestoreComparisonMultiError) AllErrors() []error { return m }
+
+// RestoreComparisonValidationError is the validation error returned by
+// RestoreComparison.Validate if the designated constraints aren't met.
+type RestoreComparisonValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e RestoreComparisonValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e RestoreComparisonValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e RestoreComparisonValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e RestoreComparisonValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e RestoreComparisonValidationError) ErrorName() string {
+	return "RestoreComparisonValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e RestoreComparisonValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sRestoreComparison.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = RestoreComparisonValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = RestoreComparisonValidationError{}
+
+// Validate checks the field values on RestoreClient with the rules defined in
+// the proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
+func (m *RestoreClient) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on RestoreClient with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// result is a list of violation errors wrapped in RestoreClientMultiError, or
+// nil if none found.
+func (m *RestoreClient) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *RestoreClient) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Application
+
+	// no validation rules for User
+
+	// no validation rules for Connections
+
+	// no validation rules for Active
+
+	if len(errors) > 0 {
+		return RestoreClientMultiError(errors)
+	}
+
+	return nil
+}
+
+// RestoreClientMultiError is an error wrapping multiple validation errors
+// returned by RestoreClient.ValidateAll() if the designated constraints
+// aren't met.
+type RestoreClientMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m RestoreClientMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m RestoreClientMultiError) AllErrors() []error { return m }
+
+// RestoreClientValidationError is the validation error returned by
+// RestoreClient.Validate if the designated constraints aren't met.
+type RestoreClientValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e RestoreClientValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e RestoreClientValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e RestoreClientValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e RestoreClientValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e RestoreClientValidationError) ErrorName() string { return "RestoreClientValidationError" }
+
+// Error satisfies the builtin error interface
+func (e RestoreClientValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sRestoreClient.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = RestoreClientValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = RestoreClientValidationError{}
+
+// Validate checks the field values on GetRestoreCheckResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *GetRestoreCheckResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetRestoreCheckResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetRestoreCheckResponseMultiError, or nil if none found.
+func (m *GetRestoreCheckResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetRestoreCheckResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for OperationId
+
+	// no validation rules for BackupId
+
+	// no validation rules for ClusterId
+
+	// no validation rules for BackupName
+
+	if all {
+		switch v := interface{}(m.GetCapturedAt()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, GetRestoreCheckResponseValidationError{
+					field:  "CapturedAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, GetRestoreCheckResponseValidationError{
+					field:  "CapturedAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetCapturedAt()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return GetRestoreCheckResponseValidationError{
+				field:  "CapturedAt",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	// no validation rules for Restorable
+
+	for idx, item := range m.GetFindings() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, GetRestoreCheckResponseValidationError{
+						field:  fmt.Sprintf("Findings[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, GetRestoreCheckResponseValidationError{
+						field:  fmt.Sprintf("Findings[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return GetRestoreCheckResponseValidationError{
+					field:  fmt.Sprintf("Findings[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if all {
+		switch v := interface{}(m.GetComparison()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, GetRestoreCheckResponseValidationError{
+					field:  "Comparison",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, GetRestoreCheckResponseValidationError{
+					field:  "Comparison",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetComparison()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return GetRestoreCheckResponseValidationError{
+				field:  "Comparison",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	for idx, item := range m.GetClients() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, GetRestoreCheckResponseValidationError{
+						field:  fmt.Sprintf("Clients[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, GetRestoreCheckResponseValidationError{
+						field:  fmt.Sprintf("Clients[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return GetRestoreCheckResponseValidationError{
+					field:  fmt.Sprintf("Clients[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	// no validation rules for ClientConnections
+
+	// no validation rules for ClientsTruncated
+
+	if m.RestoreTo != nil {
+		if all {
+			switch v := interface{}(m.GetRestoreTo()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, GetRestoreCheckResponseValidationError{
+						field:  "RestoreTo",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, GetRestoreCheckResponseValidationError{
+						field:  "RestoreTo",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetRestoreTo()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return GetRestoreCheckResponseValidationError{
+					field:  "RestoreTo",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if m.LastWrite != nil {
+		if all {
+			switch v := interface{}(m.GetLastWrite()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, GetRestoreCheckResponseValidationError{
+						field:  "LastWrite",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, GetRestoreCheckResponseValidationError{
+						field:  "LastWrite",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetLastWrite()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return GetRestoreCheckResponseValidationError{
+					field:  "LastWrite",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if m.StorageReadAt != nil {
+		if all {
+			switch v := interface{}(m.GetStorageReadAt()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, GetRestoreCheckResponseValidationError{
+						field:  "StorageReadAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, GetRestoreCheckResponseValidationError{
+						field:  "StorageReadAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetStorageReadAt()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return GetRestoreCheckResponseValidationError{
+					field:  "StorageReadAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return GetRestoreCheckResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetRestoreCheckResponseMultiError is an error wrapping multiple validation
+// errors returned by GetRestoreCheckResponse.ValidateAll() if the designated
+// constraints aren't met.
+type GetRestoreCheckResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetRestoreCheckResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetRestoreCheckResponseMultiError) AllErrors() []error { return m }
+
+// GetRestoreCheckResponseValidationError is the validation error returned by
+// GetRestoreCheckResponse.Validate if the designated constraints aren't met.
+type GetRestoreCheckResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetRestoreCheckResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetRestoreCheckResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetRestoreCheckResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetRestoreCheckResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetRestoreCheckResponseValidationError) ErrorName() string {
+	return "GetRestoreCheckResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetRestoreCheckResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetRestoreCheckResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetRestoreCheckResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetRestoreCheckResponseValidationError{}
+
 // Validate checks the field values on ConfirmUninstallLivePlanRequest with the
 // rules defined in the proto definition for this message. If any rules are
 // violated, the first error encountered is returned, or nil if there are no violations.
@@ -11446,6 +14806,10 @@ func (m *PbmSummary) validate(all bool) error {
 		}
 	}
 
+	// no validation rules for PartlyRestoredUncertain
+
+	// no validation rules for WritesBlockedElsewhere
+
 	if m.ReadAt != nil {
 		if all {
 			switch v := interface{}(m.GetReadAt()).(type) {
@@ -11506,6 +14870,72 @@ func (m *PbmSummary) validate(all bool) error {
 				}
 			}
 		}
+	}
+
+	if m.PartlyRestoredSince != nil {
+		if all {
+			switch v := interface{}(m.GetPartlyRestoredSince()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, PbmSummaryValidationError{
+						field:  "PartlyRestoredSince",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, PbmSummaryValidationError{
+						field:  "PartlyRestoredSince",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetPartlyRestoredSince()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return PbmSummaryValidationError{
+					field:  "PartlyRestoredSince",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if m.WritesBlockedSince != nil {
+		if all {
+			switch v := interface{}(m.GetWritesBlockedSince()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, PbmSummaryValidationError{
+						field:  "WritesBlockedSince",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, PbmSummaryValidationError{
+						field:  "WritesBlockedSince",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetWritesBlockedSince()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return PbmSummaryValidationError{
+					field:  "WritesBlockedSince",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if m.MarkRepairedPhrase != nil {
+		// no validation rules for MarkRepairedPhrase
 	}
 
 	if len(errors) > 0 {
@@ -11862,6 +15292,8 @@ func (m *PbmRunningOp) validate(all bool) error {
 	// no validation rules for Status
 
 	// no validation rules for Name
+
+	// no validation rules for Stalled
 
 	if len(errors) > 0 {
 		return PbmRunningOpMultiError(errors)
@@ -16703,6 +20135,8 @@ func (m *GetBackupConfigurePlanResponse) validate(all bool) error {
 
 	// no validation rules for Stale
 
+	// no validation rules for CurrentUnknown
+
 	if len(errors) > 0 {
 		return GetBackupConfigurePlanResponseMultiError(errors)
 	}
@@ -18340,6 +21774,10 @@ func (m *Operation) validate(all bool) error {
 
 	if m.FailureReason != nil {
 		// no validation rules for FailureReason
+	}
+
+	if m.SupersededBy != nil {
+		// no validation rules for SupersededBy
 	}
 
 	if len(errors) > 0 {
@@ -20037,6 +23475,10 @@ func (m *AbandonOperationRequest) validate(all bool) error {
 		// no validation rules for ConfirmPhrase
 	}
 
+	if m.AllowWrites != nil {
+		// no validation rules for AllowWrites
+	}
+
 	if len(errors) > 0 {
 		return AbandonOperationRequestMultiError(errors)
 	}
@@ -20167,6 +23609,10 @@ func (m *AbandonOperationResponse) validate(all bool) error {
 			}
 		}
 	}
+
+	// no validation rules for AllowWritesOperationId
+
+	// no validation rules for WriteBlockKept
 
 	if len(errors) > 0 {
 		return AbandonOperationResponseMultiError(errors)

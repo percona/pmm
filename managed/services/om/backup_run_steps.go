@@ -99,8 +99,10 @@ var backupNotStartedReasons = []string{
 	pbmReasonPbmBusy, backupReasonRefused, pbmReasonNotConfigured, "no_connection", "no_tmpfs",
 }
 
-// backupFinalReasons are the reasons a read fails with that reading again does not change.
-var backupFinalReasons = []string{pbmReasonNotConfigured, backupReasonMissing, backupReasonManifestUnreadable}
+// backupFinalReasons are the reasons a read fails with that reading again does not change, or not before the deadline.
+var backupFinalReasons = []string{
+	pbmReasonNotConfigured, backupReasonMissing, backupReasonManifestUnreadable, restoreReasonInventoryTimedOut, writeBlockReasonUnavailable,
+}
 
 // backupReasonTexts is pmm-managed's text for each reason, by the backup step that ends with it.
 var backupReasonTexts = map[string]map[string]string{
@@ -122,6 +124,23 @@ var backupReasonTexts = map[string]map[string]string{
 	},
 	backupManifestStep: {
 		backupReasonManifestUnreadable: "the backup finished, but its namespaces and indexes could not be read",
+	},
+	restorePreflightStep: {
+		pbmReasonPbmUnread: "PBM's answer could not be read; check pbm-agent on the members, then try again",
+	},
+	restoreInventoryStep: {
+		restoreReasonInventoryUnreadable: "PMM could not reach the primary, log in to it or read all of it; check that the primary " +
+			"answers, then try again",
+		restoreReasonInventoryTimedOut: "reading what the primary has took too long, as on one under load; try again later",
+	},
+	allowWritesStep: {
+		writeBlockReasonFailed: "MongoDB did not lift the write block; try again, or run " + writeBlockByHand + " on the primary as a " +
+			"user with the root role",
+		writeBlockReasonUnavailable: "neither the backup agent's user nor PMM's automation user may lift the write block; run " +
+			writeBlockByHand + " on the primary as a user with the root role",
+		pbmReasonLoginFailed:       "PMM could not log in to the cluster; run " + writeBlockByHand + " on the primary as a user with the root role",
+		pbmReasonClusterUnreadable: "PMM could not reach the primary; check that it answers, then try again",
+		restoreFindingNoPrimary:    "the replica set has no primary; check the members, then try again",
 	},
 	backupDeleteCheckStep: {
 		pbmReasonPbmBusy:             "PBM was running another operation on the cluster, so the backup was not deleted; resume once it has ended",
@@ -167,6 +186,7 @@ type backupStepResult struct {
 	Finish         *int64          `json:"finish,omitempty"`
 	LastWrite      *int64          `json:"last_write,omitempty"`
 	MongodbVersion string          `json:"mongodb_version,omitempty"`
+	FCV            string          `json:"fcv,omitempty"`
 	PbmVersion     string          `json:"pbm_version,omitempty"`
 	Selective      *bool           `json:"selective,omitempty"`
 	Replsets       []backupReplset `json:"replsets,omitempty"`
@@ -176,14 +196,28 @@ type backupStepResult struct {
 	NamespaceCount    int32                           `json:"namespace_count,omitempty"`
 	IndexCount        int32                           `json:"index_count,omitempty"`
 	MissingNamespaces []string                        `json:"missing_namespaces,omitempty"`
-	Warnings          []string                        `json:"warnings,omitempty"`
-	Truncated         bool                            `json:"truncated,omitempty"`
+	// StructureChangesAfter and AccountChangesAfter are nil when the step could not count the changes after the backup.
+	StructureChangesAfter *int32 `json:"structure_changes_after,omitempty"`
+	AccountChangesAfter   *int32 `json:"account_changes_after,omitempty"`
+	// The namespaces that came, went or may have done either while the backup ran; nil when the step could not tell.
+	NamespacesCreated   *[]string `json:"namespaces_created,omitempty"`
+	NamespacesRemoved   *[]string `json:"namespaces_removed,omitempty"`
+	NamespacesUnsettled *[]string `json:"namespaces_unsettled,omitempty"`
+	// The namespaces of which the backup may lack data and those that can stop a restore halfway; nil when not known.
+	NamespacesAtRisk *[]string `json:"namespaces_at_risk,omitempty"`
+	RestoreMayStop   *[]string `json:"restore_may_stop,omitempty"`
+	Warnings         []string  `json:"warnings,omitempty"`
+	Truncated        bool      `json:"truncated,omitempty"`
+	// Users and Roles are the names of all users and roles the cluster had, or nil when they were not recorded.
+	Users *[]string `json:"users,omitempty"`
+	Roles *[]string `json:"roles,omitempty"`
 }
 
-// backupRunning is the operation PBM runs.
+// backupRunning is the operation PBM names as running; Stalled says that its agents gave no sign of life for a while.
 type backupRunning struct {
-	Type string `json:"type"`
-	Name string `json:"name"`
+	Type    string `json:"type"`
+	Name    string `json:"name"`
+	Stalled bool   `json:"stalled,omitempty"`
 }
 
 // backupSnapshot is one backup PBM lists, whether it holds some namespaces only, when that is known, and why PBM shows
@@ -191,12 +225,14 @@ type backupRunning struct {
 type backupSnapshot struct {
 	Name      string `json:"name"`
 	Type      string `json:"type"`
+	Status    string `json:"status,omitempty"`
 	Selective *bool  `json:"selective,omitempty"`
 	ErrorCode string `json:"error_code,omitempty"`
 }
 
 // backupReplset is one replica set's part of a backup and the node that dumped it.
 type backupReplset struct {
+	Name string `json:"name"`
 	Node string `json:"node"`
 }
 
@@ -217,6 +253,8 @@ type backupOptions struct {
 	Clustered          bool              `json:"clustered"`
 	HasValidator       bool              `json:"has_validator"`
 	HasCollation       bool              `json:"has_collation"`
+	// OtherOptions names the options that are set and not described whole; nil when that was not recorded.
+	OtherOptions *[]string `json:"other_options"`
 }
 
 // backupTimeseries is a time series collection's buckets.
@@ -239,6 +277,8 @@ type backupIndex struct {
 	PartialFilterFields []string           `json:"partial_filter_fields,omitempty"`
 	ExpireAfterSeconds  *int64             `json:"expire_after_seconds,omitempty"`
 	HasCollation        bool               `json:"has_collation"`
+	// OtherOptions names the options that are set and not described whole; nil when that was not recorded.
+	OtherOptions *[]string `json:"other_options"`
 	// Collation is what the host step sent, which is not recorded.
 	Collation any `json:"collation,omitempty"`
 }
@@ -292,22 +332,28 @@ func (e *pbmStepExecutor) readBackup(
 		case ref.FailedReads > 0:
 			interval = backupReadSoon
 		}
-		if ref.ReadAt != nil && now.Sub(*ref.ReadAt) < interval {
+		if (ref.ReadAt != nil && now.Sub(*ref.ReadAt) < interval) || now.Before(ref.refusedUntil()) {
 			return StepResultTimedOut, nil, nil
 		}
+		number := ref.Dispatch
 		kind, err := e.submitBackupStep(ctx, key, epoch, params, ref, req)
-		if err != nil || kind == StepResultTimedOut || patience == 0 {
+		if err != nil || ref.SubmissionID != "" {
 			return kind, nil, err
 		}
-		if ref.Reason == pbmReasonNoAgentConnected {
-			// Every member refused, which counts for as long as they have.
-			ref.Dispatch++
-			if now.Sub(*ref.RefusedAt) < patience {
-				kind = StepResultTimedOut
-			}
-			return kind, nil, nil
+		if ref.Reason == pbmReasonDispatchRefused {
+			// The key may be that of another step for ever; these steps may run twice, so the next try has its own.
+			ref.failedFor(req, pbmReasonDispatchRefused)
+			return failedRead(ref, StepResultFailed, patience, now), nil, nil
 		}
-		return failedRead(ref, kind, patience, now), nil, nil
+		if kind != StepResultTimedOut && patience > 0 && ref.Reason != pbmReasonNoAgentConnected {
+			return failedRead(ref, kind, patience, now), nil, nil
+		}
+		// PMM Extensions keep the key of a step they refused, and the next one may be another step.
+		ref.Dispatch = number + 1
+		if ref.Reason == pbmReasonNoAgentConnected && now.Sub(*ref.RefusedAt) < patience {
+			kind = StepResultTimedOut
+		}
+		return kind, nil, nil
 	}
 	secret, err := e.scrubPassword(params)
 	if err != nil {
@@ -320,14 +366,40 @@ func (e *pbmStepExecutor) readBackup(
 	ref.SubmissionID = ""
 	if kind == StepResultOk && !backupResultFits(result, req.StepKind) {
 		kind, reason = StepResultFailed, pbmReasonInvalidResult
+		if req.StepKind == pbmHostStepInventory {
+			reason = restoreReasonInventoryUnreadable
+		}
 	}
 	if kind == StepResultOk {
 		ref.Dispatch++
 		ref.ReadAt, ref.FailedReads, ref.FailingSince, ref.Blocked, ref.Reason = &now, 0, nil, nil, ""
-		return kind, result, nil
+		err = e.leaveOutOwn(result, params.ClusterID, ref)
+		return kind, result, err
 	}
-	ref.Reason = reason
+	ref.failedFor(req, reason)
 	return failedRead(ref, kind, patience, now), nil, nil
+}
+
+// refusedUntil returns when a read is tried again after no member had a connected pmm-agent, as PMM Extensions store every try: after
+// backupReadSoon, but not after the end of pbmRefusalWindow.
+func (ref *pbmStepRef) refusedUntil() time.Time {
+	away := ref.Reason == hostStepRefusalTargetUnavailable || ref.Reason == pbmReasonNoAgentConnected
+	if !away || ref.LastRefusal == nil || ref.RefusedAt == nil || ref.Refused%max(1, len(ref.Targets)) != 0 {
+		return time.Time{}
+	}
+	until, ends := ref.LastRefusal.Add(backupReadSoon), ref.RefusedAt.Add(pbmRefusalWindow)
+	if ref.LastRefusal.Before(ends) && ends.Before(until) {
+		return ends
+	}
+	return until
+}
+
+// failedFor keeps why a step ended without its result, and that a switch of the write block may have worked all the same.
+func (ref *pbmStepRef) failedFor(req extensionsPbmHostStepRequest, reason string) {
+	ref.Reason = reason
+	if req.Params.Action == writeBlockOn && !slices.Contains(writeBlockUntouchedReasons, reason) {
+		ref.MayBlock = true
+	}
 }
 
 // failedRead counts a failed read, moves on to the next member and returns how the step stands: with patience it fails
@@ -346,7 +418,14 @@ func failedRead(ref *pbmStepRef, kind StepResultKind, patience time.Duration, no
 		ref.FailingSince = &now
 	}
 	if patience == 0 {
-		if kind == StepResultBlocked || slices.Contains(backupFinalReasons, ref.Reason) || ref.FailedReads >= backupMaxFailedReads {
+		final := slices.Contains(backupFinalReasons, ref.Reason) || (ref.Reason == restoreFindingNoPrimary && lacksPrimary(ref))
+		if kind == StepResultBlocked || final {
+			return kind
+		}
+		if ref.FailedReads >= backupMaxFailedReads {
+			if len(ref.NoPrimary) > 0 {
+				ref.Reason = restoreFindingNoPrimary
+			}
 			return kind
 		}
 		return StepResultTimedOut
@@ -362,10 +441,38 @@ func failedRead(ref *pbmStepRef, kind StepResultKind, patience time.Duration, no
 	return StepResultTimedOut
 }
 
+// lacksPrimary counts a member's answer that the replica set has no primary, and reports whether a second one bears it out: a
+// member cut off from the others, or asked while the primary changes, says so too.
+func lacksPrimary(ref *pbmStepRef) bool {
+	ref.NoPrimary = append(ref.NoPrimary, ref.MemberIndex)
+	others := slices.ContainsFunc(ref.NoPrimary, func(member int) bool { return member != ref.MemberIndex })
+	return others || (len(ref.NoPrimary) > 1 && ref.FailedReads > len(ref.Targets))
+}
+
 // backupResultFits reports whether a result is the step kind's; a status without its list of backups proves nothing of
 // any backup.
 func backupResultFits(result *pbmHostStepResult, stepKind string) bool {
-	return result != nil && result.Kind == stepKind && (stepKind != pbmHostStepStatus || result.Snapshots != nil)
+	switch {
+	case result == nil || result.Kind != stepKind:
+		return false
+	case stepKind == pbmHostStepStatus:
+		return result.Snapshots != nil
+	case stepKind == pbmHostStepManifest:
+		return result.Namespaces != nil
+	case stepKind == pbmHostStepInventory:
+		return result.Inventory.readable()
+	case stepKind == pbmHostStepWriteBlock:
+		return result.WriteBlock != nil
+	case stepKind == pbmHostStepRestoreState:
+		return result.RestoreState.readable()
+	case stepKind == pbmHostStepAgentRestart:
+		return result.AgentProcess != nil && result.AgentProcess.ReadAt > 0
+	case stepKind == pbmHostStepUserLogin:
+		return result.Username != "" && result.LoggedIn != nil && result.Primary != nil
+	case stepKind == pbmHostStepUsersUpsert:
+		return result.Username != ""
+	}
+	return true
 }
 
 // submitBackupStep sends a backup step to the member the reference's dispatch count picks, under a key of that dispatch.
@@ -391,7 +498,14 @@ func (e *pbmStepExecutor) submitBackupStep(
 		}
 	}
 	req.Params.OS = member.OS
-	kind, encoded, err := e.submit(ctx, req, fmt.Sprintf("%s/%d", key, ref.Dispatch), epoch, member, *ref, len(ref.Targets), secret)
+	secrets := []string{secret}
+	if req.Secret != nil {
+		secrets = append(secrets, *req.Secret)
+	}
+	if req.Params.Login != nil {
+		req.Params.Login.MongodPort = memberServicePort(e.db.Querier, e.l, &member.ServiceID)
+	}
+	kind, encoded, err := e.submit(ctx, req, fmt.Sprintf("%s/%d", key, ref.Dispatch), epoch, member, *ref, len(ref.Targets), secrets...)
 	if err != nil {
 		return "", err
 	}
@@ -401,6 +515,10 @@ func (e *pbmStepExecutor) submitBackupStep(
 		return "", fmt.Errorf("%s %s: failed to read the step reference: %w", e.op.Kind, e.op.ID, err)
 	}
 	*ref = next
+	if ref.SubmissionID != "" {
+		now := time.Now().UTC()
+		ref.SubmittedAt, ref.AnswerDue = &now, new(now.Add(answerWithin(req)))
+	}
 	return kind, nil
 }
 
@@ -459,8 +577,8 @@ func backupNotReady(found *pbmHostStepResult) (string, []string) {
 	switch {
 	case !found.Configured:
 		return pbmReasonNotConfigured, nil
-	case backupPbmBusy(found):
-		return pbmReasonPbmBusy, nil
+	case backupPbmBusy(found) != "":
+		return backupPbmBusy(found), nil
 	case storageError:
 		return pbmReasonStorageError, storage
 	case found.StorageNotInitialized != nil && *found.StorageNotInitialized:
@@ -471,10 +589,16 @@ func backupNotReady(found *pbmHostStepResult) (string, []string) {
 	return "", nil
 }
 
-// backupPbmBusy reports whether PBM runs an operation; it goes on naming a backup whose agent died, which holds up
-// nothing.
-func backupPbmBusy(found *pbmHostStepResult) bool {
-	return found.Running != nil && (found.Running.Name == "" || !backupIsStalled(found, found.Running.Name))
+// backupPbmBusy returns the reason for which an operation PBM names as running holds up other work, or empty; a backup whose
+// agent died holds up nothing.
+func backupPbmBusy(found *pbmHostStepResult) string {
+	switch {
+	case found.Running == nil || (found.Running.Name != "" && backupIsStalled(found, found.Running.Name)):
+		return ""
+	case found.Running.Stalled:
+		return pbmStalledReason(found.Running.Type)
+	}
+	return pbmReasonPbmBusy
 }
 
 // backupIsStalled reports whether PBM's status shows the backup without a sign of its agent.
@@ -567,9 +691,10 @@ func (e *pbmStepExecutor) runBackupStartStep(
 	if err != nil {
 		return "", nil, e.forgetUnsent(stepID, sending, before, err)
 	}
+	conflict := ref.Reason == pbmReasonDispatchRefused
 	switch {
-	case ref.SubmissionID != "":
-	case ref.Sent.Sends > 1:
+	case ref.SubmissionID != "" || (conflict && kind == StepResultTimedOut):
+	case ref.Sent.Sends > 1 || conflict:
 		ref.Sent.LostAt, ref.Sent.Reason, kind = &now, ref.Reason, StepResultTimedOut
 	default:
 		ref.Sent = nil
@@ -730,7 +855,8 @@ func lostStartCandidates(found *pbmHostStepResult, named string) ([]string, []st
 	return listed, unproven
 }
 
-// backupListChanging reports whether PBM is reading its storage anew, while its list lacks backups the storage holds.
+// backupListChanging reports whether PBM is reading its storage anew or stalled at that, while its list lacks backups the
+// storage holds.
 func backupListChanging(found *pbmHostStepResult) bool {
 	return found.Running != nil && found.Running.Type == pbmRunningResync
 }
@@ -995,9 +1121,16 @@ func (e *pbmStepExecutor) dumpedFirst(ctx context.Context, params pbmParams, nod
 // backupReasonDetail returns pmm-managed's text for a backup step's reason, or empty when only the texts every
 // backup-agent step shares may have one.
 func backupReasonDetail(step string, ref pbmStepRef) string {
+	restoreDetail := restoreReasonDetail(step, ref)
+	if restoreDetail != "" {
+		return restoreDetail
+	}
 	texts, ok := backupReasonTexts[step]
 	if !ok {
 		return ""
+	}
+	if pbmStalledProblems[ref.Reason] != "" {
+		return pbmStalledText(ref.Reason, "abandon this operation, then ")
 	}
 	switch ref.Reason {
 	case pbmReasonNotConfigured:

@@ -2039,6 +2039,64 @@ END $$`,
   captured_at TIMESTAMPTZ NOT NULL
 )`,
 	},
+	{
+		// Operations for MongoDB: what a check of a restore found, and the users and roles a cluster had after a backup.
+		`ALTER TABLE om_backup_manifests ADD COLUMN users JSONB, ADD COLUMN roles JSONB,
+  ADD COLUMN structure_changes_after INTEGER, ADD COLUMN account_changes_after INTEGER`,
+		`CREATE TABLE om_restore_checks (
+  operation_id UUID PRIMARY KEY REFERENCES om_operations (id),
+  backup_id UUID NOT NULL,
+  cluster_id UUID NOT NULL REFERENCES om_clusters (id),
+  reading JSONB,
+  report JSONB,
+  captured_at TIMESTAMPTZ NOT NULL
+)`,
+	},
+	{
+		// Operations for MongoDB: the namespaces that came or went while a backup ran.
+		`ALTER TABLE om_backup_manifests ADD COLUMN changed_during JSONB`,
+	},
+	{
+		// Operations for MongoDB: the blocks of application writes PMM put on clusters for a restore.
+		`CREATE TABLE om_write_blocks (
+  cluster_id UUID PRIMARY KEY REFERENCES om_clusters (id),
+  operation_id UUID NOT NULL REFERENCES om_operations (id),
+  intended_at TIMESTAMPTZ NOT NULL,
+  on_since TIMESTAMPTZ
+)`,
+	},
+	{
+		// Operations for MongoDB: the restores of backups and how far each got.
+		`CREATE TABLE om_restores (
+  operation_id UUID PRIMARY KEY REFERENCES om_operations (id),
+  cluster_id UUID NOT NULL REFERENCES om_clusters (id),
+  backup_id UUID NOT NULL,
+  backup_name TEXT NOT NULL,
+  state TEXT NOT NULL CONSTRAINT om_restores_state_check CHECK (state IN ('planned', 'sending', 'running', 'done', 'failed', 'lost',
+    'unfenced', 'not_started', 'unknown')),
+  pbm_name TEXT,
+  data_dropped BOOLEAN NOT NULL,
+  agents_off JSONB,
+  progress JSONB,
+  comparison JSONB,
+  started_at TIMESTAMPTZ,
+  finished_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ NOT NULL
+)`,
+		`CREATE INDEX om_restores_cluster_idx ON om_restores (cluster_id)`,
+		`CREATE TABLE om_restore_commands (
+  cluster_id UUID PRIMARY KEY REFERENCES om_clusters (id),
+  recorded JSONB NOT NULL
+)`,
+	},
+	{
+		// Operations for MongoDB: the operation that replaced an abandoned one.
+		`ALTER TABLE om_operations ADD COLUMN superseded_by UUID REFERENCES om_operations (id)`,
+	},
+	{
+		// Operations for MongoDB: the namespaces that were renamed or dropped while a backup ran.
+		`ALTER TABLE om_backup_manifests ADD COLUMN namespaces_at_risk JSONB, ADD COLUMN restore_may_stop JSONB`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

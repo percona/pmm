@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"testing"
 	"time"
 
@@ -193,8 +194,10 @@ func finishedRun(resultKind string) *extensionsDbopsRun {
 }
 
 func TestPbmCreateUserStep(t *testing.T) {
+	t.Parallel()
 	t.Run("plans the user and role, then dispatches to the first member as the automation user", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmCreateUserStep)
 		key := run.step(t, db, plan, nil)
@@ -215,7 +218,8 @@ func TestPbmCreateUserStep(t *testing.T) {
 	})
 
 	t.Run("a finished run marks the user and role present", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmCreateUserStep)
 		require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
@@ -234,7 +238,8 @@ func TestPbmCreateUserStep(t *testing.T) {
 	})
 
 	t.Run("a member that is not the primary advances to the next", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmCreateUserStep)
 		key := run.step(t, db, plan, pbmStepRef{RunID: "run-1"})
@@ -249,7 +254,8 @@ func TestPbmCreateUserStep(t *testing.T) {
 	})
 
 	t.Run("starts at the member the metrics report as primary", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		run.executor.metrics = &fakeMetricsFactReader{facts: map[string]map[string]any{
 			pbmParamsOf(run.op).Members[0].ServiceID: {fieldState: "SECONDARY"},
@@ -267,7 +273,8 @@ func TestPbmCreateUserStep(t *testing.T) {
 	})
 
 	t.Run("walks on from a stale primary to the members before it", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmCreateUserStep)
 		key := run.step(t, db, plan, pbmStepRef{RunID: "run-1", MemberIndex: 1})
@@ -282,7 +289,8 @@ func TestPbmCreateUserStep(t *testing.T) {
 	})
 
 	t.Run("fails when no member is the primary", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmCreateUserStep)
 		key := run.step(t, db, plan, pbmStepRef{RunID: "run-1", MemberIndex: 1, Tried: 1})
@@ -304,7 +312,8 @@ func TestPbmCreateUserStep(t *testing.T) {
 		{dbopsResultBlocked, StepResultBlocked},
 	} {
 		t.Run("a "+tc.resultKind+" run keeps its reason and none of its detail", func(t *testing.T) {
-			db := lockTestDB(t)
+			t.Parallel()
+			db := parallelTestDB(t)
 			run := newPbmRun(t, db, pbmInstallKind)
 			plan := run.runPlan(-1, pbmCreateUserStep)
 			key := run.step(t, db, plan, pbmStepRef{RunID: "run-1"})
@@ -321,7 +330,8 @@ func TestPbmCreateUserStep(t *testing.T) {
 	}
 
 	t.Run("a run reason that is not a code is not kept", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmCreateUserStep)
 		key := run.step(t, db, plan, pbmStepRef{RunID: "run-1"})
@@ -336,7 +346,8 @@ func TestPbmCreateUserStep(t *testing.T) {
 	})
 
 	t.Run("a dispatch error is scrubbed of both credentials", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmCreateUserStep)
 		key := run.step(t, db, plan, nil)
@@ -350,7 +361,8 @@ func TestPbmCreateUserStep(t *testing.T) {
 	})
 
 	t.Run("a lost first dispatch is re-sent to the same member under the same key", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		params := pbmParamsOf(run.op)
 		run.executor.metrics = &fakeMetricsFactReader{facts: map[string]map[string]any{
@@ -377,7 +389,8 @@ func TestPbmCreateUserStep(t *testing.T) {
 	})
 
 	t.Run("starts at the first member when the metrics cannot be read", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		run.executor.metrics = &fakeMetricsFactReader{err: errConnectionReset, facts: map[string]map[string]any{
 			pbmParamsOf(run.op).Members[1].ServiceID: {fieldState: "PRIMARY"},
@@ -394,7 +407,8 @@ func TestPbmCreateUserStep(t *testing.T) {
 	})
 
 	t.Run("an unknown run after a rotation is re-sent to the same member", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmCreateUserStep)
 		key := run.step(t, db, plan, pbmStepRef{RunID: "run-1", MemberIndex: 1, Tried: 1})
@@ -411,7 +425,8 @@ func TestPbmCreateUserStep(t *testing.T) {
 	})
 
 	t.Run("a stored member index past the plan is an error", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmCreateUserStep)
 		key := run.step(t, db, plan, pbmStepRef{MemberIndex: 2})
@@ -423,6 +438,7 @@ func TestPbmCreateUserStep(t *testing.T) {
 }
 
 func TestRecordUserStepTargetError(t *testing.T) {
+	t.Parallel()
 	tx, mock := mockTx(t)
 	failNext(mock, "UPDATE om_operation_steps SET result")
 
@@ -432,8 +448,10 @@ func TestRecordUserStepTargetError(t *testing.T) {
 }
 
 func TestPbmVerifyTargetsErrors(t *testing.T) {
+	t.Parallel()
 	t.Run("a user step it cannot read", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		params := pbmParamsOf(run.op)
 		mocked, mock := mockDB(t)
@@ -446,7 +464,8 @@ func TestPbmVerifyTargetsErrors(t *testing.T) {
 	})
 
 	t.Run("a user step reference it cannot decode", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		params := pbmParamsOf(run.op)
 		key := run.step(t, db, run.runPlan(-1, pbmCreateUserStep), []int{1})
@@ -461,8 +480,10 @@ func TestPbmVerifyTargetsErrors(t *testing.T) {
 }
 
 func TestPbmExecutorErrors(t *testing.T) {
+	t.Parallel()
 	t.Run("a member step for a member the plan did not seal", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		params := pbmParamsOf(run.op)
 		params.Members = params.Members[:1]
@@ -478,7 +499,8 @@ func TestPbmExecutorErrors(t *testing.T) {
 	})
 
 	t.Run("a secret the plan names by no id", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 
 		_, err := run.executor.secretPayload("")
@@ -487,11 +509,23 @@ func TestPbmExecutorErrors(t *testing.T) {
 	})
 }
 
+// newOldPbmInstall is a running install recorded for a release older than PMM installs.
+func newOldPbmInstall(t *testing.T, db *reform.DB) pbmRun {
+	t.Helper()
+	run := newPbmRun(t, db, pbmInstallKind)
+	params := pbmParamsOf(run.op)
+	params.PbmVersion = "2.17.0"
+	run.op.Params = encodeJSON(params)
+	return run
+}
+
 func TestPbmInstallMemberStep(t *testing.T) {
-	installParams := extensionsPbmHostStepParams{OS: "ubuntu", PbmVersion: "2.17.0", MongodPort: 27018}
+	t.Parallel()
+	installParams := extensionsPbmHostStepParams{OS: "ubuntu", PbmVersion: defaultPBMVersion, MongodPort: 27018}
 
 	t.Run("plans the package and drop-in, then submits the install with the password as the secret", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(1, pbmInstallStep)
 		key := run.step(t, db, plan, nil)
@@ -510,8 +544,55 @@ func TestPbmInstallMemberStep(t *testing.T) {
 		}, itemStates(t, db, run.clusterID))
 	})
 
+	t.Run("sends no install of a release PMM does not install, and says how to go on", func(t *testing.T) {
+		t.Parallel()
+		db := parallelTestDB(t)
+		run := newOldPbmInstall(t, db)
+		plan := run.runPlan(1, pbmInstallStep)
+
+		result, resultJSON, err := run.executor.Run(t.Context(), plan, run.step(t, db, plan, nil))
+		require.NoError(t, err)
+		assert.Equal(t, StepResultFailed, result)
+		assert.JSONEq(t, `{"reason": "pbm_version_too_old"}`, string(resultJSON))
+		assert.Empty(t, itemStates(t, db, run.clusterID))
+	})
+
+	t.Run("follows an install of such a release that was sent to its end", func(t *testing.T) {
+		t.Parallel()
+		db := parallelTestDB(t)
+		run := newOldPbmInstall(t, db)
+		plan := run.runPlan(0, pbmInstallStep)
+		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1"})
+		run.backup.On("observeHostStep", mock.Anything, "sub-1").
+			Return(&extensionsPbmHostStepObservation{Status: hostStepObserveOk}, nil).Once()
+
+		result, _, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultOk, result)
+	})
+
+	t.Run("sends no such install again when the answer was lost, and keeps the items it may have made", func(t *testing.T) {
+		t.Parallel()
+		db := parallelTestDB(t)
+		run := newOldPbmInstall(t, db)
+		member := run.memberIDs[0]
+		require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+			return recordPbmItems(tx, run.op, pbmParamsOf(run.op), models.OmOwnedPlanned, pbmMemberItems(member))
+		}))
+		planned := itemStates(t, db, run.clusterID)
+		require.NotEmpty(t, planned)
+		plan := run.runPlan(0, pbmInstallStep)
+
+		result, resultJSON, err := run.executor.Run(t.Context(), plan, run.step(t, db, plan, nil))
+		require.NoError(t, err)
+		assert.Equal(t, StepResultFailed, result)
+		assert.JSONEq(t, `{"reason": "pbm_version_too_old"}`, string(resultJSON))
+		assert.Equal(t, planned, itemStates(t, db, run.clusterID), "a new install takes these over")
+	})
+
 	t.Run("sends no elevation it has not measured", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		delete(run.reader.facts, run.memberIDs[0])
 		plan := run.runPlan(0, pbmInstallStep)
@@ -525,7 +606,8 @@ func TestPbmInstallMemberStep(t *testing.T) {
 	})
 
 	t.Run("a finished install marks its items present and records the connection file", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		member := run.memberIDs[0]
 		require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
@@ -555,7 +637,8 @@ func TestPbmInstallMemberStep(t *testing.T) {
 	})
 
 	t.Run("converges onto the items an unfinished install left", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		member := run.memberIDs[0]
 		earlier := insertPbmOp(t, db, run.pbmCluster, pbmInstallKind, models.OmOperationAbandoned)
@@ -591,7 +674,8 @@ func TestPbmInstallMemberStep(t *testing.T) {
 	})
 
 	t.Run("an item another purpose holds is not taken over", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		require.NoError(t, db.Insert(&models.OmOwnedItem{
 			ID: uuid.New().String(), ClusterID: run.clusterID, ReplicaSetRef: &run.replicaSetID, Kind: "user", NaturalKey: pbmUserKey,
@@ -607,7 +691,8 @@ func TestPbmInstallMemberStep(t *testing.T) {
 	})
 
 	t.Run("a failed step keeps its reason", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(0, pbmInstallStep)
 		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1"})
@@ -629,7 +714,8 @@ func TestPbmInstallMemberStep(t *testing.T) {
 		{name: "a lost step keeps the reason om_backup gave", reason: new("no_outcome"), want: `{"submission_id": "sub-1", "reason": "no_outcome"}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			db := lockTestDB(t)
+			t.Parallel()
+			db := parallelTestDB(t)
 			run := newPbmRun(t, db, pbmInstallKind)
 			plan := run.runPlan(0, pbmInstallStep)
 			key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1"})
@@ -644,7 +730,8 @@ func TestPbmInstallMemberStep(t *testing.T) {
 	}
 
 	t.Run("a reason that is not a code is not kept", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(0, pbmInstallStep)
 		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1"})
@@ -659,7 +746,8 @@ func TestPbmInstallMemberStep(t *testing.T) {
 	})
 
 	t.Run("a submit error keeps no password", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(0, pbmInstallStep)
 		key := run.step(t, db, plan, nil)
@@ -672,7 +760,8 @@ func TestPbmInstallMemberStep(t *testing.T) {
 	})
 
 	t.Run("a refusal is terminal", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(0, pbmInstallStep)
 		key := run.step(t, db, plan, nil)
@@ -686,7 +775,8 @@ func TestPbmInstallMemberStep(t *testing.T) {
 	})
 
 	t.Run("a member whose pmm-agent is not connected is probed again", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(1, pbmInstallStep)
 		key := run.step(t, db, plan, nil)
@@ -704,7 +794,8 @@ func TestPbmInstallMemberStep(t *testing.T) {
 	})
 
 	t.Run("a member refused for the whole window blocks the step", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(1, pbmInstallStep)
 		since := time.Now().UTC().Add(-pbmRefusalWindow - time.Second)
@@ -724,7 +815,8 @@ func TestPbmInstallMemberStep(t *testing.T) {
 	})
 
 	t.Run("an accepted dispatch clears the refusals", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(1, pbmInstallStep)
 		since := time.Now().UTC().Add(-time.Minute)
@@ -813,11 +905,13 @@ func TestRefusedTarget(t *testing.T) {
 }
 
 func TestPbmVerifyStep(t *testing.T) {
+	t.Parallel()
 	healthy := []pbmAgent{upAgent("node-a:27018"), upAgent("node-b:27018")}
 	statusParams := extensionsPbmHostStepParams{OS: "ubuntu"}
 
 	t.Run("reads the agents without the password", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmVerifyStep)
 		key := run.step(t, db, plan, nil)
@@ -830,7 +924,8 @@ func TestPbmVerifyStep(t *testing.T) {
 	})
 
 	t.Run("prefers a member other than the primary the user step reached", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		userPlan := run.runPlan(-1, pbmCreateUserStep)
 		userKey := run.step(t, db, userPlan, pbmStepRef{RunID: "run-1"})
@@ -847,7 +942,8 @@ func TestPbmVerifyStep(t *testing.T) {
 	})
 
 	t.Run("succeeds once every agent reports healthy", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmVerifyStep)
 		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1"})
@@ -859,8 +955,27 @@ func TestPbmVerifyStep(t *testing.T) {
 		assert.Equal(t, StepResultOk, result)
 	})
 
+	t.Run("verifies an install of a release older than PMM installs", func(t *testing.T) {
+		t.Parallel()
+		db := parallelTestDB(t)
+		run := newOldPbmInstall(t, db)
+		plan := run.runPlan(-1, pbmVerifyStep)
+		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1"})
+		old := slices.Clone(healthy)
+		for i := range old {
+			old[i].Version = "2.17.0"
+		}
+		run.backup.On("observeHostStep", mock.Anything, "sub-1").
+			Return(&extensionsPbmHostStepObservation{Status: hostStepObserveOk, Result: &pbmHostStepResult{Agents: old}}, nil).Once()
+
+		result, _, err := run.executor.Run(t.Context(), plan, key)
+		require.NoError(t, err)
+		assert.Equal(t, StepResultOk, result)
+	})
+
 	t.Run("reads again on the next member while an agent is missing", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmVerifyStep)
 		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1", Dispatch: 2, Reads: 1})
@@ -877,7 +992,8 @@ func TestPbmVerifyStep(t *testing.T) {
 	})
 
 	t.Run("reads again after a read that failed", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmVerifyStep)
 		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1"})
@@ -893,7 +1009,8 @@ func TestPbmVerifyStep(t *testing.T) {
 	})
 
 	t.Run("fails after the last read saw an agent unhealthy", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmVerifyStep)
 		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1", Dispatch: 16, Reads: pbmVerifyMaxReads - 1})
@@ -911,6 +1028,7 @@ func TestPbmVerifyStep(t *testing.T) {
 	})
 
 	t.Run("for a filesystem storage, matches each agent to a member by the name the replica set uses", func(t *testing.T) {
+		t.Parallel()
 		for name, tc := range map[string]struct {
 			installed bool
 			hosts     []string
@@ -977,7 +1095,8 @@ func TestPbmVerifyStep(t *testing.T) {
 			},
 		} {
 			t.Run(name, func(t *testing.T) {
-				db := lockTestDB(t)
+				t.Parallel()
+				db := parallelTestDB(t)
 				run := newFsConfigureRun(t, db, false)
 				if tc.installed {
 					markClusterInstalled(t, db, run.clusterID)
@@ -1018,7 +1137,8 @@ func TestPbmVerifyStep(t *testing.T) {
 	})
 
 	t.Run("for a filesystem storage, skips known arbiters, other replica sets and former agents", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, false)
 		insertArbiter(t, db, run, "node-arb:27017")
 		params := pbmParamsOf(run.op)
@@ -1039,7 +1159,8 @@ func TestPbmVerifyStep(t *testing.T) {
 	})
 
 	t.Run("for a filesystem storage, reads again while it cannot match an agent, as metrics may come", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, false)
 		params := pbmParamsOf(run.op)
 		run.executor.metrics = &fakeMetricsFactReader{err: errConnectionReset, facts: map[string]map[string]any{
@@ -1060,7 +1181,8 @@ func TestPbmVerifyStep(t *testing.T) {
 	})
 
 	t.Run("names no backup agent for an S3 storage", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmVerifyStep)
 		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1"})
@@ -1074,7 +1196,8 @@ func TestPbmVerifyStep(t *testing.T) {
 	})
 
 	t.Run("fails to read the cluster's arbiters", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newFsConfigureRun(t, db, false)
 		params := pbmParamsOf(run.op)
 		params.ClusterID = "not-a-uuid"
@@ -1090,7 +1213,8 @@ func TestPbmVerifyStep(t *testing.T) {
 	})
 
 	t.Run("fails with the reason of a last read that failed", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmVerifyStep)
 		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1", Dispatch: 14, Reads: pbmVerifyMaxReads - 1})
@@ -1104,7 +1228,8 @@ func TestPbmVerifyStep(t *testing.T) {
 	})
 
 	t.Run("fails with the generic reason after a last read that failed without one", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmVerifyStep)
 		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1", Dispatch: 14, Reads: pbmVerifyMaxReads - 1})
@@ -1118,7 +1243,8 @@ func TestPbmVerifyStep(t *testing.T) {
 	})
 
 	t.Run("moves to the next member when a member's pmm-agent is not connected", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmVerifyStep)
 		key := run.step(t, db, plan, nil)
@@ -1143,7 +1269,8 @@ func TestPbmVerifyStep(t *testing.T) {
 	})
 
 	t.Run("blocks once every member refused for the window", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmVerifyStep)
 		since := time.Now().UTC().Add(-pbmRefusalWindow - time.Second)
@@ -1163,7 +1290,8 @@ func TestPbmVerifyStep(t *testing.T) {
 	})
 
 	t.Run("reads again past as many dispatches as the cap while reads remain", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmVerifyStep)
 		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1", Dispatch: 20, Reads: 2})
@@ -1299,8 +1427,10 @@ func TestOldestAgentDocument(t *testing.T) {
 }
 
 func TestPbmStepsScrubThePassword(t *testing.T) {
+	t.Parallel()
 	t.Run("a verify that gives up on a read whose reason is not a code keeps the generic reason", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		plan := run.runPlan(-1, pbmVerifyStep)
 		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1", Dispatch: 14, Reads: pbmVerifyMaxReads - 1})
@@ -1315,7 +1445,8 @@ func TestPbmStepsScrubThePassword(t *testing.T) {
 	})
 
 	t.Run("an uninstall reason that is not a code is not kept", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmUninstallKind)
 		plan := run.runPlan(0, pbmUninstallStep)
 		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1"})
@@ -1329,7 +1460,8 @@ func TestPbmStepsScrubThePassword(t *testing.T) {
 	})
 
 	t.Run("an uninstall runs on once the secret is gone", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmUninstallKind)
 		require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
 			return deletePbmSecrets(tx, run.clusterID)
@@ -1367,8 +1499,10 @@ func TestScrubSecrets(t *testing.T) {
 }
 
 func TestPbmUninstallSteps(t *testing.T) {
+	t.Parallel()
 	t.Run("submits the member's removal without a secret and settles its items", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmUninstallKind)
 		member := run.memberIDs[0]
 		insertPbmItem(t, db, run.pbmCluster, "package", pbmPackageName, member, models.OmOwnedPresent)
@@ -1398,7 +1532,8 @@ func TestPbmUninstallSteps(t *testing.T) {
 	})
 
 	t.Run("drops the user and its custom role, then settles the replica set's items", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmUninstallKind)
 		insertPbmItem(t, db, run.pbmCluster, "user", pbmUserKey, "", models.OmOwnedPresent)
 		insertPbmItem(t, db, run.pbmCluster, "package", pbmPackageName, run.memberIDs[0], models.OmOwnedPresent)
@@ -1428,7 +1563,8 @@ func TestPbmUninstallSteps(t *testing.T) {
 }
 
 func TestPbmUninstallAbandonedAfterTheDrop(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	run := newPbmRun(t, db, pbmUninstallKind)
 	kind := PbmUninstallKind()
 	appendAcceptedState(t, db, run.pbmCluster, backupOwnerOperations)
@@ -1491,6 +1627,7 @@ func TestPbmUninstallAbandonedAfterTheDrop(t *testing.T) {
 }
 
 func TestBackupClientDecodesTheWireShapes(t *testing.T) {
+	t.Parallel()
 	var sent struct {
 		Params map[string]json.RawMessage `json:"params"`
 	}
@@ -1515,7 +1652,7 @@ func TestBackupClientDecodesTheWireShapes(t *testing.T) {
 		case "GET /api/apps/om_backup/host-steps/10":
 			_, _ = w.Write([]byte(`{"status": "ok", "detail": null, "reason": null, "task_history_id": 14, "result": {"kind": "pbm_status", ` +
 				`"configured": true, "storage_not_initialized": null, "agents": [{"node": "node-c:27018", "version": null, "role": "A", ` +
-				`"ok": false, "storage_error": false}], "running": {"type": "backup", "name": null}, "snapshots": [{"name": ` +
+				`"ok": false, "storage_error": false}], "running": {"type": "delete", "name": null, "stalled": true}, "snapshots": [{"name": ` +
 				`"2026-12-09T13:47:28Z", "type": null, "status": "running", "pbm_status": "dumpDone", "size": null, "restore_to": null, ` +
 				`"pbm_version": null}]}}`))
 		default:
@@ -1566,11 +1703,13 @@ func TestBackupClientDecodesTheWireShapes(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, &pbmHostStepResult{
 		Configured: true, Agents: []pbmAgent{{Node: "node-c:27018", Role: "A"}},
-		Kind: "pbm_status", Running: &backupRunning{Type: "backup"}, Snapshots: []backupSnapshot{{Name: "2026-12-09T13:47:28Z"}},
+		Kind: "pbm_status", Running: &backupRunning{Type: "delete", Stalled: true},
+		Snapshots: []backupSnapshot{{Name: "2026-12-09T13:47:28Z", Status: "running"}},
 	}, obs.Result)
 }
 
 func TestDbopsClientDecodesTheRunReason(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method+" "+r.URL.Path != "GET /api/apps/om_dbops/runs/run-1" {
 			w.WriteHeader(http.StatusNotFound)
@@ -1604,6 +1743,7 @@ func TestPbmKindsRunOnTheBackupExecutor(t *testing.T) {
 }
 
 func TestPbmFailure(t *testing.T) {
+	t.Parallel()
 	l := logrus.WithField("test", t.Name())
 	params, err := json.Marshal(pbmParams{PbmVersion: defaultPBMVersion, Members: []pbmMember{{MemberID: "member-1", Host: "node-a"}}})
 	require.NoError(t, err)
@@ -1630,6 +1770,14 @@ func TestPbmFailure(t *testing.T) {
 		operation := operationToProto(db.Querier, l, failed(pbmInstallKind, "failed"))
 		assert.Equal(t, new("pbm-agent did not become and stay active"), operation.ErrorDetail)
 		assert.Equal(t, new("node-a"), operation.ErrorMemberHost)
+	})
+
+	t.Run("carries the reason a member step sent no install of an old release", func(t *testing.T) {
+		db, query := expectStep(t)
+		query.WillReturnRows(step("member", "member-1", `{"reason": "pbm_version_too_old"}`))
+
+		operation := operationToProto(db.Querier, l, failed(pbmInstallKind, "failed"))
+		assert.Equal(t, new("pbm_version_too_old"), operation.FailureReason)
 	})
 
 	t.Run("names no member for a replica set step", func(t *testing.T) {
@@ -1714,7 +1862,8 @@ func TestPbmFailure(t *testing.T) {
 	}
 
 	t.Run("names the verify that failed after a member blocked twice and was resumed", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		start := time.Now().UTC().Add(-time.Hour)
 		memberA := run.runPlan(0, pbmInstallStep)
@@ -1732,7 +1881,8 @@ func TestPbmFailure(t *testing.T) {
 	})
 
 	t.Run("names no cause for a deadline reached after a block was resolved", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmInstallKind)
 		start := time.Now().UTC().Add(-time.Hour)
 		memberA := run.runPlan(0, pbmInstallStep)
@@ -1763,6 +1913,11 @@ func TestPbmReasonDetail(t *testing.T) {
 		{pbmStepRef{Reason: pbmReasonAgentStale, Agent: "node-b:27018"}, pbmInstallKind, "the backup agent on node-b:27018 has not reported in the last 60 s"},
 		{pbmStepRef{Reason: pbmReasonAgentUnconnected}, pbmInstallKind, "a backup agent reports a failed connection check"},
 		{pbmStepRef{Reason: pbmReasonAgentVersion, Agent: "node-b:27018"}, pbmInstallKind, "the backup agent on node-b:27018 does not run PBM 2.17.0"},
+		{
+			pbmStepRef{Reason: pbmReasonVersionTooOld},
+			pbmInstallKind,
+			"this install is for PBM 2.17.0, but the oldest release PMM installs is 2.18.0; abandon it, then install PBM again",
+		},
 		{pbmStepRef{Reason: pbmReasonAgentsMissing, Reported: 0, Expected: 3}, pbmInstallKind, "0 of 3 backup agents reported"},
 		{pbmStepRef{Reason: pbmReasonNoAgentConnected}, pbmInstallKind, "no member's pmm-agent is connected"},
 		{pbmStepRef{Reason: hostStepRefusalTargetUnavailable}, pbmInstallKind, "pmm-agent is not connected"},

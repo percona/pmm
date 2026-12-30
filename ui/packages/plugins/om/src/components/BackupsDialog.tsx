@@ -37,14 +37,20 @@ import { Table } from '@percona/peak-ui';
 import type { MRT_ColumnDef, MRT_PaginationState } from 'material-react-table';
 import { useAuth } from '@pmm-extensions/api';
 import { formatTimestamp } from '@pmm-extensions/framework';
+import { AllowWritesDialog } from './AllowWritesDialog';
+import { BackupRisksDialog } from './BackupRisksDialog';
+import { ClusterRestoreNotices } from './ClusterRestoreState';
 import { DeleteBackupDialog } from './DeleteBackupDialog';
 import { EmptyState } from './EmptyState';
+import { MarkRepairedDialog } from './MarkRepairedDialog';
 import { OmError } from './OmError';
 import {
+  LAST_RESTORE,
   PbmActionDialog,
   pbmActionsOf,
   type OfferedAction,
 } from './PbmActions';
+import { RestoreDialog } from './RestoreDialog';
 import { RowOverflowMenu } from './RowOverflowMenu';
 import { RunBackupDialog } from './RunBackupDialog';
 import { useRowDialog } from './RowDialogHost';
@@ -59,17 +65,23 @@ import {
   backupRefusal,
   backupWarnings,
   deleteRefusal,
+  hasCollectionsAtRisk,
   isBackupIncomplete,
   isBackupStalled,
+  isFailedRestore,
   isFoundBackup,
   openPbmOperation,
+  openRestoreOf,
   openWorkText,
+  restoreRefusal,
   type BackupGateInput,
   type BackupWarning,
 } from '../backups';
 import { formatBytes, formatRunDuration, formatRunElapsed } from '../format';
 import { isOperationProgressing, useOmOperations } from '../operationHooks';
 import { pbmByClusterId, useClusterPbmSummaries } from '../pbmHooks';
+import { useRestore } from '../restoreHooks';
+import { partlyRestoredOf } from '../restores';
 import { useOmSettings } from '../settingsHooks';
 import { useNow } from '../useNow';
 import type { OmBackup, OmOperation, OmPbmSummary } from '../types';
@@ -362,16 +374,23 @@ const BackupsTable = ({
 type Acting =
   | { action: 'backup' }
   | { action: 'delete'; backup: OmBackup }
+  | { action: 'risks'; backup: OmBackup }
+  | { action: 'restore'; backup: OmBackup }
+  | { action: 'allow_writes' }
+  | { action: 'mark_repaired' }
   | { action: 'open'; item: OfferedAction };
 
-/** A managed cluster's backups for every role, with Back up now and each backup's delete for an admin. */
+/** A managed cluster's backups and what a restore left behind, for every role, with what an admin can do about each. */
 export const BackupsDialog = ({
   clusterId,
   clusterName,
+  choosing: openChoosing = false,
   onClose,
 }: {
   clusterId: string;
   clusterName: string | null;
+  /** Whether it opens for the choice of a backup to restore. */
+  choosing?: boolean;
   onClose: () => void;
 }) => {
   const { canMutate } = useAuth();
@@ -380,6 +399,7 @@ export const BackupsDialog = ({
     pageSize: PAGE_SIZES[0],
   });
   const [acting, setActing] = useState<Acting | null>(null);
+  const [choosing, setChoosing] = useState(openChoosing);
   const list = useClusterBackups(clusterId, page);
   const summaries = useClusterPbmSummaries();
   const settings = useOmSettings(
@@ -397,9 +417,29 @@ export const BackupsDialog = ({
     operations: operations.data,
     clusterId,
   };
+  const openRestore = openRestoreOf(operations.data, clusterId);
+  const { restore: failedRestore } = useRestore(
+    openRestore && isFailedRestore(openRestore) ? openRestore.id : null,
+    openRestore,
+    'list'
+  );
   const back = () => setActing(null);
   const target = { clusterId, clusterName, onClose: back };
+  const chooseBackup = () => {
+    setChoosing(true);
+    back();
+  };
 
+  // Everybody may see how far a restore is.
+  if (acting?.action === 'open' && acting.item.action === 'restore') {
+    return (
+      <PbmActionDialog
+        {...target}
+        item={acting.item}
+        onChooseBackup={chooseBackup}
+      />
+    );
+  }
   if (acting && canMutate) {
     switch (acting.action) {
       case 'backup':
@@ -412,14 +452,55 @@ export const BackupsDialog = ({
             operationId={acting.backup.open_operation_id || null}
           />
         );
+      case 'restore':
+        return (
+          <RestoreDialog
+            {...target}
+            backup={acting.backup}
+            onChooseBackup={chooseBackup}
+          />
+        );
+      case 'allow_writes':
+        return <AllowWritesDialog {...target} />;
+      case 'mark_repaired':
+        return (
+          <MarkRepairedDialog
+            {...target}
+            phrase={summary?.mark_repaired_phrase ?? ''}
+            writesBlocked={!!summary?.writes_blocked_since}
+            mayStillRun={partlyRestoredOf(summary) === 'maybe'}
+            onAllowWrites={() => setActing({ action: 'allow_writes' })}
+          />
+        );
+      case 'risks':
+        return <BackupRisksDialog backup={acting.backup} onClose={back} />;
       case 'open':
-        return <PbmActionDialog {...target} item={acting.item} />;
+        return (
+          <PbmActionDialog
+            {...target}
+            item={acting.item}
+            onChooseBackup={chooseBackup}
+          />
+        );
     }
   }
 
   const openText = open && openWorkText(open);
-  const openItem =
-    open && summary ? pbmActionsOf(summary, operations.data ?? [])[0] : null;
+  const openItems = summary
+    ? pbmActionsOf(summary, operations.data ?? []).filter((item) => item.reopen)
+    : [];
+  const lastRestore = openItems.find(({ label }) => label === LAST_RESTORE);
+  // The restore behind the work that is open has a line of its own.
+  const openWork = [open, openRestore === open ? undefined : openRestore]
+    .filter((op) => op !== undefined)
+    .map((op) => ({
+      op,
+      ...openWorkText(op),
+      // An install and an uninstall name no operation, and are alone.
+      item:
+        openItems.find(({ operationId }) => operationId === op.id) ??
+        openItems.find(({ operationId }) => !operationId),
+    }));
   const refusal = backupRefusal(gate);
 
   return (
@@ -427,26 +508,41 @@ export const BackupsDialog = ({
       <DialogTitle>Backups of {clusterName ?? 'cluster'}</DialogTitle>
       <DialogContent dividers>
         <Stack sx={{ gap: 1.5 }}>
-          {openText && (
+          <ClusterRestoreNotices
+            summary={summary}
+            open={open}
+            openRestore={openRestore}
+            onRestore={chooseBackup}
+            onMarkRepaired={() => setActing({ action: 'mark_repaired' })}
+            onAllowWrites={() => setActing({ action: 'allow_writes' })}
+          />
+          {openWork.map(({ op, severity, text, hint, item }) => (
             <Alert
-              severity={openText.severity}
-              data-testid="om-backup-open-operation"
+              key={op.id}
+              severity={severity}
+              data-testid={
+                op === open ? 'om-backup-open-operation' : 'om-failed-restore'
+              }
               action={
-                canMutate && openItem ? (
+                item && (canMutate || item.action === 'restore') ? (
                   <Button
                     color="inherit"
                     size="small"
-                    onClick={() =>
-                      setActing({ action: 'open', item: openItem })
-                    }
+                    onClick={() => setActing({ action: 'open', item })}
                   >
-                    {openItem.label}
+                    {item.label}
                   </Button>
                 ) : undefined
               }
             >
-              {openText.text}
-              {canMutate && ` ${openText.hint}`}
+              {text}
+              {canMutate && ` ${hint}`}
+            </Alert>
+          ))}
+          {canMutate && choosing && (
+            <Alert severity="info" data-testid="om-choose-backup">
+              Choose the backup to restore, in the menu of its row. The same one
+              is possible.
             </Alert>
           )}
           <BackupsTable
@@ -464,8 +560,36 @@ export const BackupsDialog = ({
                         const reason = backup.open_operation_id
                           ? ''
                           : deleteRefusal(backup, gate);
-                        return (
-                          <Tooltip title={reason}>
+                        const restoreReason = restoreRefusal(backup, {
+                          ...gate,
+                          failedRestore,
+                        });
+                        return [
+                          <Tooltip key="restore" title={restoreReason}>
+                            <Box component="span">
+                              <MenuItem
+                                disabled={restoreReason !== ''}
+                                onClick={() => {
+                                  setActing({ action: 'restore', backup });
+                                  close();
+                                }}
+                              >
+                                Restore
+                              </MenuItem>
+                            </Box>
+                          </Tooltip>,
+                          hasCollectionsAtRisk(backup) && (
+                            <MenuItem
+                              key="risks"
+                              onClick={() => {
+                                setActing({ action: 'risks', backup });
+                                close();
+                              }}
+                            >
+                              Show collections at risk
+                            </MenuItem>
+                          ),
+                          <Tooltip key="delete" title={reason}>
                             <Box component="span">
                               <MenuItem
                                 disabled={reason !== ''}
@@ -479,8 +603,8 @@ export const BackupsDialog = ({
                                   : 'Delete backup'}
                               </MenuItem>
                             </Box>
-                          </Tooltip>
-                        );
+                          </Tooltip>,
+                        ];
                       }}
                     </RowOverflowMenu>
                   )
@@ -499,6 +623,13 @@ export const BackupsDialog = ({
           >
             {refusal}
           </Typography>
+        )}
+        {canMutate && lastRestore && (
+          <Button
+            onClick={() => setActing({ action: 'open', item: lastRestore })}
+          >
+            {lastRestore.label}
+          </Button>
         )}
         <Button onClick={onClose}>Close</Button>
         {canMutate && (

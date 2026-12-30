@@ -14,30 +14,41 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
+import type { ReactNode } from 'react';
 import { Box, MenuItem, Tooltip } from '@mui/material';
 import { useAuth } from '@pmm-extensions/api';
 import { RowOverflowMenu } from './RowOverflowMenu';
 import { useRowDialog } from './RowDialogHost';
+import { AllowWritesDialog } from './AllowWritesDialog';
 import { ConfigurePbmDialog } from './ConfigurePbmDialog';
 import { InstallPbmDialog } from './InstallPbmDialog';
 import { UninstallPbmDialog } from './UninstallPbmDialog';
 import { DeleteBackupDialog } from './DeleteBackupDialog';
+import { RestoreDialog } from './RestoreDialog';
 import { RunBackupDialog } from './RunBackupDialog';
 import {
+  ALLOW_WRITES,
   BACKUP_DELETE,
   BACKUP_OWNER_OPERATIONS,
   BACKUP_RUN,
   PBM_CONFIGURE,
   PBM_INSTALL,
   PBM_KINDS,
+  RESTORE_CHECK,
+  RESTORE_RUN,
   backupRefusal,
+  lastRestoreOf,
   openPbmOperation,
+  openRestoreOf,
   wayOutOf,
 } from '../backups';
 import { pbmConfigureAbandonOnly } from '../constants';
 import { isOperationBusy, useOmOperations } from '../operationHooks';
 import { useOmSettings } from '../settingsHooks';
 import type { OmOperation, OmPbmSummary } from '../types';
+
+/** The kinds that work on a restore or on what it left behind. */
+const RESTORE_KINDS = [RESTORE_CHECK, RESTORE_RUN, ALLOW_WRITES];
 
 const BUSY_TITLE = 'This cluster already has an operation in progress.';
 
@@ -46,23 +57,59 @@ type PbmAction =
   | 'uninstall'
   | 'configure'
   | 'backup'
-  | 'delete_backup';
+  | 'delete_backup'
+  | 'restore_check'
+  | 'restore'
+  | 'allow_writes';
 
 /** The action a cluster offers; reopen when it shows the open operation rather than starting one. */
 export interface OfferedAction {
   action: PbmAction;
   label: string;
   reopen: boolean;
-  /** The open configure, backup or delete a reopen shows. */
+  /** The open configure, backup, delete or restore a reopen shows. */
   operationId?: string;
 }
 
-/** The backup-agent actions a cluster offers: show the open one, to resume once it failed unless its reason rules that out, else back up and install where PMM's install did or did not succeed, configure where its settings can be applied, and uninstall what PMM put there. */
-export const pbmActionsOf = (
+/** What shows the last restore of a cluster after its end. */
+export const LAST_RESTORE = 'Show last restore';
+
+/** The backup-agent actions a cluster offers now: show the open one, to resume once it failed unless its reason rules that out, else back up and install where PMM's install did or did not succeed, configure where its settings can be applied, and uninstall what PMM put there. */
+const currentActionsOf = (
   summary: OmPbmSummary,
   operations: OmOperation[]
 ): OfferedAction[] => {
   const open = openPbmOperation(operations, summary.cluster_id);
+  if (open && RESTORE_KINDS.includes(open.kind)) {
+    // A failed restore waits behind a check for the next one, or behind a lift of the write block.
+    const restore = openRestoreOf(operations, summary.cluster_id);
+    const shown: OfferedAction[] = [];
+    if (open.kind === RESTORE_CHECK) {
+      shown.push({
+        action: 'restore_check',
+        label: 'Show restore check',
+        reopen: true,
+        operationId: open.id,
+      });
+    }
+    if (open.kind === ALLOW_WRITES && open.status === 'awaiting_confirmation') {
+      shown.push({
+        action: 'allow_writes',
+        label: 'Allow writes',
+        reopen: true,
+        operationId: open.id,
+      });
+    }
+    if (restore) {
+      shown.push({
+        action: 'restore',
+        label: 'Show restore',
+        reopen: true,
+        operationId: restore.id,
+      });
+    }
+    return shown;
+  }
   if (open) {
     const abandonOnly =
       wayOutOf(open) !== 'resume' ||
@@ -127,16 +174,39 @@ export const pbmActionsOf = (
   return offered;
 };
 
+/** What a cluster offers now, and its last restore unless that is still open. */
+export const pbmActionsOf = (
+  summary: OmPbmSummary,
+  operations: OmOperation[]
+): OfferedAction[] => {
+  const offered = currentActionsOf(summary, operations);
+  const last = lastRestoreOf(operations, summary.cluster_id);
+  return !last || offered.some(({ operationId }) => operationId === last.id)
+    ? offered
+    : [
+        ...offered,
+        {
+          action: 'restore',
+          label: LAST_RESTORE,
+          reopen: true,
+          operationId: last.id,
+        },
+      ];
+};
+
 /** The dialog an offered action opens. */
 export const PbmActionDialog = ({
   item,
   clusterId,
   clusterName,
+  onChooseBackup,
   onClose,
 }: {
   item: OfferedAction;
   clusterId: string;
   clusterName: string | null;
+  /** Lets the reader choose a backup for another restore. */
+  onChooseBackup?: () => void;
   onClose: () => void;
 }) => {
   if (item.action === 'install') {
@@ -175,6 +245,30 @@ export const PbmActionDialog = ({
         clusterId={clusterId}
         clusterName={clusterName}
         operationId={item.operationId}
+        onClose={onClose}
+      />
+    );
+  }
+  if (item.action === 'allow_writes') {
+    return (
+      <AllowWritesDialog
+        clusterId={clusterId}
+        clusterName={clusterName}
+        onClose={onClose}
+      />
+    );
+  }
+  if (item.action === 'restore_check' || item.action === 'restore') {
+    const shown =
+      item.action === 'restore'
+        ? { operationId: item.operationId }
+        : { checkId: item.operationId };
+    return (
+      <RestoreDialog
+        clusterId={clusterId}
+        clusterName={clusterName}
+        {...shown}
+        onChooseBackup={onChooseBackup}
         onClose={onClose}
       />
     );
@@ -235,9 +329,12 @@ const BackUpNowItem = ({
 export const PbmActions = ({
   summary,
   clusterName,
+  renderBackups,
 }: {
   summary: OmPbmSummary;
   clusterName: string | null;
+  /** The cluster's backups, opened to choose one to restore. */
+  renderBackups?: (onClose: () => void) => ReactNode;
 }) => {
   const { canMutate } = useAuth();
   const operations = useOmOperations();
@@ -269,6 +366,10 @@ export const PbmActions = ({
                 item={item}
                 clusterId={summary.cluster_id}
                 clusterName={clusterName}
+                onChooseBackup={
+                  renderBackups &&
+                  (() => dialog.open(renderBackups(dialog.close)))
+                }
                 onClose={dialog.close}
               />
             );
@@ -276,7 +377,7 @@ export const PbmActions = ({
           };
           return item.action === 'backup' && !item.reopen ? (
             <BackUpNowItem
-              key={item.action}
+              key={item.label}
               summary={summary}
               busy={busy}
               label={item.label}
@@ -284,9 +385,9 @@ export const PbmActions = ({
             />
           ) : (
             <ActionItem
-              key={item.action}
+              key={item.label}
               label={item.label}
-              refusal={busy ? BUSY_TITLE : ''}
+              refusal={busy && !item.reopen ? BUSY_TITLE : ''}
               onClick={onClick}
             />
           );

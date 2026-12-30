@@ -18,9 +18,12 @@ package om
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"time"
 
+	"github.com/lib/pq"
 	"github.com/sirupsen/logrus"
 	"gopkg.in/reform.v1"
 
@@ -33,6 +36,9 @@ const (
 	defaultRunnerInterval = 2 * time.Second
 	defaultRunnerLeaseTTL = 30 * time.Second
 )
+
+// agentReconnectGrace is how long a check waits for a pmm-agent that is not connected, which spans its restart.
+const agentReconnectGrace = time.Minute
 
 // reasonOperationTimedOut is the error code a checking or running operation carries when it is failed
 // for outliving its kind's deadline.
@@ -53,6 +59,10 @@ type Runner struct {
 	who       string
 	interval  time.Duration
 	leaseTTL  time.Duration
+	// agents returns by node whether its pmm-agent is connected, and agentsGone since when, by check subject, a checking
+	// operation that waits for a scan lacks one.
+	agents     func() (map[string]bool, error)
+	agentsGone map[string]map[string]time.Time
 }
 
 // NewRunner builds a Runner that drives operations on a default two-second tick under a thirty-second
@@ -72,7 +82,15 @@ func NewRunner(
 		who:       defaultLeaseHolder(),
 		interval:  defaultRunnerInterval,
 		leaseTTL:  defaultRunnerLeaseTTL,
+
+		agentsGone: make(map[string]map[string]time.Time),
 	}
+}
+
+// WithAgents lets the Runner end the check of a kind with AgentNodes that waits for a pmm-agent that is not connected.
+func (r *Runner) WithAgents(agents func() (map[string]bool, error)) *Runner {
+	r.agents = agents
+	return r
 }
 
 // WithLeader gates ticks on an HA leadership check and names this driver as the lease holder; without
@@ -118,10 +136,12 @@ func (r *Runner) Run(ctx context.Context) {
 // test can drive one pass deterministically without the ticker.
 func (r *Runner) Tick(ctx context.Context) {
 	if r.ha != nil && !r.ha.IsLeader() {
+		clear(r.agentsGone)
 		return
 	}
 	epoch, err := r.renewLease(ctx)
 	if err != nil {
+		clear(r.agentsGone)
 		r.l.WithError(err).Warn("failed to renew leader lease")
 		return
 	}
@@ -130,6 +150,33 @@ func (r *Runner) Tick(ctx context.Context) {
 	r.driveChecking(ctx)
 	r.driveRunning(ctx, epoch)
 	r.driveCancelling(ctx, epoch)
+	r.abandonFailed(ctx)
+}
+
+// abandonFailed ends the failed operations of the kinds that ask for it, releasing their locks and clearing the attention
+// they raised.
+func (r *Runner) abandonFailed(ctx context.Context) {
+	names := r.registry.abandonedOnFailure()
+	if len(names) == 0 {
+		return
+	}
+	rows, err := r.db.WithContext(ctx).SelectAllFrom(models.OmOperationTable,
+		"WHERE status = 'failed' AND kind = ANY($1) ORDER BY created_at", pq.Array(names))
+	if err != nil {
+		r.l.WithError(err).Warn("failed to list failed operations to end")
+		return
+	}
+	for _, row := range rows {
+		if ctx.Err() != nil {
+			return
+		}
+		op := row.(*models.OmOperation) //nolint:forcetypeassert
+		kind, _ := r.registry.Kind(op.Kind)
+		_, err = abandonOperation(ctx, r.db, op, op.Version, kind)
+		if err != nil {
+			r.l.WithField("operation_id", op.ID).WithError(err).Warn("failed to end a failed operation")
+		}
+	}
 }
 
 // failExpired fails every checking or running operation past its deadline, so a kind's deadline is
@@ -184,12 +231,13 @@ func (r *Runner) cancelUnconfirmed(ctx context.Context) {
 func (r *Runner) failOneExpired(ctx context.Context, op *models.OmOperation, epoch int64) error {
 	switch op.Status {
 	case models.OmOperationChecking:
-		_, err := failChecking(ctx, r.db, op, reasonOperationTimedOut, "")
+		_, err := failChecking(ctx, r.db, op, RuleResult{Reason: reasonOperationTimedOut})
 		return err
 	case models.OmOperationRunning:
 		return r.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 			if op.ClusterID != nil {
-				return failRunningOperation(tx, op.ID, *op.ClusterID, reasonOperationTimedOut, epoch)
+				kind, _ := r.registry.Kind(op.Kind)
+				return failRunningOperation(tx, op, kind, reasonOperationTimedOut, epoch)
 			}
 			_, err := tx.Exec(
 				"UPDATE om_operations SET status = 'failed', error_code = $1, version = version + 1 "+
@@ -227,12 +275,61 @@ func (r *Runner) driveChecking(ctx context.Context) {
 			}
 			r.driveOneChecking(ctx, op)
 		}
+		if status == models.OmOperationChecking {
+			maps.DeleteFunc(r.agentsGone, func(id string, _ map[string]time.Time) bool {
+				return !slices.ContainsFunc(ops, func(op *models.OmOperation) bool { return op.ID == id })
+			})
+		}
 	}
+}
+
+// endUnreachable fails a check that waits for a scan of hosts whose pmm-agent stayed away for the grace period, and
+// reports whether it did.
+func (r *Runner) endUnreachable(ctx context.Context, op *models.OmOperation, kind OperationKind) (bool, error) {
+	if r.agents == nil || kind.AgentNodes == nil {
+		return false, nil
+	}
+	connected, err := r.agents()
+	if err != nil {
+		return false, err
+	}
+	nodes, now := kind.AgentNodes(op), time.Now()
+	since := make(map[string]time.Time, len(nodes))
+	var gone []string
+	for subject, node := range nodes {
+		if connected[node] {
+			continue
+		}
+		from, waiting := r.agentsGone[op.ID][subject]
+		if !waiting {
+			from = now
+		}
+		since[subject] = from
+		if now.Sub(from) >= agentReconnectGrace {
+			gone = append(gone, subject)
+		}
+	}
+	r.agentsGone[op.ID] = since
+	if len(gone) == 0 {
+		return false, nil
+	}
+	reason, path := pbmReasonNoAgentConnected, ""
+	if len(gone) < len(nodes) {
+		reason, path = hostStepRefusalTargetUnavailable, slices.Min(gone)
+	}
+	_, err = failChecking(ctx, r.db, op, RuleResult{Reason: reason, Path: path})
+	return err == nil, err
 }
 
 // driveOneChecking resolves an operation's kind and check inputs and runs its checking phase.
 func (r *Runner) driveOneChecking(ctx context.Context, op *models.OmOperation) {
 	log := r.l.WithField("operation_id", op.ID)
+	waits := false
+	defer func() {
+		if !waits {
+			delete(r.agentsGone, op.ID)
+		}
+	}()
 	kind, ok := r.registry.Kind(op.Kind)
 	if !ok {
 		log.Warnf("operation kind '%s' is not registered; skipping", op.Kind)
@@ -248,7 +345,32 @@ func (r *Runner) driveOneChecking(ctx context.Context, op *models.OmOperation) {
 		log.WithError(err).Warn("failed to drive checking operation")
 		return
 	}
+	if outcome == CheckRescanRequested {
+		ended, err := r.endUnreachable(ctx, op, kind)
+		if err != nil {
+			log.WithError(err).Warn("failed to end a check that waits for a pmm-agent")
+			return
+		}
+		waits = !ended
+		if ended {
+			outcome = CheckFailed
+		}
+	}
 	log.WithField("outcome", string(outcome)).Debug("drove checking operation")
+}
+
+// leaderEpochKey is the context key of the epoch the Runner leads in.
+type leaderEpochKey struct{}
+
+// withLeaderEpoch tells a step's executor the epoch the Runner leads in, which is later than the step's after a takeover.
+func withLeaderEpoch(ctx context.Context, epoch int64) context.Context {
+	return context.WithValue(ctx, leaderEpochKey{}, epoch)
+}
+
+// leaderEpochOf returns the epoch the Runner leads in, and whether there is one.
+func leaderEpochOf(ctx context.Context) (int64, bool) {
+	epoch, ok := ctx.Value(leaderEpochKey{}).(int64)
+	return epoch, ok
 }
 
 // driveRunning advances every running operation, dispatching its steps in order until one blocks.
@@ -280,6 +402,7 @@ func (r *Runner) driveOneRunning(ctx context.Context, op *models.OmOperation, ep
 		log.WithError(err).Warn("failed to resolve step executor")
 		return
 	}
+	ctx = withLeaderEpoch(ctx, epoch)
 	budget := len(kind.Steps(op)) + 1
 	for range budget {
 		if ctx.Err() != nil {
@@ -348,6 +471,7 @@ func (r *Runner) reprobeInFlightSteps(ctx context.Context, op *models.OmOperatio
 	if err != nil {
 		return err
 	}
+	ctx = withLeaderEpoch(ctx, epoch)
 	pending := nonTerminalStepByPlan(steps)
 	for _, plan := range kind.Steps(op) {
 		step, ok := pending[plan.stepKey()]

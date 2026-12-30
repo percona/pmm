@@ -568,6 +568,23 @@ type ListClusterPbmSummariesOKBodySummariesItems0 struct {
 	// The cluster's backup owner, empty when none is recorded.
 	BackupOwner string `json:"backup_owner,omitempty"`
 
+	// Since when a restore left the cluster only partly restored, or may have, unset when none did; backups are refused meanwhile.
+	// Format: date-time
+	PartlyRestoredSince *strfmt.DateTime `json:"partly_restored_since,omitempty"`
+
+	// Since when PMM's write block is on after a restore, unset when it is off.
+	// Format: date-time
+	WritesBlockedSince *strfmt.DateTime `json:"writes_blocked_since,omitempty"`
+
+	// What to type to mark a partly restored cluster as repaired; unset for any other cluster.
+	MarkRepairedPhrase *string `json:"mark_repaired_phrase,omitempty"`
+
+	// Whether PMM did not see that restore delete data, so that the cluster may still be whole.
+	PartlyRestoredUncertain bool `json:"partly_restored_uncertain,omitempty"`
+
+	// Whether the latest read found writes blocked on the cluster by someone other than PMM.
+	WritesBlockedElsewhere bool `json:"writes_blocked_elsewhere,omitempty"`
+
 	// configure
 	Configure *ListClusterPbmSummariesOKBodySummariesItems0Configure `json:"configure,omitempty"`
 
@@ -598,6 +615,14 @@ func (o *ListClusterPbmSummariesOKBodySummariesItems0) Validate(formats strfmt.R
 	}
 
 	if err := o.validateMembers(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validatePartlyRestoredSince(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateWritesBlockedSince(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -702,6 +727,30 @@ func (o *ListClusterPbmSummariesOKBodySummariesItems0) validateMembers(formats s
 			}
 		}
 
+	}
+
+	return nil
+}
+
+func (o *ListClusterPbmSummariesOKBodySummariesItems0) validatePartlyRestoredSince(formats strfmt.Registry) error {
+	if swag.IsZero(o.PartlyRestoredSince) { // not required
+		return nil
+	}
+
+	if err := validate.FormatOf("partly_restored_since", "body", "date-time", o.PartlyRestoredSince.String(), formats); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (o *ListClusterPbmSummariesOKBodySummariesItems0) validateWritesBlockedSince(formats strfmt.Registry) error {
+	if swag.IsZero(o.WritesBlockedSince) { // not required
+		return nil
+	}
+
+	if err := validate.FormatOf("writes_blocked_since", "body", "date-time", o.WritesBlockedSince.String(), formats); err != nil {
+		return err
 	}
 
 	return nil
@@ -1273,7 +1322,7 @@ func (o *ListClusterPbmSummariesOKBodySummariesItems0Pitr) UnmarshalBinary(b []b
 }
 
 /*
-ListClusterPbmSummariesOKBodySummariesItems0Running PbmRunningOp is a backup or restore in progress.
+ListClusterPbmSummariesOKBodySummariesItems0Running PbmRunningOp is an operation that PBM names as running.
 swagger:model ListClusterPbmSummariesOKBodySummariesItems0Running
 */
 type ListClusterPbmSummariesOKBodySummariesItems0Running struct {
@@ -1285,6 +1334,9 @@ type ListClusterPbmSummariesOKBodySummariesItems0Running struct {
 
 	// The backup the operation takes, restores or deletes.
 	Name string `json:"name,omitempty"`
+
+	// Whether the operation gave no sign of life for more than 30 seconds, which does not prove that it ended.
+	Stalled bool `json:"stalled,omitempty"`
 }
 
 // Validate validates this list cluster pbm summaries OK body summaries items0 running

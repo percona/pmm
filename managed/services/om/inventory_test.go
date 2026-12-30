@@ -1036,6 +1036,7 @@ func TestInventoryHostToProtoExposesAgentElevation(t *testing.T) {
 }
 
 func TestRefuseNodesThatAreNotTargetsReadsPMMNotTheEstate(t *testing.T) {
+	t.Parallel()
 	svc := &Service{db: storeTestDB(t), l: logrus.WithField("test", t.Name())}
 	host := extensionsHost{
 		NodeID:   "n1",
@@ -1142,6 +1143,7 @@ func TestTriggerHostBootstrap(t *testing.T) {
 	t.Parallel()
 
 	t.Run("reads the host's OS from inventory, then records a checking install operation", func(t *testing.T) {
+		t.Parallel()
 		stub := newSEPStubSeq(
 			t, http.StatusOK,
 			`{"node_id": "n1", "executor_host": "n1", "observed": {"os_id": "ubuntu", "os_version_id": "22.04"}}`,
@@ -1366,6 +1368,7 @@ func TestTriggerHostBootstrap(t *testing.T) {
 	})
 
 	t.Run("a healthy executor records the install operation", func(t *testing.T) {
+		t.Parallel()
 		stub := newSEPStub(
 			t, http.StatusOK,
 			`{"node_id": "n1", "executor_host": "n1", "observed": {"os_id": "ubuntu", "os_version_id": "22.04",
@@ -1386,6 +1389,7 @@ func TestTriggerHostBootstrap(t *testing.T) {
 	})
 
 	t.Run("seals a three-node plan, with member settings, when every host runs the same OS", func(t *testing.T) {
+		t.Parallel()
 		stub := newSEPStubSeq(
 			t, http.StatusOK,
 			`{"node_id": "n1", "executor_host": "n1", "observed": {"os_id": "ubuntu", "os_version_id": "22.04"}}`,
@@ -1804,6 +1808,7 @@ func TestTriggerHostBootstrap(t *testing.T) {
 	})
 
 	t.Run("generates a named administrator's password when none is given, and returns it once", func(t *testing.T) {
+		t.Parallel()
 		stub := newSEPStub(
 			t, http.StatusOK,
 			`{"node_id": "n1", "executor_host": "n1", "observed": {"os_id": "ubuntu", "os_version_id": "22.04"}}`,
@@ -1834,6 +1839,7 @@ func TestTriggerHostBootstrap(t *testing.T) {
 	})
 
 	t.Run("stores a chosen administrator password without echoing it", func(t *testing.T) {
+		t.Parallel()
 		stub := newSEPStub(
 			t, http.StatusOK,
 			`{"node_id": "n1", "executor_host": "n1", "observed": {"os_id": "ubuntu", "os_version_id": "22.04"}}`,
@@ -1891,6 +1897,7 @@ func TestTriggerHostBootstrap(t *testing.T) {
 	})
 
 	t.Run("seals environment and cluster into the operation's params", func(t *testing.T) {
+		t.Parallel()
 		stub := newSEPStub(
 			t, http.StatusOK,
 			`{"node_id": "n1", "executor_host": "n1", "observed": {"os_id": "ubuntu", "os_version_id": "22.04"}}`,
@@ -1914,6 +1921,7 @@ func TestTriggerHostBootstrap(t *testing.T) {
 	})
 
 	t.Run("leaves environment and cluster unset in params when neither was given", func(t *testing.T) {
+		t.Parallel()
 		stub := newSEPStub(
 			t, http.StatusOK,
 			`{"node_id": "n1", "executor_host": "n1", "observed": {"os_id": "ubuntu", "os_version_id": "22.04"}}`,

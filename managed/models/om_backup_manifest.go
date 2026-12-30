@@ -43,6 +43,19 @@ type OmBackupManifest struct {
 	IndexCount       int32                    `reform:"index_count"`
 	Truncated        bool                     `reform:"truncated"`
 	CapturedAt       time.Time                `reform:"captured_at"`
+	// Users and Roles are the names of the users and roles the cluster had, null when they were not recorded.
+	Users []byte `reform:"users"`
+	Roles []byte `reform:"roles"`
+	// StructureChangesAfter and AccountChangesAfter count the changes of collections and indexes, and of users and roles,
+	// between the backup's last write and the reading of the manifest; null when that is not known.
+	StructureChangesAfter *int32 `reform:"structure_changes_after"`
+	AccountChangesAfter   *int32 `reform:"account_changes_after"`
+	// ChangedDuring names the namespaces that came or went while the backup ran, null when that is not known.
+	ChangedDuring []byte `reform:"changed_during"`
+	// NamespacesAtRisk names the namespaces of which the backup may lack data, and RestoreMayStop those that can stop a restore
+	// halfway, null when that is not known.
+	NamespacesAtRisk []byte `reform:"namespaces_at_risk"`
+	RestoreMayStop   []byte `reform:"restore_may_stop"`
 }
 
 // BeforeInsert implements reform.BeforeInserter.

@@ -35,6 +35,7 @@ import { useEffect, useRef } from 'react';
 import { request } from './api';
 import { useTriggerOmTopologyRun } from './topologyHooks';
 import type {
+  OmAbandonOperationResponse,
   OmBackupConfigurePlan,
   OmConfigurePbmResponse,
   OmGetOperationResponse,
@@ -475,10 +476,12 @@ export function useBackupConfigurePlan(
 }
 
 /** An operation action fenced by the version the caller read, with an optional confirm phrase. */
-interface OperationAction {
+export interface OperationAction {
   operationId: string;
   version: number;
   confirmPhrase?: string;
+  /** Whether an abandoned restore's write block is lifted; unset leaves it to the server. */
+  allowWrites?: boolean;
 }
 
 /**
@@ -586,9 +589,9 @@ export function useResumeOperation() {
  */
 export function useAbandonOperation() {
   const invalidate = useInvalidateAfterTransition();
-  return useMutation<{ operation: OmOperation }, Error, OperationAction>({
-    mutationFn: ({ operationId, version, confirmPhrase }) =>
-      request<{ operation: OmOperation }>(
+  return useMutation<OmAbandonOperationResponse, Error, OperationAction>({
+    mutationFn: ({ operationId, version, confirmPhrase, allowWrites }) =>
+      request<OmAbandonOperationResponse>(
         `/operations/${encodeURIComponent(operationId)}:abandon`,
         {
           method: 'POST',
@@ -597,6 +600,7 @@ export function useAbandonOperation() {
             ...(confirmPhrase === undefined
               ? {}
               : { confirm_phrase: confirmPhrase }),
+            ...(allowWrites === undefined ? {} : { allow_writes: allowWrites }),
           }),
         }
       ),

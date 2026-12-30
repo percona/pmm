@@ -23,7 +23,9 @@ import {
   deleteRefusal,
   isBackupIncomplete,
   isBackupStalled,
+  openPbmOperation,
   openWorkText,
+  restoreRefusal,
   storageText,
   wayOutOf,
 } from '../src/backups';
@@ -37,6 +39,7 @@ import {
   anOperation,
   setting,
 } from './backupServer';
+import { aRestore } from './restoreFixtures';
 
 const gate = (
   summary: Partial<OmPbmSummary> = {},
@@ -89,6 +92,17 @@ describe('backupRefusal', () => {
       'the settings are not applied',
       gate({ configure: { state: 'pending_apply', operation_id: '' } }),
       /not applied to PBM yet/,
+    ],
+    [
+      'PMM does not know which settings PBM has',
+      gate({
+        configure: {
+          state: 'pending_apply',
+          operation_id: '',
+          reason: 'config_unknown',
+        },
+      }),
+      /does not know which backup settings PBM on this cluster has/,
     ],
     [
       'the settings give no configuration',
@@ -146,6 +160,138 @@ describe('backupRefusal', () => {
   });
 });
 
+describe('backupRefusal of an operation without a sign of life', () => {
+  const again = /Configure PBM, even if they are unchanged/;
+
+  it.each([
+    ['resync', /^PBM was reading the storage anew and gave no sign of life/],
+    ['delete', /^A delete that PMM cannot match to one of its own gave/],
+    ['deletePitr', /^A delete that PMM cannot match to one of its own gave/],
+    ['cleanup', /^A delete that PMM cannot match to one of its own gave/],
+    [
+      'restore',
+      /^PBM names a restore that gave no sign of life\. Check the cluster and pbm-agent on its members\. Once nothing runs any more, apply/,
+    ],
+    ['replay', /^PBM names a replay that gave no sign of life\. Check the/],
+  ])('names what a %s left and the way out', (type, text) => {
+    const refusal = backupRefusal(
+      gate({ running: { type, status: '', stalled: true } })
+    );
+    expect(refusal).toMatch(text);
+    expect(refusal).toMatch(again);
+  });
+
+  it.each([
+    'pbm_resync_stalled',
+    'pbm_delete_stalled',
+    'pbm_restore_stalled',
+    'pbm_operation_stalled',
+  ])('lets an operation that failed with %s be abandoned only', (reason) => {
+    expect(wayOutOf(failed(reason, 'backup.run'))).toBe('abandon');
+    expect(wayOutOf(failed(reason, 'backup.delete'))).toBe('abandon');
+  });
+});
+
+describe('backupRefusal of a partly restored cluster', () => {
+  it('comes before the open work', () => {
+    const summary = { partly_restored_since: '2026-12-24T10:00:00Z' };
+    expect(
+      backupRefusal(gate(summary, BACKUP_ON, [failed('x', 'restore.run')]))
+    ).toBe(
+      'The cluster is only partly restored. Restore a backup, or mark it as repaired.'
+    );
+    expect(
+      backupRefusal(
+        gate({ ...summary, partly_restored_uncertain: true }, BACKUP_ON, [])
+      )
+    ).toBe(
+      'The cluster may be only partly restored. Restore a backup, or mark it as repaired.'
+    );
+  });
+});
+
+describe('restoreRefusal', () => {
+  const refusal = (
+    backup: Parameters<typeof aBackup>[0] = {},
+    input = gate(),
+    failedRestore?: ReturnType<typeof aRestore>
+  ) => restoreRefusal(aBackup(backup), { ...input, failedRestore });
+  const busy = (kind: string, status: 'running' | 'failed' = 'running') =>
+    gate({}, BACKUP_ON, [anOperation({ kind, status })]);
+
+  it.each([
+    ["PBM is not PMM's", {}, gate({ backup_owner: '' }), /not installed PBM/],
+    [
+      'it is missing',
+      { status: 'BACKUP_STATUS_MISSING' },
+      gate(),
+      /does not list this backup/,
+    ],
+    [
+      'it did not finish',
+      { status: 'BACKUP_STATUS_FAILED' },
+      gate(),
+      'Only a finished backup can be restored.',
+    ],
+    ['it is physical', { type: 'physical' }, gate(), /full logical backups/],
+    ['it is selective', { warnings: ['selective'] }, gate(), /full logical/],
+    [
+      'a delete of it was sent',
+      { warnings: ['delete_sent'] },
+      gate(),
+      /delete of this backup did not finish/,
+    ],
+    ['a backup runs', {}, busy('backup.run'), /is backing up this cluster/],
+    ['a restore runs', {}, busy('restore.run'), /is restoring this cluster/],
+    ['a delete failed', {}, busy('backup.delete', 'failed'), /did not finish/],
+    [
+      'no storage is applied',
+      {},
+      gate({ configure: { state: 'none', operation_id: '' } }),
+      /no backup storage/,
+    ],
+    [
+      'the settings are not applied, also after a failed restore',
+      {},
+      gate(
+        { configure: { state: 'pending_apply', operation_id: '' } },
+        BACKUP_ON,
+        [anOperation({ kind: 'restore.run', status: 'failed' })]
+      ),
+      /not applied to PBM yet/,
+    ],
+    [
+      'the settings give no configuration',
+      {},
+      gate({
+        configure: { state: 'cannot_apply', operation_id: '', detail: 'why' },
+      }),
+      /cannot apply this cluster's backup settings to PBM: why/,
+    ],
+  ] as const)('refuses when %s', (_when, backup, input, text) => {
+    expect(
+      refusal({ ...backup } as Parameters<typeof aBackup>[0], input)
+    ).toMatch(text);
+  });
+
+  it('refuses while a failed restore may still write, and only then', () => {
+    const failedRestore = busy('restore.run', 'failed');
+    expect(refusal({}, failedRestore, aRestore({ may_be_writing: true }))).toBe(
+      'An earlier restore may still be running. Resume or abandon it first.'
+    );
+    expect(refusal({}, failedRestore, aRestore())).toBe('');
+    expect(refusal({}, failedRestore)).toBe('');
+  });
+
+  it('does not mind backup switched off, a partly restored cluster or an open check', () => {
+    expect(refusal({}, gate({}, [setting('backup.allowed', false)]))).toBe('');
+    expect(
+      refusal({}, gate({ partly_restored_since: '2026-12-24T10:00:00Z' }))
+    ).toBe('');
+    expect(refusal({}, busy('restore.check'))).toBe('');
+  });
+});
+
 describe('deleteRefusal', () => {
   it('allows a finished backup, also with backup off for the cluster', () => {
     expect(
@@ -185,6 +331,9 @@ describe('deleteRefusal', () => {
 
 describe('wayOutOf', () => {
   it.each([
+    ['pbm.install', 'pbm_version_too_old', 'abandon'],
+    ['pbm.install', 'pbm_agent_present', 'resume'],
+    ['pbm.uninstall', 'pbm_version_too_old', 'resume'],
     ['backup.run', 'backup_failed', 'dismiss'],
     ['backup.run', 'backup_cancelled', 'dismiss'],
     ['backup.run', 'start_ambiguous', 'abandon'],
@@ -329,9 +478,20 @@ describe('backupWarnings', () => {
     ['selective', 'This backup holds some namespaces only'],
     ['incompatible', /cannot restore this backup/],
     ['start_adopted', /did not confirm this backup's start/],
-    ['ddl_during_backup', /it may not restore$/],
-    ['ddl_unknown', /could not check/],
+    [
+      'ddl_during_backup',
+      'Collections or indexes were changed while this backup ran; it may not restore',
+    ],
+    [
+      'ddl_unknown',
+      'PMM could not check whether collections or indexes were changed while this backup ran',
+    ],
     ['namespaces_truncated', /namespace list is incomplete/],
+    ['delete_sent', /does not know whether all of its files/],
+    [
+      'pbm_error',
+      /shows this backup with an error, for example because files of it are missing/,
+    ],
     ['new_code', /new_code/],
   ])('puts %s in words', (code, text) => {
     expect(backupWarnings(aBackup({ warnings: [code] }))).toEqual([
@@ -339,7 +499,7 @@ describe('backupWarnings', () => {
     ]);
   });
 
-  it.each(['stalled', 'namespaces_missing'])(
+  it.each(['stalled', 'namespaces_missing', 'delete_sent', 'pbm_error'])(
     'shows %s as a warning, not as information',
     (code) => {
       expect(backupWarnings(aBackup({ warnings: [code] }))[0].severity).toBe(
@@ -372,6 +532,47 @@ describe('isBackupIncomplete', () => {
     expect(
       isBackupIncomplete({ ...incomplete, status: 'BACKUP_STATUS_MISSING' })
     ).toBe(false);
+  });
+});
+
+describe('openPbmOperation', () => {
+  const restore = (id: string, status: 'failed' | 'running') =>
+    anOperation({ id, kind: 'restore.run', status });
+
+  it('prefers the one at work over the failed restore it may repair', () => {
+    const operations = [
+      restore('op-failed', 'failed'),
+      anOperation({ id: 'op-check', kind: 'restore.check' }),
+    ];
+    expect(openPbmOperation(operations, CLUSTER)?.id).toBe('op-check');
+  });
+
+  it('takes the newest of several, and none that ended', () => {
+    const operations = [
+      anOperation({ id: 'op-done', kind: 'restore.run', status: 'abandoned' }),
+      restore('op-new', 'failed'),
+      restore('op-old', 'failed'),
+    ];
+    expect(openPbmOperation(operations, CLUSTER)?.id).toBe('op-new');
+    expect(openPbmOperation(operations, 'cluster-2')).toBeUndefined();
+  });
+});
+
+describe('openWorkText of a restore', () => {
+  it.each([
+    ['restore.check', 'checking', /checking a backup .* before a restore/],
+    ['restore.run', 'checking', /is preparing a restore/],
+    ['restore.run', 'running', /is restoring this cluster/],
+    ['restore.run', 'awaiting_confirmation', /restore .* awaits confirmation/],
+    ['restore.run', 'failed', /last restore did not finish/],
+    ['cluster.allow_writes', 'running', /allowing writes again/],
+    [
+      'cluster.allow_writes',
+      'awaiting_confirmation',
+      /Allowing writes again awaits confirmation/,
+    ],
+  ] as const)('names a %s that is %s', (kind, status, text) => {
+    expect(openWorkText(anOperation({ kind, status })).text).toMatch(text);
   });
 });
 

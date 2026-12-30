@@ -174,7 +174,7 @@ func (s *Service) WithScanScheduler(extensionsURL, token string) *Service {
 	l := s.l.WithField("component", "om-scans")
 	requester := newInventoryScanRequester(s.db, l, client)
 	s.scanScheduler = NewScanScheduler(s.db, l, requester).
-		WithLeader(s.ha).WithReader(newFactReader(client)).WithMetricsReader(s)
+		WithLeader(s.ha).WithReader(newFactReader(client)).WithMetricsReader(s).WithStateUpdater(s.stateUpdater)
 	return s
 }
 
@@ -269,6 +269,21 @@ func (s *Service) WithOperationRunner(extensionsURL, token string) *Service {
 		s.l.WithError(err).Error("failed to register the backup delete operation kind")
 		return s
 	}
+	err = s.operationRegistry.Register(RestoreCheckKind())
+	if err != nil {
+		s.l.WithError(err).Error("failed to register the restore check operation kind")
+		return s
+	}
+	err = s.operationRegistry.Register(RestoreRunKind())
+	if err != nil {
+		s.l.WithError(err).Error("failed to register the restore operation kind")
+		return s
+	}
+	err = s.operationRegistry.Register(AllowWritesKind())
+	if err != nil {
+		s.l.WithError(err).Error("failed to register the allow writes operation kind")
+		return s
+	}
 	client := newExtensionsClient(extensionsURL, token)
 	l := s.l.WithField("component", "om-operations")
 	checks := newFactCheckProvider(newFactReader(client))
@@ -277,12 +292,16 @@ func (s *Service) WithOperationRunner(extensionsURL, token string) *Service {
 	forgetter := inventoryForgetter{app: client.app(probeAppModule)}
 	executors := installStepExecutorProvider{
 		db: s.db, settings: s.settingsRegistry, bootstrap: s.bootstrap, dbops: s.dbops, backup: s.backup, scans: requester,
-		forgetter: forgetter, nudger: s, reader: newFactReader(client), metrics: s, l: s.l,
+		forgetter: forgetter, nudger: s, reader: newFactReader(client), metrics: s,
+		stateUpdater: s.stateUpdater, l: s.l,
 	}
 	s.operationRunner = NewRunner(
 		s.db, l, s.operationRegistry,
 		checks, executors, newCheckScans(requester), s,
 	).WithLeader(s.ha, "").WithVerifier(newImportVerifier(s.db, s.actions))
+	if s.agents != nil {
+		s.operationRunner.WithAgents(s.pmmAgentConnectedByNode)
+	}
 	s.uninstallFactReader = newFactReader(client)
 	s.pbmFactReader = newFactReader(client)
 	return s

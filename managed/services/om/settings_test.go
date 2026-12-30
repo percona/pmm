@@ -17,7 +17,6 @@ package om
 
 import (
 	"encoding/json"
-	"path/filepath"
 	"testing"
 
 	"github.com/google/uuid"
@@ -34,16 +33,14 @@ import (
 
 	omv1 "github.com/percona/pmm/api/om/v1"
 	"github.com/percona/pmm/managed/models"
-	"github.com/percona/pmm/managed/utils/encryption"
 	"github.com/percona/pmm/managed/utils/testdb"
 )
 
 func settingsService(t *testing.T) *Service {
 	t.Helper()
-	t.Setenv(encryption.CustomEncryptionKeyPathEnvVar, filepath.Join(t.TempDir(), "encryption.key"))
-	sqlDB := testdb.OpenShared(t)
+	sqlDB := testdb.OpenParallel(t)
 	t.Cleanup(func() { assert.NoError(t, sqlDB.Close()) })
-	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+	db := reform.NewDB(sqlDB, postgresql.Dialect, sqlLogger(t))
 
 	reg := models.NewOmSettingsRegistry()
 	require.NoError(t, reg.Register(models.OmSettingDef{
@@ -55,6 +52,7 @@ func settingsService(t *testing.T) *Service {
 }
 
 func TestSettingsScope(t *testing.T) {
+	t.Parallel()
 	s := settingsService(t)
 	ctx := t.Context()
 
@@ -87,6 +85,7 @@ func findSetting(settings []*omv1.OmSetting, key string) *omv1.OmSetting {
 }
 
 func TestSettingsHandler(t *testing.T) {
+	t.Parallel()
 	svc := settingsService(t)
 	ctx := t.Context()
 
@@ -125,6 +124,7 @@ func TestSettingsHandler(t *testing.T) {
 }
 
 func TestSettingsAdminRead(t *testing.T) {
+	t.Parallel()
 	svc := settingsService(t)
 	ctx := t.Context()
 	global := []models.OmSettingScope{models.OmSettingGlobal}
@@ -181,6 +181,7 @@ func TestSettingsAdminRead(t *testing.T) {
 }
 
 func TestSettingsConvergingKey(t *testing.T) {
+	t.Parallel()
 	svc := settingsService(t)
 	ctx := t.Context()
 	require.NoError(t, svc.settingsRegistry.Register(models.OmSettingDef{

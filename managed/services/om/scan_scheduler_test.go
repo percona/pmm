@@ -58,7 +58,8 @@ func clusterWithStatus(t *testing.T, q *reform.Querier, status models.OmClusterS
 }
 
 func TestWithScanSchedulerComposition(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	l := logrus.WithField("test", t.Name())
 
 	off := New(db, nil, nil, l).WithScanScheduler("", "")
@@ -74,7 +75,8 @@ func TestWithScanSchedulerComposition(t *testing.T) {
 }
 
 func TestScanSchedulerRequestsManagedClustersOnly(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	managedA := clusterWithStatus(t, db.Querier, models.OmClusterManaged)
 	managedB := clusterWithStatus(t, db.Querier, models.OmClusterManaged)
 	clusterWithStatus(t, db.Querier, models.OmClusterMonitored)
@@ -88,7 +90,8 @@ func TestScanSchedulerRequestsManagedClustersOnly(t *testing.T) {
 }
 
 func TestReconcileMemberArbiters(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := clusterWithStatus(t, db.Querier, models.OmClusterManaged)
 	opID := uuid.New().String()
 	require.NoError(t, db.Insert(&models.OmOperation{
@@ -126,7 +129,8 @@ func TestReconcileMemberArbiters(t *testing.T) {
 }
 
 func TestScanSchedulerNonLeaderDoesNothing(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterWithStatus(t, db.Querier, models.OmClusterManaged)
 
 	fake := &fakeClusterScanRequester{}

@@ -99,7 +99,8 @@ func automationSecretPassword(t *testing.T, db *reform.DB, op *models.OmOperatio
 }
 
 func TestImportExecutorDispatchesTheFirstMember(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	op := importRunningOp(t, db, []importMember{
 		{MemberID: uuid.New().String(), Host: "node-a", RSMemberID: 0},
 		{MemberID: uuid.New().String(), Host: "node-b", RSMemberID: 1},
@@ -128,6 +129,7 @@ func TestImportExecutorDispatchesTheFirstMember(t *testing.T) {
 }
 
 func TestImportExecutorMapsOutcome(t *testing.T) {
+	t.Parallel()
 	ok, blocked, failed := dbopsResultOK, dbopsResultBlocked, dbopsResultFailed
 	for _, tc := range []struct {
 		name   string
@@ -140,7 +142,8 @@ func TestImportExecutorMapsOutcome(t *testing.T) {
 		{"failed", &extensionsDbopsRun{Status: dbopsRunDone, ResultKind: &failed}, StepResultFailed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			db := lockTestDB(t)
+			t.Parallel()
+			db := parallelTestDB(t)
 			op := importRunningOp(t, db, []importMember{{MemberID: uuid.New().String(), Host: "node-a"}})
 			key := op.ID + "/create/1"
 			insertImportStep(t, db, op, key, []byte(`{"run_id":"dbops-1","member_index":0}`))
@@ -156,7 +159,8 @@ func TestImportExecutorMapsOutcome(t *testing.T) {
 }
 
 func TestImportExecutorAdvancesToTheNextMemberOnNotPrimary(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	op := importRunningOp(t, db, []importMember{
 		{MemberID: uuid.New().String(), Host: "node-a", RSMemberID: 0},
 		{MemberID: uuid.New().String(), Host: "node-b", RSMemberID: 1},
@@ -181,7 +185,8 @@ func TestImportExecutorAdvancesToTheNextMemberOnNotPrimary(t *testing.T) {
 }
 
 func TestImportExecutorFailsWhenNoMemberIsPrimary(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	op := importRunningOp(t, db, []importMember{{MemberID: uuid.New().String(), Host: "node-a"}})
 	key := op.ID + "/create/1"
 	insertImportStep(t, db, op, key, []byte(`{"run_id":"dbops-1","member_index":0}`))

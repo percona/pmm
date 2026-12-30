@@ -29,8 +29,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
 	"gopkg.in/reform.v1"
 
+	omv1 "github.com/percona/pmm/api/om/v1"
 	"github.com/percona/pmm/managed/models"
 )
 
@@ -53,7 +55,7 @@ func newBackupRun(t *testing.T) backupRun {
 // newBackupOperation is a running operation of the kind on a cluster PMM installed PBM on.
 func newBackupOperation(t *testing.T, kind string) backupRun {
 	t.Helper()
-	db := lockTestDB(t)
+	db := parallelTestDB(t)
 	run := backupRun{pbmRun: newPbmRun(t, db, kind), db: db}
 	appendAcceptedState(t, db, run.pbmCluster, backupOwnerOperations)
 	return run
@@ -161,17 +163,23 @@ func (r backupRun) reads(
 	return r.tick(t, step, key)
 }
 
-// memberAt returns the member the step's next dispatch goes to, the secondary, member 1, at its first.
+// memberAt returns the member the step's next dispatch goes to: at its first the secondary, member 1, or the primary for the
+// step that reads the cluster.
 func (r backupRun) memberAt(t *testing.T, key string) int {
 	t.Helper()
 	var result []byte
-	require.NoError(t, r.db.QueryRow("SELECT result FROM om_operation_steps WHERE idempotency_key = $1", key).Scan(&result))
+	var step string
+	require.NoError(t, r.db.QueryRow("SELECT result, step FROM om_operation_steps WHERE idempotency_key = $1", key).Scan(&result, &step))
+	first := 1
+	if step == restoreInventoryStep {
+		first = 0
+	}
 	if len(result) == 0 {
-		return 1
+		return first
 	}
 	ref := decodeStepRef(t, result)
 	if len(ref.Targets) == 0 {
-		return 1
+		return first
 	}
 	return ref.Targets[ref.Dispatch%len(ref.Targets)]
 }
@@ -253,7 +261,9 @@ func backupNameAt(at time.Time) string {
 }
 
 func TestBackupPreflightStep(t *testing.T) {
+	t.Parallel()
 	t.Run("passes a healthy cluster, whose arbiter runs no agent and whose storage state was not read", func(t *testing.T) {
+		t.Parallel()
 		run := newBackupRun(t)
 		key := run.begin(t, backupPreflightStep)
 		kind, ref := run.reads(t, backupPreflightStep, key, key+"/0", extensionsPbmHostStepParams{},
@@ -265,6 +275,7 @@ func TestBackupPreflightStep(t *testing.T) {
 	})
 
 	t.Run("takes no dead backup for a busy PBM", func(t *testing.T) {
+		t.Parallel()
 		run := newBackupRun(t)
 		key := run.begin(t, backupPreflightStep)
 		kind, ref := run.reads(t, backupPreflightStep, key, key+"/0", extensionsPbmHostStepParams{}, stalledListing(testBackupName))
@@ -273,6 +284,7 @@ func TestBackupPreflightStep(t *testing.T) {
 	})
 
 	t.Run("takes a backup PBM shows in error for another reason for a busy PBM", func(t *testing.T) {
+		t.Parallel()
 		run := newBackupRun(t)
 		key := run.begin(t, backupPreflightStep)
 		result := stalledListing(testBackupName)
@@ -282,6 +294,7 @@ func TestBackupPreflightStep(t *testing.T) {
 	})
 
 	t.Run("keeps the newest names PBM lists already", func(t *testing.T) {
+		t.Parallel()
 		run := newBackupRun(t)
 		key := run.begin(t, backupPreflightStep)
 		names := make([]string, 101)
@@ -331,6 +344,7 @@ func TestBackupPreflightStep(t *testing.T) {
 		},
 	} {
 		t.Run("fails on "+name, func(t *testing.T) {
+			t.Parallel()
 			run := newBackupRun(t)
 			key := run.begin(t, backupPreflightStep)
 			kind, ref := run.reads(t, backupPreflightStep, key, key+"/0", extensionsPbmHostStepParams{}, statusResult(tc.change))
@@ -342,7 +356,9 @@ func TestBackupPreflightStep(t *testing.T) {
 }
 
 func TestReadBackup(t *testing.T) {
+	t.Parallel()
 	t.Run("reads again, through the next member, after a failed read, and fails after five in a row", func(t *testing.T) {
+		t.Parallel()
 		run := newBackupRun(t)
 		key := run.begin(t, backupPreflightStep)
 		for i, member := range []int{1, 0, 1, 0, 1} {
@@ -365,6 +381,7 @@ func TestReadBackup(t *testing.T) {
 	})
 
 	t.Run("does not take a result of another step for its own", func(t *testing.T) {
+		t.Parallel()
 		run := newBackupRun(t)
 		key := run.begin(t, backupPreflightStep)
 		run.sends(key+"/0", 1, pbmHostStepStatus, extensionsPbmHostStepParams{}, accepted("sub"))
@@ -381,6 +398,7 @@ func TestReadBackup(t *testing.T) {
 	})
 
 	t.Run("blocks at once where the step cannot run as root", func(t *testing.T) {
+		t.Parallel()
 		run := newBackupRun(t)
 		key := run.begin(t, backupPreflightStep)
 		run.sends(key+"/0", 1, pbmHostStepStatus, extensionsPbmHostStepParams{},
@@ -392,7 +410,9 @@ func TestReadBackup(t *testing.T) {
 }
 
 func TestBackupStartStep(t *testing.T) {
+	t.Parallel()
 	t.Run("starts one backup, records it and fixes the storage path", func(t *testing.T) {
+		t.Parallel()
 		run := newBackupRun(t)
 		key := run.begin(t, backupStartStep)
 		started := startedNow()
@@ -428,6 +448,7 @@ func TestBackupStartStep(t *testing.T) {
 	})
 
 	t.Run("claims the record a scan made first and keeps the path an earlier backup fixed", func(t *testing.T) {
+		t.Parallel()
 		run := newBackupRun(t)
 		earlier := models.AcceptedBackupPrefix{Value: "earlier", OperationID: run.op.ID, BackupName: "2026-12-01T00:00:00Z"}
 		require.NoError(t, run.db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
@@ -435,7 +456,7 @@ func TestBackupStartStep(t *testing.T) {
 		}))
 		started := startedNow()
 		found := insertBackup(t, run.db, run.clusterID, started, func(backup *models.OmBackup) {
-			backup.FirstSeenAt = time.Now().Add(time.Second)
+			backup.FirstSeenAt = time.Now().Add(time.Hour)
 		})
 		key := run.begin(t, backupStartStep)
 		run.sends(key+"/0", 1, pbmHostStepBackupStart, extensionsPbmHostStepParams{}, accepted("sub-1"))
@@ -453,6 +474,7 @@ func TestBackupStartStep(t *testing.T) {
 	})
 
 	t.Run("moves on from a member whose pmm-agent is not connected, which got no start", func(t *testing.T) {
+		t.Parallel()
 		run := newBackupRun(t)
 		key := run.begin(t, backupStartStep)
 		run.sends(key+"/0", 1, pbmHostStepBackupStart, extensionsPbmHostStepParams{}, notConnected(1))
@@ -473,6 +495,7 @@ func TestBackupStartStep(t *testing.T) {
 		"no_tmpfs":       "the member has no tmpfs at /run for the step's temporary files",
 	} {
 		t.Run("fails on "+reason+" and a resume starts anew", func(t *testing.T) {
+			t.Parallel()
 			run := newBackupRun(t)
 			run.attempt(t, backupStartStep, models.OmStepFailed, pbmStepRef{Reason: reason})
 			key := run.again(t, backupStartStep)
@@ -488,6 +511,7 @@ func TestBackupStartStep(t *testing.T) {
 	}
 
 	t.Run("sends a start that got no answer again under the same key to the same member", func(t *testing.T) {
+		t.Parallel()
 		run := newBackupRun(t)
 		key := run.begin(t, backupStartStep)
 		req := run.hostStep(key+"/0", 1, pbmHostStepBackupStart, extensionsPbmHostStepParams{OS: "ubuntu"}, nil)
@@ -502,6 +526,7 @@ func TestBackupStartStep(t *testing.T) {
 
 	noParams := extensionsPbmHostStepParams{}
 	t.Run("moves on from a member that is not connected after a send that never left", func(t *testing.T) {
+		t.Parallel()
 		run := newBackupRun(t)
 		key := run.begin(t, backupStartStep)
 		run.neverLeaves(t, backupStartStep, key, key+"/0", pbmHostStepBackupStart, noParams)
@@ -516,6 +541,7 @@ func TestBackupStartStep(t *testing.T) {
 	})
 
 	t.Run("starts no other backup when a send that never left follows a lost one", func(t *testing.T) {
+		t.Parallel()
 		run := newBackupRun(t)
 		key := run.begin(t, backupStartStep)
 		run.backup.On("dispatchHostStep", mock.Anything,
@@ -537,6 +563,7 @@ func TestBackupStartStep(t *testing.T) {
 	})
 
 	t.Run("sends a start that never left once more, as PMM does after a restart", func(t *testing.T) {
+		t.Parallel()
 		run := newBackupRun(t)
 		key := run.begin(t, backupStartStep)
 		run.neverLeaves(t, backupStartStep, key, key+"/0", pbmHostStepBackupStart, noParams)
@@ -547,6 +574,7 @@ func TestBackupStartStep(t *testing.T) {
 	})
 
 	t.Run("counts a send as lost when PMM restarts before it learns that it never left", func(t *testing.T) {
+		t.Parallel()
 		run := newBackupRun(t)
 		key := run.begin(t, backupStartStep)
 		var stored []byte
@@ -566,6 +594,7 @@ func TestBackupStartStep(t *testing.T) {
 	})
 
 	t.Run("counts no start when the elevation cannot be read", func(t *testing.T) {
+		t.Parallel()
 		run := newBackupRun(t)
 		key := run.begin(t, backupStartStep)
 		run.reader.errs = map[string]error{run.memberIDs[1]: errConnectionReset}
@@ -620,6 +649,7 @@ func TestBackupStartStep(t *testing.T) {
 	}
 
 	t.Run("takes the host's own time over PMM's", func(t *testing.T) {
+		t.Parallel()
 		run := newBackupRun(t)
 		key := run.begin(t, backupStartStep)
 		run.sends(key+"/0", 1, pbmHostStepBackupStart, extensionsPbmHostStepParams{}, accepted("sub-1"))
@@ -632,6 +662,7 @@ func TestBackupStartStep(t *testing.T) {
 	})
 
 	t.Run("sends nothing while the storage path overlaps another cluster's", func(t *testing.T) {
+		t.Parallel()
 		run := newBackupRun(t)
 		shared := s3Location("backups", "shared")
 		recordLocation(t, run.db, run.clusterID, shared, false)
@@ -646,6 +677,7 @@ func TestBackupStartStep(t *testing.T) {
 }
 
 func TestBackupLostStart(t *testing.T) {
+	t.Parallel()
 	now := time.Now().UTC().Truncate(time.Second)
 
 	// lose starts a backup whose outcome ends with status and reason, and returns the step's key.
@@ -721,6 +753,10 @@ func TestBackupLostStart(t *testing.T) {
 			run := newBackupRun(t)
 			key := lose(t, run, tc.status, tc.reason, tc.sends)
 			started := backupNameAt(now)
+			if run.stored(t, key).Sent.From == nil {
+				// Without the host's time the name is compared with the time of the send.
+				started = startedNow()
+			}
 			result := listing(started)
 			if tc.snapshot.Type != "" {
 				tc.snapshot.Name = started
@@ -980,6 +1016,7 @@ func TestBackupLostStart(t *testing.T) {
 }
 
 func TestBackupObserveStep(t *testing.T) {
+	t.Parallel()
 	watch := func(t *testing.T) (backupRun, string) {
 		t.Helper()
 		run := newBackupRun(t)
@@ -993,6 +1030,7 @@ func TestBackupObserveStep(t *testing.T) {
 	named := extensionsPbmHostStepParams{Name: testBackupName}
 
 	t.Run("follows a backup to its end and records its size only then", func(t *testing.T) {
+		t.Parallel()
 		run, key := watch(t)
 		running := describeResult("running", "dumpDone")
 		running.Size, running.LastWrite, running.Finish = new(int64(0)), new(int64(1)), new(int64(1796824050))
@@ -1034,6 +1072,7 @@ func TestBackupObserveStep(t *testing.T) {
 		"canceled": {models.OmBackupCancelled, "the backup was cancelled outside PMM"},
 	} {
 		t.Run("fails a backup that ended with "+status, func(t *testing.T) {
+			t.Parallel()
 			run, key := watch(t)
 			kind, ref := run.reads(t, backupObserveStep, key, key+"/0", named, describeResult(status, status))
 			require.Equal(t, StepResultFailed, kind)
@@ -1046,6 +1085,7 @@ func TestBackupObserveStep(t *testing.T) {
 		"running": models.OmBackupRunning, "done": models.OmBackupDone, "error": models.OmBackupFailed, "canceled": models.OmBackupCancelled,
 	} {
 		t.Run("takes the stall off a backup PBM describes as "+status, func(t *testing.T) {
+			t.Parallel()
 			run, key := watch(t)
 			require.NoError(t, run.db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
 				return recordStalledBackup(tx, run.clusterID, testBackupName)
@@ -1058,6 +1098,7 @@ func TestBackupObserveStep(t *testing.T) {
 	}
 
 	t.Run("takes the stall off a backup PBM does not know", func(t *testing.T) {
+		t.Parallel()
 		run, _ := watch(t)
 		require.NoError(t, run.db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
 			err := recordStalledBackup(tx, run.clusterID, testBackupName)
@@ -1072,6 +1113,7 @@ func TestBackupObserveStep(t *testing.T) {
 	})
 
 	t.Run("gives PBM a minute to know the backup, then marks it missing", func(t *testing.T) {
+		t.Parallel()
 		run, key := watch(t)
 		run.sends(key+"/0", 1, pbmHostStepDescribeBackup, named, accepted("sub-1"))
 		run.tick(t, backupObserveStep, key)
@@ -1114,6 +1156,7 @@ func TestBackupObserveStep(t *testing.T) {
 		"failed":         "the step failed",
 	} {
 		t.Run("outlasts ten minutes of reads that fail with "+reason, func(t *testing.T) {
+			t.Parallel()
 			run, key := watch(t)
 			for range 6 {
 				kind, _ := fail(t, run, key, hostStepObserveFailed, reason)
@@ -1128,6 +1171,7 @@ func TestBackupObserveStep(t *testing.T) {
 	}
 
 	t.Run("starts to count failed reads anew after a good one", func(t *testing.T) {
+		t.Parallel()
 		run, key := watch(t)
 		fail(t, run, key, hostStepObserveFailed, "pbm_unread")
 		run.readNow(t, key)
@@ -1137,6 +1181,7 @@ func TestBackupObserveStep(t *testing.T) {
 	})
 
 	t.Run("is blocked only once every member is", func(t *testing.T) {
+		t.Parallel()
 		run, key := watch(t)
 		for range 2 {
 			kind, _ := fail(t, run, key, hostStepObserveBlocked, "privilege")
@@ -1155,6 +1200,7 @@ func TestBackupObserveStep(t *testing.T) {
 		backupWatchPatience - time.Minute: StepResultTimedOut, backupWatchPatience: StepResultBlocked,
 	} {
 		t.Run("answers "+string(want)+" when no pmm-agent has been connected for "+since.String(), func(t *testing.T) {
+			t.Parallel()
 			run, key := watch(t)
 			now := time.Now()
 			storeResult(t, run.db, key, encodeJSON(pbmStepRef{
@@ -1180,6 +1226,7 @@ func TestBackupObserveStep(t *testing.T) {
 	}
 
 	t.Run("fails on a backup PBM's status has shown stalled for five minutes", func(t *testing.T) {
+		t.Parallel()
 		run, key := watch(t)
 		storeResult(t, run.db, key, encodeJSON(pbmStepRef{Backup: testBackupName, Since: new(time.Now().Add(-backupSoonFor))}))
 		for range 3 {
@@ -1197,6 +1244,7 @@ func TestBackupObserveStep(t *testing.T) {
 	})
 
 	t.Run("does not fail on a stall few reads showed or one that ended", func(t *testing.T) {
+		t.Parallel()
 		run, key := watch(t)
 		storeResult(t, run.db, key, encodeJSON(pbmStepRef{Backup: testBackupName, Since: new(time.Now().Add(-backupSoonFor))}))
 		status(t, run, key, "stalled")
@@ -1211,6 +1259,7 @@ func TestBackupObserveStep(t *testing.T) {
 	})
 
 	t.Run("goes on when PBM's status cannot be read", func(t *testing.T) {
+		t.Parallel()
 		run, key := watch(t)
 		storeResult(t, run.db, key, encodeJSON(pbmStepRef{Backup: testBackupName, Since: new(time.Now().Add(-backupSoonFor))}))
 		_, ref := run.reads(t, backupObserveStep, key, key+"/0", named, describeResult("running", "running"))
@@ -1225,6 +1274,7 @@ func TestBackupObserveStep(t *testing.T) {
 	})
 
 	t.Run("records that the backup holds some namespaces only", func(t *testing.T) {
+		t.Parallel()
 		run, key := watch(t)
 		selective := describeResult("done", "done")
 		selective.Selective = new(true)
@@ -1233,6 +1283,7 @@ func TestBackupObserveStep(t *testing.T) {
 	})
 
 	t.Run("leaves out values no backup has", func(t *testing.T) {
+		t.Parallel()
 		run, key := watch(t)
 		odd := describeResult("done", "done")
 		odd.Start, odd.LastWrite, odd.Finish = new(int64(1)), new(int64(1)<<40), new(int64(-1))
@@ -1249,6 +1300,7 @@ func TestBackupObserveStep(t *testing.T) {
 	})
 
 	t.Run("sends a lost read again under a new key", func(t *testing.T) {
+		t.Parallel()
 		run, key := watch(t)
 		run.sends(key+"/0", 1, pbmHostStepDescribeBackup, named, accepted("sub-1"))
 		run.tick(t, backupObserveStep, key)
@@ -1271,6 +1323,7 @@ func TestBackupReadInterval(t *testing.T) {
 }
 
 func TestBackupManifestStep(t *testing.T) {
+	t.Parallel()
 	finished := func(t *testing.T) (backupRun, string, *models.OmBackup) {
 		t.Helper()
 		run := newBackupRun(t)
@@ -1296,19 +1349,21 @@ func TestBackupManifestStep(t *testing.T) {
 	}
 
 	t.Run("records the namespaces through the member that dumped them, without validators or filters", func(t *testing.T) {
+		t.Parallel()
 		run, key, backup := finished(t)
 		run.sends(key+"/0", 0, pbmHostStepManifest, params, accepted("sub-1"))
 		run.tick(t, backupManifestStep, key)
 		run.ends("sub-1", hostStepObserveOk, "", manifestOf(t, `{"kind":"backup_manifest","namespaces_source":"live","namespaces":[
 			{"ns":"shop.orders","type":"collection","options":{"timeseries":{"time_field":"at","meta_field":null,"granularity":"hours",
 				"bucket_max_span_seconds":2592000,"bucket_rounding_seconds":null},"expire_after_seconds":60,"capped":false,"clustered":true,
-				"has_validator":true,"has_collation":false,"validator":{"customer":"canary-value"}},"indexes":[
+				"has_validator":true,"has_collation":false,"other_options":["clusteredIndex","validator"],"validator":{"customer":"canary-value"}},"indexes":[
 				{"name":"b_1_a_-1","key":[{"field":"b","order":1},{"field":"a","order":-1}],"unique":true,"sparse":false,"hidden":false,
 				 "partial":true,"partial_filter_fields":["email"],"partial_filter_expression":{"email":"canary-value"},
-				 "expire_after_seconds":3600,"collation":null},
+				 "expire_after_seconds":3600,"collation":null,"other_options":["partialFilterExpression"]},
 				{"name":"c_1","key":[{"field":"c","order":1}],"unique":false,"sparse":false,"hidden":false,"partial":false,
 				 "partial_filter_fields":[],"expire_after_seconds":null,"collation":{"locale":"canary-value"}}]}],
 			"namespace_count":1,"index_count":2,"missing_namespaces":[],"ddl_count":null,
+			"users":["admin.app"],"roles":null,"structure_changes_after":2,"account_changes_after":null,
 			"warnings":["ddl_unknown","namespaces_from_live_read","Not a code","selective","stalled","namespaces_missing"],"truncated":false}`))
 		kind, _ := run.tick(t, backupManifestStep, key)
 		require.Equal(t, StepResultOk, kind)
@@ -1317,25 +1372,89 @@ func TestBackupManifestStep(t *testing.T) {
 		assert.Equal(t, models.OmBackupNamespacesLive, manifest.NamespacesSource)
 		assert.JSONEq(t, `[{"ns":"shop.orders","type":"collection","options":{"timeseries":{"time_field":"at","granularity":"hours",`+
 			`"bucket_max_span_seconds":2592000},"expire_after_seconds":60,"capped":false,"clustered":true,"has_validator":true,`+
-			`"has_collation":false},"indexes":[{"name":"b_1_a_-1","key":[{"field":"b","order":1},{"field":"a","order":-1}],`+
+			`"has_collation":false,"other_options":["clusteredIndex","validator"]},"indexes":[{"name":"b_1_a_-1","other_options":["partialFilterExpression"],"key":[{"field":"b","order":1},{"field":"a","order":-1}],`+
 			`"unique":true,"sparse":false,"hidden":false,"partial":true,"partial_filter_fields":["email"],"expire_after_seconds":3600,"has_collation":false},`+
-			`{"name":"c_1","key":[{"field":"c","order":1}],"unique":false,"sparse":false,"hidden":false,"partial":false,"has_collation":true}]}]`,
+			`{"name":"c_1","key":[{"field":"c","order":1}],"unique":false,"sparse":false,"hidden":false,"partial":false,"has_collation":true,"other_options":null}]}]`,
 			string(manifest.Manifest))
 		assert.NotContains(t, string(manifest.Manifest), "canary-value")
 		assert.Equal(t, int32(1), manifest.NamespaceCount)
 		assert.Equal(t, int32(2), manifest.IndexCount)
 		assert.False(t, manifest.Truncated)
+		assert.JSONEq(t, `["admin.app"]`, string(manifest.Users))
+		assert.Nil(t, manifest.Roles, "roles that were not recorded are not an empty list")
+		assert.Equal(t, new(int32(2)), manifest.StructureChangesAfter)
+		assert.Nil(t, manifest.AccountChangesAfter)
+		assert.Nil(t, manifest.ChangedDuring, "namespaces that were not recorded are not none")
 		warnings, err := run.record(t, testBackupName).WarningCodes()
 		require.NoError(t, err)
 		assert.Equal(t, []string{"start_adopted", "ddl_unknown", "namespaces_from_live_read"}, warnings)
 	})
 
+	t.Run("records the namespaces that came and went while the backup ran, when the step tells all three", func(t *testing.T) {
+		for lists, want := range map[string]string{
+			`"namespaces_created":["shop.new"],"namespaces_removed":[],"namespaces_unsettled":["shop.edge"]`: `{"created":["shop.new"],"removed":[],` +
+				`"unsettled":["shop.edge"]}`,
+			`"namespaces_created":[],"namespaces_removed":[],"namespaces_unsettled":[]`:                       `{"created":[],"removed":[],"unsettled":[]}`,
+			`"namespaces_created":["shop.new"],"namespaces_removed":["shop.old"],"namespaces_unsettled":null`: "",
+		} {
+			got := string(encodeChangedDuring(manifestOf(t, `{"kind":"backup_manifest",`+lists+`}`)))
+			assert.Equal(t, want, got)
+		}
+	})
+
+	t.Run("warns of namespaces at risk and keeps their names for admins", func(t *testing.T) {
+		t.Parallel()
+		run, _, backup := finished(t)
+		record := func(lists string, warnings []string) *omv1.GetBackupRisksResponse {
+			require.NoError(t, run.db.InTransaction(func(tx *reform.TX) error {
+				return recordBackupManifest(tx, run.clusterID, testBackupName, manifestOf(t, `{"kind":"backup_manifest","namespaces_source":"archive",`+
+					`"namespaces":[],"warnings":["namespaces_at_risk","restore_may_stop"]`+lists+`}`))
+			}))
+			record := run.record(t, testBackupName)
+			got, err := record.WarningCodes()
+			require.NoError(t, err)
+			assert.Equal(t, warnings, got)
+			listed, err := backupToProto(record)
+			require.NoError(t, err)
+			assert.NotContains(t, listed.String(), "shop.")
+			resp, err := (&Service{db: run.db}).GetBackupRisks(t.Context(), &omv1.GetBackupRisksRequest{BackupId: backup.ID})
+			require.NoError(t, err)
+			return resp
+		}
+		_, err := (&Service{db: run.db}).GetBackupRisks(t.Context(), &omv1.GetBackupRisksRequest{BackupId: "none"})
+		assertStatus(t, err, codes.NotFound, "backup none was not found")
+
+		none, err := (&Service{db: run.db}).GetBackupRisks(t.Context(), &omv1.GetBackupRisksRequest{BackupId: backup.ID})
+		require.NoError(t, err)
+		assert.False(t, none.NamespacesAtRiskKnown || none.RestoreMayStopKnown, "a backup without a manifest is not known either")
+
+		resp := record("", []string{"start_adopted"})
+		assert.False(t, resp.NamespacesAtRiskKnown || resp.RestoreMayStopKnown, "a manifest without the lists tells nothing")
+		resp = record(`,"namespaces_at_risk":[],"restore_may_stop":null`, []string{"start_adopted"})
+		assert.True(t, resp.NamespacesAtRiskKnown)
+		assert.False(t, resp.RestoreMayStopKnown, "each list is known for itself")
+		resp = record(`,"namespaces_at_risk":["shop.a"],"restore_may_stop":["shop.b"]`, []string{"start_adopted", "namespaces_at_risk", "restore_may_stop"})
+		assert.True(t, resp.NamespacesAtRiskKnown && resp.RestoreMayStopKnown)
+		assert.Equal(t, []string{"shop.a"}, resp.NamespacesAtRisk)
+		assert.Equal(t, []string{"shop.b"}, resp.RestoreMayStop)
+		resp = record(`,"namespaces_at_risk":null,"restore_may_stop":null`, []string{"start_adopted", "namespaces_at_risk", "restore_may_stop"})
+		assert.Equal(t, []string{"shop.a"}, resp.NamespacesAtRisk, "a later read that cannot tell keeps what is known")
+		assert.Equal(t, []string{"shop.b"}, resp.RestoreMayStop)
+		resp = record(`,"namespaces_at_risk":[],"restore_may_stop":["shop.b"]`, []string{"start_adopted", "restore_may_stop"})
+		assert.Empty(t, resp.NamespacesAtRisk)
+		resp = record(`,"namespaces_at_risk":[],"restore_may_stop":[]`, []string{"start_adopted"})
+		assert.True(t, resp.NamespacesAtRiskKnown && resp.RestoreMayStopKnown)
+		assert.Empty(t, resp.NamespacesAtRisk)
+	})
+
 	t.Run("fails on missing namespaces, keeping the manifest, and a resume replaces it", func(t *testing.T) {
+		t.Parallel()
 		run, key, backup := finished(t)
 		run.sends(key+"/0", 0, pbmHostStepManifest, params, accepted("sub-1"))
 		run.tick(t, backupManifestStep, key)
 		run.ends("sub-1", hostStepObserveOk, "", manifestOf(t, `{"kind":"backup_manifest","namespaces_source":"archive",
-			"namespaces":[],"namespace_count":0,"index_count":0,"missing_namespaces":["shop.a","no namespace","shop.b","shop.c","shop.d","shop.e","shop.f"],"warnings":[],"truncated":false}`))
+			"namespaces":[],"namespace_count":0,"index_count":0,"missing_namespaces":["shop.a","no namespace","shop.b","shop.c","shop.d","shop.e","shop.f"],
+			"namespaces_created":["shop.new"],"namespaces_removed":[],"namespaces_unsettled":["shop.edge"],"warnings":[],"truncated":false}`))
 		kind, ref := run.tick(t, backupManifestStep, key)
 		require.Equal(t, StepResultFailed, kind)
 		assert.Equal(t, "the backup lacks 7 namespaces that existed when it ended", run.failure(t, backupManifestStep, ref))
@@ -1343,6 +1462,7 @@ func TestBackupManifestStep(t *testing.T) {
 		ref.Missing = 1
 		assert.Equal(t, "the backup lacks 1 namespace that existed when it ended", backupReasonDetail(backupManifestStep, ref))
 		assert.JSONEq(t, `[]`, string(stored(t, run, backup).Manifest))
+		assert.JSONEq(t, `{"created":["shop.new"],"removed":[],"unsettled":["shop.edge"]}`, string(stored(t, run, backup).ChangedDuring))
 		assert.JSONEq(t, `["start_adopted","namespaces_missing"]`, string(run.record(t, testBackupName).Warnings))
 
 		require.NoError(t, run.db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
@@ -1359,6 +1479,7 @@ func TestBackupManifestStep(t *testing.T) {
 		"marked as cut":          `"namespace_count":1,"warnings":["namespaces_truncated"]`,
 	} {
 		t.Run("does not take a list "+name+" for proof of a missing namespace", func(t *testing.T) {
+			t.Parallel()
 			run, key, _ := finished(t)
 			run.sends(key+"/0", 0, pbmHostStepManifest, params, accepted("sub-1"))
 			run.tick(t, backupManifestStep, key)
@@ -1382,6 +1503,7 @@ func TestBackupManifestStep(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			run, _, _ := finished(t)
 			_, err := run.db.Exec(`UPDATE om_backups SET warnings = '["namespaces_missing"]' WHERE name = $1`, testBackupName)
 			require.NoError(t, err)
@@ -1393,6 +1515,7 @@ func TestBackupManifestStep(t *testing.T) {
 	}
 
 	t.Run("fails at once when the namespaces cannot be read", func(t *testing.T) {
+		t.Parallel()
 		run, key, _ := finished(t)
 		run.sends(key+"/0", 0, pbmHostStepManifest, params, accepted("sub-1"))
 		run.tick(t, backupManifestStep, key)
@@ -1403,6 +1526,7 @@ func TestBackupManifestStep(t *testing.T) {
 	})
 
 	t.Run("fails without the backup's last write", func(t *testing.T) {
+		t.Parallel()
 		run, key, _ := finished(t)
 		_, err := run.db.Exec("UPDATE om_backups SET restore_to = NULL WHERE name = $1", testBackupName)
 		require.NoError(t, err)
@@ -1428,6 +1552,7 @@ func (r backupRun) readNow(t *testing.T, key string) {
 }
 
 func TestBackupStepsScrubThePassword(t *testing.T) {
+	t.Parallel()
 	run := newBackupRun(t)
 	leak := `Post "x": mongodb://om_pbm:` + run.password + `@127.0.0.1:27018 ` + run.password
 	for step, stepKind := range map[string]string{backupPreflightStep: pbmHostStepStatus, backupStartStep: pbmHostStepBackupStart} {
@@ -1454,6 +1579,7 @@ type assertError string
 func (e assertError) Error() string { return string(e) }
 
 func TestBackupDeadline(t *testing.T) {
+	t.Parallel()
 	timedOut := func(t *testing.T, step string, stepStatus models.OmStepStatus) *string {
 		t.Helper()
 		run := newBackupRun(t)
@@ -1465,26 +1591,31 @@ func TestBackupDeadline(t *testing.T) {
 	}
 
 	t.Run("while PMM watched the backup", func(t *testing.T) {
+		t.Parallel()
 		detail := timedOut(t, backupObserveStep, models.OmStepUnknown)
 		require.NotNil(t, detail)
 		assert.Equal(t, "the backup did not end within 6 hours; PBM may still be running it. Resume to keep watching it", *detail)
 	})
 
 	t.Run("while PMM looked for the backup's start", func(t *testing.T) {
+		t.Parallel()
 		detail := timedOut(t, backupStartStep, models.OmStepUnknown)
 		require.NotNil(t, detail)
 		assert.Equal(t, "PMM could not confirm within 6 hours whether the backup started; PBM may be running it. Resume to look for it", *detail)
 	})
 
 	t.Run("has no text before the start", func(t *testing.T) {
+		t.Parallel()
 		assert.Nil(t, timedOut(t, backupPreflightStep, models.OmStepUnknown))
 	})
 
 	t.Run("has no text right after the start", func(t *testing.T) {
+		t.Parallel()
 		assert.Nil(t, timedOut(t, backupStartStep, models.OmStepSucceeded))
 	})
 
 	t.Run("has no text after the watch", func(t *testing.T) {
+		t.Parallel()
 		assert.Nil(t, timedOut(t, backupObserveStep, models.OmStepSucceeded))
 	})
 
@@ -1500,6 +1631,7 @@ func TestBackupDeadline(t *testing.T) {
 	})
 
 	t.Run("a resume watches the same backup again with a new deadline and the lock kept", func(t *testing.T) {
+		t.Parallel()
 		run := newBackupRun(t)
 		kind := BackupRunKind()
 		run.attempt(t, backupStartStep, models.OmStepSucceeded, pbmStepRef{Backup: testBackupName})

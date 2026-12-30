@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
 	omv1 "github.com/percona/pmm/api/om/v1"
@@ -64,6 +65,7 @@ func (p pbmExecutorOf) Executor(op *models.OmOperation, _ OperationKind) (StepEx
 }
 
 func TestBackupRunDriven(t *testing.T) {
+	t.Parallel()
 	run := newBackupRun(t)
 	_, err := run.db.Exec("UPDATE om_operations SET status = 'checking', params = $1 WHERE id = $2", run.op.Params, run.op.ID)
 	require.NoError(t, err)
@@ -83,6 +85,7 @@ func TestBackupRunDriven(t *testing.T) {
 	unread := extensionsPbmHostStepObservation{Status: hostStepObserveFailed, Reason: new("pbm_unread")}
 	manifest := &pbmHostStepResult{}
 	manifest.Kind, manifest.NamespacesSource = pbmHostStepManifest, "archive"
+	manifest.Namespaces = []backupNamespace{}
 	hosts := &scriptedHostSteps{kinds: map[string]string{}, script: map[string][]extensionsPbmHostStepObservation{
 		pbmHostStepStatus: {ok(listing("2026-12-09T13:47:28Z")), ok(listing(name, "2026-12-09T13:47:28Z"))},
 		pbmHostStepBackupStart: {{
@@ -127,6 +130,10 @@ func TestBackupRunDriven(t *testing.T) {
 
 	_, err = svc.ResumeOperation(t.Context(), &omv1.ResumeOperationRequest{OperationId: run.op.ID, Version: failed.Version})
 	require.NoError(t, err)
+	scan := &scanRun{RunID: "scan-1", Status: scanRunSuccess, StartedAt: now}
+	run.scans.On("startPbmScan", mock.Anything, run.clusterID, run.runPlan(-1, pbmRefreshStep).idempotencyKey(run.op.ID, 1), pbmTestHosts[1]).
+		Return(scan, nil).Once()
+	run.scans.On("getScanRun", mock.Anything, "scan-1").Run(func(mock.Arguments) { run.backupsRead(now, 1, 2) }).Return(scan, nil).Once()
 	done := drive(models.OmOperationSucceeded, nil)
 	assert.Nil(t, done.FailureReason)
 

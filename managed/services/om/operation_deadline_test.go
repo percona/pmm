@@ -45,7 +45,8 @@ func errorCode(t *testing.T, db *reform.DB, operationID string) string {
 }
 
 func TestRunnerFailsExpiredCheckingOperation(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 	setDeadline(t, db, op.ID, time.Now().Add(-time.Minute))
@@ -63,7 +64,8 @@ func TestRunnerFailsExpiredCheckingOperation(t *testing.T) {
 }
 
 func TestRunnerFailsExpiredRunningOperation(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := runningWithLock(t, db, clusterID)
 	setDeadline(t, db, op.ID, time.Now().Add(-time.Minute))
@@ -82,7 +84,8 @@ func TestRunnerFailsExpiredRunningOperation(t *testing.T) {
 }
 
 func TestRunnerKeepsCheckingOperationBeforeDeadline(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 	setDeadline(t, db, op.ID, time.Now().Add(time.Hour))

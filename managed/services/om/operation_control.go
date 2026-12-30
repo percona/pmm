@@ -79,6 +79,10 @@ func cancelOperation(ctx context.Context, db *reform.DB, op *models.OmOperation,
 			moved = advanced
 			return err
 		}
+		err := kind.beforeResolve(tx, op, ResolveCancel)
+		if err != nil {
+			return err
+		}
 		advanced, err := advanceStatus(tx.Querier, op.ID, op.Status, models.OmOperationCancelled, seenVersion)
 		if err != nil {
 			return err

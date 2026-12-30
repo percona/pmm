@@ -65,7 +65,8 @@ func TestMapStepResult(t *testing.T) {
 }
 
 func TestRecordStepResultIgnoresLateResult(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := lockOperation(t, db.Querier, clusterID)
 	step := dispatchingStep(t, db.Querier, op)
@@ -82,7 +83,8 @@ func TestRecordStepResultIgnoresLateResult(t *testing.T) {
 }
 
 func TestRecordStepResultFromRunning(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := lockOperation(t, db.Querier, clusterID)
 	step := dispatchingStep(t, db.Querier, op)
@@ -96,7 +98,8 @@ func TestRecordStepResultFromRunning(t *testing.T) {
 }
 
 func TestDeleteAdministratorSecret(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := lockOperation(t, db.Querier, clusterID)
 	expires := time.Now().Add(time.Hour)
@@ -110,7 +113,8 @@ func TestDeleteAdministratorSecret(t *testing.T) {
 }
 
 func TestResolveUnknownStep(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := lockOperation(t, db.Querier, clusterID)
 
@@ -140,7 +144,8 @@ func TestResolveUnknownStep(t *testing.T) {
 }
 
 func TestPromotePendingSecret(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := lockOperation(t, db.Querier, clusterID)
 	rs := &models.OmReplicaSet{ID: uuid.New().String(), ClusterID: clusterID, Name: "rs0", Role: models.OmReplicaSetRolePlain}

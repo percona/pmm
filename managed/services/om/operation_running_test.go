@@ -110,7 +110,8 @@ func runningOp(t *testing.T, db *reform.DB, clusterID string) (string, int64) {
 }
 
 func TestDriveRunningReprobesAnInconclusiveStepToSuccess(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	opID, epoch := runningOp(t, db, clusterID)
 	ran := false
@@ -133,7 +134,8 @@ func TestDriveRunningReprobesAnInconclusiveStepToSuccess(t *testing.T) {
 }
 
 func TestDriveRunningPersistsAnAdvancedReferenceWhileUnknown(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	opID, epoch := runningOp(t, db, clusterID)
 	ran := false
@@ -166,7 +168,8 @@ func TestDriveRunningPersistsAnAdvancedReferenceWhileUnknown(t *testing.T) {
 }
 
 func TestDriveRunningKeepsTheResolvingProbesResult(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	opID, epoch := runningOp(t, db, clusterID)
 	ran := false
@@ -187,7 +190,8 @@ func TestDriveRunningKeepsTheResolvingProbesResult(t *testing.T) {
 }
 
 func TestDriveRunningReprobesAnInconclusiveStepToFailure(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	opID, epoch := runningOp(t, db, clusterID)
 	ran := false
@@ -208,7 +212,8 @@ func TestDriveRunningReprobesAnInconclusiveStepToFailure(t *testing.T) {
 }
 
 func TestDriveRunningDispatchesAndSucceeds(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	opID, epoch := runningOp(t, db, clusterID)
 	ran := false
@@ -246,7 +251,8 @@ func multiTargetKind(targets ...string) OperationKind {
 }
 
 func TestDriveRunningDispatchesEachTargetDistinctly(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	opID, epoch := runningOp(t, db, clusterID)
 	kind := multiTargetKind(uuid.NewString(), uuid.NewString(), uuid.NewString())
@@ -267,7 +273,8 @@ func TestDriveRunningDispatchesEachTargetDistinctly(t *testing.T) {
 }
 
 func TestDriveRunningRejectsDuplicateStepKeys(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	opID, epoch := runningOp(t, db, clusterID)
 	dup := uuid.NewString()
@@ -278,7 +285,8 @@ func TestDriveRunningRejectsDuplicateStepKeys(t *testing.T) {
 }
 
 func TestDriveRunningResumeOpensNextAttempt(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	opID, epoch := runningOp(t, db, clusterID)
 	ran := false
@@ -361,7 +369,8 @@ func failAfterApply(t *testing.T, db *reform.DB, opID string, kind OperationKind
 }
 
 func TestDriveRunningResumeReopensASucceededStep(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	opID, epoch := runningOp(t, db, clusterID)
 	kind := reopenKind(func(_ *reform.Querier, op *models.OmOperation) ([]StepKey, error) {
@@ -388,7 +397,8 @@ func TestDriveRunningResumeReopensASucceededStep(t *testing.T) {
 }
 
 func TestDriveRunningDispatchesAPlannedStepOfAnEarlierLeaderAnew(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	opID, epoch := runningOp(t, db, clusterID)
 	kind := reopenKind(func(_ *reform.Querier, op *models.OmOperation) ([]StepKey, error) {
@@ -438,7 +448,8 @@ func newReopenedRun(t *testing.T, db *reform.DB) reopenedRun {
 }
 
 func TestFencedDispatchPlannedRefusesAStepItCannotMove(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	refuse := func(t *testing.T, run reopenedRun, stepID, want string) {
 		t.Helper()
 		err := db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
@@ -473,7 +484,8 @@ func TestFencedDispatchPlannedRefusesAStepItCannotMove(t *testing.T) {
 }
 
 func TestDispatchPlannedStepIsFencedByAStaleVersion(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	run := newReopenedRun(t, db)
 	_, err := db.Exec("UPDATE om_operations SET version = version + 1 WHERE id = $1", run.op.ID)
 	require.NoError(t, err)
@@ -503,7 +515,8 @@ func (e *epochExecutor) Run(_ context.Context, _ StepPlan, key string) (StepResu
 }
 
 func TestResumeStampsInFlightStepsWithTheLeaderEpoch(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	opID, first := runningOp(t, db, clusterID)
 	kind := reopenKind(func(_ *reform.Querier, op *models.OmOperation) ([]StepKey, error) {
@@ -550,7 +563,8 @@ func TestResumeStampsInFlightStepsWithTheLeaderEpoch(t *testing.T) {
 }
 
 func TestDriveRunningRestampsInFlightStepsAfterALeaderChange(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	opID, first := runningOp(t, db, clusterID)
 	kind := reopenKind(func(_ *reform.Querier, op *models.OmOperation) ([]StepKey, error) {
@@ -589,7 +603,8 @@ func TestDriveRunningRestampsInFlightStepsAfterALeaderChange(t *testing.T) {
 }
 
 func TestDriveRunningRestampsInFlightStepsBeforeAPlannedDispatch(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	opID, first := runningOp(t, db, clusterID)
 	kind := reopenKind(func(_ *reform.Querier, op *models.OmOperation) ([]StepKey, error) {
@@ -626,7 +641,8 @@ func TestDriveRunningRestampsInFlightStepsBeforeAPlannedDispatch(t *testing.T) {
 }
 
 func TestOperationStepEpochRisesOnlyInFlight(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	opID, epoch := runningOp(t, db, clusterID)
 	kind := reopenKind(nil)
@@ -651,7 +667,8 @@ func TestOperationStepEpochRisesOnlyInFlight(t *testing.T) {
 }
 
 func TestResumeOperationFailsWhenTheReopenFails(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	for name, tc := range map[string]struct {
 		reopen ReopenHook
 		want   string
@@ -703,7 +720,8 @@ func TestResumeOperationFailsWhenTheReopenFails(t *testing.T) {
 }
 
 func TestDriveCancellingFinalizesToCancelled(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	opID, _ := runningOp(t, db, clusterID)
 	op, _, err := getOperation(db.Querier, opID)
@@ -733,7 +751,8 @@ func TestDriveCancellingFinalizesToCancelled(t *testing.T) {
 }
 
 func TestDriveCancellingDefersWhileStepInFlight(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	opID, epoch := runningOp(t, db, clusterID)
 	step := &models.OmOperationStep{
@@ -763,7 +782,8 @@ func TestDriveCancellingDefersWhileStepInFlight(t *testing.T) {
 }
 
 func TestDriveRunningStepFailureFailsOperation(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	opID, epoch := runningOp(t, db, clusterID)
 	ran := false
@@ -783,7 +803,8 @@ func TestDriveRunningStepFailureFailsOperation(t *testing.T) {
 }
 
 func TestDriveRunningRolledBackRunRollsBackOperation(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	opID, epoch := runningOp(t, db, clusterID)
 	terminalRan := false
@@ -808,7 +829,8 @@ func TestDriveRunningRolledBackRunRollsBackOperation(t *testing.T) {
 }
 
 func TestDriveRunningReprobeRolledBackRunRollsBackOperation(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	opID, epoch := runningOp(t, db, clusterID)
 	terminalRan := false
@@ -840,7 +862,8 @@ func resumableTerminalKind(onTerminal *bool) OperationKind {
 }
 
 func TestDriveRunningGenuineFailureKeepsLocksWithoutCompensating(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	opID, epoch := runningOp(t, db, clusterID)
 	terminalRan := false
@@ -863,7 +886,8 @@ func TestDriveRunningGenuineFailureKeepsLocksWithoutCompensating(t *testing.T) {
 }
 
 func TestDriveRunningFencedByStaleEpoch(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	opID, stale := runningOp(t, db, clusterID)
 	acquireLease(t, db.Querier, "newer-leader")
@@ -879,13 +903,14 @@ func TestDriveRunningFencedByStaleEpoch(t *testing.T) {
 }
 
 func TestFailRunningOperationFencedByEpoch(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	opID, stale := runningOp(t, db, clusterID)
 	acquireLease(t, db.Querier, "driver-b")
 
 	err := db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
-		return failRunningOperation(tx, opID, clusterID, "test_reason", stale)
+		return failRunningOperation(tx, &models.OmOperation{ID: opID, ClusterID: &clusterID}, OperationKind{}, "test_reason", stale)
 	})
 	require.NoError(t, err)
 	var st string
@@ -894,7 +919,7 @@ func TestFailRunningOperationFencedByEpoch(t *testing.T) {
 
 	current := acquireLease(t, db.Querier, "driver-b")
 	err = db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
-		return failRunningOperation(tx, opID, clusterID, "test_reason", current)
+		return failRunningOperation(tx, &models.OmOperation{ID: opID, ClusterID: &clusterID}, OperationKind{}, "test_reason", current)
 	})
 	require.NoError(t, err)
 	require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", opID).Scan(&st))

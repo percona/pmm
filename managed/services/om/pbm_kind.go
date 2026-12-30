@@ -16,8 +16,11 @@
 package om
 
 import (
+	"cmp"
 	"encoding/json"
 	"time"
+
+	goversion "github.com/hashicorp/go-version"
 
 	"github.com/percona/pmm/managed/models"
 )
@@ -30,10 +33,13 @@ const (
 )
 
 // pbmKinds are the kinds that work through a cluster's Percona Backup for MongoDB, of which one is open at a time.
-var pbmKinds = []string{pbmInstallKind, pbmUninstallKind, pbmConfigureKind, backupRunKind, backupDeleteKind}
+var pbmKinds = []string{pbmInstallKind, pbmUninstallKind, pbmConfigureKind, backupRunKind, backupDeleteKind, restoreCheckKind, restoreRunKind, allowWritesKind}
+
+// pbmOldestRestorable is the oldest PBM release PMM restores with, so it installs no older one.
+const pbmOldestRestorable = "2.18.0"
 
 // defaultPBMVersion is the Percona Backup for MongoDB release an install sets up when the caller names none.
-const defaultPBMVersion = "2.17.0"
+const defaultPBMVersion = pbmOldestRestorable
 
 // pbmDeadline bounds a backup-agent operation's checking and running; an uninstall's restarts when confirmed.
 const pbmDeadline = 30 * time.Minute
@@ -61,6 +67,9 @@ const (
 
 // pbmReasonAgentPresent is the error code an install blocks with when a member runs a backup agent PMM did not install.
 const pbmReasonAgentPresent = "pbm_agent_present"
+
+// pbmReasonVersionTooOld is why an install recorded for a release older than PMM installs goes no further.
+const pbmReasonVersionTooOld = "pbm_version_too_old"
 
 // Error codes a configure blocks with when a target member's backup agent is not PMM's running release, or its storage
 // key file can be read by others than root.
@@ -111,6 +120,10 @@ type pbmParams struct {
 	Run *backupRunParams `json:"run,omitempty"`
 	// Delete is the backup a delete removes.
 	Delete *backupDeleteParams `json:"delete,omitempty"`
+	// Check is the backup a restore check compares.
+	Check *restoreCheckParams `json:"check,omitempty"`
+	// Restore is what a restore of that backup was agreed to drop.
+	Restore *restoreRunParams `json:"restore,omitempty"`
 }
 
 // pbmParamsOf reads a backup-agent operation's params, returning an empty value when they are unset or malformed.
@@ -176,6 +189,17 @@ func pbmSubjects(op *models.OmOperation) []CheckSubject {
 	return subjects
 }
 
+// pbmAgentNodes returns the nodes of the members a backup-agent operation runs host steps on, by the member's id.
+func pbmAgentNodes(op *models.OmOperation) map[string]string {
+	nodes := make(map[string]string)
+	for _, member := range pbmParamsOf(op).Members {
+		if member.HostStep && member.NodeID != "" {
+			nodes[member.MemberID] = member.NodeID
+		}
+	}
+	return nodes
+}
+
 // pbmInstallSteps creates the user on the replica set, installs the agent on each member, verifies it, then
 // refreshes the backup state.
 func pbmInstallSteps(op *models.OmOperation) []StepPlan {
@@ -225,15 +249,32 @@ func pbmMemberSteps(params pbmParams, step string) []StepPlan {
 	return plans
 }
 
-// pbmInstallCheckSet blocks an install when a target member's agent cannot become root or already runs a backup agent.
+// pbmInstallCheckSet blocks an install of a release older than PMM installs, or when a target member's agent cannot become
+// root or already runs a backup agent.
 func pbmInstallCheckSet(params pbmParams) CheckSet {
 	return CheckSet{
 		Facts: []CheckFact{
 			{Name: factAgentElevation, MaxAge: pbmFactMaxAge},
 			{Name: factPbmHostInstalled, MaxAge: pbmFactMaxAge},
 		},
-		Rules: []BlockingRule{pbmElevationRule(params), pbmAgentAbsentRule(params)},
+		Rules: []BlockingRule{pbmReleaseRule(params), pbmElevationRule(params), pbmAgentAbsentRule(params)},
 	}
+}
+
+// pbmReleaseRule blocks an install of a release PMM does not install.
+func pbmReleaseRule(params pbmParams) BlockingRule {
+	return func(CheckContext) RuleResult {
+		if pbmInstallable(params.PbmVersion) {
+			return RuleResult{}
+		}
+		return RuleResult{Blocked: true, Reason: pbmReasonVersionTooOld}
+	}
+}
+
+// pbmInstallable reports whether PMM installs a PBM release: the oldest one it restores with, or newer.
+func pbmInstallable(release string) bool {
+	version, err := goversion.NewVersion(release)
+	return err == nil && !version.LessThan(goversion.Must(goversion.NewVersion(pbmOldestRestorable)))
 }
 
 // pbmUninstallCheckSet blocks an uninstall when a target member's agent cannot become root; a plan with no
@@ -275,9 +316,10 @@ func pbmKeyFileRule(params pbmParams) BlockingRule {
 }
 
 // pbmAgentsRule blocks when a target member's backup agent is not installed and active, or runs another release than
-// the one PMM installed.
+// the one PMM installed, naming every member that does.
 func pbmAgentsRule(params pbmParams) BlockingRule {
 	return func(ctx CheckContext) RuleResult {
+		other := RuleResult{Blocked: true, Reason: pbmReasonVersionMismatch, Versions: map[string]string{}}
 		for _, member := range params.Members {
 			if !member.HostStep {
 				continue
@@ -287,9 +329,18 @@ func pbmAgentsRule(params pbmParams) BlockingRule {
 			if !installed || factString(facts, factPbmHostUnitActive) != pbmUnitActive {
 				return RuleResult{Blocked: true, Reason: pbmReasonAgentMissing, Path: member.MemberID}
 			}
-			if !pbmSameRelease(factString(facts, factPbmHostPackageVersion), params.PbmVersion) {
-				return RuleResult{Blocked: true, Reason: pbmReasonVersionMismatch, Path: member.MemberID}
+			version := factString(facts, factPbmHostPackageVersion)
+			if pbmSameRelease(version, params.PbmVersion) {
+				continue
 			}
+			if !backupVersion.MatchString(version) {
+				version = ""
+			}
+			other.Path = cmp.Or(other.Path, member.MemberID)
+			other.Versions[member.MemberID] = version
+		}
+		if len(other.Versions) > 0 {
+			return other
 		}
 		return RuleResult{}
 	}

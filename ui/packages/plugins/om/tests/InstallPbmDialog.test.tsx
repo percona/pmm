@@ -333,6 +333,37 @@ describe('InstallPbmDialog', () => {
     );
   });
 
+  it.each([
+    ['its check', 'pbm_version_too_old'],
+    ['a member step', 'failed'],
+  ])('offers only Abandon when %s refused an old release', (_, code) => {
+    startWith({
+      status: 'failed',
+      error_code: code,
+      failure_reason: 'pbm_version_too_old',
+      error_detail: 'this install is for PBM 2.17.0',
+    });
+    expect(screen.getByText(/cannot be resumed/)).toBeInTheDocument();
+    expect(screen.getByTestId('om-pbm-failure-cause')).toHaveTextContent(
+      'Cause: this install is for PBM 2.17.0'
+    );
+    expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Abandon' })).toBeEnabled();
+  });
+
+  it.each(['pending_apply', 'applied', 'none'] as const)(
+    'names configuring PBM as the next step only while settings wait for it: %s',
+    (state) => {
+      useClusterPbmSummaries.mockReturnValue({
+        data: [summary({ configure: { state, operation_id: '' } })],
+      });
+      startWith({ status: 'succeeded' });
+      expect(screen.queryAllByText(/Next, configure PBM/)).toHaveLength(
+        state === 'pending_apply' ? 1 : 0
+      );
+    }
+  );
+
   it('names the member and the cause a failed step reported', () => {
     startWith({
       status: 'failed',

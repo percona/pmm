@@ -79,12 +79,14 @@ func (r configureRun) filled(t *testing.T, db *reform.DB) string {
 }
 
 func TestPbmConfigApplyStep(t *testing.T) {
+	t.Parallel()
 	applyParams := func(r configureRun) extensionsPbmHostStepParams {
 		return extensionsPbmHostStepParams{OS: "ubuntu", ConfigVersion: pbmParamsOf(r.op).Configure.Desired.Version}
 	}
 
 	t.Run("sends the filled document only as the secret, through a secondary first", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
 		key := run.step(t, db, plan, nil)
@@ -109,7 +111,8 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("moves to another member while a member's pmm-agent is not connected", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
 		key := run.step(t, db, plan, nil)
@@ -132,7 +135,8 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("scrubs every key and the agent password from a dispatch error", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
 		key := run.step(t, db, plan, nil)
@@ -148,7 +152,8 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("fails with settings_changed when the settings no longer give the approved configuration", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		moved := cloneStorage(pmmStorageProto)
 		moved.S3.Bucket = "moved"
@@ -164,7 +169,8 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("fails with settings_changed when the stored keys are gone", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		_, err := db.Exec("DELETE FROM om_settings WHERE cluster_id = $1 AND key = $2", run.clusterID, backupCredentialsKey)
 		require.NoError(t, err)
@@ -178,7 +184,8 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("fails with typed_keys_closed once typed keys close", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		closed := models.NewOmSettingsRegistry()
 		require.NoError(t, registerBackupSettings(closed, false))
@@ -193,7 +200,8 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("fails with masked_value for a key that holds PBM's mask", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, pbmMaskedValue)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
 		key := run.step(t, db, plan, nil)
@@ -205,7 +213,8 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("maps om_backup's outcome and keeps the member", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
 		key := run.step(t, db, plan, pbmStepRef{SubmissionID: "sub-1", MemberIndex: 1})
@@ -227,7 +236,8 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("a resumed apply goes to the member an earlier dispatch was accepted by", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
 		require.NoError(t, db.Insert(&models.OmOperationStep{
@@ -251,7 +261,8 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("records the member on the step before the dispatch is sent", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
 		key := run.step(t, db, plan, nil)
@@ -273,7 +284,8 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("a resumed apply stays on the member a dispatch with a lost outcome may have reached", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
 		require.NoError(t, db.Insert(&models.OmOperationStep{
@@ -298,7 +310,8 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("a sealed member whose pmm-agent stays away blocks naming it", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
 		since := time.Now().Add(-pbmRefusalWindow - time.Second)
@@ -320,7 +333,8 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("a refused dispatch does not seal its member", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
 		require.NoError(t, db.Insert(&models.OmOperationStep{
@@ -344,7 +358,8 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("scrubs the keys in each escaped form from an observe error", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		const key = "k/e<y>&+"
 		run := newConfigureRun(t, db, key)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
@@ -359,7 +374,8 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("drops an observe error's text when the keys cannot be read", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		closed := models.NewOmSettingsRegistry()
 		require.NoError(t, registerBackupSettings(closed, false))
@@ -373,7 +389,8 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("refuses an operation with no sealed configuration", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newPbmRun(t, db, pbmConfigureKind)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
 		key := run.step(t, db, plan, nil)
@@ -383,7 +400,8 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("refuses a plan with no member to apply through", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		params := pbmParamsOf(run.op)
 		for i := range params.Members {
@@ -400,7 +418,8 @@ func TestPbmConfigApplyStep(t *testing.T) {
 	})
 
 	t.Run("a step reference that does not decode", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
 		require.NoError(t, db.Insert(&models.OmOperationStep{
@@ -418,6 +437,7 @@ func TestPbmConfigApplyStep(t *testing.T) {
 }
 
 func TestPbmConfigureSettle(t *testing.T) {
+	t.Parallel()
 	started := time.Now().UTC().Add(-time.Minute)
 	scan := func(state string) *scanRun { return &scanRun{RunID: "scan-1", Status: state, StartedAt: started} }
 
@@ -469,7 +489,7 @@ func TestPbmConfigureSettle(t *testing.T) {
 	}
 
 	t.Run("succeeds once PBM settled on the configuration", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		applied(t, db, run, time.Now().Add(-2*time.Minute))
 		read(run, settled(run))
@@ -480,7 +500,7 @@ func TestPbmConfigureSettle(t *testing.T) {
 	})
 
 	t.Run("waits out PBM's storage check before the first scan", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		applied(t, db, run, time.Now().Add(-5*time.Second))
 		plan := run.runPlan(-1, pbmRefreshStep)
@@ -496,7 +516,7 @@ func TestPbmConfigureSettle(t *testing.T) {
 	})
 
 	t.Run("scans through the member the apply ran through", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		applied(t, db, run, time.Now().Add(-time.Minute))
 		plan := run.runPlan(-1, pbmRefreshStep)
@@ -511,7 +531,7 @@ func TestPbmConfigureSettle(t *testing.T) {
 	})
 
 	t.Run("scans again while PBM reads the storage", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		applied(t, db, run, time.Now().Add(-2*time.Minute))
 		cluster := settled(run)
@@ -526,7 +546,7 @@ func TestPbmConfigureSettle(t *testing.T) {
 	})
 
 	t.Run("fails with resync_not_finished when PBM still reads the storage at the end of the wait", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		applied(t, db, run, time.Now().Add(-12*time.Minute))
 		cluster := settled(run)
@@ -541,7 +561,7 @@ func TestPbmConfigureSettle(t *testing.T) {
 	arbiter := map[string]any{"host": "node-c:27018", "role": "A", "ok": false, "storage_error": false}
 
 	t.Run("an arbiter, which PBM lists as not ok, does not hold it back", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		applied(t, db, run, time.Now().Add(-2*time.Minute))
 		read(run, settled(run, agent("node-a:27018", true, false), arbiter, agent("node-b:27018", true, false)))
@@ -552,7 +572,7 @@ func TestPbmConfigureSettle(t *testing.T) {
 	})
 
 	t.Run("a read that lists only an arbiter is not settled", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		applied(t, db, run, time.Now().Add(-2*time.Minute))
 		read(run, settled(run, arbiter))
@@ -562,7 +582,7 @@ func TestPbmConfigureSettle(t *testing.T) {
 	})
 
 	t.Run("a storage error on its first read scans again", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		applied(t, db, run, time.Now().Add(-5*time.Minute))
 		read(run, settled(run, agent("node-a:27018", true, true), agent("node-b:27018", true, false)))
@@ -576,7 +596,7 @@ func TestPbmConfigureSettle(t *testing.T) {
 	})
 
 	t.Run("a storage error that lasts across reads fails with the nodes", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		applied(t, db, run, time.Now().Add(-5*time.Minute))
 		read(run, settled(run, agent("node-a:27018", true, true), agent("not a node", true, true), agent("node-b:27018", true, false)))
@@ -589,7 +609,7 @@ func TestPbmConfigureSettle(t *testing.T) {
 	})
 
 	t.Run("a read without the error clears it", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		applied(t, db, run, time.Now().Add(-5*time.Minute))
 		requested, seen := time.Now().Add(-4*time.Minute), time.Now().Add(-2*time.Minute)
@@ -601,7 +621,7 @@ func TestPbmConfigureSettle(t *testing.T) {
 	})
 
 	t.Run("a settled read after a storage error succeeds", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		applied(t, db, run, time.Now().Add(-5*time.Minute))
 		requested, seen := time.Now().Add(-4*time.Minute), time.Now().Add(-2*time.Minute)
@@ -612,7 +632,7 @@ func TestPbmConfigureSettle(t *testing.T) {
 	})
 
 	t.Run("an error seen before the step's own start does not count", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		applied(t, db, run, time.Now().Add(-30*time.Minute))
 		read(run, settled(run, agent("node-a:27018", true, true), agent("node-b:27018", true, false)))
@@ -624,7 +644,7 @@ func TestPbmConfigureSettle(t *testing.T) {
 	})
 
 	t.Run("a later tick reads the apply from the step reference", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmRefreshStep)
 		at := time.Now().Add(-time.Minute)
@@ -640,7 +660,7 @@ func TestPbmConfigureSettle(t *testing.T) {
 	})
 
 	t.Run("a configuration PBM reports otherwise fails at once", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		applied(t, db, run, time.Now().Add(-30*time.Second))
 		cluster := settled(run)
@@ -656,7 +676,7 @@ func TestPbmConfigureSettle(t *testing.T) {
 	})
 
 	t.Run("an agent that is not ok scans again", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		applied(t, db, run, time.Now().Add(-2*time.Minute))
 		read(run, settled(run, agent("node-a:27018", false, false), agent("node-b:27018", true, false)))
@@ -667,7 +687,7 @@ func TestPbmConfigureSettle(t *testing.T) {
 	})
 
 	t.Run("a storage PBM has not initialized is a storage error", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		applied(t, db, run, time.Now().Add(-5*time.Minute))
 		cluster := settled(run)
@@ -693,7 +713,7 @@ func TestPbmConfigureSettle(t *testing.T) {
 		"a cluster that cannot be read fails the refresh at the end": {requested: time.Now().Add(-pbmSettleWait - time.Second), want: StepResultFailed, reason: pbmReasonStateNotRefreshed},
 	} {
 		t.Run(name, func(t *testing.T) {
-			db := lockTestDB(t)
+			db := parallelTestDB(t)
 			run := newConfigureRun(t, db, canarySecretAccessKey)
 			applied(t, db, run, time.Now().Add(-20*time.Minute))
 			read(run, settled(run))
@@ -708,7 +728,7 @@ func TestPbmConfigureSettle(t *testing.T) {
 	// unreadInitialization runs the refresh on a settled read whose storage initialization PBM's log did not give.
 	unreadInitialization := func(t *testing.T, ref pbmStepRef) (StepResultKind, pbmStepRef) {
 		t.Helper()
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		applied(t, db, run, time.Now().Add(-5*time.Minute))
 		cluster := settled(run)
@@ -734,7 +754,7 @@ func TestPbmConfigureSettle(t *testing.T) {
 	})
 
 	t.Run("a partial scan that read the reader succeeds and names the member it did not read", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		applied(t, db, run, time.Now().Add(-2*time.Minute))
 		read(run, settled(run))
@@ -746,7 +766,7 @@ func TestPbmConfigureSettle(t *testing.T) {
 	})
 
 	t.Run("a running scan that has not read a member is waited for", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		applied(t, db, run, time.Now().Add(-2*time.Minute))
 		read(run, settled(run))
@@ -758,7 +778,7 @@ func TestPbmConfigureSettle(t *testing.T) {
 	})
 
 	t.Run("never succeeds without the reader", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		applied(t, db, run, time.Now().Add(-2*time.Minute))
 		read(run, settled(run))
@@ -772,7 +792,7 @@ func TestPbmConfigureSettle(t *testing.T) {
 	})
 
 	t.Run("never succeeds without a fresh cluster read", func(t *testing.T) {
-		db := lockTestDB(t)
+		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		applied(t, db, run, time.Now().Add(-2*time.Minute))
 		read(run, settled(run))
@@ -787,7 +807,8 @@ func TestPbmConfigureSettle(t *testing.T) {
 }
 
 func TestPbmConfigureResumeAfterStorageFailure(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	run := newConfigureRun(t, db, canarySecretAccessKey)
 	kind := PbmConfigureKind(run.reg)
 	require.NoError(t, acquireLocks(db.Querier, run.op.ID, kind.LockSet(run.op)))

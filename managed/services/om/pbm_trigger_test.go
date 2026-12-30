@@ -109,7 +109,8 @@ func pbmHostsInOrder(t *testing.T, db *reform.DB, fixture pbmCluster) []string {
 }
 
 func TestInstallPbmSealsThePlanAndTheSecret(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	fixture := newPbmCluster(t, db)
 	svc, stub := pbmTriggerService(t, db, pbmHostBody)
 
@@ -152,10 +153,11 @@ func TestInstallPbmSealsThePlanAndTheSecret(t *testing.T) {
 }
 
 func TestInstallPbmIsIdempotent(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	fixture := newPbmCluster(t, db)
 	svc, _ := pbmTriggerService(t, db, pbmHostBody)
-	version := "2.16.0"
+	version := "2.19.0"
 
 	first, err := svc.InstallPbm(callerContext(t), &omv1.InstallPbmRequest{ClusterId: fixture.clusterID, PbmVersion: &version})
 	require.NoError(t, err)
@@ -165,14 +167,15 @@ func TestInstallPbmIsIdempotent(t *testing.T) {
 
 	op, _, err := getOperation(db.Querier, first.OperationId)
 	require.NoError(t, err)
-	assert.Equal(t, "2.16.0", pbmParamsOf(op).PbmVersion)
+	assert.Equal(t, "2.19.0", pbmParamsOf(op).PbmVersion)
 	var secrets int
 	require.NoError(t, db.QueryRow("SELECT count(*) FROM om_secrets WHERE purpose = $1", pbmSecretPurpose).Scan(&secrets))
 	assert.Equal(t, 1, secrets)
 }
 
 func TestInstallPbmReusesALeftoverSecret(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	fixture := newPbmCluster(t, db)
 	svc, _ := pbmTriggerService(t, db, pbmHostBody)
 	var leftover string
@@ -190,10 +193,12 @@ func TestInstallPbmReusesALeftoverSecret(t *testing.T) {
 }
 
 func TestPbmTriggerReturnsTheOpenOperationFirst(t *testing.T) {
+	t.Parallel()
 	noAgent := `{"node_id": "n", "observed": {"os_id": "ubuntu", "os_version_id": "22.04"}}`
 
 	t.Run("an install whose host lost its pmm-agent", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		fixture := newPbmCluster(t, db)
 		svc, stub := pbmTriggerService(t, db, noAgent)
 		open := insertPbmOp(t, db, fixture, pbmInstallKind, models.OmOperationFailed)
@@ -205,7 +210,8 @@ func TestPbmTriggerReturnsTheOpenOperationFirst(t *testing.T) {
 	})
 
 	t.Run("an uninstall whose host lost its pmm-agent", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		fixture := newPbmCluster(t, db)
 		svc, stub := pbmTriggerService(t, db, noAgent)
 		insertPbmItem(t, db, fixture, "package", pbmPackageName, fixture.memberIDs[0], models.OmOwnedPresent)
@@ -219,6 +225,7 @@ func TestPbmTriggerReturnsTheOpenOperationFirst(t *testing.T) {
 }
 
 func TestSealPbmMembersRefusals(t *testing.T) {
+	t.Parallel()
 	seal := func(t *testing.T, db *reform.DB, fixture pbmCluster, targets map[string]pbmTarget) error {
 		t.Helper()
 		return db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
@@ -235,7 +242,8 @@ func TestSealPbmMembersRefusals(t *testing.T) {
 	ubuntu := map[string]any{"os_id": "ubuntu"}
 
 	t.Run("a cluster with no data-bearing member", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		fixture := newPbmCluster(t, db)
 		_, err := db.Exec("UPDATE om_cluster_members SET service_id = NULL WHERE cluster_id = $1", fixture.clusterID)
 		require.NoError(t, err)
@@ -245,7 +253,8 @@ func TestSealPbmMembersRefusals(t *testing.T) {
 	})
 
 	t.Run("a member not linked to a node", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		fixture := newPbmCluster(t, db)
 		hosts := pbmHostsInOrder(t, db, fixture)
 		_, err := db.Exec("UPDATE om_cluster_members SET node_id = NULL WHERE cluster_id = $1 AND host = $2", fixture.clusterID, hosts[0])
@@ -256,7 +265,8 @@ func TestSealPbmMembersRefusals(t *testing.T) {
 	})
 
 	t.Run("a member whose host was not read", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		fixture := newPbmCluster(t, db)
 
 		err := seal(t, db, fixture, map[string]pbmTarget{})
@@ -264,7 +274,8 @@ func TestSealPbmMembersRefusals(t *testing.T) {
 	})
 
 	t.Run("a member no scan reported the OS of", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		fixture := newPbmCluster(t, db)
 
 		err := seal(t, db, fixture, readTargets(fixture, map[string]any{}))
@@ -273,6 +284,7 @@ func TestSealPbmMembersRefusals(t *testing.T) {
 }
 
 func TestRefuseUnsteppedPbmItemsReadError(t *testing.T) {
+	t.Parallel()
 	tx, mock := mockTx(t)
 	failNextQuery(mock, "SELECT host FROM om_cluster_members")
 
@@ -281,7 +293,8 @@ func TestRefuseUnsteppedPbmItemsReadError(t *testing.T) {
 }
 
 func TestSealPbmMembersSharedNodeOnlyWhereStepped(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	fixture := newPbmCluster(t, db)
 	_, err := db.Exec("UPDATE om_cluster_members SET node_id = $1 WHERE cluster_id = $2 AND node_id IS NOT NULL", fixture.nodeIDs[0], fixture.clusterID)
 	require.NoError(t, err)
@@ -300,7 +313,8 @@ func TestSealPbmMembersSharedNodeOnlyWhereStepped(t *testing.T) {
 }
 
 func TestInstallPbmConvergesAnUnfinishedInstall(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	fixture := newPbmCluster(t, db)
 	svc, _ := pbmTriggerService(t, db, pbmHostBody)
 	appendAcceptedState(t, db, fixture, "")
@@ -328,8 +342,10 @@ func TestInstallPbmConvergesAnUnfinishedInstall(t *testing.T) {
 }
 
 func TestInstallPbmRefusals(t *testing.T) {
+	t.Parallel()
 	t.Run("a cluster that is not managed", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		fixture := newPbmCluster(t, db)
 		svc, _ := pbmTriggerService(t, db, pbmHostBody)
 		_, err := db.Exec("UPDATE om_clusters SET status = $1 WHERE id = $2", models.OmClusterMonitored, fixture.clusterID)
@@ -340,7 +356,8 @@ func TestInstallPbmRefusals(t *testing.T) {
 	})
 
 	t.Run("a cluster that does not exist", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		svc, _ := pbmTriggerService(t, db, pbmHostBody)
 		clusterID := uuid.New().String()
 
@@ -349,7 +366,8 @@ func TestInstallPbmRefusals(t *testing.T) {
 	})
 
 	t.Run("an id that is not a UUID", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		svc, _ := pbmTriggerService(t, db, pbmHostBody)
 
 		for _, clusterID := range []string{"not-a-uuid", "urn:uuid:" + uuid.New().String(), strings.Repeat("z", 36)} {
@@ -361,18 +379,33 @@ func TestInstallPbmRefusals(t *testing.T) {
 	})
 
 	t.Run("a cluster PMM already installed the agent on", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		fixture := newPbmCluster(t, db)
 		svc, _ := pbmTriggerService(t, db, pbmHostBody)
 		appendAcceptedState(t, db, fixture, backupOwnerOperations)
 
 		_, err := svc.InstallPbm(callerContext(t), &omv1.InstallPbmRequest{ClusterId: fixture.clusterID})
 		assertStatus(t, err, codes.FailedPrecondition,
-			"PMM already installed Percona Backup for MongoDB on cluster "+fixture.clusterID+"; uninstall it before installing again")
+			"PMM already installed Percona Backup for MongoDB on cluster "+fixture.clusterID+"; to install it again, uninstall it first, then install it "+
+				"and configure it once more; the backup settings and the backups are kept")
+	})
+
+	t.Run("a release older than PMM restores with, even while an install is open", func(t *testing.T) {
+		t.Parallel()
+		db := parallelTestDB(t)
+		fixture := newPbmCluster(t, db)
+		svc, stub := pbmTriggerService(t, db, pbmHostBody)
+		insertPbmOp(t, db, fixture, pbmInstallKind, models.OmOperationFailed)
+
+		_, err := svc.InstallPbm(callerContext(t), &omv1.InstallPbmRequest{ClusterId: fixture.clusterID, PbmVersion: new("2.17.0")})
+		assertStatus(t, err, codes.InvalidArgument, "PBM 2.17.0 is older than 2.18.0, the oldest release PMM installs")
+		assert.Empty(t, stub.calls)
 	})
 
 	t.Run("an open uninstall", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		fixture := newPbmCluster(t, db)
 		svc, _ := pbmTriggerService(t, db, pbmHostBody)
 		open := insertPbmOp(t, db, fixture, pbmUninstallKind, models.OmOperationAwaitingConfirmation)
@@ -389,7 +422,8 @@ func TestInstallPbmRefusals(t *testing.T) {
 		{"cluster", models.OmLockExclusive},
 	} {
 		t.Run("a held "+lock.kind+" lock", func(t *testing.T) {
-			db := lockTestDB(t)
+			t.Parallel()
+			db := parallelTestDB(t)
 			fixture := newPbmCluster(t, db)
 			svc, _ := pbmTriggerService(t, db, pbmHostBody)
 			holder := insertReleaseOp(t, db, models.OmClusterImported, fixture.clusterID)
@@ -401,7 +435,8 @@ func TestInstallPbmRefusals(t *testing.T) {
 	}
 
 	t.Run("a member on an OS Operations does not install onto", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		fixture := newPbmCluster(t, db)
 		svc, _ := pbmTriggerService(t, db,
 			`{"node_id": "n", "executor_host": "exec-1", "observed": {"os_id": "debian", "os_version_id": "12"}}`)
@@ -412,7 +447,8 @@ func TestInstallPbmRefusals(t *testing.T) {
 	})
 
 	t.Run("a member whose node has no pmm-agent", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		fixture := newPbmCluster(t, db)
 		svc, _ := pbmTriggerService(t, db, `{"node_id": "n", "observed": {"os_id": "ubuntu", "os_version_id": "22.04"}}`)
 
@@ -422,7 +458,8 @@ func TestInstallPbmRefusals(t *testing.T) {
 	})
 
 	t.Run("a cluster that is not a replica set", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		fixture := newPbmCluster(t, db)
 		svc, _ := pbmTriggerService(t, db, pbmHostBody)
 		_, err := db.Exec("UPDATE om_clusters SET kind = $1 WHERE id = $2", models.OmClusterSharded, fixture.clusterID)
@@ -433,7 +470,8 @@ func TestInstallPbmRefusals(t *testing.T) {
 	})
 
 	t.Run("members that share a node", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		fixture := newPbmCluster(t, db)
 		svc, _ := pbmTriggerService(t, db, pbmHostBody)
 		_, err := db.Exec("UPDATE om_cluster_members SET node_id = $1 WHERE cluster_id = $2 AND node_id IS NOT NULL", fixture.nodeIDs[0], fixture.clusterID)
@@ -445,7 +483,8 @@ func TestInstallPbmRefusals(t *testing.T) {
 	})
 
 	t.Run("a cluster with no automation user", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		fixture := newPbmCluster(t, db)
 		svc, _ := pbmTriggerService(t, db, pbmHostBody)
 		_, err := db.Exec("UPDATE om_owned_items SET state = $1 WHERE id = $2", models.OmOwnedRemoved, fixture.itemID)
@@ -457,7 +496,8 @@ func TestInstallPbmRefusals(t *testing.T) {
 	})
 
 	t.Run("no secret or operation is written on a refusal", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		fixture := newPbmCluster(t, db)
 		svc, _ := pbmTriggerService(t, db,
 			`{"node_id": "n", "executor_host": "exec-1", "observed": {"os_id": "debian", "os_version_id": "12"}}`)
@@ -473,7 +513,8 @@ func TestInstallPbmRefusals(t *testing.T) {
 }
 
 func TestUninstallPbmRefusesItemsItCannotReach(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	fixture := newPbmCluster(t, db)
 	svc, _ := pbmTriggerService(t, db, pbmHostBody)
 	insertPbmItem(t, db, fixture, "package", pbmPackageName, fixture.memberIDs[1], models.OmOwnedPresent)
@@ -485,8 +526,10 @@ func TestUninstallPbmRefusesItemsItCannotReach(t *testing.T) {
 }
 
 func TestPbmTriggerBeginsOnAFreshScan(t *testing.T) {
+	t.Parallel()
 	t.Run("install", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		fixture := newPbmCluster(t, db)
 		svc, _ := pbmTriggerService(t, db, pbmHostBody)
 
@@ -496,7 +539,8 @@ func TestPbmTriggerBeginsOnAFreshScan(t *testing.T) {
 	})
 
 	t.Run("uninstall", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		fixture := newPbmCluster(t, db)
 		svc, _ := pbmTriggerService(t, db, pbmHostBody)
 		insertPbmItem(t, db, fixture, "user", pbmUserKey, "", models.OmOwnedPresent)
@@ -541,8 +585,10 @@ func assertPbmCheckWaitsForFreshScan(t *testing.T, db *reform.DB, operationID st
 }
 
 func TestUninstallPbm(t *testing.T) {
+	t.Parallel()
 	t.Run("refuses a cluster PMM did not install the agent on", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		fixture := newPbmCluster(t, db)
 		svc, stub := pbmTriggerService(t, db, pbmHostBody)
 
@@ -553,7 +599,8 @@ func TestUninstallPbm(t *testing.T) {
 	})
 
 	t.Run("steps only on the members PMM installed the agent on", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		fixture := newPbmCluster(t, db)
 		svc, stub := pbmTriggerService(t, db, pbmHostBody)
 		insertPbmItem(t, db, fixture, "user", pbmUserKey, "", models.OmOwnedPresent)

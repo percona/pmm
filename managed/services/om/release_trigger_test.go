@@ -37,7 +37,8 @@ func releaseService(t *testing.T, db *reform.DB) *Service {
 }
 
 func TestTriggerReleaseSealsAManagedCluster(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := releaseService(t, db)
 	fixture := newManagedCluster(t, db, models.OmClusterImported)
 
@@ -64,7 +65,8 @@ func TestTriggerReleaseSealsAManagedCluster(t *testing.T) {
 }
 
 func TestTriggerReleaseRefusesDuringPbmWork(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := releaseService(t, db)
 	fixture := newManagedCluster(t, db, models.OmClusterImported)
 	opID := insertPbmOperation(t, db, fixture.clusterID, pbmUninstallKind, models.OmOperationRunning)
@@ -76,7 +78,8 @@ func TestTriggerReleaseRefusesDuringPbmWork(t *testing.T) {
 }
 
 func TestConfirmReleaseRefusesDuringPbmWork(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	reg := NewOperationRegistry()
 	require.NoError(t, reg.Register(ReleaseKind()))
 	svc := &Service{db: db, l: logrus.WithField("test", t.Name()), operationRegistry: reg}
@@ -109,7 +112,8 @@ func TestConfirmReleaseRefusesDuringPbmWork(t *testing.T) {
 }
 
 func TestTriggerReleaseRefusesANonManagedCluster(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := releaseService(t, db)
 
 	insert := func(kind models.OmClusterKind, st models.OmClusterStatus) string {
@@ -151,7 +155,8 @@ func TestTriggerReleaseRefusesANonManagedCluster(t *testing.T) {
 }
 
 func TestTriggerReleaseIsIdempotent(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := releaseService(t, db)
 	fixture := newManagedCluster(t, db, models.OmClusterImported)
 

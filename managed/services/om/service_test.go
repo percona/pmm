@@ -63,12 +63,13 @@ func (f fakeHA) LeaderID() string { return f.leaderID }
 
 func serviceTestDB(t *testing.T) *reform.DB {
 	t.Helper()
-	sqlDB := testdb.OpenShared(t)
-	return reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+	sqlDB := testdb.OpenParallel(t)
+	return reform.NewDB(sqlDB, postgresql.Dialect, sqlLogger(t))
 }
 
 // TestGetTopologyNeverCollects checks GetTopology serves memory or the stored snapshot and never collects.
 func TestGetTopologyNeverCollects(t *testing.T) {
+	t.Parallel()
 	db := serviceTestDB(t)
 
 	// Persisted by one instance and restored by another, as across a restart.
@@ -95,6 +96,7 @@ func TestGetTopologyNeverCollects(t *testing.T) {
 
 // TestGetTopologyColdStart checks that with nothing collected, GetTopology returns an empty, stale document.
 func TestGetTopologyColdStart(t *testing.T) {
+	t.Parallel()
 	db := serviceTestDB(t)
 	svc := &Service{db: db, vmClient: panicVM{t: t}, l: logrus.WithField("test", t.Name())}
 
@@ -108,6 +110,7 @@ func TestGetTopologyColdStart(t *testing.T) {
 
 // TestGetTopologyConcurrentReadsDoNotRace is meaningful only under -race.
 func TestGetTopologyConcurrentReadsDoNotRace(t *testing.T) {
+	t.Parallel()
 	db := serviceTestDB(t)
 	svc := &Service{db: db, vmClient: panicVM{t: t}, l: logrus.WithField("test", t.Name())}
 
@@ -192,6 +195,7 @@ func TestSourcesOrdering(t *testing.T) {
 }
 
 func TestCollectPersistFailureStillReturnsDocument(t *testing.T) {
+	t.Parallel()
 	db := serviceTestDB(t)
 
 	node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{NodeName: "node00"})
@@ -223,6 +227,7 @@ func TestCollectPersistFailureStillReturnsDocument(t *testing.T) {
 // TestRunSyncsInventoryEnabledOnStartup covers a server started already OM-enabled: applyOMSwitch fires only
 // on a ChangeSettings transition, so Run must sync PMM Extensions' ENABLED flag itself before the ticker loop.
 func TestRunSyncsInventoryEnabledOnStartup(t *testing.T) {
+	t.Parallel()
 	db := serviceTestDB(t)
 	_, err := models.UpdateSettings(db.Querier, &models.ChangeSettingsParams{EnableOM: new(true)})
 	require.NoError(t, err)
@@ -340,6 +345,7 @@ func runWithSwitchStub(t *testing.T, stub *switchStub) (*Service, func()) {
 // TestRunRetriesTheStartupWriteUntilItLands covers PMM Extensions not answering yet at startup while it still holds
 // ENABLED from before: the matching value must not stand in for the write that asks for the restart sweep.
 func TestRunRetriesTheStartupWriteUntilItLands(t *testing.T) {
+	t.Parallel()
 	stub := &switchStub{}
 	stub.enabled.Store(true)
 	stub.refusals.Store(1)
@@ -360,6 +366,7 @@ func TestRunRetriesTheStartupWriteUntilItLands(t *testing.T) {
 // TestRunRewritesAMatchingSwitchOnlyAtStartup covers a restart: the startup write is what asks for the app's sweep,
 // and a tick must not repeat it while ENABLED already matches.
 func TestRunRewritesAMatchingSwitchOnlyAtStartup(t *testing.T) {
+	t.Parallel()
 	stub := &switchStub{}
 	stub.enabled.Store(true)
 	_, stop := runWithSwitchStub(t, stub)
@@ -374,6 +381,7 @@ func TestRunRewritesAMatchingSwitchOnlyAtStartup(t *testing.T) {
 // TestRunRetriesAFailedSwitchChange covers an ENABLED write that failed after the switch changed: without a
 // correction, PMM's switch and ENABLED disagree until the next restart.
 func TestRunRetriesAFailedSwitchChange(t *testing.T) {
+	t.Parallel()
 	stub := &switchStub{}
 	svc, stop := runWithSwitchStub(t, stub)
 
@@ -397,6 +405,7 @@ func TestRunRetriesAFailedSwitchChange(t *testing.T) {
 // TestRunCorrectsASwitchChangedElsewhere covers ENABLED moving without this process writing it, as when another HA
 // node's write failed or went stale, or PMM Extensions lost its settings, and its correction asks for no sweep.
 func TestRunCorrectsASwitchChangedElsewhere(t *testing.T) {
+	t.Parallel()
 	stub := &switchStub{}
 	stub.enabled.Store(true)
 	_, stop := runWithSwitchStub(t, stub)
@@ -454,6 +463,7 @@ func TestATickRetriesARefusedSwitchOnWithItsSweep(t *testing.T) {
 // TestRunWritesNothingWhileTheAppCannotBeRead covers PMM Extensions answering writes but not reads: a tick that
 // cannot compare must not write.
 func TestRunWritesNothingWhileTheAppCannotBeRead(t *testing.T) {
+	t.Parallel()
 	stub := &switchStub{}
 	stub.enabled.Store(true)
 	_, stop := runWithSwitchStub(t, stub)

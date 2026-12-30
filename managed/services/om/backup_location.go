@@ -49,6 +49,14 @@ func lockBackupLocations(q *reform.Querier) error {
 	return nil
 }
 
+// configureMayHaveReached is the condition that a configure o has an apply, step $2, that may have reached PBM.
+const configureMayHaveReached = `EXISTS (SELECT 1 FROM om_operation_steps p WHERE p.operation_id = o.id AND p.step = $2
+  AND (p.result->>'submission_id' <> '' OR p.result->>'may_have_reached' = 'true' OR p.result->>'send_lost' = 'true'))`
+
+// noConfigureSince is the condition that no configure, kind $1, of its cluster succeeded since a configure o.
+const noConfigureSince = `NOT EXISTS (SELECT 1 FROM om_operations n
+  WHERE n.cluster_id = o.cluster_id AND n.kind = $1 AND n.status = 'succeeded' AND n.created_at >= o.created_at)`
+
 // backupLocationsQuery reads every storage a cluster ever had applied, and those of configures that are open or may have
 // reached PBM; a cluster in $3 narrows both to what PBM on it can work on: its current storage and the configures since.
 const backupLocationsQuery = `
@@ -60,12 +68,49 @@ UNION
 SELECT c.id, c.name, c.status, o.params #> '{configure,desired,document,storage}'
 FROM om_clusters c JOIN om_operations o ON o.cluster_id = c.id
 WHERE o.kind = $1 AND o.params #> '{configure,desired,document,storage}' IS NOT NULL
-  AND (o.status NOT IN ('succeeded', 'cancelled', 'rolled_back', 'abandoned', 'external')
-    OR EXISTS (SELECT 1 FROM om_operation_steps p WHERE p.operation_id = o.id AND p.step = $2 AND (p.result->>'submission_id' <> ''
-      OR p.result->>'may_have_reached' = 'true' OR p.result->>'send_lost' = 'true')))
-  AND ($3::uuid IS NULL OR (c.id = $3::uuid AND NOT EXISTS (SELECT 1 FROM om_operations n
-    WHERE n.cluster_id = c.id AND n.kind = $1 AND n.status = 'succeeded' AND n.created_at >= o.created_at)))
+  AND (o.status NOT IN ('succeeded', 'cancelled', 'rolled_back', 'abandoned', 'external') OR ` + configureMayHaveReached + `)
+  AND ($3::uuid IS NULL OR (c.id = $3::uuid AND ` + noConfigureSince + `))
 ORDER BY 2, 1`
+
+// unsettledConfigsQuery reads the configurations of a cluster's configures since its last succeeded one that may have
+// reached PBM, but for the operation in $4.
+const unsettledConfigsQuery = `
+SELECT o.params #> '{configure,desired}' FROM om_operations o
+WHERE o.cluster_id = $3 AND o.kind = $1 AND o.id IS DISTINCT FROM $4::uuid AND ` + configureMayHaveReached + ` AND ` + noConfigureSince + `
+ORDER BY o.created_at`
+
+// unsettledConfigs returns the configurations other than the applied one that PBM on the cluster may hold, as a
+// configure since may have reached PBM and never succeeded; except leaves one operation out unless nil.
+func unsettledConfigs(
+	q *reform.Querier, clusterID string, applied *models.AcceptedBackupConfig, except *string,
+) ([]models.AcceptedBackupConfig, error) {
+	rows, err := q.Query(unsettledConfigsQuery, pbmConfigureKind, pbmConfigApplyStep, clusterID, except)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the configures that may have reached PBM: %w", err)
+	}
+	defer rows.Close() //nolint:errcheck
+	var configs []models.AcceptedBackupConfig
+	for rows.Next() {
+		var encoded []byte
+		err = rows.Scan(&encoded)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read a configure that may have reached PBM: %w", err)
+		}
+		var config models.AcceptedBackupConfig
+		err = json.Unmarshal(encoded, &config)
+		if err != nil {
+			return nil, fmt.Errorf("failed to decode a configure that may have reached PBM: %w", err)
+		}
+		if applied == nil || config.Version != applied.Version {
+			configs = append(configs, config)
+		}
+	}
+	err = rows.Err()
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the configures that may have reached PBM: %w", err)
+	}
+	return configs, nil
+}
 
 // readBackupLocations returns the locations of all clusters, whatever became of a cluster or of a location it has left,
 // as the backups stay in the storage.

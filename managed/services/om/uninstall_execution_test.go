@@ -155,7 +155,8 @@ func memberWithoutService(t *testing.T, db *reform.DB, clusterID string) string 
 }
 
 func TestUninstallForgetDeletesTheServiceAndNudges(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	serviceID := uuid.New().String()
 	memberID := scanMember(t, db, lockCluster(t, db.Querier), serviceID)
 	op := uninstallForgetOp(t, db, memberID)
@@ -174,7 +175,8 @@ func TestUninstallForgetDeletesTheServiceAndNudges(t *testing.T) {
 }
 
 func TestUninstallForgetSkipsAMemberWithNoServiceLink(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	memberID := memberWithoutService(t, db, lockCluster(t, db.Querier))
 	op := uninstallForgetOp(t, db, memberID)
 	forgetter := &fakeForgetter{}
@@ -191,7 +193,8 @@ func TestUninstallForgetSkipsAMemberWithNoServiceLink(t *testing.T) {
 }
 
 func TestUninstallStepExecutorSubmitsOnFirstRun(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	op := uninstallOpWithPlan(t, db)
 	key := op.ID + "/member/m1/host/uninstall_remove/1"
 	insertUninstallStep(t, db, op, key, uninstallRemoveStep, 7, "")
@@ -224,6 +227,7 @@ func TestUninstallStepExecutorSubmitsOnFirstRun(t *testing.T) {
 }
 
 func TestUninstallStepExecutorRefusalIsTerminal(t *testing.T) {
+	t.Parallel()
 	refusal := func(kind StepResultKind) *extensionsHostStepResponse {
 		return &extensionsHostStepResponse{Refusal: &hostStepRefusal{Kind: string(kind)}}
 	}
@@ -237,7 +241,8 @@ func TestUninstallStepExecutorRefusalIsTerminal(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			db := lockTestDB(t)
+			t.Parallel()
+			db := parallelTestDB(t)
 			op := uninstallOpWithPlan(t, db)
 			key := op.ID + "/member/m1/host/uninstall_stop/1"
 			insertUninstallStep(t, db, op, key, uninstallStopStep, 1, "")
@@ -254,6 +259,7 @@ func TestUninstallStepExecutorRefusalIsTerminal(t *testing.T) {
 }
 
 func TestUninstallStepExecutorObservesSubmission(t *testing.T) {
+	t.Parallel()
 	detail := "data directory not empty"
 	cases := map[string]struct {
 		obs  *extensionsHostStepObservation
@@ -267,7 +273,8 @@ func TestUninstallStepExecutorObservesSubmission(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			db := lockTestDB(t)
+			t.Parallel()
+			db := parallelTestDB(t)
 			op := uninstallOpWithPlan(t, db)
 			key := op.ID + "/member/m1/host/uninstall_remove/1"
 			insertUninstallStep(t, db, op, key, uninstallRemoveStep, 7, "sub-1")
@@ -292,7 +299,8 @@ func TestUninstallStepExecutorObservesSubmission(t *testing.T) {
 }
 
 func TestUninstallStepExecutorDefaultsElevation(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	op := uninstallOpWithPlan(t, db)
 	key := op.ID + "/member/m1/host/uninstall_stop/1"
 	insertUninstallStep(t, db, op, key, uninstallStopStep, 1, "")
@@ -307,7 +315,8 @@ func TestUninstallStepExecutorDefaultsElevation(t *testing.T) {
 }
 
 func TestUninstallStepExecutorUnknownMember(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	op := uninstallOpWithPlan(t, db)
 	runner := &fakeHostStepRunner{resp: &extensionsHostStepResponse{}}
 	e := &uninstallStepExecutor{db: db, bootstrap: runner, reader: elevationReader(""), op: op, l: logrus.NewEntry(logrus.New())}

@@ -1459,6 +1459,7 @@ const CONFIGURE_PLAN = {
   operation_id: 'op-cfg',
   cluster_id: 'c-alpha',
   configured_before: true,
+  current_unknown: false,
   changes: [
     {
       path: 'storage.s3.bucket',
@@ -1774,6 +1775,25 @@ describe('BackupSettingsDialog for an admin, with a configure', () => {
     expect(
       calls.filter((call) => call.url.endsWith(':configurePbm'))
     ).toHaveLength(1);
+  });
+
+  it('offers to apply the settings again while it is not known which ones PBM has', async () => {
+    fixture = { storage: OWN_S3 };
+    renderDialog('operations', {
+      state: 'pending_apply',
+      operation_id: '',
+      reason: 'config_unknown',
+      detail: 'an earlier change may have reached PBM',
+    });
+
+    const notice = await screen.findByTestId('om-pbm-configure-notice');
+    expect(notice).toHaveTextContent(
+      'PBM on this cluster may not have these settings.'
+    );
+    expect(screen.getByTestId('om-pbm-configure-reason')).toHaveTextContent(
+      'an earlier change may have reached PBM'
+    );
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled();
   });
 
   it('reopens a configure still checking from its notice', async () => {

@@ -72,7 +72,8 @@ func insertBootstrapStep(t *testing.T, db *reform.DB, op *models.OmOperation, ke
 }
 
 func TestInstallExecutorCreatesTheRunOnTheFirstProbe(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	op := installOpWithPlan(t, db)
 	fake := &fakeBootstrapRunner{}
 	executor := &installStepExecutor{db: db, bootstrap: fake, op: op}
@@ -109,8 +110,10 @@ func installOpWithLabels(t *testing.T, db *reform.DB, environment, cluster strin
 }
 
 func TestInstallExecutorStoresRunLabels(t *testing.T) {
+	t.Parallel()
 	t.Run("stores environment and cluster on the first probe", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		op := installOpWithLabels(t, db, "staging", "orders")
 		executor := &installStepExecutor{db: db, bootstrap: &fakeBootstrapRunner{}, op: op}
 
@@ -124,7 +127,8 @@ func TestInstallExecutorStoresRunLabels(t *testing.T) {
 	})
 
 	t.Run("keeps no row for a run labelled with neither", func(t *testing.T) {
-		db := lockTestDB(t)
+		t.Parallel()
+		db := parallelTestDB(t)
 		op := installOpWithLabels(t, db, "", "")
 		executor := &installStepExecutor{db: db, bootstrap: &fakeBootstrapRunner{}, op: op}
 
@@ -137,6 +141,7 @@ func TestInstallExecutorStoresRunLabels(t *testing.T) {
 }
 
 func TestInstallExecutorMapsRunStatus(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		runStatus string
 		result    StepResultKind
@@ -147,7 +152,8 @@ func TestInstallExecutorMapsRunStatus(t *testing.T) {
 		{bootstrapRunRolledBack, StepResultRolledBack},
 	} {
 		t.Run(tc.runStatus, func(t *testing.T) {
-			db := lockTestDB(t)
+			t.Parallel()
+			db := parallelTestDB(t)
 			op := installOpWithPlan(t, db)
 			key := op.ID + "/run/bootstrap/1"
 			insertBootstrapStep(t, db, op, key, []byte(`{"run_id":"run-1"}`))
@@ -163,7 +169,8 @@ func TestInstallExecutorMapsRunStatus(t *testing.T) {
 }
 
 func TestInstallExecutorRecordsManifest(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	op := installOpWithPlan(t, db)
 	key := op.ID + "/run/bootstrap/1"
 	insertBootstrapStep(t, db, op, key, []byte(`{"run_id":"run-1"}`))

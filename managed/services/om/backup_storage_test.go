@@ -50,7 +50,7 @@ const (
 // backupStorageService returns a service with the backup settings keys, typed keys open.
 func backupStorageService(t *testing.T) *Service {
 	t.Helper()
-	return backupStorageServiceOn(t, lockTestDB(t), true)
+	return backupStorageServiceOn(t, parallelTestDB(t), true)
 }
 
 // backupStorageServiceOn returns a service on db with the backup settings keys, typed keys open or closed.
@@ -143,6 +143,7 @@ func projectStorage(t *testing.T, svc *Service, projectID string) *backupStorage
 }
 
 func TestUpdateBackupStorage(t *testing.T) {
+	t.Parallel()
 	svc := backupStorageService(t)
 	ctx := t.Context()
 	update := func(req *omv1.UpdateBackupStorageRequest) (*omv1.UpdateBackupStorageResponse, error) {
@@ -378,7 +379,8 @@ func TestUpdateBackupStorage(t *testing.T) {
 }
 
 func TestUpdateBackupStorageTypedKeysClosed(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := backupStorageServiceOn(t, db, false)
 	open := backupStorageServiceOn(t, db, true)
 	ctx := t.Context()
@@ -476,6 +478,7 @@ func TestUpdateBackupStorageTypedKeysClosed(t *testing.T) {
 }
 
 func TestEnactBackupStorageFailsAsInternal(t *testing.T) {
+	t.Parallel()
 	inherit := backupStorageChange{inheritStorage: true}
 	enact := func(
 		t *testing.T, typedKeys bool, target models.OmSettingTarget, change backupStorageChange, prepare func(sqlmock.Sqlmock),
@@ -537,6 +540,7 @@ func TestEnactBackupStorageFailsAsInternal(t *testing.T) {
 }
 
 func TestEnactBackupStorageRefusesARemovedProject(t *testing.T) {
+	t.Parallel()
 	svc := backupStorageService(t)
 	projectID := newProject(t, svc.db)
 	require.NoError(t, models.DeleteOmProject(svc.db.Querier, projectID))
@@ -551,6 +555,7 @@ func TestEnactBackupStorageRefusesARemovedProject(t *testing.T) {
 }
 
 func TestEnactBackupStorageWaitsForTheScopeLock(t *testing.T) {
+	t.Parallel()
 	svc := backupStorageService(t)
 	projectID := newProject(t, svc.db)
 	target := models.ProjectSettingTarget(projectID)
@@ -583,6 +588,7 @@ func TestEnactBackupStorageWaitsForTheScopeLock(t *testing.T) {
 }
 
 func TestUpdateSettingsRefusesBackupStorage(t *testing.T) {
+	t.Parallel()
 	svc := backupStorageService(t)
 	ctx := t.Context()
 
@@ -613,6 +619,7 @@ func TestUpdateSettingsRefusesBackupStorage(t *testing.T) {
 
 // TestBackupStorageRequestLog runs the RPCs through the request-logging interceptor at debug level.
 func TestBackupStorageRequestLog(t *testing.T) {
+	t.Parallel()
 	svc := backupStorageService(t)
 	projectID := newProject(t, svc.db)
 	hooks := logrus.StandardLogger().ReplaceHooks(make(logrus.LevelHooks))

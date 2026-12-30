@@ -16,7 +16,6 @@
 package om
 
 import (
-	"path/filepath"
 	"testing"
 
 	"github.com/google/uuid"
@@ -26,16 +25,15 @@ import (
 	"gopkg.in/reform.v1/dialects/postgresql"
 
 	"github.com/percona/pmm/managed/models"
-	"github.com/percona/pmm/managed/utils/encryption"
 	"github.com/percona/pmm/managed/utils/testdb"
 )
 
-func lockTestDB(t *testing.T) *reform.DB {
+// parallelTestDB returns a database that no other test uses at the same time.
+func parallelTestDB(t *testing.T) *reform.DB {
 	t.Helper()
-	t.Setenv(encryption.CustomEncryptionKeyPathEnvVar, filepath.Join(t.TempDir(), "encryption.key"))
-	sqlDB := testdb.OpenShared(t)
+	sqlDB := testdb.OpenParallel(t)
 	t.Cleanup(func() { assert.NoError(t, sqlDB.Close()) })
-	return reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+	return reform.NewDB(sqlDB, postgresql.Dialect, sqlLogger(t))
 }
 
 func lockCluster(t *testing.T, q *reform.Querier) string {
@@ -59,7 +57,8 @@ func lockOperation(t *testing.T, q *reform.Querier, clusterID string) string {
 }
 
 func TestAcquireLocksConflictAndRelease(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op1 := lockOperation(t, db.Querier, clusterID)
 	op2 := lockOperation(t, db.Querier, clusterID)
@@ -81,7 +80,8 @@ func TestAcquireLocksConflictAndRelease(t *testing.T) {
 }
 
 func TestAcquireLocksSortedSet(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := lockOperation(t, db.Querier, clusterID)
 

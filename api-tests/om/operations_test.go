@@ -57,7 +57,7 @@ func TestListOperations(t *testing.T) {
 func TestInstallPbm(t *testing.T) {
 	t.Parallel()
 
-	version := "2.17.0"
+	version := "2.18.0"
 	params := &omservice.InstallPbmParams{
 		ClusterID: "00000000-0000-0000-0000-000000000000",
 		Body:      omservice.InstallPbmBody{PbmVersion: &version},
@@ -133,5 +133,83 @@ func TestDeleteBackup(t *testing.T) {
 		Context:  pmmapitests.Context,
 	}
 	_, err := omClient.Default.OMService.DeleteBackup(params)
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}
+
+func TestCheckRestore(t *testing.T) {
+	t.Parallel()
+
+	params := &omservice.CheckRestoreParams{
+		BackupID: "00000000-0000-0000-0000-000000000000",
+		Body:     struct{}{},
+		Context:  pmmapitests.Context,
+	}
+	_, err := omClient.Default.OMService.CheckRestore(params)
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}
+
+func TestGetRestoreCheck(t *testing.T) {
+	t.Parallel()
+
+	params := &omservice.GetRestoreCheckParams{
+		OperationID: "00000000-0000-0000-0000-000000000000",
+		Context:     pmmapitests.Context,
+	}
+	_, err := omClient.Default.OMService.GetRestoreCheck(params)
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}
+
+func TestGetBackupRisks(t *testing.T) {
+	t.Parallel()
+
+	params := &omservice.GetBackupRisksParams{
+		BackupID: "00000000-0000-0000-0000-000000000000",
+		Context:  pmmapitests.Context,
+	}
+	_, err := omClient.Default.OMService.GetBackupRisks(params)
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}
+
+func TestAllowWrites(t *testing.T) {
+	t.Parallel()
+
+	params := &omservice.AllowWritesParams{
+		ClusterID: "00000000-0000-0000-0000-000000000000",
+		Body:      struct{}{},
+		Context:   pmmapitests.Context,
+	}
+	_, err := omClient.Default.OMService.AllowWrites(params)
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}
+
+func TestMarkClusterRepaired(t *testing.T) {
+	t.Parallel()
+
+	params := &omservice.MarkClusterRepairedParams{
+		ClusterID: "00000000-0000-0000-0000-000000000000",
+		Body:      omservice.MarkClusterRepairedBody{ConfirmPhrase: "REPAIRED"},
+		Context:   pmmapitests.Context,
+	}
+	_, err := omClient.Default.OMService.MarkClusterRepaired(params)
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}
+
+func TestRunRestore(t *testing.T) {
+	t.Parallel()
+
+	params := &omservice.RunRestoreParams{
+		BackupID: "00000000-0000-0000-0000-000000000000",
+		Body:     omservice.RunRestoreBody{CheckOperationID: "00000000-0000-0000-0000-000000000000"},
+		Context:  pmmapitests.Context,
+	}
+	_, err := omClient.Default.OMService.RunRestore(params)
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}
+
+func TestGetRestore(t *testing.T) {
+	t.Parallel()
+
+	params := &omservice.GetRestoreParams{OperationID: "00000000-0000-0000-0000-000000000000", Context: pmmapitests.Context}
+	_, err := omClient.Default.OMService.GetRestore(params)
 	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
 }

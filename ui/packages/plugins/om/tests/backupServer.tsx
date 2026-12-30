@@ -111,13 +111,19 @@ export interface FakeServer {
   operations: OmOperation[];
   steps: OmOperationStep[];
   backups: OmBackup[];
+  /** What any other read answers, by its path. */
+  answers: Record<string, unknown>;
   failing: Record<string, string>;
+  /** The failing paths that answer 404 instead. */
+  missing: string[];
   /** Every write, as `POST /path`. */
   writes: string[];
+  /** The body of every write, beside it. */
+  bodies: unknown[];
   /** Every read's path. */
   reads: string[];
   /** Called on a write before it is answered; its result is the body. */
-  onWrite: (write: string) => unknown;
+  onWrite: (write: string, body: unknown) => unknown;
 }
 
 export const server: FakeServer = {} as FakeServer;
@@ -145,7 +151,7 @@ const answer = (path: string, query: URLSearchParams): unknown => {
       total_pages: Math.ceil(server.backups.length / size),
     };
   }
-  return {};
+  return server.answers[path] ?? {};
 };
 
 export const resetServer = () => {
@@ -155,8 +161,11 @@ export const resetServer = () => {
     operations: [],
     steps: [],
     backups: [],
+    answers: {},
     failing: {},
+    missing: [],
     writes: [],
+    bodies: [],
     reads: [],
     onWrite: () => ({}),
   } satisfies FakeServer);
@@ -166,19 +175,25 @@ export const resetServer = () => {
       const url = new URL(String(input), 'http://pmm');
       const path = url.pathname.replace('/v1/om', '');
       const method = init?.method ?? 'GET';
+      const body: unknown = init?.body
+        ? JSON.parse(String(init.body))
+        : undefined;
       if (method === 'GET') {
         server.reads.push(path + url.search);
       } else {
         server.writes.push(`${method} ${path}`);
+        server.bodies.push(body);
       }
       const failure = server.failing[path];
       return failure
-        ? new Response(JSON.stringify({ message: failure }), { status: 500 })
+        ? new Response(JSON.stringify({ message: failure }), {
+            status: server.missing.includes(path) ? 404 : 500,
+          })
         : new Response(
             JSON.stringify(
               method === 'GET'
-                ? answer(path, url.searchParams)
-                : server.onWrite(`${method} ${path}`)
+                ? await answer(path, url.searchParams)
+                : await server.onWrite(`${method} ${path}`, body)
             ),
             { status: 200 }
           );

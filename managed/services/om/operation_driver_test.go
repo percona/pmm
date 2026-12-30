@@ -42,7 +42,8 @@ func newDispatchStep(operationID string) *models.OmOperationStep {
 }
 
 func TestAdvanceStatusCAS(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := lockOperation(t, db.Querier, clusterID)
 
@@ -71,7 +72,8 @@ func TestAdvanceStatusCAS(t *testing.T) {
 }
 
 func TestFencedDispatchLeaderEpoch(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := lockOperation(t, db.Querier, clusterID)
 

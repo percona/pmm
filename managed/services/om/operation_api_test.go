@@ -47,7 +47,8 @@ func operationAPIService(t *testing.T, db *reform.DB) *Service {
 }
 
 func TestListOperationsHandler(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := operationAPIService(t, db)
 	clusterA := lockCluster(t, db.Querier)
 	clusterB := lockCluster(t, db.Querier)
@@ -67,7 +68,8 @@ func TestListOperationsHandler(t *testing.T) {
 }
 
 func TestGetOperationHandler(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := operationAPIService(t, db)
 	clusterID := lockCluster(t, db.Querier)
 	opID := lockOperation(t, db.Querier, clusterID)
@@ -86,7 +88,8 @@ func TestGetOperationHandler(t *testing.T) {
 }
 
 func TestCancelOperationHandler(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := operationAPIService(t, db)
 	clusterID := lockCluster(t, db.Querier)
 	op := opWithStatus(t, db.Querier, clusterID, models.OmOperationQueued)
@@ -113,7 +116,8 @@ func TestCancelOperationHandler(t *testing.T) {
 }
 
 func TestResumeAndAbandonHandlers(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := operationAPIService(t, db)
 	clusterID := lockCluster(t, db.Querier)
 
@@ -159,7 +163,8 @@ func TestResumeAndAbandonHandlers(t *testing.T) {
 }
 
 func TestConfirmOperationHandler(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := operationAPIService(t, db)
 	clusterID := lockCluster(t, db.Querier)
 	digest := "sha256:reviewed"
@@ -194,7 +199,8 @@ func TestConfirmOperationHandler(t *testing.T) {
 }
 
 func TestConfirmOperationRechecksReadiness(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := operationAPIService(t, db)
 	clusterID := lockCluster(t, db.Querier)
 	sealed, err := computeReportDigest(passingCheckSet(), readyFacts())
@@ -233,7 +239,8 @@ func TestConfirmPhraseGate(t *testing.T) {
 }
 
 func TestConfirmPhraseRequiredOnConfirm(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := operationAPIService(t, db)
 	clusterID := lockCluster(t, db.Querier)
 	digest := "sha256:reviewed"
@@ -283,7 +290,8 @@ func TestResidualHostsReadModel(t *testing.T) {
 }
 
 func TestBootstrapRunIDReadModel(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	svc := operationAPIService(t, db)
 	clusterID := lockCluster(t, db.Querier)
 
@@ -341,7 +349,8 @@ func TestBootstrapRunIDReadModel(t *testing.T) {
 }
 
 func TestResidualHostsPersist(t *testing.T) {
-	db := lockTestDB(t)
+	t.Parallel()
+	db := parallelTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := opWithStatus(t, db.Querier, clusterID, models.OmOperationFailed)
 

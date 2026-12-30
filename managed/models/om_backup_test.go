@@ -68,7 +68,7 @@ func TestOmBackupRoundTrip(t *testing.T) {
 
 	manifest := &models.OmBackupManifest{
 		BackupID: backup.ID, NamespacesSource: models.OmBackupNamespacesArchive, Manifest: []byte(`[{"ns": "shop.orders"}]`),
-		NamespaceCount: 1, IndexCount: 2, Truncated: true,
+		NamespaceCount: 1, IndexCount: 2, Truncated: true, Users: []byte(`["admin.app"]`), StructureChangesAfter: new(int32(2)),
 	}
 	require.NoError(t, db.Insert(manifest))
 	reloaded := &models.OmBackupManifest{BackupID: backup.ID}

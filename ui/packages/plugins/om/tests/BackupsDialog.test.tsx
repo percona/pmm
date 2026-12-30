@@ -37,6 +37,7 @@ import {
   resetServer,
   server,
 } from './backupServer';
+import { aRestore } from './restoreFixtures';
 
 beforeEach(resetServer);
 afterEach(() => {
@@ -56,7 +57,7 @@ const deleteItem = async () => {
   fireEvent.click(
     await screen.findByRole('button', { name: `Actions for backup ${NAME}` })
   );
-  return screen.findByRole('menuitem');
+  return screen.findByRole('menuitem', { name: /delete/i });
 };
 
 describe('BackupsDialog', () => {
@@ -166,6 +167,264 @@ describe('BackupsDialog', () => {
       within(row).getByRole('img', { name: /lacks collections/ })
     ).toBeVisible();
     expect(await deleteItem()).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('opens a restore of a backup, and shows an open one to everybody', async () => {
+    server.backups = [aBackup()];
+    server.onWrite = () => ({ operation_id: 'chk-1' });
+    const { unmount } = open();
+    await rowOf();
+    fireEvent.click(
+      screen.getByRole('button', { name: `Actions for backup ${NAME}` })
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Restore' }));
+    expect(
+      await screen.findByRole('dialog', { name: 'Restore orders' })
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(server.writes).toEqual(['POST /backups/b-1:checkRestore'])
+    );
+    unmount();
+
+    asReadOnlyReader();
+    server.reads = [];
+    server.operations = [anOperation({ kind: 'restore.run' })];
+    open();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Show restore' })
+    );
+    expect(
+      await screen.findByRole('dialog', { name: 'Restore orders' })
+    ).toBeVisible();
+    expect(server.reads.join()).not.toContain('/restores');
+  });
+
+  it('shows an admin the last restore after its end', async () => {
+    server.summaries = [aSummary()];
+    server.operations = [
+      anOperation({
+        id: 'res-1',
+        kind: 'restore.run',
+        status: 'succeeded',
+        started_at: '2026-12-24T09:05:00Z',
+        finished_at: '2026-12-24T09:15:00Z',
+      }),
+    ];
+    server.answers['/restores/res-1'] = aRestore({
+      state: 'RESTORE_STATE_DONE',
+    });
+    const { unmount } = open();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Show last restore' })
+    );
+    expect(await screen.findByTestId('om-restore-done')).toBeVisible();
+    expect(screen.getByText(/The restore ended .*2026/)).toBeVisible();
+    unmount();
+
+    asReadOnlyReader();
+    open();
+    await screen.findByText('No backups yet');
+    expect(
+      screen.queryByRole('button', { name: 'Show last restore' })
+    ).toBeNull();
+  });
+
+  it('does not read a restore against its own dialog', async () => {
+    server.operations = [
+      anOperation({
+        id: 'res-1',
+        kind: 'restore.run',
+        status: 'failed',
+        version: 7,
+      }),
+    ];
+    server.answers['/restores/res-1'] = aRestore();
+    open();
+    const show = await screen.findByRole('button', { name: 'Show restore' });
+    await waitFor(() => expect(server.reads).toContain('/restores/res-1'));
+    // The dialog reads the operation itself, and is ahead of a list that cannot be read.
+    server.failing['/operations'] = 'no answer';
+    server.operations = [{ ...server.operations[0], version: 8 }];
+    fireEvent.click(show);
+    await screen.findByTestId('om-restore-data');
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 200));
+    const count = () =>
+      server.reads.filter((path) => path === '/restores/res-1').length;
+    await pause();
+    const settled = count();
+    await pause();
+    expect(count()).toBe(settled);
+  });
+
+  it('opens a lift that waits, though no write was seen blocked', async () => {
+    server.operations = [
+      anOperation({
+        id: 'lift',
+        kind: 'cluster.allow_writes',
+        status: 'awaiting_confirmation',
+      }),
+      anOperation({ id: 'res-1', kind: 'restore.run', status: 'failed' }),
+    ];
+    server.onWrite = () => ({ operation_id: 'lift' });
+    open();
+    expect(
+      await screen.findByRole('button', { name: 'Show restore' })
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Allow writes' }));
+    expect(
+      await screen.findByRole('button', { name: 'Cancel it' })
+    ).toBeVisible();
+  });
+
+  it('holds back a restore while a failed one may write, also beside a check', async () => {
+    server.backups = [aBackup()];
+    server.operations = [
+      anOperation({ id: 'chk', kind: 'restore.check' }),
+      anOperation({ id: 'res-1', kind: 'restore.run', status: 'failed' }),
+    ];
+    server.answers['/restores/res-1'] = aRestore({ may_be_writing: true });
+    open();
+    await rowOf();
+    fireEvent.click(
+      screen.getByRole('button', { name: `Actions for backup ${NAME}` })
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByLabelText(/An earlier restore may still be running/)
+      ).toBeVisible()
+    );
+  });
+
+  it('leads from a failed restore back to the choice of a backup', async () => {
+    server.backups = [aBackup()];
+    server.operations = [
+      anOperation({ id: 'res-1', kind: 'restore.run', status: 'failed' }),
+    ];
+    server.answers['/restores/res-1'] = aRestore({
+      state: 'RESTORE_STATE_FAILED',
+      can_restore_again: true,
+    });
+    open();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Show restore' })
+    );
+    const again = await screen.findByRole('button', { name: 'Restore again' });
+    await waitFor(() => expect(again).toBeEnabled());
+    fireEvent.click(again);
+    expect(await screen.findByTestId('om-choose-backup')).toHaveTextContent(
+      /The same one is possible/
+    );
+    await rowOf();
+  });
+
+  it('opens the ways out of a partly restored cluster', async () => {
+    server.summaries = [
+      aSummary({
+        partly_restored_since: '2026-12-24T10:10:00Z',
+        writes_blocked_since: '2026-12-24T10:00:00Z',
+        mark_repaired_phrase: 'REPAIRED orders 1',
+      }),
+    ];
+    const { unmount } = open();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Mark as repaired' })
+    );
+    expect(screen.getByPlaceholderText('REPAIRED orders 1')).toBeVisible();
+    unmount();
+    open();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Allow writes' })
+    );
+    expect(
+      await screen.findByRole('dialog', { name: 'Allow writes on orders' })
+    ).toBeVisible();
+  });
+
+  it.each([true, false])(
+    'warns in the marking of a restore that may still run, uncertain mark %s',
+    async (uncertain) => {
+      server.summaries = [
+        aSummary({
+          partly_restored_since: '2026-12-24T10:10:00Z',
+          partly_restored_uncertain: uncertain,
+          mark_repaired_phrase: 'REPAIRED orders 1',
+        }),
+      ];
+      open();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Mark as repaired' })
+      );
+      expect(screen.getByTestId('om-repair-restart-agents')).toHaveTextContent(
+        uncertain ? /^A restore was abandoned/ : /^If a restore was abandoned/
+      );
+    }
+  );
+
+  it('holds back a restore while a failed one may still write', async () => {
+    server.backups = [aBackup()];
+    server.operations = [
+      anOperation({ id: 'res-1', kind: 'restore.run', status: 'failed' }),
+    ];
+    server.answers['/restores/res-1'] = { may_be_writing: true };
+    open();
+    await rowOf();
+    await waitFor(() => expect(server.reads).toContain('/restores/res-1'));
+    fireEvent.click(
+      screen.getByRole('button', { name: `Actions for backup ${NAME}` })
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('menuitem', { name: 'Restore' })).toHaveAttribute(
+        'aria-disabled',
+        'true'
+      )
+    );
+  });
+
+  it('names the collections at risk to an admin only', async () => {
+    server.backups = [aBackup({ warnings: ['restore_may_stop'] })];
+    server.answers['/backupRisks/b-1'] = {
+      namespaces_at_risk_known: false,
+      restore_may_stop_known: true,
+      restore_may_stop: ['shop.orders'],
+    };
+    const { unmount } = open();
+    const row = await rowOf();
+    expect(
+      within(row).getByRole('img', {
+        name: /after the current data is deleted/,
+      })
+    ).toBeVisible();
+    expect(screen.queryByText('shop.orders')).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: `Actions for backup ${NAME}` })
+    );
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Show collections at risk' })
+    );
+    expect(await screen.findByText('shop.orders')).toBeVisible();
+    expect(screen.getByTestId('om-risk-may-lack')).toHaveTextContent(
+      /could not tell/
+    );
+    unmount();
+
+    asReadOnlyReader();
+    server.reads = [];
+    open();
+    await rowOf();
+    expect(screen.queryByRole('button', { name: /Actions/ })).toBeNull();
+    expect(server.reads.join()).not.toContain('/backupRisks');
+  });
+
+  it('warns of a partly restored cluster and takes no backup of it', async () => {
+    server.summaries = [
+      aSummary({ partly_restored_since: '2026-12-24T10:00:00Z' }),
+    ];
+    open();
+    expect(await screen.findByText(/Partly restored since/)).toBeVisible();
+    expect(screen.getByTestId('om-backup-refusal')).toHaveTextContent(
+      'only partly restored'
+    );
+    expect(screen.getByRole('button', { name: 'Back up now' })).toBeDisabled();
   });
 
   it('leads an admin to the failed backup before anything else', async () => {

@@ -18,7 +18,10 @@ package testdb
 import (
 	"database/sql"
 	"fmt"
+	"runtime"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -28,25 +31,27 @@ import (
 	"github.com/percona/pmm/managed/models"
 )
 
-// shared is what OpenShared puts the testing database back to; its callers never run in parallel.
-var shared struct {
-	// schema identifies the migrated schema, empty while this process has no shared database.
-	schema string
+// sharedDatabase is a testing database that one test at a time uses, and what it is put back to for the next one.
+type sharedDatabase struct {
+	name string
 	// restore are the statements that insert the rows the migrations left.
 	restore []string
+	// sessions are the connections to the database, nil while this process has not created it.
+	sessions *sessions
 }
 
-// schemaQuery identifies the schema: any CREATE, ALTER or DROP in it changes the result, writing rows does not.
-const schemaQuery = `SELECT md5(string_agg(id, ',' ORDER BY id)) FROM (
-	SELECT 'class ' || oid || ' ' || relname AS id FROM pg_class WHERE relnamespace = 'public'::regnamespace
-	UNION ALL SELECT 'attribute ' || attrelid || ' ' || attnum || ' ' || a.xmin FROM pg_attribute a
-		JOIN pg_class c ON c.oid = attrelid WHERE relnamespace = 'public'::regnamespace
-	UNION ALL SELECT 'default ' || oid || ' ' || xmin FROM pg_attrdef
-	UNION ALL SELECT 'constraint ' || oid || ' ' || xmin FROM pg_constraint
-	UNION ALL SELECT 'trigger ' || oid || ' ' || xmin FROM pg_trigger
-	UNION ALL SELECT 'function ' || oid || ' ' || xmin FROM pg_proc WHERE pronamespace = 'public'::regnamespace
-	UNION ALL SELECT 'schema ' || nspname FROM pg_namespace WHERE nspname NOT LIKE 'pg\_%'
-) ids`
+// maxParallel is how many databases OpenParallel creates at most.
+const maxParallel = 8
+
+// parallel holds the databases of OpenParallel that no test uses.
+var parallel = sync.OnceValue(func() chan *sharedDatabase {
+	n := min(runtime.GOMAXPROCS(0), maxParallel)
+	databases := make(chan *sharedDatabase, n)
+	for i := range n {
+		databases <- &sharedDatabase{name: fmt.Sprintf("%s-%d", testDatabase, i+1)}
+	}
+	return databases
+})
 
 // writtenTablesQuery returns the quoted names of the tables that hold rows or held some since they were last truncated.
 const writtenTablesQuery = `SELECT oid::regclass::text FROM pg_class
@@ -59,66 +64,89 @@ const otherSessionsQuery = `SELECT count(*)::text FROM pg_stat_activity
 // sessionsTimeout is how long the sessions of an earlier test may take to end, as long as DROP DATABASE waits for them.
 const sessionsTimeout = 5 * time.Second
 
-// OpenShared returns a connection to a testing database without fixtures in the state Open gives it, but reuses the one
-// of the process's earlier tests, which is much faster than a new one; a test that changed the schema costs a new one.
-func OpenShared(tb testing.TB) *sql.DB {
+// OpenParallel returns a connection to a testing database without fixtures in the state Open gives it, reused between tests
+// but with one test at a time.
+func OpenParallel(tb testing.TB) *sql.DB {
 	tb.Helper()
-	db := openTestDatabase(tb)
-	if shared.schema == "" || queryStrings(tb, db, schemaQuery)[0] != shared.schema {
-		require.NoError(tb, db.Close())
-		createShared(tb)
-		db = openTestDatabase(tb)
+	databases := parallel()
+	database := <-databases
+	tb.Cleanup(func() { databases <- database })
+	return database.open(tb)
+}
+
+// open returns a connection to the database in the state the migrations left, creating it anew after a schema change.
+func (d *sharedDatabase) open(tb testing.TB) *sql.DB {
+	tb.Helper()
+	if d.sessions == nil || d.sessions.changes() != 0 {
+		d.create(tb)
 	}
+	db := d.connect(tb)
 	tb.Cleanup(func() {
 		// let tests call db.Close() themselves if they want to
 		_ = db.Close()
 	})
 
-	resetShared(tb, db)
+	d.reset(tb, db)
 	SetupDB(tb, db, models.SkipFixtures, nil)
 	return db
 }
 
-func openTestDatabase(tb testing.TB) *sql.DB {
+// connect returns a connection pool of the database that uses the sessions of earlier tests.
+func (d *sharedDatabase) connect(tb testing.TB) *sql.DB {
 	tb.Helper()
-	db, err := models.OpenDB(models.SetupDBParams{
-		Address: "127.0.0.1:5432", Name: testDatabase, Username: username, Password: postgresPassword(),
-	})
-	require.NoError(tb, err)
+	if d.sessions == nil {
+		connector, err := pq.NewConnectorConfig(pq.Config{
+			Host: "127.0.0.1", Port: 5432, User: username, Password: postgresPassword(), Database: d.name, SSLMode: pq.SSLModeDisable, //nolint:mnd
+		})
+		require.NoError(tb, err)
+		d.sessions = &sessions{Connector: connector}
+	}
+	db := sql.OpenDB(d.sessions)
+	// the limits of models.OpenDB
+	db.SetMaxIdleConns(50) //nolint:mnd
+	db.SetMaxOpenConns(50) //nolint:mnd
 	return db
 }
 
-// createShared recreates the testing database and records its schema and rows.
-func createShared(tb testing.TB) {
+// create recreates the database and records its rows.
+func (d *sharedDatabase) create(tb testing.TB) {
 	tb.Helper()
-	db := Open(tb, models.SkipFixtures, nil)
+	if d.sessions != nil {
+		require.NoError(tb, d.sessions.close())
+		d.sessions = nil
+	}
+	db := open(tb, d.name, models.SkipFixtures, nil)
 	// the data does not have to survive a crash, and waiting for the disk takes most of a test's time
-	_, err := db.ExecContext(tb.Context(), `ALTER DATABASE "`+testDatabase+`" SET synchronous_commit = off`)
+	_, err := db.ExecContext(tb.Context(), `ALTER DATABASE "`+d.name+`" SET synchronous_commit = off`)
 	require.NoError(tb, err)
 	// SetupDB stores the check of each test's own encryption key
 	_, err = db.ExecContext(tb.Context(), "UPDATE settings SET settings = settings - 'encryption_key_check'")
 	require.NoError(tb, err)
 
-	shared.restore = nil
+	d.restore = nil
 	for _, table := range queryStrings(tb, db, writtenTablesQuery) {
 		rows := queryStrings(tb, db, "SELECT COALESCE(json_agg(t ORDER BY ctid), '[]')::text FROM "+table+" t")[0]
-		shared.restore = append(shared.restore,
+		d.restore = append(d.restore,
 			"INSERT INTO "+table+" SELECT t.* FROM json_populate_recordset(NULL::"+table+", "+pq.QuoteLiteral(rows)+") t") //nolint:unqueryvet
 	}
 	for _, sequence := range queryStrings(tb, db, "SELECT oid::regclass::text FROM pg_class WHERE relkind = 'S'") {
-		shared.restore = append(shared.restore, queryStrings(tb, db, fmt.Sprintf(
+		d.restore = append(d.restore, queryStrings(tb, db, fmt.Sprintf(
 			"SELECT format('SELECT setval(%%L, %%s, %%L)', %s, last_value, is_called) FROM %s", pq.QuoteLiteral(sequence), sequence))[0])
 	}
-	shared.schema = queryStrings(tb, db, schemaQuery)[0]
 	require.NoError(tb, db.Close())
 }
 
-// resetShared replaces the rows of the shared database by those the migrations left.
-func resetShared(tb testing.TB, db *sql.DB) {
+// reset replaces the rows of the database by those the migrations left.
+func (d *sharedDatabase) reset(tb testing.TB, db *sql.DB) {
 	tb.Helper()
 	// a session an earlier test left behind could still write
 	deadline := time.Now().Add(sessionsTimeout)
-	for queryStrings(tb, db, otherSessionsQuery)[0] != "0" {
+	for {
+		others, err := strconv.Atoi(queryStrings(tb, db, otherSessionsQuery)[0])
+		require.NoError(tb, err)
+		if others <= d.sessions.kept() {
+			break
+		}
 		require.True(tb, time.Now().Before(deadline), "the testing database is being accessed by other sessions")
 		time.Sleep(time.Millisecond)
 	}
@@ -131,7 +159,7 @@ func resetShared(tb testing.TB, db *sql.DB) {
 	tx, err := db.BeginTx(tb.Context(), nil)
 	require.NoError(tb, err)
 	defer tx.Rollback() //nolint:errcheck
-	for _, statement := range append(statements, shared.restore...) {
+	for _, statement := range append(statements, d.restore...) {
 		_, err = tx.ExecContext(tb.Context(), statement)
 		require.NoError(tb, err)
 	}

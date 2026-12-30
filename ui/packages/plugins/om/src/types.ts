@@ -947,6 +947,8 @@ export interface OmOperation {
   error_member_host?: string | null;
   /** The code of why a failed backup-agent operation failed. */
   failure_reason?: string | null;
+  /** The operation that replaced this abandoned one. */
+  superseded_by?: string | null;
 }
 
 /** One dispatch within an operation, from `GET /v1/om/operations/{id}`. */
@@ -1083,6 +1085,8 @@ export interface OmBackupConfigurePlan {
   pbm_version: string;
   /** The backup settings changed after the change was proposed, so confirming it is refused. */
   stale: boolean;
+  /** PMM does not know what PBM has, so the changes list every key the change sets, without an old value. */
+  current_unknown: boolean;
 }
 
 /**
@@ -1201,6 +1205,8 @@ export interface OmPbmRunningOp {
   status: string;
   /** The backup the operation takes, restores or deletes. */
   name?: string;
+  /** Whether it gave no sign of life for more than 30 seconds, which does not prove that it ended. */
+  stalled?: boolean;
 }
 
 export interface OmPbmPitr {
@@ -1267,6 +1273,190 @@ export interface OmDeleteBackupResponse {
   operation_id: string;
 }
 
+/** The collections that make a backup doubtful, from `GET /v1/om/backupRisks/{id}`; an empty list means none only when it is known. */
+export interface OmBackupRisks {
+  namespaces_at_risk_known: boolean;
+  /** The collections of which the backup may lack data. */
+  namespaces_at_risk?: string[] | null;
+  restore_may_stop_known: boolean;
+  /** The collections that can stop a restore after the current data is deleted. */
+  restore_may_stop?: string[] | null;
+}
+
+/** One thing to know before a restore, or that it found on its way. */
+export interface OmRestoreFinding {
+  code: string;
+  blocking: boolean;
+  text: string;
+}
+
+export interface OmRestoreDatabase {
+  name: string;
+  /** An int64, which the gateway sends as a string. */
+  size_bytes?: string | null;
+}
+
+/** One name that a backup and its cluster do not share, or in which they differ. */
+export interface OmRestoreDifference {
+  name: string;
+  index: string;
+  fields?: string[] | null;
+}
+
+/** One kind of difference: its first items, and how many there are. */
+export interface OmRestoreDifferences {
+  items?: OmRestoreDifference[] | null;
+  total: number;
+}
+
+export interface OmRestoreNotCompared {
+  code: string;
+  text: string;
+  /** Whether a part of the backup or the cluster was not known. */
+  unknown: boolean;
+  items?: OmRestoreDifferences | null;
+}
+
+export type OmRestoreComparisonResult =
+  | 'RESTORE_COMPARISON_RESULT_UNSPECIFIED'
+  | 'RESTORE_COMPARISON_RESULT_DIFFERS'
+  | 'RESTORE_COMPARISON_RESULT_INCOMPLETE'
+  | 'RESTORE_COMPARISON_RESULT_MATCHES_COMPARED';
+
+/** How a cluster differs from a backup; none of it looks at documents. */
+export interface OmRestoreComparison {
+  result: OmRestoreComparisonResult;
+  databases_dropped?: OmRestoreDatabase[] | null;
+  databases_not_in_backup?: OmRestoreDifferences | null;
+  namespaces_missing?: OmRestoreDifferences | null;
+  namespaces_extra?: OmRestoreDifferences | null;
+  namespaces_kept?: OmRestoreDifferences | null;
+  options_differ?: OmRestoreDifferences | null;
+  indexes_missing?: OmRestoreDifferences | null;
+  indexes_extra?: OmRestoreDifferences | null;
+  indexes_differ?: OmRestoreDifferences | null;
+  users_removed?: OmRestoreDifferences | null;
+  users_returning?: OmRestoreDifferences | null;
+  roles_removed?: OmRestoreDifferences | null;
+  roles_returning?: OmRestoreDifferences | null;
+  not_compared?: OmRestoreNotCompared[] | null;
+}
+
+/** The connections one application holds to the primary as one user. */
+export interface OmRestoreClient {
+  application: string;
+  user: string;
+  connections: number;
+  active: number;
+}
+
+/** What a restore check found, from `GET /v1/om/restoreChecks/{id}`. */
+export interface OmRestoreReport {
+  operation_id: string;
+  backup_id: string;
+  cluster_id: string;
+  backup_name: string;
+  captured_at: string;
+  restorable: boolean;
+  findings?: OmRestoreFinding[] | null;
+  /** Unset when the cluster could not be read. */
+  comparison?: OmRestoreComparison | null;
+  clients?: OmRestoreClient[] | null;
+  client_connections: number;
+  clients_truncated: boolean;
+  restore_to?: string | null;
+  last_write?: string | null;
+}
+
+/** How far a restore got, as far as PMM can tell. */
+export type OmRestoreState =
+  | 'RESTORE_STATE_UNSPECIFIED'
+  | 'RESTORE_STATE_PLANNED'
+  | 'RESTORE_STATE_SENDING'
+  | 'RESTORE_STATE_RUNNING'
+  | 'RESTORE_STATE_DONE'
+  | 'RESTORE_STATE_FAILED'
+  | 'RESTORE_STATE_LOST'
+  | 'RESTORE_STATE_UNFENCED'
+  | 'RESTORE_STATE_NOT_STARTED'
+  | 'RESTORE_STATE_UNKNOWN';
+
+/** Whether PMM's own write block is on, off, or was to go on without PMM having seen it on. */
+export type OmWriteBlockState =
+  | 'WRITE_BLOCK_STATE_UNSPECIFIED'
+  | 'WRITE_BLOCK_STATE_ON'
+  | 'WRITE_BLOCK_STATE_OFF'
+  | 'WRITE_BLOCK_STATE_UNKNOWN';
+
+/** A restore, from `GET /v1/om/restores/{id}`. */
+export interface OmRestore {
+  operation_id: string;
+  cluster_id: string;
+  backup_id: string;
+  backup_name: string;
+  /** What to type to confirm or abandon it; unset until it awaits a confirmation. */
+  confirm_phrase?: string | null;
+  databases?: OmRestoreDatabase[] | null;
+  notices?: OmRestoreFinding[] | null;
+  state: OmRestoreState;
+  /** What it found on its way. */
+  warnings?: OmRestoreFinding[] | null;
+  /** The clients seen connected while the restore ran that may have written. */
+  clients?: OmRestoreClient[] | null;
+  /** Whether it began to drop data, so that the cluster is only partly restored unless it finished. */
+  data_dropped: boolean;
+  /** Whether PMM has lost sight of it, while it may go on. */
+  silent: boolean;
+  /** The host of the member it waits for. */
+  waits_for: string;
+  /** The host PMM gets no answer from, empty when none. */
+  unanswered_host?: string;
+  /** Since when PMM waits for that answer. */
+  unanswered_since?: string | null;
+  /** The namespace its error names. */
+  error_namespace: string;
+  /** How the cluster differs from the backup afterwards; unset until compared. */
+  comparison?: OmRestoreComparison | null;
+  /** When PMM began to send it to PBM, unset while it surely did not. */
+  sent_at?: string | null;
+  updated_at?: string | null;
+  /** Whether it may still be writing or may still start. */
+  may_be_writing: boolean;
+  /** Whether a new restore may replace this failed one. */
+  can_restore_again: boolean;
+  /** Whether PMM's write block is on now. */
+  write_block: OmWriteBlockState;
+  /** Whether a resume is taken now. */
+  can_resume: boolean;
+  /** Whether an abandon that does not say would lift PMM's write block now. */
+  abandon_allows_writes: boolean;
+  /** Why such an abandon would keep the block, empty when it would not. */
+  write_block_stays_reason: string;
+  /** The check it was started from. */
+  check_operation_id: string;
+}
+
+/** An abandoned operation, and what became of a restore's write block. */
+export interface OmAbandonOperationResponse {
+  operation: OmOperation;
+  /** The operation that lifts the block, empty when none does. */
+  allow_writes_operation_id?: string;
+  /** Whether the block stays until somebody allows writes. */
+  write_block_kept?: boolean;
+}
+
+/** The lift of a write block, or the open one, from `POST /v1/om/clusters/{id}:allowWrites`. */
+export interface OmAllowWritesResponse {
+  operation_id: string;
+  /** Whether a restore may still be writing. */
+  restore_may_be_writing: boolean;
+}
+
+/** A restore check or a restore, or the open one, from its trigger. */
+export interface OmRestoreTriggerResponse {
+  operation_id: string;
+}
+
 export interface OmPbmMemberHost {
   member_id: string;
   host: string;
@@ -1312,6 +1502,16 @@ export interface OmPbmSummary {
   backup_owner?: string;
   /** How far the cluster's backup settings are applied to its backup agents. */
   configure?: OmPbmConfigureState | null;
+  /** Since when a restore has left the cluster only partly restored. */
+  partly_restored_since?: string | null;
+  /** Whether PMM did not see that restore delete data, so that the cluster may still be whole. */
+  partly_restored_uncertain?: boolean;
+  /** Since when PMM's write block is on after a restore. */
+  writes_blocked_since?: string | null;
+  /** Whether the latest read found writes blocked by someone other than PMM. */
+  writes_blocked_elsewhere?: boolean;
+  /** What to type to mark a partly restored cluster as repaired. */
+  mark_repaired_phrase?: string | null;
 }
 
 /** The configure states the UI names; a state it does not know adds no chip or notice. */
@@ -1328,6 +1528,7 @@ export type OmPbmConfigureStateName =
 /** Why a cluster's configure state is what it is, as PbmConfigureState.reason names it. */
 export type OmPbmConfigureReason =
   | 'members_unread'
+  | 'config_unknown'
   | 'storage_not_set'
   | 'credentials_not_set'
   | 'typed_keys_closed'

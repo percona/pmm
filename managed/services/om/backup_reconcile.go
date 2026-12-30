@@ -194,6 +194,10 @@ func recordScannedBackups(tx *reform.TX, clusterID string, read *scannedBackups)
 	if err != nil {
 		return fmt.Errorf("failed to read the backup records: %w", err)
 	}
+	incomplete, err := findClusterAttention(tx.Querier, clusterID, AttentionRestoreIncomplete)
+	if err != nil {
+		return err
+	}
 	known := make(map[string]struct{}, len(rows))
 	var seen []string
 	for _, row := range rows {
@@ -230,6 +234,10 @@ func recordScannedBackups(tx *reform.TX, clusterID string, read *scannedBackups)
 			StartedAt: &startedAt, LastSeenAt: &read.at,
 		}
 		err = applyScannedBackup(backup, scanned)
+		if err != nil {
+			return err
+		}
+		err = setBackupWarning(backup, backupWarningPartlyRestored, incomplete.covers(startedAt))
 		if err != nil {
 			return err
 		}
@@ -276,17 +284,18 @@ func reconcileBackup(backup *models.OmBackup, read *scannedBackups, watched bool
 }
 
 // dropFoundBackups forgets the found backups that have long been missing and those beyond the newest backupFoundLimit,
-// the missing ones first; one a delete holds stays and does not count.
+// the missing ones first, with their restore checks; one a delete holds or may have damaged stays and does not count.
 func dropFoundBackups(tx *reform.TX, clusterID string) error {
 	_, err := tx.Exec("DELETE FROM om_backups WHERE cluster_id = $1 AND origin = $2 AND delete_operation_id IS NULL "+
-		"AND (missing_since < $3 OR id IN (SELECT id FROM om_backups WHERE cluster_id = $1 AND origin = $2 "+
-		"AND delete_operation_id IS NULL "+
+		"AND NOT warnings @> $5 AND (missing_since < $3 OR id IN (SELECT id FROM om_backups WHERE cluster_id = $1 AND origin = $2 "+
+		"AND delete_operation_id IS NULL AND NOT warnings @> $5 "+
 		"ORDER BY missing_since IS NOT NULL, started_at DESC, id OFFSET $4))",
-		clusterID, models.OmBackupFound, models.Now().Add(-backupMissingKeep), backupFoundLimit)
+		clusterID, models.OmBackupFound, models.Now().Add(-backupMissingKeep), backupFoundLimit,
+		string(encodeJSON([]string{backupWarningDeleteSent})))
 	if err != nil {
 		return fmt.Errorf("failed to drop old backup records: %w", err)
 	}
-	return nil
+	return dropOrphanedRestoreChecks(tx, clusterID)
 }
 
 // watchedBackupRun returns the cluster's on-demand backup whose steps keep its record, or empty when there is none; a
@@ -325,7 +334,13 @@ func applyScannedBackup(backup *models.OmBackup, scanned scannedBackup) error {
 	if err != nil {
 		return err
 	}
-	err = setBackupWarning(backup, backupWarningIncompatible, scanned.errorCode == backupErrorIncompatible)
+	incompatible := scanned.errorCode == backupErrorIncompatible
+	err = setBackupWarning(backup, backupWarningIncompatible, incompatible)
+	if err != nil {
+		return err
+	}
+	inError := backup.Status == models.OmBackupDone && backupRecordStatus(scanned.status) == models.OmBackupFailed && !incompatible
+	err = setBackupWarning(backup, backupWarningPbmError, inError)
 	if err != nil || scanned.selective == nil {
 		return err
 	}

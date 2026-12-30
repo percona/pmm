@@ -228,6 +228,20 @@ func (r *inventoryScanRequester) startClusterScan(ctx context.Context, clusterID
 	return run, nil
 }
 
+// startPbmScan requests a managed scan of a cluster's backup state alone, read through one member's host, and returns the run
+// om_inventory recorded under the key.
+func (r *inventoryScanRequester) startPbmScan(ctx context.Context, clusterID, idempotencyKey, reader string) (*scanRun, error) {
+	run := &scanRun{}
+	err := r.post(ctx, scanRequest{
+		Profile: scanProfileManaged, IdempotencyKey: idempotencyKey, ClusterID: clusterID,
+		Subjects: []scanSubject{{SubjectKind: subjectKindCluster, SubjectKey: clusterID, Host: reader}},
+	}, run)
+	if err != nil {
+		return nil, err
+	}
+	return run, nil
+}
+
 // getScanRun reads a requested scan's current status.
 func (r *inventoryScanRequester) getScanRun(ctx context.Context, runID string) (*scanRun, error) {
 	run := &scanRun{}

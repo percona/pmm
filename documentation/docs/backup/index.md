@@ -22,7 +22,7 @@ Enable the **Backup Management** option in PMM's Advanced Settings to activate t
 
 For MongoDB, you can create and restore physical, logical, and Point-in-Time-Recovery (PITR) backups, both on-demand and scheduled.
 
-To back up a MongoDB cluster that Operations for MongoDB manages, see [Back up managed MongoDB clusters](../use/mongodb-operations-backup.md).
+For a MongoDB cluster that Operations for MongoDB manages, see [Back up managed MongoDB clusters](../use/mongodb-operations-backup.md) and [Restore managed MongoDB clusters](../use/mongodb-operations-restore.md).
 
 ### Sharded MongoDB cluster configurations
 
