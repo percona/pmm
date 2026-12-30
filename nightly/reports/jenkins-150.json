@@ -4163,16 +4163,19 @@
       "link": "https://perconadev.atlassian.net/browse/PMM-16118",
       "by": "Investigator routine",
       "at": "2026-12-30T03:37:05Z"
+    },
+    {
+      "suites": [
+        "CLI Integration Compatibility"
+      ],
+      "verdict": "product bug",
+      "summary": "Client 3.9.0, Valkey 7.x: setup failed because pmm-admin add valkey crashed with a nil pointer. Grafana took 23 s to authenticate the request, and PMM Server then answered 200 with an empty body. Reproduced on a VM with client 3.9.0 and the latest build by freezing Grafana for 20 s; why Grafana was slow on that runner is not known.",
+      "link": "https://perconadev.atlassian.net/browse/PMM-16259",
+      "by": "Investigator routine",
+      "at": "2026-12-30T03:37:39Z"
     }
   ],
   "claims": [
-    {
-      "by": "Investigator routine",
-      "at": "2026-12-30T03:12:24Z",
-      "suites": [
-        "CLI Integration Compatibility"
-      ]
-    },
     {
       "by": "Investigator routine",
       "at": "2026-12-30T03:12:24Z",
