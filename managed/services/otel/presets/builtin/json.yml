@@ -1,7 +1,7 @@
 name: json
 description: >-
-  Application logs with one JSON object per line. Reads the time from ts, time, timestamp or @timestamp, the severity from
-  level or severity, and the message from msg or message. Knows the numeric levels of pino and bunyan, 10 to 60.
+  Application logs with one JSON object per line. Reads the time from the first of timestamp, ts, time and
+  @timestamp that has one, the severity from level or severity, and the message from msg or message. Knows the numeric levels of pino and bunyan, 10 to 60.
 min_agent_version: 3.14.0
 selectable: true
 operators:
@@ -13,67 +13,86 @@ operators:
 
   # The time: RFC 3339 text, or the time since 1970 as a number of seconds, milliseconds, microseconds or
   # nanoseconds. The limits are 1973 in the smaller unit and 5138 in the larger one. A smaller number is no time but, for
-  # example, a duration, and keeps its name.
+  # example, a duration. The first key with a value that the parsers below can read is moved, the others keep their names.
   - type: move
     if: >-
-      attributes.timestamp == nil and
-      (type(attributes.ts) == "string" and attributes.ts matches "^\\d{4}-" or type(attributes.ts) in ["int", "float"] and attributes.ts >= 1e8)
+      attributes["pmm.time"] == nil and
+      (type(attributes.timestamp) == "string" and
+      attributes.timestamp matches "^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d([.,]\\d+)?(Z|[+-]([01]\\d|2[0-3]):?[0-5]\\d)$" and
+      date(attributes.timestamp[:10]) != nil or
+      type(attributes.timestamp) in ["int", "float"] and attributes.timestamp >= 1e8 and attributes.timestamp < 9e18)
+    from: attributes.timestamp
+    to: attributes["pmm.time"]
+    on_error: send_quiet
+  - type: move
+    if: >-
+      attributes["pmm.time"] == nil and
+      (type(attributes.ts) == "string" and
+      attributes.ts matches "^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d([.,]\\d+)?(Z|[+-]([01]\\d|2[0-3]):?[0-5]\\d)$" and
+      date(attributes.ts[:10]) != nil or
+      type(attributes.ts) in ["int", "float"] and attributes.ts >= 1e8 and attributes.ts < 9e18)
     from: attributes.ts
-    to: attributes.timestamp
+    to: attributes["pmm.time"]
     on_error: send_quiet
   - type: move
     if: >-
-      attributes.timestamp == nil and
-      (type(attributes.time) == "string" and attributes.time matches "^\\d{4}-" or type(attributes.time) in ["int", "float"] and attributes.time >= 1e8)
+      attributes["pmm.time"] == nil and
+      (type(attributes.time) == "string" and
+      attributes.time matches "^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d([.,]\\d+)?(Z|[+-]([01]\\d|2[0-3]):?[0-5]\\d)$" and
+      date(attributes.time[:10]) != nil or
+      type(attributes.time) in ["int", "float"] and attributes.time >= 1e8 and attributes.time < 9e18)
     from: attributes.time
-    to: attributes.timestamp
+    to: attributes["pmm.time"]
     on_error: send_quiet
   - type: move
     if: >-
-      attributes.timestamp == nil and
-      (type(attributes["@timestamp"]) == "string" and attributes["@timestamp"] matches "^\\d{4}-" or type(attributes["@timestamp"]) in ["int", "float"] and attributes["@timestamp"] >= 1e8)
+      attributes["pmm.time"] == nil and
+      (type(attributes["@timestamp"]) == "string" and
+      attributes["@timestamp"] matches "^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d([.,]\\d+)?(Z|[+-]([01]\\d|2[0-3]):?[0-5]\\d)$" and
+      date(attributes["@timestamp"][:10]) != nil or
+      type(attributes["@timestamp"]) in ["int", "float"] and attributes["@timestamp"] >= 1e8 and attributes["@timestamp"] < 9e18)
     from: attributes["@timestamp"]
-    to: attributes.timestamp
+    to: attributes["pmm.time"]
     on_error: send_quiet
   - type: time_parser
-    if: 'type(attributes.timestamp) == "string"'
-    parse_from: attributes.timestamp
+    if: 'type(attributes["pmm.time"]) == "string"'
+    parse_from: attributes["pmm.time"]
     layout_type: gotime
     layout: '2006-01-02T15:04:05Z07:00'
     drop_field: true
     on_error: send_quiet
   # Some programs, such as those that log with zap, write the offset without a colon.
   - type: time_parser
-    if: 'type(attributes.timestamp) == "string"'
-    parse_from: attributes.timestamp
+    if: 'type(attributes["pmm.time"]) == "string"'
+    parse_from: attributes["pmm.time"]
     layout_type: gotime
     layout: '2006-01-02T15:04:05Z0700'
     drop_field: true
     on_error: send_quiet
   - type: time_parser
-    if: 'type(attributes.timestamp) in ["int", "float"] and attributes.timestamp >= 1e8 and attributes.timestamp < 1e11'
-    parse_from: attributes.timestamp
+    if: 'type(attributes["pmm.time"]) in ["int", "float"] and attributes["pmm.time"] < 1e11'
+    parse_from: attributes["pmm.time"]
     layout_type: epoch
     layout: s.us
     drop_field: true
     on_error: send_quiet
   - type: time_parser
-    if: 'type(attributes.timestamp) in ["int", "float"] and attributes.timestamp >= 1e11 and attributes.timestamp < 1e14'
-    parse_from: attributes.timestamp
+    if: 'type(attributes["pmm.time"]) in ["int", "float"] and attributes["pmm.time"] >= 1e11 and attributes["pmm.time"] < 1e14'
+    parse_from: attributes["pmm.time"]
     layout_type: epoch
     layout: ms
     drop_field: true
     on_error: send_quiet
   - type: time_parser
-    if: 'type(attributes.timestamp) in ["int", "float"] and attributes.timestamp >= 1e14 and attributes.timestamp < 1e17'
-    parse_from: attributes.timestamp
+    if: 'type(attributes["pmm.time"]) in ["int", "float"] and attributes["pmm.time"] >= 1e14 and attributes["pmm.time"] < 1e17'
+    parse_from: attributes["pmm.time"]
     layout_type: epoch
     layout: us
     drop_field: true
     on_error: send_quiet
   - type: time_parser
-    if: 'type(attributes.timestamp) in ["int", "float"] and attributes.timestamp >= 1e17'
-    parse_from: attributes.timestamp
+    if: 'type(attributes["pmm.time"]) in ["int", "float"] and attributes["pmm.time"] >= 1e17'
+    parse_from: attributes["pmm.time"]
     layout_type: epoch
     layout: ns
     drop_field: true

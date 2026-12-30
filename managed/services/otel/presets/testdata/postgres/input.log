@@ -46,3 +46,12 @@ The files belonging to this database system will be owned by user "postgres".
 2026-12-29 13:06:06.600 CET [205] app@tenant:1 ERROR:  permission denied for table u
 2026-12-29 13:06:07.700 CET [206] ERROR:  user x:y@b FATAL: is part of the message
 2026-12-29 13:06:08.800 CET [207] john@acme corp@sales ERROR:  permission denied for table v
+2026-12-29 13:07:01.100 CET [82] [user=app,db=sales,app=psql] ERROR:  division by zero
+2026-12-29 13:07:01.100 CET [82] [user=app,db=sales,app=psql] STATEMENT:  select 1/0, 'x FATAL:  y'
+2026-12-29 13:07:02.200 CET [83] [3-1] ERROR:  division by zero
+2026-12-29 13:07:03.300 CET [84]: [4-1] user=app,db=sales,app=Report: daily,client=::1 ERROR:  permission denied for table t
+2026-12-29 13:07:04.400 CET [85] [5-1] app@sales LOG:  ok
+2026-12-29 13:07:05.500 CET [86] user=john@corp,db=sales WARNING:  careful
+2026-12-29 13:07:06.600 CET [87] my app:1@sales LOG:  ok
+2026-12-29 13:07:07.700 CET [88] [unknown]@[unknown] LOG:  ok
+2026-12-29 13:07:08.800 CET [89]  LOG:  the application in the prefix has no name

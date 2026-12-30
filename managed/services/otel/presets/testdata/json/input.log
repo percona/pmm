@@ -35,3 +35,9 @@ not json
 {"@timestamp":"2026-12-29T12:00:01.000Z","level":"info","msg":"a duration next to the time","time":153}
 {"@timestamp":"2026-12-29T12:00:01.000Z","level":"info","msg":"a duration as text","time":"153ms"}
 {"ts":"2026-12-29T12:00:01.250+0100","level":"info","msg":"an offset without a colon, as zap writes it"}
+{"timestamp":12.5,"ts":"2026-12-29T12:00:01Z","level":"error","msg":"a small timestamp next to the time"}
+{"timestamp":"12:00:01","ts":"2026-12-29T12:00:01Z","level":"info","msg":"a timestamp without a date next to the time"}
+{"ts":"2026-12-29 12:00:01","time":"2026-12-29T12:00:01Z","level":"info","msg":"another format next to the time"}
+{"ts":"2026-02-30T12:00:01Z","time":"2026-12-29T12:00:01Z","level":"info","msg":"no such day next to the time"}
+{"ts":1e300,"@timestamp":"2026-12-29T12:00:01Z","level":"info","msg":"a huge number next to the time"}
+{"ts":"2026-12-29T12:00:01Z","time":"2026-12-29T12:00:02Z","level":"info","msg":"two times"}

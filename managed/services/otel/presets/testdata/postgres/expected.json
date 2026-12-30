@@ -235,5 +235,81 @@
       "pid": "207",
       "user": "john@acme corp"
     }
+  },
+  {
+    "timestamp": "2026-12-29T12:07:01.1Z",
+    "severity_number": 17,
+    "severity_text": "ERROR",
+    "body": "division by zero\n2026-12-29 13:07:01.100 CET [82] [user=app,db=sales,app=psql] STATEMENT:  select 1/0, 'x FATAL:  y'",
+    "attributes": {
+      "pid": "82"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:07:02.2Z",
+    "severity_number": 17,
+    "severity_text": "ERROR",
+    "body": "division by zero",
+    "attributes": {
+      "pid": "83"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:07:03.3Z",
+    "severity_number": 17,
+    "severity_text": "ERROR",
+    "body": "permission denied for table t",
+    "attributes": {
+      "pid": "84"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:07:04.4Z",
+    "severity_number": 9,
+    "severity_text": "LOG",
+    "body": "ok",
+    "attributes": {
+      "database": "sales",
+      "pid": "85",
+      "user": "app"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:07:05.5Z",
+    "severity_number": 13,
+    "severity_text": "WARNING",
+    "body": "careful",
+    "attributes": {
+      "pid": "86"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:07:06.6Z",
+    "severity_number": 9,
+    "severity_text": "LOG",
+    "body": "ok",
+    "attributes": {
+      "pid": "87"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:07:07.7Z",
+    "severity_number": 9,
+    "severity_text": "LOG",
+    "body": "ok",
+    "attributes": {
+      "database": "[unknown]",
+      "pid": "88",
+      "user": "[unknown]"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:07:08.8Z",
+    "severity_number": 9,
+    "severity_text": "LOG",
+    "body": "the application in the prefix has no name",
+    "attributes": {
+      "pid": "89"
+    }
   }
 ]

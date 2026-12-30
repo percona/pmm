@@ -18,9 +18,14 @@ operators:
     field: attributes.level
     value: info
     on_error: send_quiet
-  # Ansible writes "...ignoring" after a failure that does not stop the play.
+  # Ansible writes "...ignoring" once for each host whose failure does not stop the play, but not always right after the
+  # failure: a loop has a line for each item, and the lines of several hosts can mix. So this compares the number of hosts
+  # that failed, such as h1 in "fatal: [h1]: " and "failed: [h1 -> h2] (item=x)", with the number of these lines.
   - type: add
-    if: 'body matches "(?m)^((fatal|failed): \\[|ERROR! |\\[ERROR\\]: )" and not (body contains "\n...ignoring")'
+    if: >-
+      body matches "(?m)^(ERROR! |\\[ERROR\\]: )" and not (body contains "\n...ignoring") or
+      len(uniq(map(filter(split(body, "\n"), # matches "^(fatal|failed): \\["), split(split(split(#, "[", 2)[1], "]", 2)[0], " ", 2)[0]))) >
+      count(split(body, "\n"), # == "...ignoring")
     field: attributes.level
     value: error
     on_error: send_quiet

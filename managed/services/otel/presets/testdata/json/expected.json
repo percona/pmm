@@ -259,5 +259,59 @@
     "severity_number": 9,
     "severity_text": "info",
     "body": "an offset without a colon, as zap writes it"
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "a small timestamp next to the time",
+    "attributes": {
+      "timestamp": 12.5
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "a timestamp without a date next to the time",
+    "attributes": {
+      "timestamp": "12:00:01"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "another format next to the time",
+    "attributes": {
+      "ts": "2026-12-29 12:00:01"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "no such day next to the time",
+    "attributes": {
+      "ts": "2026-02-30T12:00:01Z"
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "a huge number next to the time",
+    "attributes": {
+      "ts": 1e+300
+    }
+  },
+  {
+    "timestamp": "2026-12-29T12:00:01Z",
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "two times",
+    "attributes": {
+      "time": "2026-12-29T12:00:02Z"
+    }
   }
 ]

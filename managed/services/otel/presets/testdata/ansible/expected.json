@@ -48,5 +48,35 @@
     "severity_number": 17,
     "severity_text": "error",
     "body": "[ERROR]: couldn't resolve module/action 'nosuchmodule'. This often indicates a misspelling, missing collection, or incorrect module path.\nOrigin: /srv/bad.yml:3:7\n1 - hosts: all\n2   tasks:\n3     - nosuchmodule: {}\n        ^ column 7"
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "TASK [Ignored loop] ************************************************************\nfailed: [h2] (item=false) =\u003e {\"ansible_loop_var\": \"item\", \"changed\": true, \"cmd\": [\"false\"], \"item\": \"false\", \"msg\": \"non-zero return code\", \"rc\": 1}\nfailed: [h3] (item=false) =\u003e {\"ansible_loop_var\": \"item\", \"changed\": true, \"cmd\": [\"false\"], \"item\": \"false\", \"msg\": \"non-zero return code\", \"rc\": 1}\nfailed: [h3] (item=false) =\u003e {\"ansible_loop_var\": \"item\", \"changed\": true, \"cmd\": [\"false\"], \"item\": \"false\", \"msg\": \"non-zero return code\", \"rc\": 1}\nfailed: [h2] (item=false) =\u003e {\"ansible_loop_var\": \"item\", \"changed\": true, \"cmd\": [\"false\"], \"item\": \"false\", \"msg\": \"non-zero return code\", \"rc\": 1}\nchanged: [h3] =\u003e (item=true)\n...ignoring\nchanged: [h2] =\u003e (item=true)\n...ignoring"
+  },
+  {
+    "severity_number": 9,
+    "severity_text": "info",
+    "body": "TASK [Delegated loop, ignored] *************************************************\nfailed: [h3 -\u003e h2] (item=false) =\u003e {\"ansible_loop_var\": \"item\", \"changed\": true, \"cmd\": [\"false\"], \"item\": \"false\", \"msg\": \"non-zero return code\", \"rc\": 1}\nfailed: [h3 -\u003e h2] (item=false) =\u003e {\"ansible_loop_var\": \"item\", \"changed\": true, \"cmd\": [\"false\"], \"item\": \"false\", \"msg\": \"non-zero return code\", \"rc\": 1}\n...ignoring"
+  },
+  {
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "TASK [Ignored on one, failed on the other] *************************************\nfatal: [h3]: FAILED! =\u003e {\"changed\": true, \"cmd\": [\"false\"], \"msg\": \"non-zero return code\", \"rc\": 1}\nfatal: [h2]: FAILED! =\u003e {\"changed\": true, \"cmd\": [\"false\"], \"msg\": \"non-zero return code\", \"rc\": 1}\n...ignoring"
+  },
+  {
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "TASK [Ignored on one, failed on the other] *************************************\n[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.\nOrigin: /srv/m.yml:11:7\nfatal: [h2]: FAILED! =\u003e {\"changed\": true, \"cmd\": [\"false\"], \"msg\": \"non-zero return code\", \"rc\": 1}\n...ignoring\nfatal: [h3]: FAILED! =\u003e {\"changed\": true, \"cmd\": [\"false\"], \"msg\": \"non-zero return code\", \"rc\": 1}"
+  },
+  {
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "TASK [Unreachable next to ignored] *********************************************\nfatal: [h1]: UNREACHABLE! =\u003e {\"changed\": false, \"msg\": \"Failed to connect to the host via ssh: ssh: connect to host 127.0.0.1 port 1: Connection refused\", \"unreachable\": true}\nfatal: [h2]: FAILED! =\u003e {\"changed\": true, \"cmd\": [\"false\"], \"msg\": \"non-zero return code\", \"rc\": 1}\n...ignoring\nNO MORE HOSTS LEFT *************************************************************"
+  },
+  {
+    "severity_number": 17,
+    "severity_text": "error",
+    "body": "TASK [Failed loop] *************************************************************\nfailed: [h2] (item=false) =\u003e {\"ansible_loop_var\": \"item\", \"changed\": true, \"cmd\": [\"false\"], \"item\": \"false\", \"msg\": \"non-zero return code\", \"rc\": 1}\nchanged: [h2] =\u003e (item=true)"
   }
 ]

@@ -43,3 +43,39 @@ Origin: /srv/bad.yml:3:7
 2   tasks:
 3     - nosuchmodule: {}
         ^ column 7
+TASK [Ignored loop] ************************************************************
+failed: [h2] (item=false) => {"ansible_loop_var": "item", "changed": true, "cmd": ["false"], "item": "false", "msg": "non-zero return code", "rc": 1}
+failed: [h3] (item=false) => {"ansible_loop_var": "item", "changed": true, "cmd": ["false"], "item": "false", "msg": "non-zero return code", "rc": 1}
+failed: [h3] (item=false) => {"ansible_loop_var": "item", "changed": true, "cmd": ["false"], "item": "false", "msg": "non-zero return code", "rc": 1}
+failed: [h2] (item=false) => {"ansible_loop_var": "item", "changed": true, "cmd": ["false"], "item": "false", "msg": "non-zero return code", "rc": 1}
+changed: [h3] => (item=true)
+...ignoring
+changed: [h2] => (item=true)
+...ignoring
+
+TASK [Delegated loop, ignored] *************************************************
+failed: [h3 -> h2] (item=false) => {"ansible_loop_var": "item", "changed": true, "cmd": ["false"], "item": "false", "msg": "non-zero return code", "rc": 1}
+failed: [h3 -> h2] (item=false) => {"ansible_loop_var": "item", "changed": true, "cmd": ["false"], "item": "false", "msg": "non-zero return code", "rc": 1}
+...ignoring
+
+TASK [Ignored on one, failed on the other] *************************************
+fatal: [h3]: FAILED! => {"changed": true, "cmd": ["false"], "msg": "non-zero return code", "rc": 1}
+fatal: [h2]: FAILED! => {"changed": true, "cmd": ["false"], "msg": "non-zero return code", "rc": 1}
+...ignoring
+
+TASK [Ignored on one, failed on the other] *************************************
+[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
+Origin: /srv/m.yml:11:7
+fatal: [h2]: FAILED! => {"changed": true, "cmd": ["false"], "msg": "non-zero return code", "rc": 1}
+...ignoring
+fatal: [h3]: FAILED! => {"changed": true, "cmd": ["false"], "msg": "non-zero return code", "rc": 1}
+
+TASK [Unreachable next to ignored] *********************************************
+fatal: [h1]: UNREACHABLE! => {"changed": false, "msg": "Failed to connect to the host via ssh: ssh: connect to host 127.0.0.1 port 1: Connection refused", "unreachable": true}
+fatal: [h2]: FAILED! => {"changed": true, "cmd": ["false"], "msg": "non-zero return code", "rc": 1}
+...ignoring
+NO MORE HOSTS LEFT *************************************************************
+
+TASK [Failed loop] *************************************************************
+failed: [h2] (item=false) => {"ansible_loop_var": "item", "changed": true, "cmd": ["false"], "item": "false", "msg": "non-zero return code", "rc": 1}
+changed: [h2] => (item=true)
