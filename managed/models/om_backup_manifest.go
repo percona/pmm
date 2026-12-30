@@ -16,8 +16,10 @@
 package models
 
 import (
+	"fmt"
 	"time"
 
+	"github.com/lib/pq"
 	"gopkg.in/reform.v1"
 )
 
@@ -77,3 +79,22 @@ var (
 	_ reform.BeforeInserter = (*OmBackupManifest)(nil)
 	_ reform.AfterFinder    = (*OmBackupManifest)(nil)
 )
+
+// OmBackupsWithManifest returns which of the backups have a manifest.
+func OmBackupsWithManifest(q *reform.Querier, backupIDs []string) (map[string]bool, error) {
+	rows, err := q.Query("SELECT backup_id FROM om_backup_manifests WHERE backup_id::text = ANY($1)", pq.Array(backupIDs))
+	if err != nil {
+		return nil, fmt.Errorf("failed to read which backups have a manifest: %w", err)
+	}
+	defer rows.Close() //nolint:errcheck
+	out := make(map[string]bool)
+	for rows.Next() {
+		var id string
+		err = rows.Scan(&id)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan a backup with a manifest: %w", err)
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}

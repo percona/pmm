@@ -54,6 +54,8 @@ export const OM_ROUTE_AUTOMATIONS = 'automations';
 export const OM_ROUTE_SETTINGS = 'settings';
 /** The projects management view. */
 export const OM_ROUTE_PROJECTS = 'projects';
+/** The backup policies that clusters share. */
+export const OM_ROUTE_BACKUP_POLICIES = 'backup-policies';
 
 /**
  * The routes that existed before the structure changed, kept only to redirect.
@@ -167,7 +169,7 @@ const PBM_CONFIGURE_CHIP: Partial<
     title: 'PBM is taking the backup settings.',
   },
   pending_apply: {
-    label: 'Pending apply',
+    label: 'Settings not applied',
     color: 'warning',
     title: 'PBM on this cluster does not have these settings yet.',
   },

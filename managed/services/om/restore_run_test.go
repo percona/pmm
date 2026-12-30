@@ -295,6 +295,16 @@ type restoreRunTest struct {
 	updater *fakeStateUpdater
 	// agentID is a monitoring agent of the first member that logs in to MongoDB.
 	agentID string
+	// resumeSchedules is what the person who confirms the restore chooses for the scheduled backups.
+	resumeSchedules *bool
+}
+
+// testBackupSettings are the settings of backups.
+func testBackupSettings(t *testing.T) *models.OmSettingsRegistry {
+	t.Helper()
+	registry := models.NewOmSettingsRegistry()
+	require.NoError(t, registerBackupSettings(registry, true))
+	return registry
 }
 
 // restoreScanner answers the reads of the backup state that a restore asks for, and notes whether writes were blocked then.
@@ -351,11 +361,11 @@ func newRestoreRun(t *testing.T) *restoreRunTest {
 	r.scanner = &restoreScanner{t: t, r: r}
 	r.executor.backup, r.executor.stateUpdater, r.executor.scans = r.sim, r.updater, r.scanner
 	registry := NewOperationRegistry()
-	for _, kind := range []OperationKind{RestoreRunKind(), AllowWritesKind()} {
+	for _, kind := range []OperationKind{RestoreRunKind(testBackupSettings(t)), AllowWritesKind()} {
 		require.NoError(t, registry.Register(kind))
 	}
 	r.runner = NewRunner(r.db, r.executor.l, registry, fakeCheckProvider{}, pbmExecutorOf{r.executor}, &fakeScanRequester{}, nil)
-	r.svc = &Service{db: r.db, operationRegistry: registry, l: r.executor.l}
+	r.svc = &Service{db: r.db, operationRegistry: registry, settingsRegistry: testBackupSettings(t), l: r.executor.l}
 	r.plan(t, r.op)
 	return r
 }
@@ -415,7 +425,7 @@ func (r *restoreRunTest) drive(t *testing.T, want models.OmOperationStatus) *omv
 		switch models.OmOperationStatus(op.Status) {
 		case models.OmOperationAwaitingConfirmation:
 			_, err := r.svc.ConfirmOperation(t.Context(), &omv1.ConfirmOperationRequest{
-				OperationId: op.Id, Version: op.Version, ConfirmPhrase: r.phrase(t),
+				OperationId: op.Id, Version: op.Version, ConfirmPhrase: r.phrase(t), ResumeBackupSchedules: r.resumeSchedules,
 			})
 			require.NoError(t, err)
 		case models.OmOperationFailed, models.OmOperationSucceeded:
@@ -441,7 +451,7 @@ func (r *restoreRunTest) driveTo(t *testing.T, step, phase string) {
 		op := r.operation(t)
 		if op.Status == string(models.OmOperationAwaitingConfirmation) {
 			_, err = r.svc.ConfirmOperation(t.Context(), &omv1.ConfirmOperationRequest{
-				OperationId: op.Id, Version: op.Version, ConfirmPhrase: r.phrase(t),
+				OperationId: op.Id, Version: op.Version, ConfirmPhrase: r.phrase(t), ResumeBackupSchedules: r.resumeSchedules,
 			})
 			require.NoError(t, err)
 		}
@@ -2782,7 +2792,7 @@ func TestRunRestore(t *testing.T) {
 		params := pbmParamsOf(op)
 		assert.Equal(t, &restoreRunParams{CheckID: checkID, Databases: []inventoryDatabase{{Name: "shop", Size: new(int64(7))}}}, params.Restore)
 		assert.NotEmpty(t, params.AutomationSecretID)
-		kind := RestoreRunKind()
+		kind := RestoreRunKind(testBackupSettings(t))
 		assert.Equal(t, fmt.Sprintf("RESTORE %s %s", params.ClusterName, operationID[:8]), kind.ConfirmPhrase(op))
 		assert.True(t, kind.Confirms(models.OmTriggerUser))
 		assert.Equal(t, []LockResource{
@@ -3735,7 +3745,7 @@ func TestRestoreAgain(t *testing.T) {
 
 		stale := func(*reform.TX) (bool, error) { return true, nil }
 		second := statusOf(t, r, r.op.ID)
-		outcome, err := startGate(t.Context(), r.db, second, second.Status, second.Version, nil, RestoreRunKind(), nil, stale)
+		outcome, err := startGate(t.Context(), r.db, second, second.Status, second.Version, nil, RestoreRunKind(testBackupSettings(t)), nil, stale)
 		require.NoError(t, err)
 		assert.Equal(t, StartStaleInput, outcome)
 		assert.Equal(t, models.OmOperationFailed, statusOf(t, r, first).Status, "a start that is not made takes nothing over")
@@ -3777,7 +3787,7 @@ func TestRestoreAgain(t *testing.T) {
 		backup := insertSeenBackup(t, db, f.clusterID, testBackupName, nil)
 		restore := insertPbmOp(t, db, f.pbmCluster, restoreRunKind, models.OmOperationFailed)
 		blockWrites(t, db, f.clusterID, restore.ID, time.Now())
-		require.NoError(t, acquireLocks(db.Querier, restore.ID, RestoreRunKind().LockSet(restore)))
+		require.NoError(t, acquireLocks(db.Querier, restore.ID, RestoreRunKind(testBackupSettings(t)).LockSet(restore)))
 		operationID, err := f.checkRestore(t, backup.ID)
 		require.NoError(t, err)
 		op, _, err := getOperation(db.Querier, operationID)

@@ -480,6 +480,8 @@ export interface OperationAction {
   operationId: string;
   version: number;
   confirmPhrase?: string;
+  /** Whether the cluster's scheduled backups go on when a confirmed restore succeeds. */
+  resumeBackupSchedules?: boolean;
   /** Whether an abandoned restore's write block is lifted; unset leaves it to the server. */
   allowWrites?: boolean;
 }
@@ -531,7 +533,12 @@ export function useRefreshAfterOperation(operation: OmOperation | undefined) {
 export function useConfirmOperation() {
   const invalidate = useInvalidateAfterTransition();
   return useMutation<{ operation: OmOperation }, Error, OperationAction>({
-    mutationFn: ({ operationId, version, confirmPhrase }) =>
+    mutationFn: ({
+      operationId,
+      version,
+      confirmPhrase,
+      resumeBackupSchedules,
+    }) =>
       request<{ operation: OmOperation }>(
         `/operations/${encodeURIComponent(operationId)}:confirm`,
         {
@@ -541,6 +548,9 @@ export function useConfirmOperation() {
             ...(confirmPhrase === undefined
               ? {}
               : { confirm_phrase: confirmPhrase }),
+            ...(resumeBackupSchedules === undefined
+              ? {}
+              : { resume_backup_schedules: resumeBackupSchedules }),
           }),
         }
       ),

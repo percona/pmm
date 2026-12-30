@@ -726,3 +726,86 @@ func lastSettingsChangeParams(t *testing.T, svc *Service, projectID string) map[
 func cloneStorage(s *omv1.BackupStorage) *omv1.BackupStorage {
 	return proto.Clone(s).(*omv1.BackupStorage)
 }
+
+// setSetting writes one setting through the API at a scope; both ids nil is the global one.
+func setSetting(ctx context.Context, svc *Service, projectID, clusterID *string, key string, value any) error {
+	values, err := structpb.NewStruct(map[string]any{key: value})
+	if err != nil {
+		return err
+	}
+	_, err = svc.UpdateSettings(ctx, &omv1.UpdateSettingsRequest{ProjectId: projectID, ClusterId: clusterID, Values: values})
+	return err
+}
+
+// startBlocked runs f and checks that it waits.
+func startBlocked(t *testing.T, f func() error) <-chan error {
+	t.Helper()
+	done := make(chan error, 1)
+	go func() { done <- f() }()
+	select {
+	case err := <-done:
+		require.FailNow(t, "the call did not wait", "%v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	return done
+}
+
+// TestSettingsWriteLocksTheClusterFirst has a release's locks, the cluster and then its settings, meet settings writes.
+func TestSettingsWriteLocksTheClusterFirst(t *testing.T) { //nolint:tparallel
+	t.Parallel()
+	svc := backupStorageService(t)
+	ctx := t.Context()
+	_, clusterID := projectCluster(t, svc.db)
+
+	for name, write := range map[string]func() error{
+		"update": func() error { return setSetting(ctx, svc, nil, &clusterID, backupEnabledKey, false) },
+		"delete": func() error {
+			_, err := svc.DeleteSettingOverride(ctx, &omv1.DeleteSettingOverrideRequest{ClusterId: &clusterID, Key: backupEnabledKey})
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			require.NoError(t, setSetting(ctx, svc, nil, &clusterID, backupEnabledKey, true))
+			var written <-chan error
+			require.NoError(t, svc.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+				require.NoError(t, refuseClusterPbmWork(tx, clusterID))
+				written = startBlocked(t, write)
+				return deleteClusterBackupSettings(tx, clusterID)
+			}))
+			assert.NoError(t, <-written)
+		})
+	}
+}
+
+func TestSettingsWriteWaitsForTheProjectDelete(t *testing.T) {
+	t.Parallel()
+	svc := backupStorageService(t)
+	ctx := t.Context()
+	projectID := newProject(t, svc.db)
+
+	var written <-chan error
+	require.NoError(t, svc.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		require.NoError(t, models.DeleteOmProject(tx.Querier, projectID))
+		written = startBlocked(t, func() error { return setSetting(ctx, svc, &projectID, nil, backupEnabledKey, true) })
+		return nil
+	}))
+	assert.Equal(t, status.Errorf(codes.InvalidArgument, "invalid argument: project '%s' is not a live project", projectID), <-written)
+}
+
+func TestFirstSettingsWritesOfOneKeyWait(t *testing.T) {
+	t.Parallel()
+	svc := backupStorageService(t)
+	ctx := t.Context()
+
+	var written <-chan error
+	require.NoError(t, svc.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		target := models.GlobalSettingTarget()
+		require.NoError(t, models.LockOmSettingScope(tx.Querier, target))
+		require.NoError(t, models.ApplyOmSettingsChange(tx, svc.settingsRegistry, target, nil, settingsPrincipal, models.OmSettingsChange{
+			Values: map[string]json.RawMessage{backupEnabledKey: json.RawMessage("true")},
+		}))
+		written = startBlocked(t, func() error { return setSetting(ctx, svc, nil, nil, backupEnabledKey, false) })
+		return nil
+	}))
+	assert.NoError(t, <-written)
+}

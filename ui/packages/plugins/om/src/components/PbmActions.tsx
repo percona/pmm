@@ -15,9 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 import type { ReactNode } from 'react';
-import { Box, MenuItem, Tooltip } from '@mui/material';
 import { useAuth } from '@pmm-extensions/api';
-import { RowOverflowMenu } from './RowOverflowMenu';
+import { GatedMenuItem, RowOverflowMenu } from './RowOverflowMenu';
 import { useRowDialog } from './RowDialogHost';
 import { AllowWritesDialog } from './AllowWritesDialog';
 import { ConfigurePbmDialog } from './ConfigurePbmDialog';
@@ -282,26 +281,6 @@ export const PbmActionDialog = ({
   );
 };
 
-/** A menu item with the reason it is disabled as its title. */
-const ActionItem = ({
-  label,
-  refusal,
-  onClick,
-  ...rest
-}: {
-  label: string;
-  refusal: string;
-  onClick: () => void;
-}) => (
-  <Tooltip {...rest} title={refusal}>
-    <Box component="span">
-      <MenuItem disabled={refusal !== ''} onClick={onClick}>
-        {label}
-      </MenuItem>
-    </Box>
-  </Tooltip>
-);
-
 /** Back up now, whose settings are read only once the menu that holds it is open. */
 const BackUpNowItem = ({
   summary,
@@ -322,7 +301,7 @@ const BackUpNowItem = ({
         operations: undefined,
         clusterId: summary.cluster_id,
       });
-  return <ActionItem {...item} refusal={busy ? BUSY_TITLE : refusal} />;
+  return <GatedMenuItem {...item} refusal={busy ? BUSY_TITLE : refusal} />;
 };
 
 /** A managed cluster's backup-agent action behind an overflow menu, for an admin, opening its dialog in the row dialog host. */
@@ -384,7 +363,7 @@ export const PbmActions = ({
               onClick={onClick}
             />
           ) : (
-            <ActionItem
+            <GatedMenuItem
               key={item.label}
               label={item.label}
               refusal={busy && !item.reopen ? BUSY_TITLE : ''}

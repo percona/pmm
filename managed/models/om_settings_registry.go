@@ -20,6 +20,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+
+	"gopkg.in/reform.v1"
 )
 
 // OmSettingScope is where a setting value lives: global, per project, or per cluster.
@@ -52,6 +54,8 @@ type OmSettingDef struct {
 	Secret      bool
 	Description string
 	Validate    func(json.RawMessage) error
+	// Check refuses with an InvalidArgumentError a value the database does not allow, in the transaction that writes it.
+	Check func(*reform.Querier, json.RawMessage) error
 	// AdminRead keeps the value to admin reads; the viewer read reports only where it is set.
 	AdminRead bool
 	// ConvergesOntoHosts marks a key only its operation writes, through ApplyOmSettingsChange.
@@ -66,12 +70,27 @@ func (d OmSettingDef) AllowsScope(scope OmSettingScope) bool {
 // OmSettingsRegistry is the set of known Operations policy keys. This epic ships it empty; the
 // features register theirs. It is not safe for concurrent registration.
 type OmSettingsRegistry struct {
-	defs map[string]OmSettingDef
+	defs    map[string]OmSettingDef
+	changed func(*reform.Querier, []string) error
 }
 
 // NewOmSettingsRegistry returns an empty registry.
 func NewOmSettingsRegistry() *OmSettingsRegistry {
 	return &OmSettingsRegistry{defs: make(map[string]OmSettingDef)}
+}
+
+// OnChange sets what runs at the end of each transaction that set or removed values, with their keys; it may lock
+// nothing that a settings write locks.
+func (r *OmSettingsRegistry) OnChange(changed func(q *reform.Querier, keys []string) error) {
+	r.changed = changed
+}
+
+// runChanged runs what OnChange set, if anything.
+func (r *OmSettingsRegistry) runChanged(q *reform.Querier, keys []string) error {
+	if r.changed == nil {
+		return nil
+	}
+	return r.changed(q, keys)
 }
 
 // Register adds a key definition, rejecting a blank key, a duplicate, an empty scope set, or a

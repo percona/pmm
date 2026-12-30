@@ -93,13 +93,24 @@ export const useInvalidateSettings = () => {
 /** Longer than the 60 s nginx waits for PMM, so its own answer comes first. */
 const WRITE_TIMEOUT_MS = 90_000;
 
-/** A settings write that PMM did not answer in time, so whether it took effect is not known. */
+/** A write that PMM did not answer in time, so whether it took effect is not known. */
 export class OmNoAnswerError extends Error {}
 
-const putSettings = async <T>(path: string, body: unknown): Promise<T> => {
+/** Why a write failed, in words. */
+export const writeErrorText = (
+  error: Error,
+  noAnswer = 'PMM did not answer, so it is not known whether the change was saved.'
+): string => (error instanceof OmNoAnswerError ? noAnswer : error.message);
+
+/** Send a write that ends after a time limit, with an OmNoAnswerError. */
+export const requestWrite = async <T>(
+  method: 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  body?: unknown
+): Promise<T> => {
   try {
     return await request<T>(path, {
-      method: 'PUT',
+      method,
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
     });
@@ -119,7 +130,8 @@ export function useUpdateSettings() {
     // Offline it fails at once: a paused write would hold its dialog and be sent much later.
     networkMode: 'always',
     mutationFn: async (body) => {
-      const { settings } = await putSettings<OmSettingsResponse>(
+      const { settings } = await requestWrite<OmSettingsResponse>(
+        'PUT',
         '/settings',
         body
       );
@@ -152,7 +164,8 @@ export function useUpdateBackupStorage() {
     networkMode: 'always',
     mutationFn: async (body) => {
       const { settings, operation_id } =
-        await putSettings<OmUpdateBackupStorageResponse>(
+        await requestWrite<OmUpdateBackupStorageResponse>(
+          'PUT',
           '/settings/backupStorage',
           body
         );

@@ -58,7 +58,6 @@ describe('BackupBadge', () => {
     ['checking', 'Checking', 'MuiChip-colorDefault'],
     ['awaiting_approval', 'Awaiting approval', 'MuiChip-colorDefault'],
     ['applying', 'Applying', 'MuiChip-colorInfo'],
-    ['pending_apply', 'Pending apply', 'MuiChip-colorWarning'],
     ['failed', 'Configure failed', 'MuiChip-colorError'],
     ['cannot_apply', 'Cannot apply', 'MuiChip-colorError'],
   ] as const)('adds a "%s" configure state as "%s"', (state, label, color) => {
@@ -71,6 +70,20 @@ describe('BackupBadge', () => {
     expect(chip).toHaveTextContent(label);
     expect(chip).toHaveClass(color);
     expect(screen.getByTestId('om-pbm-state')).toHaveTextContent('Configured');
+  });
+
+  it('says that the settings are not applied instead of "Configured"', () => {
+    render(
+      <BackupBadge
+        summary={summary({
+          configure: { state: 'pending_apply', operation_id: '' },
+        })}
+      />
+    );
+    const chip = screen.getByTestId('om-pbm-configure');
+    expect(chip).toHaveTextContent('Settings not applied');
+    expect(chip).toHaveClass('MuiChip-colorWarning');
+    expect(screen.queryByTestId('om-pbm-state')).toBeNull();
   });
 
   it.each([

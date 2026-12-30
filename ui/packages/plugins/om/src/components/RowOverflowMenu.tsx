@@ -16,7 +16,7 @@
  */
 
 import { useState, type ReactNode } from 'react';
-import { IconButton, Menu, Tooltip } from '@mui/material';
+import { Box, IconButton, Menu, MenuItem, Tooltip } from '@mui/material';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 
 /**
@@ -59,3 +59,24 @@ export const RowOverflowMenu = ({
     </>
   );
 };
+
+/** A menu item with the reason it is disabled beside the menu, where it neither covers nor catches a click on the next item. */
+export const GatedMenuItem = ({
+  label,
+  refusal,
+  onClick,
+  ...rest
+}: {
+  label: string;
+  /** Why it is disabled, or empty. */
+  refusal: string;
+  onClick: () => void;
+}) => (
+  <Tooltip {...rest} title={refusal} placement="left" disableInteractive>
+    <Box component="span">
+      <MenuItem disabled={refusal !== ''} onClick={onClick}>
+        {label}
+      </MenuItem>
+    </Box>
+  </Tooltip>
+);

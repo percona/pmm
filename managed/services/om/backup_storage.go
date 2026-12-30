@@ -17,9 +17,7 @@ package om
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 
@@ -206,13 +204,12 @@ func lockLiveProject(tx *reform.TX, projectID string) error {
 	if projectID == "" {
 		return nil
 	}
-	var one int
-	err := tx.QueryRow("SELECT 1 FROM om_projects WHERE id = $1 AND removed_at IS NULL FOR SHARE", projectID).Scan(&one)
+	live, err := models.ShareLiveOmProject(tx.Querier, projectID)
 	switch {
-	case errors.Is(err, sql.ErrNoRows):
-		return status.Error(codes.InvalidArgument, "project_id is not a live project")
 	case err != nil:
-		return status.Errorf(codes.Internal, "failed to lock project %s: %s", projectID, err)
+		return status.Error(codes.Internal, err.Error())
+	case !live:
+		return status.Error(codes.InvalidArgument, "project_id is not a live project")
 	default:
 		return nil
 	}

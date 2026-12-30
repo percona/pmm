@@ -1162,6 +1162,7 @@ enum BackupOrigin {
   BACKUP_ORIGIN_UNSPECIFIED = 0;
   BACKUP_ORIGIN_ON_DEMAND = 1;
   BACKUP_ORIGIN_FOUND = 2;
+  BACKUP_ORIGIN_SCHEDULED = 3;
 }
 
 // Backup is one backup of a managed cluster.
@@ -1198,18 +1199,180 @@ message Backup {
   optional google.protobuf.Timestamp missing_since = 15;
   // The open operation that deletes the backup.
   string open_operation_id = 16;
+  // The backup policy rule whose retention the backup is kept by.
+  string rule_id = 17;
+  // The name of that rule.
+  string rule_name = 18;
+  // How often PMM failed to delete the backup, which the rule no longer keeps.
+  int32 cleanup_tries = 19;
+  // Why the last of these tries failed.
+  string cleanup_error = 20;
+  // Whether the backup stays until ConfirmBackupDeletions, as its rule does not keep it or will not after the next good one.
+  bool cleanup_unconfirmed = 21;
+  // Whether PMM cannot judge the backup for its rule and so never deletes it, as PBM shows it with an error.
+  bool cleanup_unjudged = 22;
 }
 
 // RunBackupRequest asks for a logical backup of a managed cluster.
 message RunBackupRequest {
   // The managed replica-set cluster to back up.
   string cluster_id = 1 [(validate.rules).string.min_len = 1];
+  // The rule of the cluster's backup policy whose retention the backup is kept by.
+  optional string rule_id = 2;
 }
 
 // RunBackupResponse acknowledges a checking backup operation.
 message RunBackupResponse {
   // The backup operation's id; poll GetOperation for its progress.
   string operation_id = 1;
+}
+
+// BackupScheduleState says whether a cluster's backup policy takes backups there, or the first reason why not.
+enum BackupScheduleState {
+  BACKUP_SCHEDULE_STATE_UNSPECIFIED = 0;
+  BACKUP_SCHEDULE_STATE_ACTIVE = 1;
+  BACKUP_SCHEDULE_STATE_NO_POLICY = 2;
+  BACKUP_SCHEDULE_STATE_POLICY_OFF = 3;
+  BACKUP_SCHEDULE_STATE_BACKUP_OFF = 4;
+  BACKUP_SCHEDULE_STATE_PAUSED = 5;
+  BACKUP_SCHEDULE_STATE_NOT_CONFIGURED = 6;
+  BACKUP_SCHEDULE_STATE_HELD = 7;
+  BACKUP_SCHEDULE_STATE_NO_RULE_ON = 8;
+}
+
+// ScheduledRule is a rule of a cluster's backup policy as it applies to the cluster.
+message ScheduledRule {
+  // The rule's id.
+  string rule_id = 1;
+  // The rule's name.
+  string name = 2;
+  // Whether the rule takes backups.
+  bool enabled = 3;
+  // When the rule is due next on the cluster; unset while it takes no backups there.
+  optional google.protobuf.Timestamp next_due_at = 4;
+  // Why PMM cannot read the rule's schedule and takes no backups by it.
+  string schedule_error = 5;
+  // The rule's last due time when it got no good backup and there was none since.
+  ScheduledBackup last_problem = 6;
+  // Whether no backup of the rule succeeded for two due times.
+  bool overdue = 7;
+}
+
+// GetBackupScheduleRequest asks for the backup schedule of a managed cluster.
+message GetBackupScheduleRequest {
+  // The managed cluster.
+  string cluster_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// GetBackupScheduleResponse returns the backup policy that applies to a cluster and when its rules are due.
+message GetBackupScheduleResponse {
+  // Whether the policy takes backups of the cluster, or why not.
+  BackupScheduleState state = 1;
+  // The policy that applies to the cluster.
+  string policy_id = 2;
+  // The policy's name.
+  string policy_name = 3;
+  // The policy's rules.
+  repeated ScheduledRule rules = 4;
+  // How many backups the rules no longer keep that PMM failed to delete three times or more; it tries again once a day.
+  int32 undeletable_backups = 5;
+  // How many backups stay until ConfirmBackupDeletions, as a rule does not keep them or will not after the next good one.
+  int32 unconfirmed_backups = 6;
+  // The digest of these backups that ConfirmBackupDeletions takes, empty when there are none.
+  string unconfirmed_digest = 7;
+  // Since when a restore holds the scheduled backups, unset when none does.
+  optional google.protobuf.Timestamp held_since = 8;
+  // The restore that holds them.
+  string held_by_operation_id = 9;
+  // How many backups of the rules PMM cannot judge and never deletes, as PBM shows them with an error; a person deletes them.
+  int32 unjudged_backups = 10;
+  // Since when PMM has been unable to delete old backups for one reason, set once that lasts an hour.
+  optional google.protobuf.Timestamp cleanup_stopped_since = 11;
+  // The reason, empty when there is none.
+  string cleanup_stopped_detail = 12;
+  // When the oldest backup that waits for ConfirmBackupDeletions began.
+  optional google.protobuf.Timestamp unconfirmed_oldest_at = 13;
+  // When the newest of them began.
+  optional google.protobuf.Timestamp unconfirmed_newest_at = 14;
+  // How many of them go once confirmed; the others go after the next good one.
+  int32 unconfirmed_now = 15;
+  // How many of unconfirmed_now stay for up to an hour, as they were just checked for a restore.
+  int32 unconfirmed_checked = 16;
+  // Whether PMM still compares the backups with new rules, so that the unconfirmed ones can change.
+  bool comparing = 17;
+}
+
+// ConfirmBackupDeletionsRequest confirms which backups of a cluster its backup policy may delete.
+message ConfirmBackupDeletionsRequest {
+  // The managed cluster.
+  string cluster_id = 1 [(validate.rules).string.min_len = 1];
+  // The unconfirmed_digest that GetBackupSchedule returned; refused when other backups wait by now.
+  string digest = 2 [(validate.rules).string.min_len = 1];
+}
+
+// ConfirmBackupDeletionsResponse is the response for ConfirmBackupDeletions.
+message ConfirmBackupDeletionsResponse {}
+
+// ResumeBackupSchedulesRequest ends the hold that a restore put on a cluster's scheduled backups.
+message ResumeBackupSchedulesRequest {
+  // The managed cluster.
+  string cluster_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// ResumeBackupSchedulesResponse is the response for ResumeBackupSchedules.
+message ResumeBackupSchedulesResponse {}
+
+// ScheduledBackupState is what became of a backup that was due.
+enum ScheduledBackupState {
+  SCHEDULED_BACKUP_STATE_UNSPECIFIED = 0;
+  SCHEDULED_BACKUP_STATE_WAITING = 1;
+  SCHEDULED_BACKUP_STATE_STARTED = 2;
+  SCHEDULED_BACKUP_STATE_SKIPPED = 3;
+  SCHEDULED_BACKUP_STATE_MISSED = 4;
+}
+
+// ScheduledBackup is a due time of a backup rule on a cluster and what became of it.
+message ScheduledBackup {
+  // PMM's id of the due time.
+  string run_id = 1;
+  // The rule that was due.
+  string rule_id = 2;
+  // The rule's name.
+  string rule_name = 3;
+  // When the backup was due.
+  google.protobuf.Timestamp due_at = 4;
+  // Until when the backup may start.
+  google.protobuf.Timestamp start_by = 5;
+  // What became of the backup.
+  ScheduledBackupState state = 6;
+  // The code of why the backup has not started, empty when there is nothing to say.
+  string reason = 7;
+  // Why the backup has not started.
+  string detail = 8;
+  // The last operation PMM started for it.
+  string operation_id = 9;
+  // The status of that operation.
+  string operation_status = 10;
+}
+
+// ListScheduledBackupsRequest asks for the due times of a managed cluster's backup rules.
+message ListScheduledBackupsRequest {
+  // The managed cluster.
+  string cluster_id = 1 [(validate.rules).string.min_len = 1];
+  // Maximum number of results per page.
+  optional int32 page_size = 2 [(validate.rules).int32.gte = 1];
+  // Index of the requested page, starts from 0.
+  optional int32 page_index = 3 [(validate.rules).int32.gte = 0];
+}
+
+// ListScheduledBackupsResponse returns the due times of a managed cluster's backup rules.
+message ListScheduledBackupsResponse {
+  // The due times, the latest first.
+  repeated ScheduledBackup scheduled_backups = 1;
+  // Total number of results.
+  int32 total_items = 2;
+  // Total number of pages.
+  int32 total_pages = 3;
 }
 
 // ListBackupsRequest asks for the backups of a managed cluster.
@@ -1388,6 +1551,8 @@ message GetRestoreResponse {
   string unanswered_host = 29;
   // Since when PMM waits for that answer.
   optional google.protobuf.Timestamp unanswered_since = 30;
+  // Whether the cluster's scheduled backups go on when the restore succeeds; no until it is confirmed.
+  bool resume_backup_schedules = 31;
 }
 
 // GetBackupRisksRequest asks which collections were renamed or dropped while a backup ran.
@@ -1762,6 +1927,28 @@ message PbmSummary {
   bool partly_restored_uncertain = 20;
   // Whether the latest read found writes blocked on the cluster by someone other than PMM.
   bool writes_blocked_elsewhere = 21;
+  // The cluster's scheduled backups; unset when PMM could not read them.
+  BackupScheduleSummary schedule = 22;
+}
+
+// BackupScheduleSummary is how the scheduled backups of a cluster stand.
+message BackupScheduleSummary {
+  // Whether the policy takes backups of the cluster, or why not.
+  BackupScheduleState state = 1;
+  // Since when a restore holds the scheduled backups, unset when none does.
+  optional google.protobuf.Timestamp held_since = 2;
+  // The restore that holds them.
+  string held_by_operation_id = 3;
+  // The newest of the rules' last problems.
+  ScheduledBackup last_problem = 4;
+  // Whether no backup of one of the rules succeeded for two due times.
+  bool overdue = 5;
+  // How many backups the rules no longer keep that PMM failed to delete three times or more; it tries again once a day.
+  int32 undeletable_backups = 6;
+  // How many rules that are on have a schedule PMM cannot read, so that they take no backups.
+  int32 unreadable_rules = 7;
+  // Since when PMM has been unable to delete old backups for one reason, set once that lasts an hour.
+  optional google.protobuf.Timestamp cleanup_stopped_since = 8;
 }
 
 // PbmConfigureState is how far a cluster's backup settings are applied to its backup agents.
@@ -2253,6 +2440,244 @@ message GetBackupConfigurePlanResponse {
   bool current_unknown = 8;
 }
 
+// BackupPolicyRule says when a policy backs up its clusters and which of those backups are kept.
+message BackupPolicyRule {
+  // The rule's id, which stays the same when the rule changes.
+  string rule_id = 1;
+  // The rule's name.
+  string name = 2;
+  // Whether the rule takes backups.
+  bool enabled = 3;
+  // When the rule is due: minute, hour, day of month, month and day of week.
+  string cron = 4;
+  // The IANA time zone cron is read in.
+  string time_zone = 5;
+  // The kind of backup, such as "logical".
+  string type = 6;
+  // How many of the rule's newest good backups are kept; unset when the rule keeps by age.
+  optional int32 keep_last = 7;
+  // For how many days the rule's backups are kept; unset when the rule keeps by number.
+  optional int32 keep_days = 8;
+  // How many minutes after its due time a backup may still start.
+  int32 start_limit_minutes = 9;
+  // When the rule is due next; unset while the rule or its policy is off, or its time zone is unknown.
+  optional google.protobuf.Timestamp next_due_at = 10;
+}
+
+// BackupPolicyCluster is a managed cluster that a policy applies to.
+message BackupPolicyCluster {
+  // The cluster's id.
+  string cluster_id = 1;
+  // The cluster's name.
+  string name = 2;
+  // The scope that sets the policy for the cluster.
+  OmSettingSource source = 3;
+}
+
+// BackupPolicy is a named set of backup rules that clusters take through the backup.policy setting.
+message BackupPolicy {
+  // The policy's id, which backup.policy names.
+  string policy_id = 1;
+  // The policy's name.
+  string name = 2;
+  // What the policy is for.
+  string description = 3;
+  // Whether the policy's rules take backups.
+  bool enabled = 4;
+  // The number of the policy's last change, which an update sends back.
+  int64 version = 5;
+  // The policy's rules.
+  repeated BackupPolicyRule rules = 6;
+  // The managed clusters the policy applies to.
+  repeated BackupPolicyCluster clusters = 7;
+}
+
+// BackupPolicyRuleInput is one rule of a policy as a create or an update sends it.
+message BackupPolicyRuleInput {
+  // The rule to keep and change; empty for a new rule.
+  string rule_id = 1;
+  // The rule's name; no other rule of the policy has it.
+  string name = 2 [(validate.rules).string = {
+    min_len: 1
+    max_len: 100
+  }];
+  // Whether the rule takes backups; unset leaves it as it is, and a new rule on.
+  optional bool enabled = 3;
+  // When the rule is due: minute, hour, day of month, month and day of week; at most once an hour.
+  string cron = 4 [(validate.rules).string = {
+    min_len: 1
+    max_len: 200
+  }];
+  // The IANA time zone cron is read in, such as Europe/Warsaw.
+  string time_zone = 5 [(validate.rules).string = {
+    min_len: 1
+    max_len: 64
+  }];
+  // The kind of backup; empty or "logical".
+  string type = 6 [(validate.rules).string = {
+    in: [
+      "",
+      "logical"
+    ]
+  }];
+  // Keep this many of the rule's newest good backups; set this or keep_days.
+  optional int32 keep_last = 7 [(validate.rules).int32 = {
+    gte: 1
+    lte: 1000
+  }];
+  // Keep the rule's backups for this many days; set this or keep_last.
+  optional int32 keep_days = 8 [(validate.rules).int32 = {
+    gte: 1
+    lte: 3650
+  }];
+  // How many minutes after its due time a backup may still start; unset leaves it as it is, and a new rule at 240.
+  optional int32 start_limit_minutes = 9 [(validate.rules).int32 = {
+    gte: 15
+    lte: 1440
+  }];
+}
+
+// BackupPolicyScope is what one scope itself sets as backup.policy: the global one, a project or a managed cluster.
+message BackupPolicyScope {
+  // The project, or the cluster's project; empty for the global scope.
+  string project_id = 1;
+  // The cluster; empty for a project and the global scope.
+  string cluster_id = 2;
+  // The project's or cluster's name.
+  string name = 3;
+  // The scope's own backup.policy value, empty when it inherits.
+  string policy = 4;
+}
+
+// BackupPolicyScopeChange makes one scope use a policy or inherit again; with neither id it is the global scope.
+message BackupPolicyScopeChange {
+  // A live project.
+  optional string project_id = 1;
+  // A managed cluster.
+  optional string cluster_id = 2;
+  // True to use the policy, false to remove what the scope sets.
+  bool use = 3;
+  // The scope's policy as ListBackupPolicies returned it.
+  string previous = 4 [(validate.rules).string.max_len = 100];
+}
+
+// ListBackupPoliciesRequest is the request for ListBackupPolicies.
+message ListBackupPoliciesRequest {}
+
+// ListBackupPoliciesResponse returns the backup policies.
+message ListBackupPoliciesResponse {
+  repeated BackupPolicy policies = 1;
+  // What the global scope, each project and each managed cluster set.
+  repeated BackupPolicyScope scopes = 2;
+}
+
+// GetBackupPolicyRequest is the request for GetBackupPolicy.
+message GetBackupPolicyRequest {
+  string policy_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// GetBackupPolicyResponse returns one backup policy.
+message GetBackupPolicyResponse {
+  BackupPolicy policy = 1;
+}
+
+// CreateBackupPolicyRequest is the request for CreateBackupPolicy.
+message CreateBackupPolicyRequest {
+  // The policy's name; no other policy has it.
+  string name = 1 [(validate.rules).string = {
+    min_len: 1
+    max_len: 100
+  }];
+  // What the policy is for.
+  string description = 2 [(validate.rules).string.max_len = 1000];
+  // Whether the policy's rules take backups; unset means on.
+  optional bool enabled = 3;
+  // The policy's rules.
+  repeated BackupPolicyRuleInput rules = 4 [(validate.rules).repeated = {
+    min_items: 1
+    max_items: 20
+  }];
+  // The scopes that use the policy from now on; empty for none.
+  repeated BackupPolicyScopeChange scopes = 5 [(validate.rules).repeated.max_items = 5000];
+}
+
+// CreateBackupPolicyResponse returns the created policy.
+message CreateBackupPolicyResponse {
+  BackupPolicy policy = 1;
+}
+
+// UpdateBackupPolicyRequest is the request for UpdateBackupPolicy.
+message UpdateBackupPolicyRequest {
+  string policy_id = 1 [(validate.rules).string.min_len = 1];
+  // The version the change is based on; an older one than the policy has is refused.
+  int64 version = 2 [(validate.rules).int64.gte = 1];
+  // The new name; unset leaves it as it is.
+  optional string name = 3 [(validate.rules).string = {
+    min_len: 1
+    max_len: 100
+  }];
+  // The new description; unset leaves it as it is.
+  optional string description = 4 [(validate.rules).string.max_len = 1000];
+  // Whether the policy's rules take backups; unset leaves it as it is.
+  optional bool enabled = 5;
+  // All rules the policy has from now on; a rule that is left out is removed.
+  repeated BackupPolicyRuleInput rules = 6 [(validate.rules).repeated = {
+    min_items: 1
+    max_items: 20
+  }];
+  // The digest of the backups the change may delete, as its preview returns it; unset is none.
+  string confirmed_digest = 7;
+  // The scopes that begin or stop using the policy; the others stay as they are.
+  repeated BackupPolicyScopeChange scopes = 8 [(validate.rules).repeated.max_items = 5000];
+}
+
+// UpdateBackupPolicyResponse returns the policy as it now stands.
+message UpdateBackupPolicyResponse {
+  BackupPolicy policy = 1;
+}
+
+// PreviewBackupPolicyUpdateRequest asks what a change to a backup policy would delete, now or after the next good backup.
+message PreviewBackupPolicyUpdateRequest {
+  // The change, as UpdateBackupPolicy would get it.
+  UpdateBackupPolicyRequest update = 1 [(validate.rules).message.required = true];
+}
+
+// BackupPolicyDeletions is how many backups of a cluster a change to a backup policy deletes, now or after the next good one.
+message BackupPolicyDeletions {
+  // The managed cluster.
+  string cluster_id = 1;
+  // The cluster's name.
+  string cluster_name = 2;
+  // How many of its backups go, now or after the next good one.
+  int32 backups = 3;
+  // When the oldest of them began.
+  google.protobuf.Timestamp oldest_at = 4;
+  // When the newest of them began.
+  google.protobuf.Timestamp newest_at = 5;
+  // How many of them go now; the others go after the next good one.
+  int32 backups_now = 6;
+  // How many of backups_now stay for up to an hour, as they were just checked for a restore.
+  int32 backups_checked = 7;
+}
+
+// PreviewBackupPolicyUpdateResponse is what a change to a backup policy would delete, now or after the next good backup.
+message PreviewBackupPolicyUpdateResponse {
+  // The clusters that lose backups.
+  repeated BackupPolicyDeletions clusters = 1;
+  // How many backups they lose together.
+  int32 total_backups = 2;
+  // The digest of these backups that UpdateBackupPolicy takes as confirmed_digest, empty when there are none.
+  string digest = 3;
+}
+
+// DeleteBackupPolicyRequest is the request for DeleteBackupPolicy.
+message DeleteBackupPolicyRequest {
+  string policy_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// DeleteBackupPolicyResponse acknowledges the deletion.
+message DeleteBackupPolicyResponse {}
+
 // OmProject is a configuration-grouping project for managed clusters.
 message OmProject {
   // The project's ID.
@@ -2458,6 +2883,8 @@ message ConfirmOperationRequest {
   // The server-validated confirm phrase, for a kind that seals one on the operation; a
   // kind that seals none ignores it.
   optional string confirm_phrase = 3;
+  // Whether the cluster's scheduled backups go on when the confirmed restore succeeds; refused for any other kind.
+  optional bool resume_backup_schedules = 4;
 }
 
 // ConfirmOperationResponse returns the operation as it now stands.
@@ -2820,6 +3247,69 @@ service OmService {
     };
   }
 
+  // ListBackupPolicies returns the backup policies.
+  rpc ListBackupPolicies(ListBackupPoliciesRequest) returns (ListBackupPoliciesResponse) {
+    option (google.api.http) = {get: "/v1/om/backupPolicies"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "List backup policies"
+      description: "Returns every backup policy with its rules and clusters, and what each project and managed cluster sets itself."
+    };
+  }
+
+  // GetBackupPolicy returns one backup policy.
+  rpc GetBackupPolicy(GetBackupPolicyRequest) returns (GetBackupPolicyResponse) {
+    option (google.api.http) = {get: "/v1/om/backupPolicies/{policy_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get a backup policy"
+      description: "Returns one backup policy with its rules, when each is due next, and the managed clusters it applies to."
+    };
+  }
+
+  // CreateBackupPolicy creates a backup policy.
+  rpc CreateBackupPolicy(CreateBackupPolicyRequest) returns (CreateBackupPolicyResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/backupPolicies"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Create a backup policy"
+      description: "Creates a named set of backup rules and makes the given scopes use it."
+    };
+  }
+
+  // UpdateBackupPolicy changes a backup policy and its rules.
+  rpc UpdateBackupPolicy(UpdateBackupPolicyRequest) returns (UpdateBackupPolicyResponse) {
+    option (google.api.http) = {
+      put: "/v1/om/backupPolicies/{policy_id}"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Change a backup policy"
+      description: "Changes a backup policy and the scopes that use it, refusing to delete other backups than confirmed."
+    };
+  }
+
+  // PreviewBackupPolicyUpdate returns how many backups a change would delete, now or after the next good one, and changes nothing.
+  rpc PreviewBackupPolicyUpdate(PreviewBackupPolicyUpdateRequest) returns (PreviewBackupPolicyUpdateResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/backupPolicies/{update.policy_id}:previewUpdate"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Preview a change to a backup policy"
+      description: "Returns how many backups of which clusters a change to a backup policy would delete, now or after the next good one."
+    };
+  }
+
+  // DeleteBackupPolicy deletes a backup policy nothing uses.
+  rpc DeleteBackupPolicy(DeleteBackupPolicyRequest) returns (DeleteBackupPolicyResponse) {
+    option (google.api.http) = {delete: "/v1/om/backupPolicies/{policy_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Delete a backup policy"
+      description: "Deletes a backup policy that no backup.policy setting names and keeps its backups."
+    };
+  }
+
   // ListProjects returns the projects clusters can be grouped under.
   rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse) {
     option (google.api.http) = {get: "/v1/om/projects"};
@@ -3091,6 +3581,48 @@ service OmService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "List a cluster's backups"
       description: "Returns the backups PMM took of the cluster and the ones it found in its storage, without the storage location."
+    };
+  }
+
+  // GetBackupSchedule returns the backup policy that applies to a managed cluster and when its rules are due.
+  rpc GetBackupSchedule(GetBackupScheduleRequest) returns (GetBackupScheduleResponse) {
+    option (google.api.http) = {get: "/v1/om/clusters/{cluster_id}/backupSchedule"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get a cluster's backup schedule"
+      description: "Returns the backup policy that applies to the cluster, whether its rules take backups there, and when each is due next."
+    };
+  }
+
+  // ConfirmBackupDeletions lets a cluster's backup policy delete the backups that wait for it.
+  rpc ConfirmBackupDeletions(ConfirmBackupDeletionsRequest) returns (ConfirmBackupDeletionsResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/clusters/{cluster_id}/backupSchedule:confirmDeletions"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Confirm the deletion of old backups"
+      description: "Lets the backup policy delete the backups it did not keep when it began to apply to the cluster."
+    };
+  }
+
+  // ResumeBackupSchedules lets the scheduled backups of a cluster go on that a restore put on hold.
+  rpc ResumeBackupSchedules(ResumeBackupSchedulesRequest) returns (ResumeBackupSchedulesResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/clusters/{cluster_id}/backupSchedule:resume"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Resume a cluster's scheduled backups"
+      description: "Ends the hold that a restore put on the cluster's scheduled backups, which start again with their next due time."
+    };
+  }
+
+  // ListScheduledBackups returns when the backup rules of a managed cluster were due and what became of each time.
+  rpc ListScheduledBackups(ListScheduledBackupsRequest) returns (ListScheduledBackupsResponse) {
+    option (google.api.http) = {get: "/v1/om/clusters/{cluster_id}/scheduledBackups"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "List a cluster's scheduled backups"
+      description: "Returns when the backup rules of the cluster were due, whether each backup started, and why one did not."
     };
   }
 

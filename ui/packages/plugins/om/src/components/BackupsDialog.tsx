@@ -39,6 +39,7 @@ import { useAuth } from '@pmm-extensions/api';
 import { formatTimestamp } from '@pmm-extensions/framework';
 import { AllowWritesDialog } from './AllowWritesDialog';
 import { BackupRisksDialog } from './BackupRisksDialog';
+import { BackupScheduleDialog, ScheduleLine } from './BackupScheduleDialog';
 import { ClusterRestoreNotices } from './ClusterRestoreState';
 import { DeleteBackupDialog } from './DeleteBackupDialog';
 import { EmptyState } from './EmptyState';
@@ -51,7 +52,7 @@ import {
   type OfferedAction,
 } from './PbmActions';
 import { RestoreDialog } from './RestoreDialog';
-import { RowOverflowMenu } from './RowOverflowMenu';
+import { GatedMenuItem, RowOverflowMenu } from './RowOverflowMenu';
 import { RunBackupDialog } from './RunBackupDialog';
 import { useRowDialog } from './RowDialogHost';
 import {
@@ -69,11 +70,11 @@ import {
   isBackupIncomplete,
   isBackupStalled,
   isFailedRestore,
-  isFoundBackup,
   openPbmOperation,
   openRestoreOf,
   openWorkText,
   restoreRefusal,
+  takenByText,
   type BackupGateInput,
   type BackupWarning,
 } from '../backups';
@@ -269,8 +270,7 @@ const useBackupColumns = (
         accessorKey: 'origin',
         header: 'Taken by',
         size: 160,
-        Cell: ({ row: { original } }) =>
-          isFoundBackup(original) ? 'Found in storage' : 'PMM',
+        Cell: ({ row: { original } }) => takenByText(original),
       },
       {
         accessorKey: 'warnings',
@@ -376,6 +376,7 @@ type Acting =
   | { action: 'delete'; backup: OmBackup }
   | { action: 'risks'; backup: OmBackup }
   | { action: 'restore'; backup: OmBackup }
+  | { action: 'schedule' }
   | { action: 'allow_writes' }
   | { action: 'mark_repaired' }
   | { action: 'open'; item: OfferedAction };
@@ -439,6 +440,10 @@ export const BackupsDialog = ({
         onChooseBackup={chooseBackup}
       />
     );
+  }
+  // As with the schedule, which only an admin changes.
+  if (acting?.action === 'schedule') {
+    return <BackupScheduleDialog {...target} />;
   }
   if (acting && canMutate) {
     switch (acting.action) {
@@ -545,6 +550,10 @@ export const BackupsDialog = ({
               is possible.
             </Alert>
           )}
+          <ScheduleLine
+            summary={summary}
+            onShow={() => setActing({ action: 'schedule' })}
+          />
           <BackupsTable
             list={list}
             page={page}
@@ -565,19 +574,15 @@ export const BackupsDialog = ({
                           failedRestore,
                         });
                         return [
-                          <Tooltip key="restore" title={restoreReason}>
-                            <Box component="span">
-                              <MenuItem
-                                disabled={restoreReason !== ''}
-                                onClick={() => {
-                                  setActing({ action: 'restore', backup });
-                                  close();
-                                }}
-                              >
-                                Restore
-                              </MenuItem>
-                            </Box>
-                          </Tooltip>,
+                          <GatedMenuItem
+                            key="restore"
+                            label="Restore"
+                            refusal={restoreReason}
+                            onClick={() => {
+                              setActing({ action: 'restore', backup });
+                              close();
+                            }}
+                          />,
                           hasCollectionsAtRisk(backup) && (
                             <MenuItem
                               key="risks"
@@ -589,21 +594,19 @@ export const BackupsDialog = ({
                               Show collections at risk
                             </MenuItem>
                           ),
-                          <Tooltip key="delete" title={reason}>
-                            <Box component="span">
-                              <MenuItem
-                                disabled={reason !== ''}
-                                onClick={() => {
-                                  setActing({ action: 'delete', backup });
-                                  close();
-                                }}
-                              >
-                                {backup.open_operation_id
-                                  ? 'Show delete'
-                                  : 'Delete backup'}
-                              </MenuItem>
-                            </Box>
-                          </Tooltip>,
+                          <GatedMenuItem
+                            key="delete"
+                            label={
+                              backup.open_operation_id
+                                ? 'Show delete'
+                                : 'Delete backup'
+                            }
+                            refusal={reason}
+                            onClick={() => {
+                              setActing({ action: 'delete', backup });
+                              close();
+                            }}
+                          />,
                         ];
                       }}
                     </RowOverflowMenu>

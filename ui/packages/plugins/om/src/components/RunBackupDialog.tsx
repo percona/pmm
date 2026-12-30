@@ -25,7 +25,9 @@ import {
   DialogContent,
   DialogTitle,
   LinearProgress,
+  MenuItem,
   Stack,
+  TextField,
   Typography,
 } from '@mui/material';
 import {
@@ -35,6 +37,9 @@ import {
 } from './BackupOperation';
 import { OmError } from './OmError';
 import { BACKUPS_POLL_MS, useRunBackup } from '../backupHooks';
+import { deletedWhenText } from '../backupPolicies';
+import { useBackupPolicies, useBackupSchedule } from '../backupPolicyHooks';
+import { cleanupPauseText } from '../backupSchedule';
 import {
   BACKUP_RUN,
   backupAgents,
@@ -44,8 +49,12 @@ import {
 } from '../backups';
 import { useOmOperations } from '../operationHooks';
 import { pbmByClusterId, useClusterPbmSummaries } from '../pbmHooks';
-import { useOmAdminSettings } from '../settingsHooks';
-import type { OmPbmSummary } from '../types';
+import { useOmAdminSettings, writeErrorText } from '../settingsHooks';
+import type {
+  OmBackupPolicyRule,
+  OmBackupSchedule,
+  OmPbmSummary,
+} from '../types';
 
 const readyAgents = (summary: OmPbmSummary | undefined): string => {
   const agents = backupAgents(summary);
@@ -85,13 +94,25 @@ const useBackupReadiness = (clusterId: string) => {
 const RunBackupConfirm = ({
   name,
   readiness,
+  schedule,
+  details,
+  ruleId,
+  onRule,
   onShowOpen,
 }: {
   name: string;
   readiness: ReturnType<typeof useBackupReadiness>;
+  /** The cluster's backup policy; empty without one. */
+  schedule: Partial<OmBackupSchedule>;
+  /** The chosen rule as its policy has it; unset for none. */
+  details: OmBackupPolicyRule | undefined;
+  /** The rule that keeps the backup, or empty for none. */
+  ruleId: string;
+  onRule: (ruleId: string) => void;
   onShowOpen: (operationId: string) => void;
 }) => {
   const { openBackup } = readiness;
+  const nothingGoes = cleanupPauseText(schedule, ruleId);
   if (!readiness.read) {
     return (
       <Stack sx={{ gap: 1 }}>
@@ -134,8 +155,40 @@ const RunBackupConfirm = ({
         <Typography variant="body2">
           Backup agents: {readiness.agents}
         </Typography>
-        <Typography variant="body2">Kept: until you delete it</Typography>
+        {!schedule.policy_id && (
+          <Typography variant="body2">Kept: until you delete it</Typography>
+        )}
       </Stack>
+      {schedule.policy_id && (
+        <TextField
+          select
+          size="small"
+          label="Keep the backup by"
+          value={ruleId}
+          onChange={(event) => onRule(event.target.value)}
+          helperText={
+            ruleId
+              ? [
+                  details
+                    ? deletedWhenText(details)
+                    : 'PMM deletes it when the rule does not keep it any more.',
+                  nothingGoes,
+                ]
+                  .filter(Boolean)
+                  .join(' ')
+              : 'PMM keeps it until you delete it.'
+          }
+          slotProps={{ htmlInput: { 'data-testid': 'om-backup-rule' } }}
+        >
+          {(schedule.rules ?? []).map((rule) => (
+            <MenuItem key={rule.rule_id} value={rule.rule_id}>
+              Rule {rule.name}
+              {rule.enabled ? '' : ' (off)'}
+            </MenuItem>
+          ))}
+          <MenuItem value="">No rule</MenuItem>
+        </TextField>
+      )}
       <Typography variant="body2" color="text.secondary">
         PMM first checks every member and reads PBM again, and starts nothing if
         they are not ready. Once the backup runs, it cannot be stopped from PMM
@@ -170,12 +223,27 @@ export const RunBackupDialog = ({
   const followed = useBackupOperation(operationId);
   const readiness = useBackupReadiness(clusterId);
   const trigger = useRunBackup();
+  const schedule = useBackupSchedule(clusterId);
+  const policies = useBackupPolicies();
+  const [chosen, setChosen] = useState<string | null>(null);
+  const rules = schedule.data?.rules ?? [];
+  // A rule that is gone by now would be refused.
+  const ruleId =
+    chosen === '' || rules.some((rule) => rule.rule_id === chosen)
+      ? (chosen ?? '')
+      : (rules[0]?.rule_id ?? '');
+  const details = policies.data
+    ?.flatMap((policy) => policy.rules ?? [])
+    .find((rule) => rule.rule_id === ruleId);
   const name = clusterName ?? 'this cluster';
 
   const onStart = () =>
-    trigger.mutate(clusterId, {
-      onSuccess: (response) => setOperationId(response.operation_id),
-    });
+    trigger.mutate(
+      { clusterId, ruleId },
+      {
+        onSuccess: (response) => setOperationId(response.operation_id),
+      }
+    );
 
   return (
     <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
@@ -194,14 +262,28 @@ export const RunBackupDialog = ({
           <Stack sx={{ gap: 1.5 }}>
             <RunBackupConfirm
               name={name}
-              readiness={readiness}
+              readiness={{
+                ...readiness,
+                read: readiness.read && !schedule.isPending,
+                errors: [
+                  ...readiness.errors,
+                  ...(schedule.error ? [schedule.error.message] : []),
+                ],
+              }}
+              schedule={schedule.data ?? {}}
+              details={details}
+              ruleId={ruleId}
+              onRule={setChosen}
               onShowOpen={setOperationId}
             />
             {trigger.isError && (
               <OmError
                 placement="item"
                 title="Could not start the backup"
-                messages={trigger.error.message}
+                messages={writeErrorText(
+                  trigger.error,
+                  'PMM did not answer, so it is not known whether the backup started.'
+                )}
               />
             )}
           </Stack>
@@ -219,7 +301,10 @@ export const RunBackupDialog = ({
           <Button
             variant="contained"
             disabled={
-              !readiness.read || readiness.refusal !== '' || trigger.isPending
+              !readiness.read ||
+              schedule.isPending ||
+              readiness.refusal !== '' ||
+              trigger.isPending
             }
             onClick={onStart}
             startIcon={

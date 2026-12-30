@@ -298,7 +298,7 @@ func dropFoundBackups(tx *reform.TX, clusterID string) error {
 	return dropOrphanedRestoreChecks(tx, clusterID)
 }
 
-// watchedBackupRun returns the cluster's on-demand backup whose steps keep its record, or empty when there is none; a
+// watchedBackupRun returns the cluster's backup whose steps keep its record, or empty when there is none; a
 // failed one no longer reads PBM.
 func watchedBackupRun(tx *reform.TX, clusterID string) (string, error) {
 	var id string

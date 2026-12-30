@@ -83,7 +83,11 @@ func (s *Service) ConfirmOperation(ctx context.Context, req *omv1.ConfirmOperati
 		return nil, status.Errorf(codes.FailedPrecondition,
 			"the operation waited for confirmation longer than %g hours; start it again", kind.ApprovalWindow.Hours())
 	}
-	guard := &ConfirmGuard{ReportDigest: *op.ReportDigest, ParamsRevision: op.ParamsRevision}
+	record, err := recordResumeSchedules(op, req)
+	if err != nil {
+		return nil, err
+	}
+	guard := &ConfirmGuard{ReportDigest: *op.ReportDigest, ParamsRevision: op.ParamsRevision, Record: record}
 	recheck := Recheck(func(*reform.TX) (bool, error) { return false, nil })
 	if s.checks != nil {
 		recheck = recheckReadiness(ctx, s.checks, op, kind)
@@ -170,7 +174,10 @@ func (s *Service) AbandonOperation(ctx context.Context, req *omv1.AbandonOperati
 		kind.OnTerminal = func(tx *reform.TX, op *models.OmOperation) error {
 			var err error
 			lift, kept, err = settleAbandonedRestore(tx, op, req.AllowWrites)
-			return err
+			if err != nil {
+				return err
+			}
+			return releaseWithoutPolicy(tx, s.settingsRegistry, pbmParamsOf(op).ClusterID)
 		}
 	}
 	moved, err := abandonOperation(ctx, s.db, op, req.GetVersion(), kind)

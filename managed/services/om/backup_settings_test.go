@@ -349,12 +349,12 @@ func TestRegisterBackupSettings(t *testing.T) {
 
 	closed := models.NewOmSettingsRegistry()
 	require.NoError(t, registerBackupSettings(closed, false))
-	assert.Equal(t, []string{backupAllowedKey, backupEnabledKey, backupStorageKey}, closed.Keys())
+	assert.Equal(t, []string{backupAllowedKey, backupEnabledKey, backupPolicyKey, backupPausedKey, backupStorageKey}, closed.Keys())
 	assert.False(t, typedKeysOpen(closed))
 
 	open := models.NewOmSettingsRegistry()
 	require.NoError(t, registerBackupSettings(open, true))
-	assert.Equal(t, []string{backupAllowedKey, backupEnabledKey, backupStorageKey, backupCredentialsKey}, open.Keys())
+	assert.Equal(t, []string{backupAllowedKey, backupEnabledKey, backupPolicyKey, backupPausedKey, backupStorageKey, backupCredentialsKey}, open.Keys())
 	assert.True(t, typedKeysOpen(open))
 
 	storage, _ := open.Def(backupStorageKey)

@@ -140,8 +140,18 @@ func PbmConfigureKind(reg *models.OmSettingsRegistry) OperationKind {
 			return pbmConfigureOnEnterRunning(tx, reg, op)
 		},
 		ReopenOnResume: pbmConfigureReopenOnResume,
-		OnSucceeded:    pbmConfigureOnSucceeded,
-		OnTerminal:     pbmConfigureOnTerminal,
+		OnSucceeded: func(tx *reform.TX, op *models.OmOperation) error {
+			err := pbmConfigureOnSucceeded(tx, op)
+			if err != nil {
+				return err
+			}
+			err = syncBackupSchedules(tx.Querier, reg, models.Now)
+			if err != nil {
+				return err
+			}
+			return models.UnjudgeOmBackupSchedulesOf(tx, pbmParamsOf(op).ClusterID)
+		},
+		OnTerminal: pbmConfigureOnTerminal,
 	}
 }
 

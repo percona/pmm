@@ -444,10 +444,10 @@ document with keys named by secret id, its version and its observable digest. Th
   | `failed`, `refresh_backup_state` | `storage_unreachable`, `resync_not_finished`, `config_not_applied`, `state_not_refreshed` |
   | `failed`, otherwise | `operation_timed_out`; `failed` or `blocked` when PMM has no text for the failed step's reason |
 
-### `backup.run`: a logical backup on demand
+### `backup.run`: a logical backup
 
-`RunBackup` records a `backup.run`, one PBM operation per cluster being open at a time
-(`pbmKinds`). It needs no confirmation. The trigger refuses while the backup settings are not
+`RunBackup` and the clock of the backup policies record a `backup.run`, one PBM operation per cluster
+being open at a time (`pbmKinds`). It needs no confirmation. The trigger refuses while the backup settings are not
 applied, and when a fresh cluster read shows PBM busy or its storage unusable.
 
 - **Steps**: `backup_preflight` reads `pbm status` and fails when PBM cannot take a backup now;
@@ -494,6 +494,8 @@ applied, and when a fresh cluster read shows PBM busy or its storage unusable.
     name while the restore is `starting` or has no record, and the restore compares the lock's id before it
     sends, with the id that PMM kept when PBM has no record or command of it any more. The next restore
     replaces the lock. It goes on holding up backups and deletes, as the cluster can be partly restored.
+  - The clock and its clean-up follow the same rule. A scheduled backup waits and names the operation, and the
+    clean-up records that it is refused.
   - Every other stalled operation goes on holding up backups, deletes and restores, as nothing would show what
     it left once the next operation has dropped its lock. The reasons are `pbm_resync_stalled`,
     `pbm_delete_stalled`, `pbm_restore_stalled` and `pbm_operation_stalled`.
@@ -568,14 +570,14 @@ The steps:
 
 - **`backup_delete_check`** reads `pbm status` and passes only a backup of a type that stands alone.
   A backup shown as stalled passes once that has held as long as the watch asks for, since a slow
-  agent may still write to it. It fails with `backup_missing`, `backup_type_changed`, `pbm_busy`,
-  a reason of a stalled operation or `not_configured`. A resume
+  agent may still write to it. It fails with `backup_missing`, `backup_type_changed`, `newer_backup_gone`,
+  `pbm_busy`, a reason of a stalled operation or `not_configured`. A resume
   that sends the delete again checks again; a backup an earlier send may have removed passes.
 - **`backup_delete`** goes to one member of the cluster that owns the record, checked with the
   record under the cluster's lock in the transaction that stores the send. It fails only when
   nothing was deleted: PBM refused (`backup_running`, `pitr_base`, `delete_refused`,
   `not_configured`), or no send got as far as PBM (`pbm_busy`, `backup_record_changed`,
-  `storage_path_shared`, a host that cannot run it). The second group fails the step only while
+  `backup_kept`, `storage_path_shared`, a host that cannot run it). The second group fails the step only while
   no earlier send of the attempt may have reached PBM. A send repeated under its own key gets the
   host step of the lost one, whose outcome then covers both; `send_lost` stores a loss under an
   earlier key, for a member that was then not connected. A send that never left PMM, or that PMM
@@ -583,8 +585,10 @@ The steps:
   delete again on Resume. Any other end passes to the next step. When the check found the backup
   gone after an earlier attempt's send, the step passes without a send.
 - **`backup_delete_verify`** reads `pbm status` until PBM no longer lists the backup and runs no
-  delete, as one delete by hand removes several backups. After 10 min it fails with
-  `delete_not_done`, or, when only the wait for a delete is over, with `delete_still_running`; a
+  delete, as one delete by hand removes several backups. It fails with `delete_not_done` once three
+  reads in a row over at least 5 min show the backup and no operation, as when the storage refused the
+  delete, so the cluster is free again before a due backup has to start. After 10 min it fails with
+  `delete_not_done` in any case, or, when only the wait for a delete is over, with `delete_still_running`; a
   resume checks the backup and sends the delete again only if PBM still lists it. It does not
   wait for its own delete once that stalled, and notes that as `stalled_delete`. It notes `delete_over`
   once PBM names no operation. The list of a stalled `resync` proves nothing, so the step fails with
@@ -949,6 +953,190 @@ buckets are compared by name alone.
   and the storage of a PBM that PMM did not configure.
 - `PbmSummary` gives a text that names no other cluster, as viewers read it.
 
+### Backup policies
+
+A policy is a named set of rules (`backup_policy.go`). A rule says when to back up, what to keep and how
+late a backup may start. Clusters take a policy through the `backup.policy` setting, resolved cluster,
+project, global; `none` at a lower scope switches an inherited policy off. `backup.schedules_paused`
+pauses at a scope. Both are written at once, without an operation, as no host learns of them. Every role
+reads policies, admins change them.
+
+- **Ids stay.** An update sends all rules: one with its id is changed, one without is new, one left out is
+  removed. A removed rule and a deleted policy keep their rows, so that a backup can still name its rule. A
+  removed id is never accepted again.
+- **Versions.** An update names the version it was based on, and an older one is refused with `Aborted`.
+- **`schedule_since`** is where the schedule of a rule starts to count: when the rule was made, when its cron
+  or time zone last changed, or when the rule or its policy was last switched on. A time before it is not due.
+- **Due times** (package `duetime`) come from a five-field cron expression read in an IANA time zone, and
+  at most once an hour. When the clocks change, the cron library would skip a 02:30 run on one night and
+  repeat it on the other, so `Next` reads the expression as wall times and maps each one itself: a time the
+  clock skips is due right after the gap, and one that comes twice is due the first time. Only a rule due in
+  all 24 hours of the day runs in both passes of a repeated hour, so that it runs every real hour. Two due
+  times are never closer than an hour, which leaves one interval of 90 minutes where the clocks move by 30.
+  The time zone data is the image's own `tzdata`.
+- **Scopes** (`backup_policy_scopes.go`). A create or an update can also say which scopes begin or stop using
+  the policy, in the same transaction; `ListBackupPolicies` returns what every scope sets. Each change names
+  the scope's setting it is based on (`previous`); a stale one, or one of a scope that is gone, is refused
+  with `Aborted`. A request without `scopes` changes no setting. The schedules are brought up to date once,
+  when all scopes are written, so a cluster that gets the same policy from another scope goes on without a new
+  `active_since`.
+- **Deleting a policy** is refused while a scope names it; settings of removed clusters do not count. An
+  assignment share-locks the policy's row until it commits (`Check` of the key), a delete locks it for
+  update and then counts, so one of the two always sees the other.
+
+**Lock order** of everything that writes settings: the row of the project or cluster, then the advisory lock
+of the settings scope (cluster, project, global), then the policy's row, then the settings rows. A settings
+write of several scopes takes all rows, then all advisory locks (`LockOmSettingWrites`), before the policy. A
+write takes the cluster's row first because a release holds it while it deletes the cluster's settings.
+
+### Scheduled backups
+
+The clock (`backup_clock.go`) runs on the leader every 30 s. A pass that fails leaves its work to the next
+one. Only the order in which it tries the clusters is kept in memory, so a restart changes no answer.
+
+- **`om_backup_schedules`** has a row for each rule that takes backups on a cluster, with `active_since`.
+  A time before it is not due, so a policy that is assigned, a pause that ends, backup that is switched
+  on or settings that are applied for the first time never start a backup for a time that has passed. The
+  row is written in the transaction of the change: by the registry's `OnChange` for settings, by a policy
+  update, and by `pbm.configure`. Each pass does the same for changes with no such writer, such as a
+  cluster that joins a project; those count from that pass.
+- **`om_backup_schedule_runs`** has one row for each due time, unique per cluster and rule. A backup may
+  start until `start_by`: the rule's start limit, or its next due time if that is sooner. A PMM that was
+  down starts a backup that is still within it, and records one `missed` run for all earlier ones.
+- **Starting** goes through the same checks as `RunBackup`, and the operation and the run's `started`
+  commit together. That transaction compares the due time with the schedule once more, and `start_by` with
+  the time then. A pass tries one run per cluster, the one of the rule that is due less often first, and
+  starts at most five. The cluster that was not tried for the longest time goes first. The pass stops after
+  a minute, when this PMM no longer leads, and when PMM Extensions does not answer for a cluster.
+- **A failed `backup.run` or `backup.delete`** can be resumed until the next backup is due. The clock then
+  abandons it in the transaction that records the new backup, so it stays open while that one cannot
+  start. One that reached `backup_start` or `backup_delete` may still run in PBM, so it is abandoned only
+  after a read that shows PBM idle since. Any other open operation makes the run wait.
+- **A second try.** When the operation fails before `backup_start`, the run waits again after 30 min, as
+  long as it may still start; also when the backup of another rule ended the failed operation. The run is
+  `started` again, and no other backup starts for it, when a person resumes or abandons that operation.
+- **Old runs** go after 90 days. The newest one of a rule on a cluster stays while neither is removed.
+- A rule whose expression or time zone cannot be read takes no backups, shows its error in
+  `GetBackupSchedule`, counts in `unreadable_rules` of the summary and is logged once; the other rules go on.
+
+`GetBackupSchedule` returns the first of these that holds:
+
+| `BACKUP_SCHEDULE_STATE_` | Meaning |
+|--------------------------|---------|
+| `NO_POLICY` | no policy applies to the cluster |
+| `POLICY_OFF` | the policy is switched off |
+| `NO_RULE_ON` | every rule of the policy is switched off |
+| `BACKUP_OFF` | `backup.enabled` is off for the cluster, or `backup.allowed` for this PMM |
+| `PAUSED` | the scheduled backups of the cluster are paused |
+| `NOT_CONFIGURED` | backup settings were never applied to PBM on the cluster |
+| `HELD` | a restore put the scheduled backups on hold |
+| `ACTIVE` | the policy's rules take backups when they are due |
+
+A cluster whose policy or pause cannot be read, or whose policy does not exist, has no state: no rule applies
+to it, `GetBackupSchedule` fails and its summary has no schedule. The other clusters go on.
+
+What became of a due time (`ListScheduledBackups`):
+
+| `state` | Meaning |
+|---------|---------|
+| `waiting` | the clock tries to start it; `reason` says why the last try did not |
+| `started` | `operation_id` is its latest operation |
+| `skipped` | it could not start in time, or its schedule was switched off or changed first |
+| `missed` | the clock did not try in time |
+
+| `reason` | Meaning |
+|----------|---------|
+| `not_ready` | the cluster or PBM refused; `detail` is the text of the refusal |
+| `unavailable` | PMM Extensions did not answer |
+| `out_of_time` | the pass ended during the try |
+| `pbm_not_read` | a failed operation reached PBM, and PMM has not seen PBM idle since |
+| `error` | PMM failed; its log says why |
+| `attempt_failed` | the operation failed before the backup began |
+| `schedule_off`, `schedule_changed` | the rule no longer applies, or counts from a later time |
+| `schedule_held` | a restore put the scheduled backups on hold while the backup waited |
+| `not_tried` | the start limit passed while the clock did not run, during the first try, or before a pass got to the cluster |
+
+**Hold.** A `restore.run` that starts puts the cluster's scheduled backups on hold in the same transaction
+(`om_backup_holds`): no rule applies, so nothing starts and nothing is deleted. The person who confirms the
+restore says with `resume_backup_schedules` whether they go on when it succeeds, and the choice is stored in
+the transaction that starts or queues the restore, so a confirmation that is refused chooses nothing;
+without that, and after a restore that failed, they stay on hold until an admin calls
+`ResumeBackupSchedules`, which is refused while a restore is open and while the cluster is partly restored.
+A restore of a cluster without a policy leaves no hold, and one that failed keeps it until the cluster is
+marked as repaired or the restore is abandoned with the cluster not partly restored. The rules count from
+the end of the hold. A release and an uninstall remove it.
+
+**Problems.** `GetBackupSchedule` per rule, and `ListClusterPbmSummaries` per cluster, compute on each read:
+
+- `last_problem`: the newest due time that ended, when its backup was skipped or missed for a reason other
+  than its schedule, its operation failed, was cancelled or was abandoned, or its operation succeeded but
+  the backup lacks namespaces or PBM shows it with an error. A good backup of the rule taken since clears
+  it.
+- `overdue`: no good backup of the rule started since the second latest due time, also when no run failed.
+  The latest does not count while its backup may still start or is being taken, and none does from before
+  the last configure of PBM that succeeded.
+- `cleanup_stopped_since`, in the summary: as below.
+
+They are not attention findings, so they hold up no other operation.
+
+### Deleting old backups
+
+After it started what is due, a pass of the clock deletes backups that no rule keeps (`backup_cleanup.go`).
+
+- **What goes.** A rule keeps its newest good backups by number, or those that started at most a number of
+  days before its newest good one, so the newest good one always stays. Good is `done`, for PBM too, with a
+  manifest and without `namespaces_missing`, `incompatible`, `cluster_partly_restored` or `delete_sent`. A
+  failed, cancelled or incomplete backup, or one with `delete_sent`, goes once the rule has a newer good one, any other finished one when a
+  good one of its age would. One that PMM saw first after the newer ones stays, as clocks may be wrong.
+- **What stays as it is.** A `stalled` backup, as PBM may still be taking it, and a finished one that PBM
+  shows with an error, as its files may be back at the next read: neither is counted or deleted. A backup
+  without a rule, or of a rule that does not apply to the cluster now.
+- **The first choice.** When a rule begins to apply to a cluster (an assignment, the end of a pause or a hold,
+  a change of its schedule), after each configure of PBM, and when a rule that keeps days gets a good backup after
+  a gap longer than these days with two or more due times missed, a person decides. The gap begins at the last good
+  backup or, when none is good any more (as after an upgrade), at the oldest one that may go, but not before the
+  last first choice, as what was there then has been asked about. The clock deletes nothing
+  then; it marks (`cleanup_unconfirmed`) what the rule would not keep if every backup that may be good were
+  good and another one were taken now, so also what the next good backup lets go. It stores that it did
+  (`om_backup_schedules.judged_at`), so a restart marks nothing again; a configure and a change of the
+  schedule reset that. A marked backup counts for nobody until `ConfirmBackupDeletions` names it, in a
+  digest of exactly the ones that go, or until the rule keeps it again. `GetBackupSchedule` has their number
+  and digest, when the oldest and the newest began, and how many go at once (`unconfirmed_now`), except for an
+  hour the ones that were just checked for a restore (`unconfirmed_checked`). `comparing` says that a rule has
+  no mark yet, so that the number can still change. What ages out later goes without a question.
+  Two cases follow from counting the gap from the last first choice. When backups failed before that choice and go on failing after it,
+  only the time after it counts: if that is not longer than the days the rule keeps, the backups that the choice left unmarked can go
+  without a question. And when a person confirms a shorter retention while backups fail for long, the next good backup asks again.
+- **What PMM cannot judge.** The first choice also marks missing backups, the ones that PBM shows with an
+  error and stalled ones, so that they do not go unasked once they are back. Nobody is asked about them before
+  that: `unjudged_backups` counts them without the missing ones, and only a person deletes them.
+- **When.** PBM must be idle in a complete read, taken after its last configure and not stale, that lists
+  the backup and the newer ones it goes for. Nothing is deleted while a backup of the cluster waits to
+  start, while the cluster is partly restored, has another open operation or shares its storage path with
+  another cluster, nor within an hour of a restore check of the backup.
+- **How.** One `backup.delete` per cluster, the oldest backup first, and at most five in a pass, with the
+  trigger `policy`. The choice is made again in the transaction that records the operation and in the one
+  that records the send, which ends with `backup_kept` when the backup is to stay by then. The check on the
+  host ends with `newer_backup_gone` unless PBM lists as done the newer backups the choice relied on. The
+  step stops like the start of backups does.
+- **Failures.** The clock abandons its failed delete at the next pass in which PMM has seen PBM idle since,
+  so it does not hold up other work, and tries again an hour after the last try. A backup with three failed
+  deletes counts in `undeletable_backups` of `GetBackupSchedule` while its rule does not keep it, and is tried
+  once a day, after the others. `ListBackups` has the number of tries and why the last one failed. A refusal
+  is stored with its reason (`om_backup_cleanup_stops`) until a delete begins or nothing is to be deleted, so a
+  pass that did not try leaves it; one that lasts an hour is logged once and shown in
+  `cleanup_stopped_since` and `cleanup_stopped_detail`, which name no other cluster.
+
+`UpdateBackupPolicy` finds, for each rule that keeps less than before, the backups that go because of it on
+every managed cluster the policy applies to, and refuses the change unless `confirmed_digest` names them. It
+assumes what the first choice does, so these are the ones that go now or after the next good backup, without
+those that the old rule deletes already or that wait for `ConfirmBackupDeletions`.
+`PreviewBackupPolicyUpdate` makes the change, counts and rolls back. Where a finished backup of such a rule
+is missing, shown with an error or not seen since PBM was configured, the first choice is made again instead.
+
+**Locks**: a cluster's row comes before the advisory lock of the schedules and that before the schedules'
+rows, and the writer of a change takes the schedules last.
+
 ### Backup records and scans
 
 The scan scheduler's leader brings `om_backups` in line with each new cluster read
@@ -980,7 +1168,9 @@ or when it brought no read although a member has answered since. While no member
 | `missing` | PBM no longer lists it |
 | `deleted` | PMM deleted it; `ListBackups` leaves it out |
 
-`origin` is `on_demand` for a backup an operation took and `found` for one a scan found.
+`origin` is `on_demand` for a backup a person started, `scheduled` for one the clock started and `found`
+for one a scan found. `rule_id` is the policy rule whose retention a backup is kept by; `RunBackup` takes
+a rule of the cluster's policy for a backup by hand.
 
 PBM shows a backup as stalled when it has not heard from its agent for over 30 s. That does not prove
 that the backup ended, so its record is `failed` with the warning `stalled`, and a reader must not

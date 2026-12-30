@@ -122,34 +122,37 @@ func resumeOperation(ctx context.Context, db *reform.DB, op *models.OmOperation,
 func abandonOperation(ctx context.Context, db *reform.DB, op *models.OmOperation, seenVersion int32, kind OperationKind) (bool, error) {
 	abandoned := false
 	err := db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		err := kind.beforeResolve(tx, op, ResolveAbandon)
-		if err != nil {
-			return err
-		}
-		moved, err := advanceStatus(tx.Querier, op.ID, models.OmOperationFailed, models.OmOperationAbandoned, seenVersion)
-		if err != nil {
-			return err
-		}
-		if !moved {
-			return nil
-		}
-		abandoned = true
-		err = finalizeTerminal(tx.Querier, op.ID)
-		if err != nil {
-			return err
-		}
-		if op.ClusterID != nil {
-			err = clearOperationFailed(tx.Querier, *op.ClusterID)
-			if err != nil {
-				return err
-			}
-		}
-		if kind.OnTerminal != nil {
-			return kind.OnTerminal(tx, op)
-		}
-		return nil
+		var err error
+		abandoned, err = abandonOperationIn(tx, op, seenVersion, kind)
+		return err
 	})
 	return abandoned, err
+}
+
+// abandonOperationIn does what abandonOperation does in the caller's transaction.
+func abandonOperationIn(tx *reform.TX, op *models.OmOperation, seenVersion int32, kind OperationKind) (bool, error) {
+	err := kind.beforeResolve(tx, op, ResolveAbandon)
+	if err != nil {
+		return false, err
+	}
+	moved, err := advanceStatus(tx.Querier, op.ID, models.OmOperationFailed, models.OmOperationAbandoned, seenVersion)
+	if err != nil || !moved {
+		return false, err
+	}
+	err = finalizeTerminal(tx.Querier, op.ID)
+	if err != nil {
+		return false, err
+	}
+	if op.ClusterID != nil {
+		err = clearOperationFailed(tx.Querier, *op.ClusterID)
+		if err != nil {
+			return false, err
+		}
+	}
+	if kind.OnTerminal != nil {
+		err = kind.OnTerminal(tx, op)
+	}
+	return err == nil, err
 }
 
 // restampInFlightSteps gives an operation's in-flight steps the current leader epoch, on a resume and on each

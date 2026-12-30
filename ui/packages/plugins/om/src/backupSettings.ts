@@ -26,6 +26,8 @@ import type {
 
 export const BACKUP_ENABLED_KEY = 'backup.enabled';
 export const BACKUP_ALLOWED_KEY = 'backup.allowed';
+export const BACKUP_POLICY_KEY = 'backup.policy';
+export const BACKUP_SCHEDULES_PAUSED_KEY = 'backup.schedules_paused';
 export const BACKUP_STORAGE_KEY = 'backup.storage';
 export const BACKUP_CREDENTIALS_KEY = 'backup.storage.credentials';
 

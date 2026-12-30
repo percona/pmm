@@ -1302,6 +1302,10 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		omService.RunOperationRunner(ctx)
 	})
 
+	wg.Go(func() {
+		omService.RunBackupClock(ctx)
+	})
+
 	haService.AddLeaderService(ha.NewContextService("checks", func(ctx context.Context) error {
 		checksService.Run(ctx)
 		return nil

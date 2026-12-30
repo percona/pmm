@@ -249,8 +249,10 @@ export function useRestoreOperation(operationId: string) {
       [confirm, cancel, resume, abandon].some(sentNow),
     /** What an abandon sent from here did with the write block. */
     abandoned: abandon.data,
-    onConfirm: (confirmPhrase: string) =>
-      act('confirm', confirm, { onRefused, extra: { confirmPhrase } }),
+    onConfirm: (extra: {
+      confirmPhrase: string;
+      resumeBackupSchedules?: boolean;
+    }) => act('confirm', confirm, { onRefused, extra }),
     onCancel: (done: () => void) =>
       act('cancel', cancel, { onSuccess: done, onRefused }),
     onResume: () => act('resume', resume, { onRefused }),

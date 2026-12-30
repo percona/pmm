@@ -479,16 +479,21 @@ func TestConfigureRefusesSharedLocation(t *testing.T) {
 		assert.Equal(t, refusal(f, otherID, template), state.Detail)
 	})
 
-	t.Run("in the summaries without the other cluster's name, from one read of the locations", func(t *testing.T) {
+	t.Run("in the summaries without the other cluster's name, from one read of the locations and the schedules", func(t *testing.T) {
+		t.Parallel()
 		db := parallelTestDB(t)
 		f := newConfigureFixture(t, db, defaultPBMVersion)
 		otherID := newOtherCluster(t, db, "orders", models.OmClusterManaged)
 		recordLocation(t, db, otherID, f.shareStorage(t), false)
 		f.svc.pbmFactReader = &fakeFactReader{}
-		reads := 0
+		reads, scheduleReads := 0, 0
 		f.svc.db = reform.NewDB(db.DBInterface().(*sql.DB), postgresql.Dialect, reform.NewPrintfLogger(func(format string, args ...any) {
 			query := fmt.Sprintf(format, args...)
-			if strings.HasPrefix(query, ">>>") && strings.Contains(query, "FROM om_clusters c JOIN om_cluster_states s") {
+			switch {
+			case !strings.HasPrefix(query, ">>>"):
+			case strings.Contains(query, "SELECT c.id FROM om_clusters"):
+				scheduleReads++
+			case strings.Contains(query, "FROM om_clusters c JOIN om_cluster_states s"):
 				reads++
 			}
 		}))
@@ -501,6 +506,7 @@ func TestConfigureRefusesSharedLocation(t *testing.T) {
 		assert.Equal(t, "the storage path overlaps a path of another cluster; choose a storage path no other cluster uses",
 			resp.Summaries[i].Configure.Detail)
 		assert.Equal(t, 1, reads)
+		assert.Equal(t, 1, scheduleReads)
 	})
 
 	t.Run("at the confirmation", func(t *testing.T) {

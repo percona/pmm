@@ -312,7 +312,68 @@ func TestBasicAuthPermissions(t *testing.T) {
 			{userType: "editor", login: editor, statusCode: 400},
 			{userType: "admin", login: admin, statusCode: 400},
 		}},
+		{name: "get backup schedule", url: "/v1/om/clusters/00000000-0000-0000-0000-000000000000/backupSchedule", method: "GET", userCase: []userCase{
+			{userType: "default", login: none, statusCode: 400},
+			{userType: "viewer", login: viewer, statusCode: 400},
+			{userType: "editor", login: editor, statusCode: 400},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		{name: "confirm backup deletions", url: "/v1/om/clusters/00000000-0000-0000-0000-000000000000/backupSchedule:confirmDeletions", method: "POST", body: `{"digest": "d"}`, userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		{name: "resume backup schedules", url: "/v1/om/clusters/00000000-0000-0000-0000-000000000000/backupSchedule:resume", method: "POST", body: `{}`, userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		{name: "list scheduled backups", url: "/v1/om/clusters/00000000-0000-0000-0000-000000000000/scheduledBackups", method: "GET", userCase: []userCase{
+			{userType: "default", login: none, statusCode: 400},
+			{userType: "viewer", login: viewer, statusCode: 400},
+			{userType: "editor", login: editor, statusCode: 400},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
 		{name: "delete backup", url: "/v1/om/backups/00000000-0000-0000-0000-000000000000", method: "DELETE", userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		// every role reads the backup policies, and only an admin changes them
+		{name: "list backup policies", url: "/v1/om/backupPolicies", method: "GET", userCase: []userCase{
+			{userType: "default", login: none, statusCode: 400},
+			{userType: "viewer", login: viewer, statusCode: 400},
+			{userType: "editor", login: editor, statusCode: 400},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		{name: "get backup policy", url: "/v1/om/backupPolicies/00000000-0000-0000-0000-000000000000", method: "GET", userCase: []userCase{
+			{userType: "default", login: none, statusCode: 400},
+			{userType: "viewer", login: viewer, statusCode: 400},
+			{userType: "editor", login: editor, statusCode: 400},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		{name: "create backup policy", url: "/v1/om/backupPolicies", method: "POST", body: `{"name": "auth-test", "rules": [{"name": "daily", "cron": "0 2 * * *", "time_zone": "UTC", "type": "logical", "keep_last": 7}]}`, userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		{name: "update backup policy", url: "/v1/om/backupPolicies/00000000-0000-0000-0000-000000000000", method: "PUT", body: `{"version": 1, "rules": [{"name": "daily", "cron": "0 2 * * *", "time_zone": "UTC", "type": "logical", "keep_last": 7}]}`, userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		{name: "preview backup policy update", url: "/v1/om/backupPolicies/00000000-0000-0000-0000-000000000000:previewUpdate", method: "POST", body: `{"update": {"version": 1, "rules": [{"name": "daily", "cron": "0 2 * * *", "time_zone": "UTC", "type": "logical", "keep_last": 7}]}}`, userCase: []userCase{
+			{userType: "default", login: none, statusCode: 403},
+			{userType: "viewer", login: viewer, statusCode: 403},
+			{userType: "editor", login: editor, statusCode: 403},
+			{userType: "admin", login: admin, statusCode: 400},
+		}},
+		{name: "delete backup policy", url: "/v1/om/backupPolicies/00000000-0000-0000-0000-000000000000", method: "DELETE", userCase: []userCase{
 			{userType: "default", login: none, statusCode: 403},
 			{userType: "viewer", login: viewer, statusCode: 403},
 			{userType: "editor", login: editor, statusCode: 403},

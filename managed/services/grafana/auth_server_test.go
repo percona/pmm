@@ -304,8 +304,17 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodPost, "/v1/om/clusters/cluster-1:runBackup", admin},
 		{http.MethodDelete, "/v1/om/backups/backup-1", admin},
 		{http.MethodGet, "/v1/om/clusters/cluster-1/backups", viewer},
+		{http.MethodGet, "/v1/om/clusters/cluster-1/backupSchedule", viewer},
+		{http.MethodPost, "/v1/om/clusters/cluster-1/backupSchedule:confirmDeletions", admin},
+		{http.MethodGet, "/v1/om/clusters/cluster-1/scheduledBackups", viewer},
 		// The risks of a backup name collections.
 		{http.MethodGet, "/v1/om/backupRisks/backup-1", admin},
+		{http.MethodGet, "/v1/om/backupPolicies", viewer},
+		{http.MethodGet, "/v1/om/backupPolicies/policy-1", viewer},
+		{http.MethodPost, "/v1/om/backupPolicies", admin},
+		{http.MethodPut, "/v1/om/backupPolicies/policy-1", admin},
+		{http.MethodPost, "/v1/om/backupPolicies/policy-1:previewUpdate", admin},
+		{http.MethodDelete, "/v1/om/backupPolicies/policy-1", admin},
 		// A restore check runs on the cluster's hosts, and its report names users, databases and clients, so both are admin.
 		{http.MethodPost, "/v1/om/backups/backup-1:checkRestore", admin},
 		{http.MethodGet, "/v1/om/restoreChecks/op-1", admin},
@@ -314,6 +323,8 @@ func TestResolveRule(t *testing.T) {
 		// Lifting a write block and the word that a cluster is repaired change what others may do to it, so both are admin.
 		{http.MethodPost, "/v1/om/clusters/cluster-1:allowWrites", admin},
 		{http.MethodPost, "/v1/om/clusters/cluster-1:markRepaired", admin},
+		{http.MethodPost, "/v1/om/clusters/cluster-1/backupSchedule:resume", admin},
+		{http.MethodGet, "/v1/om/clusters/cluster-1/backupSchedule", viewer},
 		// The backup summaries are a read and stay viewer.
 		{http.MethodGet, "/v1/om/clusters/pbmSummaries", viewer},
 		// Collection only recomputes from data PMM already holds, so it stays viewer.

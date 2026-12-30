@@ -21,9 +21,13 @@ import { render } from '@testing-library/react';
 import { vi } from 'vitest';
 import type {
   OmBackup,
+  OmBackupPolicy,
+  OmBackupPolicyScope,
+  OmBackupSchedule,
   OmOperation,
   OmOperationStep,
   OmPbmSummary,
+  OmScheduledBackup,
   OmSetting,
 } from '../src/types';
 
@@ -42,6 +46,7 @@ export const aSummary = (
   installed_by_operations: true,
   backup_owner: 'operations',
   configure: { state: 'applied', operation_id: '' },
+  schedule: { state: 'BACKUP_SCHEDULE_STATE_NO_POLICY' },
   ...overrides,
 });
 
@@ -96,6 +101,84 @@ export const aBackup = (overrides: Partial<OmBackup> = {}): OmBackup => ({
   ...overrides,
 });
 
+export const aPolicy = (
+  overrides: Partial<OmBackupPolicy> = {}
+): OmBackupPolicy => ({
+  policy_id: 'policy-1',
+  name: 'nightly',
+  description: 'Every night',
+  enabled: true,
+  version: '3',
+  rules: [
+    {
+      rule_id: 'rule-1',
+      name: 'daily',
+      enabled: true,
+      cron: '0 2 * * *',
+      time_zone: 'Europe/Warsaw',
+      type: 'logical',
+      keep_last: 7,
+      keep_days: null,
+      start_limit_minutes: 240,
+      next_due_at: '2026-12-25T01:00:00Z',
+    },
+  ],
+  clusters: [
+    {
+      cluster_id: CLUSTER,
+      name: 'orders',
+      source: 'OM_SETTING_SOURCE_CLUSTER',
+    },
+  ],
+  ...overrides,
+});
+
+/** What one scope sets as its policy; without ids it is the global one. */
+export const aScope = (
+  overrides: Partial<OmBackupPolicyScope> = {}
+): OmBackupPolicyScope => ({
+  project_id: '',
+  cluster_id: '',
+  name: '',
+  policy: '',
+  ...overrides,
+});
+
+export const aSchedule = (
+  overrides: Partial<OmBackupSchedule> = {}
+): OmBackupSchedule => ({
+  state: 'BACKUP_SCHEDULE_STATE_ACTIVE',
+  policy_id: 'policy-1',
+  policy_name: 'nightly',
+  rules: [
+    {
+      rule_id: 'rule-1',
+      name: 'daily',
+      enabled: true,
+      next_due_at: '2026-12-25T01:00:00Z',
+    },
+  ],
+  ...overrides,
+});
+
+export const aScheduledBackup = (
+  overrides: Partial<OmScheduledBackup> = {}
+): OmScheduledBackup => ({
+  run_id: 'run-1',
+  rule_id: 'rule-1',
+  rule_name: 'daily',
+  due_at: '2026-12-24T01:00:00Z',
+  start_by: '2026-12-24T05:00:00Z',
+  state: 'SCHEDULED_BACKUP_STATE_STARTED',
+  reason: '',
+  detail: '',
+  operation_id: 'op-1',
+  operation_status: 'succeeded',
+  ...overrides,
+});
+
+export const SCHEDULE_PATH = `/clusters/${CLUSTER}/backupSchedule`;
+
 export const setting = (key: string, value: unknown): OmSetting =>
   ({ key, value, is_set: true }) as unknown as OmSetting;
 
@@ -116,6 +199,10 @@ export interface FakeServer {
   failing: Record<string, string>;
   /** The failing paths that answer 404 instead. */
   missing: string[];
+  /** The failing paths that answer as gRPC's Aborted instead. */
+  aborted: string[];
+  /** The failing paths that answer 504, as a proxy does when PMM does not answer. */
+  unanswered: string[];
   /** Every write, as `POST /path`. */
   writes: string[];
   /** The body of every write, beside it. */
@@ -164,6 +251,8 @@ export const resetServer = () => {
     answers: {},
     failing: {},
     missing: [],
+    aborted: [],
+    unanswered: [],
     writes: [],
     bodies: [],
     reads: [],
@@ -186,9 +275,17 @@ export const resetServer = () => {
       }
       const failure = server.failing[path];
       return failure
-        ? new Response(JSON.stringify({ message: failure }), {
-            status: server.missing.includes(path) ? 404 : 500,
-          })
+        ? server.aborted.includes(path)
+          ? new Response(JSON.stringify({ message: failure, code: 10 }), {
+              status: 409,
+            })
+          : new Response(JSON.stringify({ message: failure }), {
+              status: server.missing.includes(path)
+                ? 404
+                : server.unanswered.includes(path)
+                  ? 504
+                  : 500,
+            })
         : new Response(
             JSON.stringify(
               method === 'GET'

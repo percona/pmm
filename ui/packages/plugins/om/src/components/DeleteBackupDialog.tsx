@@ -34,7 +34,8 @@ import {
 } from './BackupOperation';
 import { OmError } from './OmError';
 import { useClusterBackups, useDeleteBackup } from '../backupHooks';
-import { isFoundBackup } from '../backups';
+import { writeErrorText } from '../settingsHooks';
+import { isFoundBackup, takenByText } from '../backups';
 import { formatBytes } from '../format';
 import type { OmBackup } from '../types';
 
@@ -54,7 +55,8 @@ const DeleteBackupConfirm = ({ backup }: { backup: OmBackup }) => {
           Size: {formatBytes(backup.size_bytes) || 'not known'}
         </Typography>
         <Typography variant="body2">
-          Taken by: {found ? 'not PMM, found in the storage' : 'PMM'}
+          Taken by:{' '}
+          {found ? 'not PMM, found in the storage' : takenByText(backup)}
         </Typography>
       </Stack>
       {found && (
@@ -131,7 +133,10 @@ export const DeleteBackupDialog = ({
             <OmError
               placement="item"
               title="Could not delete the backup"
-              messages={trigger.error.message}
+              messages={writeErrorText(
+                trigger.error,
+                'PMM did not answer, so it is not known whether the delete started.'
+              )}
             />
           )}
         </Stack>

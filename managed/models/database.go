@@ -2097,6 +2097,91 @@ END $$`,
 		// Operations for MongoDB: the namespaces that were renamed or dropped while a backup ran.
 		`ALTER TABLE om_backup_manifests ADD COLUMN namespaces_at_risk JSONB, ADD COLUMN restore_may_stop JSONB`,
 	},
+	{
+		// Operations for MongoDB: the named backup policies and their rules.
+		`CREATE TABLE om_backup_policies (
+  id UUID PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL,
+  enabled BOOLEAN NOT NULL,
+  version BIGINT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL,
+  removed_at TIMESTAMPTZ
+)`,
+		`CREATE UNIQUE INDEX om_backup_policies_live_name ON om_backup_policies (name) WHERE removed_at IS NULL`,
+		`CREATE TABLE om_backup_policy_rules (
+  id UUID PRIMARY KEY,
+  policy_id UUID NOT NULL REFERENCES om_backup_policies (id),
+  position INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  enabled BOOLEAN NOT NULL,
+  cron TEXT NOT NULL,
+  time_zone TEXT NOT NULL,
+  backup_type TEXT NOT NULL CONSTRAINT om_backup_policy_rules_type_ck CHECK (backup_type = 'logical'),
+  keep_last INTEGER CONSTRAINT om_backup_policy_rules_keep_last_ck CHECK (keep_last >= 1),
+  keep_days INTEGER CONSTRAINT om_backup_policy_rules_keep_days_ck CHECK (keep_days >= 1),
+  start_limit_minutes INTEGER NOT NULL CONSTRAINT om_backup_policy_rules_start_limit_ck CHECK (start_limit_minutes BETWEEN 15 AND 1440),
+  schedule_since TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL,
+  removed_at TIMESTAMPTZ,
+  CONSTRAINT om_backup_policy_rules_retention_ck CHECK (num_nonnulls(keep_last, keep_days) = 1)
+)`,
+		`CREATE INDEX om_backup_policy_rules_policy ON om_backup_policy_rules (policy_id, position)`,
+	},
+	{
+		// Operations for MongoDB: since when a rule applies to a cluster, without a foreign key to the cluster, as inserting
+		// one would lock the cluster after the schedules; what became of each due time; and the rule a backup is kept by.
+		`CREATE TABLE om_backup_schedules (
+  id UUID PRIMARY KEY,
+  cluster_id UUID NOT NULL,
+  rule_id UUID NOT NULL REFERENCES om_backup_policy_rules (id),
+  active_since TIMESTAMPTZ NOT NULL,
+  CONSTRAINT om_backup_schedules_cluster_rule UNIQUE (cluster_id, rule_id)
+)`,
+		`CREATE TABLE om_backup_schedule_runs (
+  id UUID PRIMARY KEY,
+  cluster_id UUID NOT NULL REFERENCES om_clusters (id),
+  rule_id UUID NOT NULL REFERENCES om_backup_policy_rules (id),
+  due_at TIMESTAMPTZ NOT NULL,
+  start_by TIMESTAMPTZ NOT NULL,
+  state TEXT NOT NULL CONSTRAINT om_backup_schedule_runs_state_ck CHECK (state IN ('waiting', 'started', 'skipped', 'missed')),
+  reason TEXT NOT NULL,
+  detail TEXT NOT NULL,
+  operation_id UUID REFERENCES om_operations (id),
+  created_at TIMESTAMPTZ NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL,
+  CONSTRAINT om_backup_schedule_runs_due UNIQUE (cluster_id, rule_id, due_at),
+  CONSTRAINT om_backup_schedule_runs_operation_ck CHECK (state <> 'started' OR operation_id IS NOT NULL)
+)`,
+		`CREATE INDEX om_backup_schedule_runs_listed ON om_backup_schedule_runs (cluster_id, due_at DESC)`,
+		`CREATE INDEX om_backup_schedule_runs_waiting ON om_backup_schedule_runs (due_at) WHERE state = 'waiting'`,
+		`CREATE INDEX om_backup_schedule_runs_old ON om_backup_schedule_runs (due_at)`,
+		`ALTER TABLE om_backups ADD COLUMN rule_id UUID REFERENCES om_backup_policy_rules (id), DROP CONSTRAINT om_backups_origin_check,
+  ADD CONSTRAINT om_backups_origin_check CHECK (origin IN ('on_demand', 'scheduled', 'found'))`,
+	},
+	{
+		// Operations for MongoDB: the backups a rule would delete as soon as it applies, which a person confirms first.
+		`ALTER TABLE om_backup_schedules ADD COLUMN judged_at TIMESTAMPTZ`,
+		`ALTER TABLE om_backups ADD COLUMN cleanup_unconfirmed BOOLEAN NOT NULL DEFAULT false`,
+		`ALTER TABLE om_backups ALTER COLUMN cleanup_unconfirmed DROP DEFAULT`,
+		`CREATE TABLE om_backup_cleanup_stops (
+  cluster_id UUID PRIMARY KEY REFERENCES om_clusters (id),
+  detail TEXT NOT NULL,
+  since TIMESTAMPTZ NOT NULL
+)`,
+	},
+	{
+		// Operations for MongoDB: the clusters whose scheduled backups a restore put on hold, and whether they go on after it.
+		`CREATE TABLE om_backup_holds (
+  cluster_id UUID PRIMARY KEY REFERENCES om_clusters (id),
+  operation_id UUID NOT NULL REFERENCES om_operations (id),
+  since TIMESTAMPTZ NOT NULL
+)`,
+		`ALTER TABLE om_restores ADD COLUMN resume_schedules BOOLEAN NOT NULL DEFAULT false`,
+		`ALTER TABLE om_restores ALTER COLUMN resume_schedules DROP DEFAULT`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

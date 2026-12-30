@@ -108,13 +108,21 @@ func recordStartedBackup(tx *reform.TX, op *models.OmOperation, params pbmParams
 	if err != nil {
 		return err
 	}
+	origin := models.OmBackupOnDemand
+	if op.Trigger == models.OmTriggerSchedule {
+		origin = models.OmBackupScheduled
+	}
+	var ruleID *string
+	if params.Run.RuleID != "" {
+		ruleID = &params.Run.RuleID
+	}
 	backup, err := models.FindOmBackupByName(tx.Querier, params.ClusterID, name)
 	if errors.Is(err, models.ErrNotFound) {
 		startedAt, _ := models.OmBackupNameTime(name)
 		backup = &models.OmBackup{
 			ID: uuid.New().String(), ClusterID: params.ClusterID, Name: name, BackupType: params.Run.Type,
-			Origin: models.OmBackupOnDemand, OperationID: &op.ID, Status: models.OmBackupRunning, PbmStatus: backupStatusUnknown,
-			StartedAt: &startedAt,
+			Origin: origin, OperationID: &op.ID, Status: models.OmBackupRunning, PbmStatus: backupStatusUnknown,
+			StartedAt: &startedAt, RuleID: ruleID,
 		}
 		err = setBackupWarning(backup, backupWarningAdopted, adopted)
 		if err != nil {
@@ -129,7 +137,7 @@ func recordStartedBackup(tx *reform.TX, op *models.OmOperation, params pbmParams
 	if err != nil {
 		return err
 	}
-	backup.Origin, backup.OperationID = models.OmBackupOnDemand, &op.ID
+	backup.Origin, backup.OperationID, backup.RuleID = origin, &op.ID, ruleID
 	err = setBackupWarning(backup, backupWarningAdopted, adopted)
 	if err != nil {
 		return err

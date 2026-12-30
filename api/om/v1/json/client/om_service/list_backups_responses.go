@@ -552,7 +552,7 @@ type ListBackupsOKBodyBackupsItems0 struct {
 	Status *string `json:"status,omitempty"`
 
 	// BackupOrigin says how PMM came to know a backup.
-	// Enum: ["BACKUP_ORIGIN_UNSPECIFIED","BACKUP_ORIGIN_ON_DEMAND","BACKUP_ORIGIN_FOUND"]
+	// Enum: ["BACKUP_ORIGIN_UNSPECIFIED","BACKUP_ORIGIN_ON_DEMAND","BACKUP_ORIGIN_FOUND","BACKUP_ORIGIN_SCHEDULED"]
 	Origin *string `json:"origin,omitempty"`
 
 	// The operation that took the backup.
@@ -589,6 +589,24 @@ type ListBackupsOKBodyBackupsItems0 struct {
 
 	// The open operation that deletes the backup.
 	OpenOperationID string `json:"open_operation_id,omitempty"`
+
+	// The backup policy rule whose retention the backup is kept by.
+	RuleID string `json:"rule_id,omitempty"`
+
+	// The name of that rule.
+	RuleName string `json:"rule_name,omitempty"`
+
+	// How often PMM failed to delete the backup, which the rule no longer keeps.
+	CleanupTries int32 `json:"cleanup_tries,omitempty"`
+
+	// Why the last of these tries failed.
+	CleanupError string `json:"cleanup_error,omitempty"`
+
+	// Whether the backup stays until ConfirmBackupDeletions, as its rule does not keep it or will not after the next good one.
+	CleanupUnconfirmed bool `json:"cleanup_unconfirmed,omitempty"`
+
+	// Whether PMM cannot judge the backup for its rule and so never deletes it, as PBM shows it with an error.
+	CleanupUnjudged bool `json:"cleanup_unjudged,omitempty"`
 }
 
 // Validate validates this list backups OK body backups items0
@@ -687,7 +705,7 @@ var listBackupsOkBodyBackupsItems0TypeOriginPropEnum []any
 
 func init() {
 	var res []string
-	if err := json.Unmarshal([]byte(`["BACKUP_ORIGIN_UNSPECIFIED","BACKUP_ORIGIN_ON_DEMAND","BACKUP_ORIGIN_FOUND"]`), &res); err != nil {
+	if err := json.Unmarshal([]byte(`["BACKUP_ORIGIN_UNSPECIFIED","BACKUP_ORIGIN_ON_DEMAND","BACKUP_ORIGIN_FOUND","BACKUP_ORIGIN_SCHEDULED"]`), &res); err != nil {
 		panic(err)
 	}
 	for _, v := range res {
@@ -705,6 +723,9 @@ const (
 
 	// ListBackupsOKBodyBackupsItems0OriginBACKUPORIGINFOUND captures enum value "BACKUP_ORIGIN_FOUND"
 	ListBackupsOKBodyBackupsItems0OriginBACKUPORIGINFOUND string = "BACKUP_ORIGIN_FOUND"
+
+	// ListBackupsOKBodyBackupsItems0OriginBACKUPORIGINSCHEDULED captures enum value "BACKUP_ORIGIN_SCHEDULED"
+	ListBackupsOKBodyBackupsItems0OriginBACKUPORIGINSCHEDULED string = "BACKUP_ORIGIN_SCHEDULED"
 )
 
 // prop value enum

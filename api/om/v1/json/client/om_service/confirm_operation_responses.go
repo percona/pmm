@@ -197,6 +197,9 @@ type ConfirmOperationBody struct {
 	// The server-validated confirm phrase, for a kind that seals one on the operation; a
 	// kind that seals none ignores it.
 	ConfirmPhrase *string `json:"confirm_phrase,omitempty"`
+
+	// Whether the cluster's scheduled backups go on when the confirmed restore succeeds; refused for any other kind.
+	ResumeBackupSchedules *bool `json:"resume_backup_schedules,omitempty"`
 }
 
 // Validate validates this confirm operation body

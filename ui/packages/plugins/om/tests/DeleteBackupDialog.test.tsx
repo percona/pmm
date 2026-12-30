@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DeleteBackupDialog } from '../src/components/DeleteBackupDialog';
@@ -31,7 +32,10 @@ import {
 } from './backupServer';
 
 beforeEach(resetServer);
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  onlineManager.setOnline(true);
+  vi.unstubAllGlobals();
+});
 
 const open = (
   props: {
@@ -57,7 +61,16 @@ const aDelete = (overrides: Parameters<typeof anOperation>[0] = {}) =>
 
 describe('DeleteBackupDialog', () => {
   it('names the backup, its size and that it cannot be undone', () => {
-    open({ backup: aBackup() });
+    open({
+      backup: aBackup({
+        origin: 'BACKUP_ORIGIN_SCHEDULED',
+        rule_id: 'rule-1',
+        rule_name: 'daily',
+      }),
+    });
+    expect(
+      screen.getByText('Taken by: PMM, on schedule (rule daily)')
+    ).toBeVisible();
     expect(screen.getByRole('dialog')).toHaveTextContent(
       /Delete backup 2026-12-24T08:00:00Z\? PBM removes it from the storage\. It cannot be undone\./
     );
@@ -82,6 +95,20 @@ describe('DeleteBackupDialog', () => {
     fireEvent.click(button('Delete backup'));
     expect(
       await screen.findByText('Backup 2026-12-24T08:00:00Z is deleted.')
+    ).toBeVisible();
+    expect(server.writes).toEqual(['DELETE /backups/b-1']);
+  });
+
+  it('is sent at once or not at all, and says when PMM did not answer', async () => {
+    server.failing['/backups/b-1'] = 'gateway timeout';
+    server.unanswered = ['/backups/b-1'];
+    open({ backup: aBackup() });
+    onlineManager.setOnline(false);
+    fireEvent.click(button('Delete backup'));
+    expect(
+      await screen.findByText(
+        'PMM did not answer, so it is not known whether the delete started.'
+      )
     ).toBeVisible();
     expect(server.writes).toEqual(['DELETE /backups/b-1']);
   });

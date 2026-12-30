@@ -266,6 +266,7 @@ nav:
       - Operations for MongoDB:
           - use/mongodb-operations.md
           - use/mongodb-operations-backup.md
+          - use/mongodb-operations-backup-schedules.md
           - use/mongodb-operations-restore.md
 
       - Percona Advisors:

@@ -3,7 +3,7 @@
 !!! warning "Developer Preview"
     Operations for MongoDB is a Developer Preview feature. Use it for testing and feedback only, not in production.
 
-Use Operations for MongoDB to take a backup of a managed MongoDB cluster on demand, check the backups in its storage, and delete the ones you no longer need. PMM runs Percona Backup for MongoDB (PBM) on the cluster's own hosts to do this.
+Use Operations for MongoDB to take a backup of a managed MongoDB cluster on demand, check the backups in its storage, and delete the ones you no longer need. To take backups on a schedule, see [Schedule backups of managed MongoDB clusters](mongodb-operations-backup-schedules.md). PMM runs Percona Backup for MongoDB (PBM) on the cluster's own hosts to do this.
 
 This page covers clusters that show **Managed** next to their name on **MongoDB > Operations > Fleet**. To bring a cluster back to one of its backups, see [Restore managed MongoDB clusters](mongodb-operations-restore.md). For the backups that you start from the **Backup** page, see [Back up and restore](../backup/index.md).
 
@@ -26,7 +26,7 @@ PMM takes a full logical backup while the cluster keeps serving. To take one:
 
 1. Go to **MongoDB > Operations > Fleet** and select the **Clusters** tab.
 2. In the cluster's **Backup** column, click **Backups**, then **Back up now**. If the button is disabled, the dialog shows why.
-3. Check the storage and how many backup agents are ready, then click **Back up now** again.
+3. Check the storage and how many backup agents are ready. If the cluster has a backup policy, choose the rule that keeps the backup in **Keep the backup by**, or **No rule** to keep it until you delete it. Then click **Back up now** again.
 4. Follow the steps in the dialog. You can close it at any time, and PMM goes on watching the backup. To open the dialog again, click **Show backup** at the top of the cluster's list of backups.
 
 PMM first checks every member and reads PBM again, and starts nothing if they aren't ready. You can click **Cancel backup** only during this check. After that, you can't stop the backup from PMM.
@@ -38,7 +38,7 @@ When the backup ends, the dialog says that it is done, and the list shows its si
 
 ## Check the list of backups
 
-To see a cluster's backups, click **Backups** in its **Backup** column. The list includes the backups that PMM took and the ones that it found in the cluster's storage, for example backups taken with the `pbm` command. The **Taken by** column shows **PMM** or **Found in storage**. The **Restore point** column shows the time that a restore of the backup brings the data back to.
+To see a cluster's backups, click **Backups** in its **Backup** column. The list includes the backups that PMM took and the ones that it found in the cluster's storage, for example backups taken with the `pbm` command. The **Taken by** column shows **PMM**, **PMM, on schedule**, or **Found in storage**, with the rule that keeps the backup. The **Restore point** column shows the time that a restore of the backup brings the data back to.
 
 The **Status** column shows one of the following states:
 
@@ -59,7 +59,7 @@ PMM updates the list each time it scans the cluster, so a change made outside PM
 
 ## Delete a backup
 
-PMM keeps every backup until you delete it. It has no retention setting, so check the free space in your storage regularly.
+PMM keeps a backup until you delete it, unless a rule of a backup policy keeps it. See [How PMM deletes old backups](mongodb-operations-backup-schedules.md#how-pmm-deletes-old-backups). Check the free space in your storage regularly.
 
 !!! caution ""
     A delete removes the backup from the storage and can't be undone.
@@ -137,6 +137,5 @@ If a delete from PMM doesn't finish and a later delete outside PMM stops, PMM ca
 
 Backups of managed clusters have the following limitations:
 
-- You can take full logical backups on demand only. Scheduled, physical, and incremental backups aren't available.
+- You can take full logical backups only. Physical and incremental backups aren't available.
 - You can't stop a running backup from PMM.
-- PMM doesn't delete old backups automatically.

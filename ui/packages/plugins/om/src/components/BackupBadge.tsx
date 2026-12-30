@@ -39,6 +39,9 @@ export const BackupBadge = ({ summary }: { summary?: OmPbmSummary }) => {
   const configure = summary.configure
     ? pbmConfigureChip(summary.configure)
     : undefined;
+  // Settings PBM does not have yet make "Configured" untrue.
+  const unapplied =
+    state === 'read' && summary.configure?.state === 'pending_apply';
   const chip = (
     <Chip
       size="small"
@@ -55,7 +58,7 @@ export const BackupBadge = ({ summary }: { summary?: OmPbmSummary }) => {
       gap={0.75}
       sx={{ flexWrap: 'wrap', minWidth: 0 }}
     >
-      {summary.reason && state === 'unreadable' ? (
+      {unapplied ? null : summary.reason && state === 'unreadable' ? (
         <Tooltip title={summary.reason}>{chip}</Tooltip>
       ) : (
         chip

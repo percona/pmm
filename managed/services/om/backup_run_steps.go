@@ -50,7 +50,7 @@ const backupMaxFailedReads = 5
 // backupWatchPatience is how long the reads of a running backup must have failed before the watch of it does.
 const backupWatchPatience = 10 * time.Minute
 
-// A backup counts as stalled once this many status reads in a row, over this long, showed it so.
+// A backup counts as stalled, and a delete as over, once this many status reads in a row, over this long, showed it so.
 const (
 	backupStalledReads = 3
 	backupStalledFor   = 5 * time.Minute
@@ -145,6 +145,7 @@ var backupReasonTexts = map[string]map[string]string{
 	backupDeleteCheckStep: {
 		pbmReasonPbmBusy:             "PBM was running another operation on the cluster, so the backup was not deleted; resume once it has ended",
 		backupReasonNotDeletableType: "PBM lists the backup as another type than PMM deletes",
+		backupReasonNewerGone:        "PBM no longer lists a newer good backup for which the policy lets this one go, so PMM kept it",
 	},
 	backupDeleteStep: {
 		pbmReasonPbmBusy:          "PBM was running another operation on the cluster and did not delete the backup",
@@ -152,6 +153,7 @@ var backupReasonTexts = map[string]map[string]string{
 		backupReasonPitrBase:      "PBM keeps this backup as the base of point-in-time recovery",
 		backupReasonDeleteRefused: "PBM refused to delete the backup",
 		backupReasonRecordChanged: "the backup or the member to delete it through is no longer this cluster's",
+		backupReasonKept:          "the backup policy keeps the backup now, so PMM did not delete it",
 		pbmReasonLocationShared: "PMM cannot tell which cluster the backup belongs to, as the storage path overlaps a path of " +
 			"another cluster; delete it with the pbm CLI if it is this cluster's",
 	},
@@ -167,6 +169,9 @@ var backupReasonTexts = map[string]map[string]string{
 
 // backupStatusWord matches a status as PBM words it.
 var backupStatusWord = regexp.MustCompile(`^[A-Za-z]{1,20}$`)
+
+// backupPbmDone is PBM's status of a finished backup whose files it found.
+const backupPbmDone = "done"
 
 // backupStatusUnknown stands for a status PBM has not given or words in another form.
 const backupStatusUnknown = "unknown"
@@ -608,8 +613,8 @@ func backupIsStalled(found *pbmHostStepResult, name string) bool {
 	})
 }
 
-// countStall counts the status reads in a row that show a backup stalled, and reports whether they have for long enough
-// that its agent is not merely slow.
+// countStall counts the status reads in a row that show no sign of an agent at work, and reports whether they have for long
+// enough that it is not merely slow.
 func countStall(ref *pbmStepRef, stalled bool) bool {
 	if !stalled {
 		ref.StalledAt, ref.StalledReads = nil, 0
@@ -884,8 +889,8 @@ func (e *pbmStepExecutor) startedBackups(params pbmParams, listed []string, sent
 	}
 	slices.Sort(names)
 	rows, err := e.db.Query("SELECT name FROM om_backups WHERE cluster_id = $1 AND name = ANY($2) AND (deleted_at IS NOT NULL "+
-		"OR (operation_id IS DISTINCT FROM $3 AND (origin = $4 OR first_seen_at < $5)))",
-		params.ClusterID, pq.Array(names), e.op.ID, models.OmBackupOnDemand, sent.SentAt)
+		"OR (operation_id IS DISTINCT FROM $3 AND (origin <> $4 OR first_seen_at < $5)))",
+		params.ClusterID, pq.Array(names), e.op.ID, models.OmBackupFound, sent.SentAt)
 	if err != nil {
 		return nil, fmt.Errorf("%s %s: failed to read the known backups: %w", e.op.Kind, e.op.ID, err)
 	}

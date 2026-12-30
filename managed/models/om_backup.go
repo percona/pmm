@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/lib/pq"
 	"gopkg.in/reform.v1"
 )
 
@@ -42,10 +43,11 @@ const (
 // OmBackupOrigin says how PMM came to know a backup.
 type OmBackupOrigin string
 
-// Backup origins: taken by a PMM operation, or seen in the cluster's storage.
+// Backup origins: taken by a PMM operation that a person or a schedule started, or seen in the cluster's storage.
 const (
-	OmBackupOnDemand = OmBackupOrigin("on_demand")
-	OmBackupFound    = OmBackupOrigin("found")
+	OmBackupOnDemand  = OmBackupOrigin("on_demand")
+	OmBackupScheduled = OmBackupOrigin("scheduled")
+	OmBackupFound     = OmBackupOrigin("found")
 )
 
 // omBackupNameLayout is the UTC time of its start that Percona Backup for MongoDB names a backup by.
@@ -80,8 +82,13 @@ type OmBackup struct {
 	MissingSince      *time.Time     `reform:"missing_since"`
 	DeleteOperationID *string        `reform:"delete_operation_id"`
 	DeletedAt         *time.Time     `reform:"deleted_at"`
-	CreatedAt         time.Time      `reform:"created_at"`
-	UpdatedAt         time.Time      `reform:"updated_at"`
+	// RuleID is the policy rule whose retention the backup is kept by.
+	RuleID *string `reform:"rule_id"`
+	// CleanupUnconfirmed says that the backup does not go for its rule before a person confirms it.
+	CleanupUnconfirmed bool `reform:"cleanup_unconfirmed"`
+
+	CreatedAt time.Time `reform:"created_at"`
+	UpdatedAt time.Time `reform:"updated_at"`
 }
 
 // BeforeInsert implements reform.BeforeInserter.
@@ -198,3 +205,29 @@ var (
 	_ reform.BeforeUpdater  = (*OmBackup)(nil)
 	_ reform.AfterFinder    = (*OmBackup)(nil)
 )
+
+// ListOmBackupsOfRules returns the backups on a cluster that the rules' retention keeps and PMM did not delete.
+func ListOmBackupsOfRules(q *reform.Querier, clusterID string, ruleIDs []string) ([]*OmBackup, error) {
+	return selectOmBackups(q, "WHERE cluster_id = $1 AND deleted_at IS NULL AND rule_id::text = ANY($2)", clusterID, pq.Array(ruleIDs))
+}
+
+func selectOmBackups(q *reform.Querier, tail string, args ...any) ([]*OmBackup, error) {
+	rows, err := q.SelectAllFrom(OmBackupTable, tail, args...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list backups: %w", err)
+	}
+	backups := make([]*OmBackup, len(rows))
+	for i, row := range rows {
+		backups[i] = row.(*OmBackup) //nolint:forcetypeassert
+	}
+	return backups, nil
+}
+
+// SetOmBackupsUnconfirmed sets whether backups wait for a person to confirm that they go.
+func SetOmBackupsUnconfirmed(tx *reform.TX, ids []string, unconfirmed bool) error {
+	_, err := tx.Exec("UPDATE om_backups SET cleanup_unconfirmed = $1, updated_at = $2 WHERE id::text = ANY($3)", unconfirmed, Now(), pq.Array(ids))
+	if err != nil {
+		return fmt.Errorf("failed to set which backups wait for a confirmation: %w", err)
+	}
+	return nil
+}

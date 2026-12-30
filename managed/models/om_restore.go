@@ -65,10 +65,12 @@ type OmRestore struct {
 	// Progress is what the restore's steps keep between their runs.
 	Progress []byte `reform:"progress"`
 	// Comparison is how the cluster differs from the backup after the restore.
-	Comparison []byte     `reform:"comparison"`
-	StartedAt  *time.Time `reform:"started_at"`
-	FinishedAt *time.Time `reform:"finished_at"`
-	UpdatedAt  time.Time  `reform:"updated_at"`
+	Comparison []byte `reform:"comparison"`
+	// ResumeSchedules says that the cluster's scheduled backups go on when the restore succeeds.
+	ResumeSchedules bool       `reform:"resume_schedules"`
+	StartedAt       *time.Time `reform:"started_at"`
+	FinishedAt      *time.Time `reform:"finished_at"`
+	UpdatedAt       time.Time  `reform:"updated_at"`
 }
 
 // Settled reports whether the restore neither runs nor can start any more.

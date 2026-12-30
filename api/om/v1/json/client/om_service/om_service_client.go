@@ -63,13 +63,19 @@ type ClientService interface {
 
 	ConfigurePbm(params *ConfigurePbmParams, opts ...ClientOption) (*ConfigurePbmOK, error)
 
+	ConfirmBackupDeletions(params *ConfirmBackupDeletionsParams, opts ...ClientOption) (*ConfirmBackupDeletionsOK, error)
+
 	ConfirmOperation(params *ConfirmOperationParams, opts ...ClientOption) (*ConfirmOperationOK, error)
 
 	ConfirmUninstallLivePlan(params *ConfirmUninstallLivePlanParams, opts ...ClientOption) (*ConfirmUninstallLivePlanOK, error)
 
+	CreateBackupPolicy(params *CreateBackupPolicyParams, opts ...ClientOption) (*CreateBackupPolicyOK, error)
+
 	CreateProject(params *CreateProjectParams, opts ...ClientOption) (*CreateProjectOK, error)
 
 	DeleteBackup(params *DeleteBackupParams, opts ...ClientOption) (*DeleteBackupOK, error)
+
+	DeleteBackupPolicy(params *DeleteBackupPolicyParams, opts ...ClientOption) (*DeleteBackupPolicyOK, error)
 
 	DeleteInventoryConfigOverride(params *DeleteInventoryConfigOverrideParams, opts ...ClientOption) (*DeleteInventoryConfigOverrideOK, error)
 
@@ -85,7 +91,11 @@ type ClientService interface {
 
 	GetBackupConfigurePlan(params *GetBackupConfigurePlanParams, opts ...ClientOption) (*GetBackupConfigurePlanOK, error)
 
+	GetBackupPolicy(params *GetBackupPolicyParams, opts ...ClientOption) (*GetBackupPolicyOK, error)
+
 	GetBackupRisks(params *GetBackupRisksParams, opts ...ClientOption) (*GetBackupRisksOK, error)
+
+	GetBackupSchedule(params *GetBackupScheduleParams, opts ...ClientOption) (*GetBackupScheduleOK, error)
 
 	GetBootstrapRun(params *GetBootstrapRunParams, opts ...ClientOption) (*GetBootstrapRunOK, error)
 
@@ -117,6 +127,8 @@ type ClientService interface {
 
 	InstallPbm(params *InstallPbmParams, opts ...ClientOption) (*InstallPbmOK, error)
 
+	ListBackupPolicies(params *ListBackupPoliciesParams, opts ...ClientOption) (*ListBackupPoliciesOK, error)
+
 	ListBackups(params *ListBackupsParams, opts ...ClientOption) (*ListBackupsOK, error)
 
 	ListBootstrapRuns(params *ListBootstrapRunsParams, opts ...ClientOption) (*ListBootstrapRunsOK, error)
@@ -133,9 +145,15 @@ type ClientService interface {
 
 	ListProjects(params *ListProjectsParams, opts ...ClientOption) (*ListProjectsOK, error)
 
+	ListScheduledBackups(params *ListScheduledBackupsParams, opts ...ClientOption) (*ListScheduledBackupsOK, error)
+
 	ListTopologyRuns(params *ListTopologyRunsParams, opts ...ClientOption) (*ListTopologyRunsOK, error)
 
 	MarkClusterRepaired(params *MarkClusterRepairedParams, opts ...ClientOption) (*MarkClusterRepairedOK, error)
+
+	PreviewBackupPolicyUpdate(params *PreviewBackupPolicyUpdateParams, opts ...ClientOption) (*PreviewBackupPolicyUpdateOK, error)
+
+	ResumeBackupSchedules(params *ResumeBackupSchedulesParams, opts ...ClientOption) (*ResumeBackupSchedulesOK, error)
 
 	ResumeOperation(params *ResumeOperationParams, opts ...ClientOption) (*ResumeOperationOK, error)
 
@@ -160,6 +178,8 @@ type ClientService interface {
 	TriggerUninstall(params *TriggerUninstallParams, opts ...ClientOption) (*TriggerUninstallOK, error)
 
 	UninstallPbm(params *UninstallPbmParams, opts ...ClientOption) (*UninstallPbmOK, error)
+
+	UpdateBackupPolicy(params *UpdateBackupPolicyParams, opts ...ClientOption) (*UpdateBackupPolicyOK, error)
 
 	UpdateBackupStorage(params *UpdateBackupStorageParams, opts ...ClientOption) (*UpdateBackupStorageOK, error)
 
@@ -437,6 +457,50 @@ func (a *Client) ConfigurePbm(params *ConfigurePbmParams, opts ...ClientOption) 
 }
 
 /*
+ConfirmBackupDeletions confirms the deletion of old backups
+
+Lets the backup policy delete the backups it did not keep when it began to apply to the cluster.
+*/
+func (a *Client) ConfirmBackupDeletions(params *ConfirmBackupDeletionsParams, opts ...ClientOption) (*ConfirmBackupDeletionsOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewConfirmBackupDeletionsParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ConfirmBackupDeletions",
+		Method:             "POST",
+		PathPattern:        "/v1/om/clusters/{cluster_id}/backupSchedule:confirmDeletions",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ConfirmBackupDeletionsReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ConfirmBackupDeletionsOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ConfirmBackupDeletionsDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 ConfirmOperation confirms an operation
 
 Releases an operation awaiting confirmation to run, binding the reviewed plan by version: a rescan or other change since the review moves nothing and returns 409.
@@ -525,6 +589,50 @@ func (a *Client) ConfirmUninstallLivePlan(params *ConfirmUninstallLivePlanParams
 }
 
 /*
+CreateBackupPolicy creates a backup policy
+
+Creates a named set of backup rules and makes the given scopes use it.
+*/
+func (a *Client) CreateBackupPolicy(params *CreateBackupPolicyParams, opts ...ClientOption) (*CreateBackupPolicyOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewCreateBackupPolicyParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "CreateBackupPolicy",
+		Method:             "POST",
+		PathPattern:        "/v1/om/backupPolicies",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &CreateBackupPolicyReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*CreateBackupPolicyOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*CreateBackupPolicyDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 CreateProject creates a project
 
 Creates a project. The name must be non-blank and unique among live projects.
@@ -608,6 +716,50 @@ func (a *Client) DeleteBackup(params *DeleteBackupParams, opts ...ClientOption) 
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*DeleteBackupDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+DeleteBackupPolicy deletes a backup policy
+
+Deletes a backup policy that no backup.policy setting names and keeps its backups.
+*/
+func (a *Client) DeleteBackupPolicy(params *DeleteBackupPolicyParams, opts ...ClientOption) (*DeleteBackupPolicyOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewDeleteBackupPolicyParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "DeleteBackupPolicy",
+		Method:             "DELETE",
+		PathPattern:        "/v1/om/backupPolicies/{policy_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &DeleteBackupPolicyReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*DeleteBackupPolicyOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*DeleteBackupPolicyDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -921,6 +1073,50 @@ func (a *Client) GetBackupConfigurePlan(params *GetBackupConfigurePlanParams, op
 }
 
 /*
+GetBackupPolicy gets a backup policy
+
+Returns one backup policy with its rules, when each is due next, and the managed clusters it applies to.
+*/
+func (a *Client) GetBackupPolicy(params *GetBackupPolicyParams, opts ...ClientOption) (*GetBackupPolicyOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewGetBackupPolicyParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "GetBackupPolicy",
+		Method:             "GET",
+		PathPattern:        "/v1/om/backupPolicies/{policy_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &GetBackupPolicyReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*GetBackupPolicyOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*GetBackupPolicyDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 GetBackupRisks gets a backup s risks
 
 Returns, to admins only, the collections of which the backup may lack data and those that can stop its restore.
@@ -960,6 +1156,50 @@ func (a *Client) GetBackupRisks(params *GetBackupRisksParams, opts ...ClientOpti
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*GetBackupRisksDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+GetBackupSchedule gets a cluster s backup schedule
+
+Returns the backup policy that applies to the cluster, whether its rules take backups there, and when each is due next.
+*/
+func (a *Client) GetBackupSchedule(params *GetBackupScheduleParams, opts ...ClientOption) (*GetBackupScheduleOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewGetBackupScheduleParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "GetBackupSchedule",
+		Method:             "GET",
+		PathPattern:        "/v1/om/clusters/{cluster_id}/backupSchedule",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &GetBackupScheduleReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*GetBackupScheduleOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*GetBackupScheduleDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -1625,6 +1865,50 @@ func (a *Client) InstallPbm(params *InstallPbmParams, opts ...ClientOption) (*In
 }
 
 /*
+ListBackupPolicies lists backup policies
+
+Returns every backup policy with its rules and clusters, and what each project and managed cluster sets itself.
+*/
+func (a *Client) ListBackupPolicies(params *ListBackupPoliciesParams, opts ...ClientOption) (*ListBackupPoliciesOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewListBackupPoliciesParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ListBackupPolicies",
+		Method:             "GET",
+		PathPattern:        "/v1/om/backupPolicies",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ListBackupPoliciesReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ListBackupPoliciesOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ListBackupPoliciesDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 ListBackups lists a cluster s backups
 
 Returns the backups PMM took of the cluster and the ones it found in its storage, without the storage location.
@@ -1977,6 +2261,50 @@ func (a *Client) ListProjects(params *ListProjectsParams, opts ...ClientOption) 
 }
 
 /*
+ListScheduledBackups lists a cluster s scheduled backups
+
+Returns when the backup rules of the cluster were due, whether each backup started, and why one did not.
+*/
+func (a *Client) ListScheduledBackups(params *ListScheduledBackupsParams, opts ...ClientOption) (*ListScheduledBackupsOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewListScheduledBackupsParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ListScheduledBackups",
+		Method:             "GET",
+		PathPattern:        "/v1/om/clusters/{cluster_id}/scheduledBackups",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ListScheduledBackupsReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ListScheduledBackupsOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ListScheduledBackupsDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 ListTopologyRuns lists collection runs
 
 Returns the recorded collection runs, newest first, with what each one saw and any errors it hit.
@@ -2060,6 +2388,94 @@ func (a *Client) MarkClusterRepaired(params *MarkClusterRepairedParams, opts ...
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*MarkClusterRepairedDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+PreviewBackupPolicyUpdate previews a change to a backup policy
+
+Returns how many backups of which clusters a change to a backup policy would delete, now or after the next good one.
+*/
+func (a *Client) PreviewBackupPolicyUpdate(params *PreviewBackupPolicyUpdateParams, opts ...ClientOption) (*PreviewBackupPolicyUpdateOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewPreviewBackupPolicyUpdateParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "PreviewBackupPolicyUpdate",
+		Method:             "POST",
+		PathPattern:        "/v1/om/backupPolicies/{update.policy_id}:previewUpdate",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &PreviewBackupPolicyUpdateReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*PreviewBackupPolicyUpdateOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*PreviewBackupPolicyUpdateDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+ResumeBackupSchedules resumes a cluster s scheduled backups
+
+Ends the hold that a restore put on the cluster's scheduled backups, which start again with their next due time.
+*/
+func (a *Client) ResumeBackupSchedules(params *ResumeBackupSchedulesParams, opts ...ClientOption) (*ResumeBackupSchedulesOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewResumeBackupSchedulesParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ResumeBackupSchedules",
+		Method:             "POST",
+		PathPattern:        "/v1/om/clusters/{cluster_id}/backupSchedule:resume",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ResumeBackupSchedulesReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ResumeBackupSchedulesOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ResumeBackupSchedulesDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -2588,6 +3004,50 @@ func (a *Client) UninstallPbm(params *UninstallPbmParams, opts ...ClientOption) 
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*UninstallPbmDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+UpdateBackupPolicy changes a backup policy
+
+Changes a backup policy and the scopes that use it, refusing to delete other backups than confirmed.
+*/
+func (a *Client) UpdateBackupPolicy(params *UpdateBackupPolicyParams, opts ...ClientOption) (*UpdateBackupPolicyOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewUpdateBackupPolicyParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "UpdateBackupPolicy",
+		Method:             "PUT",
+		PathPattern:        "/v1/om/backupPolicies/{policy_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &UpdateBackupPolicyReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*UpdateBackupPolicyOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*UpdateBackupPolicyDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }

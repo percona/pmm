@@ -211,15 +211,50 @@ export const isBackupIncomplete = (backup: OmBackup): boolean =>
   backup.status === 'BACKUP_STATUS_DONE' &&
   !!backup.warnings?.includes('namespaces_missing');
 
+/** What the clean-up of a rule's old backups left to say about one. */
+const cleanupWarnings = (backup: OmBackup): BackupWarning[] => [
+  ...(backup.cleanup_unconfirmed
+    ? [
+        {
+          code: 'cleanup_unconfirmed',
+          severity: 'info' as const,
+          text: 'Its rule does not keep this backup, or will not after the next good one. PMM deletes it only after an admin allows that in the backup schedule',
+        },
+      ]
+    : []),
+  ...(backup.cleanup_unjudged
+    ? [
+        {
+          code: 'cleanup_unjudged',
+          severity: 'info' as const,
+          text: 'PMM cannot tell whether this backup is good, so it does not delete it for its rule. If you do not need it, delete it yourself',
+        },
+      ]
+    : []),
+  ...(backup.cleanup_tries
+    ? [
+        {
+          code: 'cleanup_failed',
+          severity: 'warning' as const,
+          text: `Its rule does not keep this backup any more, but PMM could not delete it${
+            backup.cleanup_error ? `: ${backup.cleanup_error}` : ''
+          }`,
+        },
+      ]
+    : []),
+];
+
 /** A backup's warnings as text; a code this UI does not know is named as it is. */
-export const backupWarnings = (backup: OmBackup): BackupWarning[] =>
-  (backup.warnings ?? []).map((code) => ({
+export const backupWarnings = (backup: OmBackup): BackupWarning[] => [
+  ...(backup.warnings ?? []).map((code) => ({
     code,
     ...(ownValue(BACKUP_WARNING, code) ?? {
       severity: 'warning' as const,
       text: `PMM recorded a warning about this backup: ${code}`,
     }),
-  }));
+  })),
+  ...cleanupWarnings(backup),
+];
 
 /** Whether PMM can name collections that make this backup doubtful. */
 export const hasCollectionsAtRisk = (backup: OmBackup): boolean =>
@@ -229,6 +264,18 @@ export const hasCollectionsAtRisk = (backup: OmBackup): boolean =>
 
 export const isFoundBackup = (backup: OmBackup): boolean =>
   backup.origin === 'BACKUP_ORIGIN_FOUND';
+
+/** Who took a backup, with the rule of the backup policy that keeps it. */
+export function takenByText(backup: OmBackup): string {
+  if (isFoundBackup(backup)) {
+    return 'Found in storage';
+  }
+  const taken =
+    backup.origin === 'BACKUP_ORIGIN_SCHEDULED' ? 'PMM, on schedule' : 'PMM';
+  return backup.rule_id
+    ? `${taken} (rule ${backup.rule_name || 'removed'})`
+    : taken;
+}
 
 /** Where a cluster's backups go, in an admin's words, or empty where the settings do not tell. */
 export function storageText(settings: OmSetting[] | undefined): string {
@@ -272,6 +319,8 @@ const DELETE_WAY_OUT: Partial<Record<string, WayOut>> = {
   ...STALLED_WAY_OUT,
   backup_type_changed: 'abandon',
   backup_record_changed: 'abandon',
+  newer_backup_gone: 'abandon',
+  backup_kept: 'abandon',
 };
 
 export const wayOutOf = (op: OmOperation): WayOut => {

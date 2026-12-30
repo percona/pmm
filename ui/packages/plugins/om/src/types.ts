@@ -1231,7 +1231,8 @@ export type OmBackupStatus =
 export type OmBackupOrigin =
   | 'BACKUP_ORIGIN_UNSPECIFIED'
   | 'BACKUP_ORIGIN_ON_DEMAND'
-  | 'BACKUP_ORIGIN_FOUND';
+  | 'BACKUP_ORIGIN_FOUND'
+  | 'BACKUP_ORIGIN_SCHEDULED';
 
 /** One backup of a managed cluster, from `GET /v1/om/clusters/{id}/backups`. */
 export interface OmBackup {
@@ -1255,6 +1256,191 @@ export interface OmBackup {
   missing_since?: string | null;
   /** The open operation that deletes it, empty when none does. */
   open_operation_id: string;
+  /** The backup policy rule that keeps it, empty for none. */
+  rule_id?: string;
+  rule_name?: string;
+  /** How often PMM failed to delete it for its rule, and why the last time. */
+  cleanup_tries?: number;
+  cleanup_error?: string;
+  /** Whether it goes for its rule only once an admin confirms it. */
+  cleanup_unconfirmed?: boolean;
+  /** Whether PMM cannot judge it for its rule and so never deletes it. */
+  cleanup_unjudged?: boolean;
+}
+
+/** When a policy rule takes backups and which it keeps. */
+export interface OmBackupPolicyRule {
+  rule_id: string;
+  name: string;
+  enabled: boolean;
+  /** Five fields, read in time_zone. */
+  cron: string;
+  time_zone: string;
+  type: string;
+  /** Either this or keep_days is set. */
+  keep_last?: number | null;
+  keep_days?: number | null;
+  start_limit_minutes: number;
+  next_due_at?: string | null;
+}
+
+/** A rule as a write sends it; without its id it is a new rule, and the backups of the old one are never cleaned up. */
+export type OmBackupPolicyRuleInput = Omit<OmBackupPolicyRule, 'next_due_at'>;
+
+/** A named set of rules that clusters share, from `GET /v1/om/backupPolicies`. */
+export interface OmBackupPolicy {
+  policy_id: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+  /** An int64, which the gateway sends as a string. */
+  version: string;
+  rules?: OmBackupPolicyRule[] | null;
+  /** The managed clusters it applies to; other scopes may name it too. */
+  clusters?:
+    | { cluster_id: string; name: string; source: OmSettingSource }[]
+    | null;
+}
+
+export interface OmBackupPolicyInput {
+  name: string;
+  description: string;
+  enabled: boolean;
+  rules: OmBackupPolicyRuleInput[];
+  /** The scopes that begin or stop using the policy; the others stay as they are. */
+  scopes: OmBackupPolicyScopeChange[];
+}
+
+/** What one scope itself sets as its policy: the global one without an id, a project, or a managed cluster with its project. */
+export interface OmBackupPolicyScope {
+  project_id: string;
+  cluster_id: string;
+  name: string;
+  /** A policy's id, `none` for no scheduled backups, or empty when the scope inherits. */
+  policy: string;
+}
+
+export interface OmBackupPoliciesResponse {
+  policies?: OmBackupPolicy[] | null;
+  scopes?: OmBackupPolicyScope[] | null;
+}
+
+/** Makes one scope use the policy that is written, or inherit again; PMM refuses it when the scope's policy is not `previous` by now. */
+export interface OmBackupPolicyScopeChange extends OmSettingScope {
+  use: boolean;
+  previous: string;
+}
+
+/** The backups a policy change deletes, now or after the next good one, from `POST /v1/om/backupPolicies/{id}:previewUpdate`. */
+export interface OmBackupPolicyPreview {
+  clusters?:
+    | {
+        cluster_id: string;
+        cluster_name: string;
+        backups: number;
+        /** How many of them go now; the others go after the next good one. */
+        backups_now?: number;
+        /** How many of these stay for up to an hour, as they were just checked for a restore. */
+        backups_checked?: number;
+        oldest_at?: string | null;
+        newest_at?: string | null;
+      }[]
+    | null;
+  total_backups: number;
+  /** What the change sends back to confirm exactly these backups. */
+  digest: string;
+}
+
+export type OmBackupScheduleState =
+  | 'BACKUP_SCHEDULE_STATE_UNSPECIFIED'
+  | 'BACKUP_SCHEDULE_STATE_ACTIVE'
+  | 'BACKUP_SCHEDULE_STATE_NO_POLICY'
+  | 'BACKUP_SCHEDULE_STATE_POLICY_OFF'
+  | 'BACKUP_SCHEDULE_STATE_BACKUP_OFF'
+  | 'BACKUP_SCHEDULE_STATE_PAUSED'
+  | 'BACKUP_SCHEDULE_STATE_NOT_CONFIGURED'
+  | 'BACKUP_SCHEDULE_STATE_HELD'
+  | 'BACKUP_SCHEDULE_STATE_NO_RULE_ON';
+
+export type OmScheduledBackupState =
+  | 'SCHEDULED_BACKUP_STATE_UNSPECIFIED'
+  | 'SCHEDULED_BACKUP_STATE_WAITING'
+  | 'SCHEDULED_BACKUP_STATE_STARTED'
+  | 'SCHEDULED_BACKUP_STATE_SKIPPED'
+  | 'SCHEDULED_BACKUP_STATE_MISSED';
+
+/** What became of one due time of a rule. */
+export interface OmScheduledBackup {
+  run_id: string;
+  rule_id: string;
+  rule_name: string;
+  due_at: string;
+  start_by: string;
+  state: OmScheduledBackupState;
+  reason: string;
+  detail: string;
+  /** Its latest operation, and that one's status; a started backup is good only once it succeeded. */
+  operation_id: string;
+  operation_status: OmOperationStatus | '';
+}
+
+export interface OmListScheduledBackupsResponse {
+  scheduled_backups?: OmScheduledBackup[] | null;
+  total_items: number;
+  total_pages: number;
+}
+
+/** How a managed cluster's scheduled backups stand, as its backup summary has it. */
+export interface OmBackupScheduleSummary {
+  state: OmBackupScheduleState;
+  held_since?: string | null;
+  held_by_operation_id?: string;
+  last_problem?: OmScheduledBackup | null;
+  overdue?: boolean;
+  undeletable_backups?: number;
+  /** How many rules that are on take no backups, as PMM cannot read their schedule. */
+  unreadable_rules?: number;
+  /** Since when PMM has been unable to delete old backups; set once that lasts an hour. */
+  cleanup_stopped_since?: string | null;
+}
+
+export interface OmScheduledRule {
+  rule_id: string;
+  name: string;
+  enabled: boolean;
+  next_due_at?: string | null;
+  schedule_error?: string;
+  last_problem?: OmScheduledBackup | null;
+  overdue?: boolean;
+}
+
+/** The policy of a managed cluster and what it does there, from `GET /v1/om/clusters/{id}/backupSchedule`. */
+export interface OmBackupSchedule {
+  state: OmBackupScheduleState;
+  policy_id?: string;
+  policy_name?: string;
+  rules?: OmScheduledRule[] | null;
+  undeletable_backups?: number;
+  /** How many backups the policy does not keep, now or after the next good one, that wait for a confirmation. */
+  unconfirmed_backups?: number;
+  /** What a confirmation of exactly these backups sends. */
+  unconfirmed_digest?: string;
+  /** How many of them go once confirmed; the others go after the next good one. */
+  unconfirmed_now?: number;
+  /** How many of these stay for up to an hour, as they were just checked for a restore. */
+  unconfirmed_checked?: number;
+  /** Whether PMM still compares the backups with new rules, so that the unconfirmed ones can change. */
+  comparing?: boolean;
+  /** When the oldest and the newest of them started. */
+  unconfirmed_oldest_at?: string | null;
+  unconfirmed_newest_at?: string | null;
+  /** How many backups PMM cannot judge and leaves to a person. */
+  unjudged_backups?: number;
+  /** Since when, and why, PMM has been unable to delete old backups; set once that lasts an hour. */
+  cleanup_stopped_since?: string | null;
+  cleanup_stopped_detail?: string;
+  held_since?: string | null;
+  held_by_operation_id?: string;
 }
 
 export interface OmListBackupsResponse {
@@ -1512,6 +1698,8 @@ export interface OmPbmSummary {
   writes_blocked_elsewhere?: boolean;
   /** What to type to mark a partly restored cluster as repaired. */
   mark_repaired_phrase?: string | null;
+  /** Unset when PMM could not read it. */
+  schedule?: OmBackupScheduleSummary | null;
 }
 
 /** The configure states the UI names; a state it does not know adds no chip or notice. */

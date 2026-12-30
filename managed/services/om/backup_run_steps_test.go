@@ -991,6 +991,20 @@ func TestBackupLostStart(t *testing.T) {
 		assert.Equal(t, []string{"2026-12-09T09:58:00Z", "2026-12-09T10:04:00Z"}, names)
 	})
 
+	t.Run("takes no backup that another operation took, on demand or scheduled", func(t *testing.T) {
+		run := newBackupRun(t)
+		sentAt := time.Now().Add(-time.Second)
+		names := []string{backupNameAt(sentAt.Add(-2 * time.Second)), backupNameAt(sentAt.Add(-time.Second)), backupNameAt(sentAt)}
+		for i, origin := range []models.OmBackupOrigin{models.OmBackupOnDemand, models.OmBackupScheduled, models.OmBackupFound} {
+			insertBackup(t, run.db, run.clusterID, names[i], func(backup *models.OmBackup) {
+				backup.Origin, backup.OperationID, backup.FirstSeenAt = origin, nil, time.Now().Add(time.Second)
+			})
+		}
+		free, err := run.executor.startedBackups(pbmParamsOf(run.op), names, backupSendRef{SentAt: sentAt, LostAt: &sentAt})
+		require.NoError(t, err)
+		assert.Equal(t, names[2:], free)
+	})
+
 	t.Run("looks for the backup of a start sent again that was refused", func(t *testing.T) {
 		run := newBackupRun(t)
 		key := run.begin(t, backupStartStep)

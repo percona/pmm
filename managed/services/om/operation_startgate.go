@@ -32,6 +32,15 @@ import (
 type ConfirmGuard struct {
 	ReportDigest   string
 	ParamsRevision int32
+	// Record stores what was chosen with the confirmation, once it is the one that counts; nil stores nothing.
+	Record func(tx *reform.TX) error
+}
+
+func (g *ConfirmGuard) record(tx *reform.TX) error {
+	if g == nil || g.Record == nil {
+		return nil
+	}
+	return g.Record(tx)
 }
 
 // StartOutcome is how one start-gate attempt ended.
@@ -73,6 +82,10 @@ func startGate(
 			outcome = StartRejected
 			return nil
 		}
+		err = confirm.record(tx)
+		if err != nil {
+			return err
+		}
 		if kind.BeforeLocks != nil {
 			err = beforeLocks(tx, op, kind)
 			if err != nil {
@@ -111,11 +124,7 @@ func startGate(
 	if txErr != nil {
 		_, isConflict := parseLockConflict(txErr)
 		if isConflict {
-			err := queueAfterConflict(ctx, db, op.ID, from, seenVersion)
-			if err != nil {
-				return "", err
-			}
-			return StartQueued, nil
+			return queueAfterConflict(ctx, db, op.ID, from, seenVersion, confirm)
 		}
 		return "", txErr
 	}
@@ -215,14 +224,26 @@ func clearDeadline(q *reform.Querier, operationID string) error {
 
 // queueAfterConflict CASes an operation to queued after a lock conflict aborted its start-gate
 // transaction, because the rollback alone only restores the pre-CAS status.
-func queueAfterConflict(ctx context.Context, db *reform.DB, operationID string, from models.OmOperationStatus, seenVersion int32) error {
-	return db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		_, err := tx.Exec(
+func queueAfterConflict(
+	ctx context.Context, db *reform.DB, operationID string, from models.OmOperationStatus, seenVersion int32, confirm *ConfirmGuard,
+) (StartOutcome, error) {
+	outcome := StartRejected
+	err := db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		res, err := tx.Exec(
 			"UPDATE om_operations SET status = 'queued', version = version + 1 WHERE id = $1 AND status = $2 AND version = $3",
 			operationID, string(from), seenVersion)
 		if err != nil {
 			return fmt.Errorf("failed to queue after conflict: %w", err)
 		}
-		return nil
+		queued, err := res.RowsAffected()
+		if err != nil || queued == 0 {
+			return err
+		}
+		outcome = StartQueued
+		return confirm.record(tx)
 	})
+	if err != nil {
+		return "", err
+	}
+	return outcome, nil
 }

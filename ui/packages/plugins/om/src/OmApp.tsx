@@ -21,12 +21,14 @@ import { ReadOnlyNotice } from '@pmm-extensions/framework';
 import {
   OM_LEGACY_REDIRECTS,
   OM_ROUTE_AUTOMATIONS,
+  OM_ROUTE_BACKUP_POLICIES,
   OM_ROUTE_INSTALL,
   OM_ROUTE_NODES,
   OM_ROUTE_PROJECTS,
   OM_ROUTE_SETTINGS,
 } from './constants';
 import { AutomationsPage } from './AutomationsPage';
+import { BackupPoliciesPage } from './BackupPoliciesPage';
 import { BootstrapPage } from './BootstrapPage';
 import { FleetPage } from './FleetPage';
 import { LegacyRedirect } from './LegacyRedirect';
@@ -35,26 +37,7 @@ import { ProjectsPage } from './ProjectsPage';
 import { SettingsPage } from './SettingsPage';
 import { ScanFeedbackProvider } from './ScanFeedback';
 
-/**
- * Operations' router. The shell mounts this at ``operations/*``; the fleet is the index
- * route, with nodes, automations and settings beside it.
- *
- * Four routes, one per job, each owning its own tabs -- so the two readings of the
- * snapshot live on Fleet, and a scan's history lives beside an install's on
- * Automations rather than on a page called Inventory, which collided with PMM's own.
- * See om-design-review/structure-and-glossary-proposal.md for why that is the rule.
- *
- * There is no per-cluster or per-run route: every table renders what it holds and
- * expands in place, so a detail page would only re-show rows the reader already has.
- * The install wizard is the one exception -- it needs the node selection `NodesPage`
- * made, carried across as a `?nodes=` query param rather than duplicated as a second
- * selection UI (see {@link BootstrapPage}'s own doc comment).
- *
- * The legacy redirects exist because the feature build is already out with people
- * clicking round it; see {@link OM_LEGACY_REDIRECTS}.
- *
- * The install wizard exists only to act, so a reader who may not mutate gets a notice instead.
- */
+/** Operations' router, mounted at `operations/*`; its index is the fleet, and tables expand in place instead of having detail routes. */
 export const OmApp = () => {
   const { canMutate } = useAuth();
   return (
@@ -74,6 +57,10 @@ export const OmApp = () => {
         />
         <Route path={OM_ROUTE_AUTOMATIONS} element={<AutomationsPage />} />
         <Route path={OM_ROUTE_PROJECTS} element={<ProjectsPage />} />
+        <Route
+          path={OM_ROUTE_BACKUP_POLICIES}
+          element={<BackupPoliciesPage />}
+        />
         <Route path={OM_ROUTE_SETTINGS} element={<SettingsPage />} />
         {Object.entries(OM_LEGACY_REDIRECTS).map(([from, to]) => (
           <Route key={from} path={from} element={<LegacyRedirect to={to} />} />

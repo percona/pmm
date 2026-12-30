@@ -107,7 +107,7 @@ func TestRunBackup(t *testing.T) {
 
 	params := &omservice.RunBackupParams{
 		ClusterID: "00000000-0000-0000-0000-000000000000",
-		Body:      struct{}{},
+		Body:      omservice.RunBackupBody{},
 		Context:   pmmapitests.Context,
 	}
 	_, err := omClient.Default.OMService.RunBackup(params)
@@ -122,6 +122,28 @@ func TestListBackups(t *testing.T) {
 		Context:   pmmapitests.Context,
 	}
 	_, err := omClient.Default.OMService.ListBackups(params)
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}
+
+func TestGetBackupSchedule(t *testing.T) {
+	t.Parallel()
+
+	params := &omservice.GetBackupScheduleParams{
+		ClusterID: "00000000-0000-0000-0000-000000000000",
+		Context:   pmmapitests.Context,
+	}
+	_, err := omClient.Default.OMService.GetBackupSchedule(params)
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}
+
+func TestListScheduledBackups(t *testing.T) {
+	t.Parallel()
+
+	params := &omservice.ListScheduledBackupsParams{
+		ClusterID: "00000000-0000-0000-0000-000000000000",
+		Context:   pmmapitests.Context,
+	}
+	_, err := omClient.Default.OMService.ListScheduledBackups(params)
 	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
 }
 

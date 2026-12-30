@@ -38,6 +38,7 @@ func (v *omRestoreTableType) Columns() []string {
 		"agents_off",
 		"progress",
 		"comparison",
+		"resume_schedules",
 		"started_at",
 		"finished_at",
 		"updated_at",
@@ -75,6 +76,7 @@ var OmRestoreTable = &omRestoreTableType{
 			{Name: "AgentsOff", Type: "[]uint8", Column: "agents_off"},
 			{Name: "Progress", Type: "[]uint8", Column: "progress"},
 			{Name: "Comparison", Type: "[]uint8", Column: "comparison"},
+			{Name: "ResumeSchedules", Type: "bool", Column: "resume_schedules"},
 			{Name: "StartedAt", Type: "*time.Time", Column: "started_at"},
 			{Name: "FinishedAt", Type: "*time.Time", Column: "finished_at"},
 			{Name: "UpdatedAt", Type: "time.Time", Column: "updated_at"},
@@ -86,7 +88,7 @@ var OmRestoreTable = &omRestoreTableType{
 
 // String returns a string representation of this struct or record.
 func (s OmRestore) String() string {
-	res := make([]string, 13)
+	res := make([]string, 14)
 	res[0] = "OperationID: " + reform.Inspect(s.OperationID, true)
 	res[1] = "ClusterID: " + reform.Inspect(s.ClusterID, true)
 	res[2] = "BackupID: " + reform.Inspect(s.BackupID, true)
@@ -97,9 +99,10 @@ func (s OmRestore) String() string {
 	res[7] = "AgentsOff: " + reform.Inspect(s.AgentsOff, true)
 	res[8] = "Progress: " + reform.Inspect(s.Progress, true)
 	res[9] = "Comparison: " + reform.Inspect(s.Comparison, true)
-	res[10] = "StartedAt: " + reform.Inspect(s.StartedAt, true)
-	res[11] = "FinishedAt: " + reform.Inspect(s.FinishedAt, true)
-	res[12] = "UpdatedAt: " + reform.Inspect(s.UpdatedAt, true)
+	res[10] = "ResumeSchedules: " + reform.Inspect(s.ResumeSchedules, true)
+	res[11] = "StartedAt: " + reform.Inspect(s.StartedAt, true)
+	res[12] = "FinishedAt: " + reform.Inspect(s.FinishedAt, true)
+	res[13] = "UpdatedAt: " + reform.Inspect(s.UpdatedAt, true)
 	return strings.Join(res, ", ")
 }
 
@@ -117,6 +120,7 @@ func (s *OmRestore) Values() []interface{} {
 		s.AgentsOff,
 		s.Progress,
 		s.Comparison,
+		s.ResumeSchedules,
 		s.StartedAt,
 		s.FinishedAt,
 		s.UpdatedAt,
@@ -137,6 +141,7 @@ func (s *OmRestore) Pointers() []interface{} {
 		&s.AgentsOff,
 		&s.Progress,
 		&s.Comparison,
+		&s.ResumeSchedules,
 		&s.StartedAt,
 		&s.FinishedAt,
 		&s.UpdatedAt,

@@ -46,15 +46,21 @@ func (s *Service) ListClusterPbmSummaries(ctx context.Context, req *omv1.ListClu
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
+	schedules, err := clusterSchedules(s.db.Querier, s.settingsRegistry, req.GetClusterId())
+	if err != nil {
+		s.l.WithError(err).Warn("failed to read the backup schedules")
+	}
 	now := time.Now()
 	summaries := make([]*omv1.PbmSummary, 0, len(clusterIDs))
 	for _, clusterID := range clusterIDs {
+		schedule := s.scheduleSummary(schedules, clusterID, now)
 		summary, reads, err := buildPbmSummary(ctx, s.pbmFactReader, s.db.Querier, clusterID, now)
 		if err != nil {
 			s.l.WithField("cluster_id", clusterID).WithError(err).Warn("failed to build the backup summary")
-			summaries = append(summaries, &omv1.PbmSummary{ClusterId: clusterID, State: pbmStateUnknown})
+			summaries = append(summaries, &omv1.PbmSummary{ClusterId: clusterID, State: pbmStateUnknown, Schedule: schedule})
 			continue
 		}
+		summary.Schedule = schedule
 		summary.Configure, err = pbmConfigureState(ctx, s.db.Querier, s.l, s.settingsRegistry, s.pbmFactReader, clusterID, reads, locations)
 		if err != nil {
 			s.l.WithField("cluster_id", clusterID).WithError(err).Warn("failed to read the backup configure state")
@@ -66,4 +72,17 @@ func (s *Service) ListClusterPbmSummaries(ctx context.Context, req *omv1.ListClu
 		summaries = append(summaries, summary)
 	}
 	return &omv1.ListClusterPbmSummariesResponse{Summaries: summaries}, nil
+}
+
+// scheduleSummary returns how the scheduled backups of a cluster stand, or nil when that cannot be read.
+func (s *Service) scheduleSummary(schedules map[string]clusterSchedule, clusterID string, now time.Time) *omv1.BackupScheduleSummary {
+	schedule, ok := schedules[clusterID]
+	if !ok {
+		return nil
+	}
+	summary, err := backupScheduleSummary(s.db.Querier, clusterID, schedule, now)
+	if err != nil {
+		s.l.WithField("cluster_id", clusterID).WithError(err).Warn("failed to read the scheduled backups")
+	}
+	return summary
 }

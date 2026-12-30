@@ -26,7 +26,7 @@ import {
 import { request } from './api';
 import { OPERATIONS_KEY } from './operationHooks';
 import { PBM_KEY } from './pbmHooks';
-import { useInvalidateSettings } from './settingsHooks';
+import { requestWrite, useInvalidateSettings } from './settingsHooks';
 import type {
   OmDeleteBackupResponse,
   OmListBackupsResponse,
@@ -35,9 +35,16 @@ import type {
 } from './types';
 
 const BACKUPS_KEY = ['om:backups'];
+export const SCHEDULE_KEY = ['om:backup-schedule'];
+export const SCHEDULED_BACKUPS_KEY = ['om:scheduled-backups'];
 
 /** What a backup or a delete changes once it settles. */
-export const BACKUP_KEYS: readonly QueryKey[] = [PBM_KEY, BACKUPS_KEY];
+export const BACKUP_KEYS: readonly QueryKey[] = [
+  PBM_KEY,
+  BACKUPS_KEY,
+  SCHEDULE_KEY,
+  SCHEDULED_BACKUPS_KEY,
+];
 
 /** Aligned with the backup summaries, which the same scans feed. */
 export const BACKUPS_POLL_MS = 30000;
@@ -99,14 +106,21 @@ export function useInvalidateBackups() {
   };
 }
 
-/** Start a logical backup of a managed cluster, from `POST /v1/om/clusters/{id}:runBackup`; returns the open one if there is one. */
+/** Start a logical backup of a managed cluster, kept by a rule of its policy or by none, from `POST /v1/om/clusters/{id}:runBackup`; returns the open one if there is one. */
 export function useRunBackup() {
   const invalidate = useInvalidateBackups();
-  return useMutation<OmRunBackupResponse, Error, string>({
-    mutationFn: (clusterId) =>
-      request<OmRunBackupResponse>(
+  return useMutation<
+    OmRunBackupResponse,
+    Error,
+    { clusterId: string; ruleId: string }
+  >({
+    // Offline it fails at once: a paused write would be sent much later.
+    networkMode: 'always',
+    mutationFn: ({ clusterId, ruleId }) =>
+      requestWrite<OmRunBackupResponse>(
+        'POST',
         `/clusters/${encodeURIComponent(clusterId)}:runBackup`,
-        { method: 'POST', body: '{}' }
+        ruleId ? { rule_id: ruleId } : {}
       ),
     onSettled: invalidate,
   });
@@ -116,10 +130,12 @@ export function useRunBackup() {
 export function useDeleteBackup() {
   const invalidate = useInvalidateBackups();
   return useMutation<OmDeleteBackupResponse, Error, string>({
+    // Offline it fails at once: a paused write would be sent much later.
+    networkMode: 'always',
     mutationFn: (backupId) =>
-      request<OmDeleteBackupResponse>(
-        `/backups/${encodeURIComponent(backupId)}`,
-        { method: 'DELETE' }
+      requestWrite<OmDeleteBackupResponse>(
+        'DELETE',
+        `/backups/${encodeURIComponent(backupId)}`
       ),
     onSettled: invalidate,
   });

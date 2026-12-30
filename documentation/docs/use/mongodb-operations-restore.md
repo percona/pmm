@@ -57,7 +57,7 @@ PMM first checks what the restore would change. The check changes nothing. To re
 2. Open the actions menu in the backup's row and click **Restore**. If the action is disabled, hover over it to see why.
 3. Read the report. It shows the time that the cluster goes back to, the databases that are deleted, the warnings, and how the cluster differs from the backup. If PMM can't block all writes, or can't tell, the warnings say so. If the backup can't be restored now, the report lists what to solve first. Solve it, then click **Check again**.
 4. Click **Continue**. PMM checks every member. If the check is more than an hour old, run it again first.
-5. Read the confirmation. If applications are connected, or if PMM can't tell, stop them and select the checkbox.
+5. Read the confirmation. If applications are connected, or if PMM can't tell, stop them and select the checkbox. If the cluster has a backup policy, choose whether its scheduled backups resume when the restore succeeds.
 6. Type the phrase that the dialog shows, then click **Restore**. If nobody confirms within an hour, PMM cancels the restore and changes nothing.
 
 You can close the dialog at any time after that, and PMM goes on with the restore. To open it again, open the actions menu in the cluster's **Backup** column and click **Show restore**. After the restore has ended, click **Show last restore** in the same menu. PMM shows its result until a newer restore begins. While the restore runs, the cluster shows **Restoring**, and its MongoDB monitoring is off.
@@ -144,6 +144,7 @@ Before you start the applications again:
 - Check the users. Delete the ones that must not have access any more, and set the passwords that changed since the backup.
 - Read the warnings, and check the collections and monitoring users that they name.
 - Take a new backup.
+- If the scheduled backups are on hold, resume them. See [After a restore](mongodb-operations-backup-schedules.md#after-a-restore).
 
 ## If a restore doesn't finish
 

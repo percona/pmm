@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { QueryClient } from '@tanstack/react-query';
+import { onlineManager, type QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PbmProgress } from '../src/components/PbmProgress';
@@ -26,6 +26,9 @@ import type { OmOperation } from '../src/types';
 import {
   BACKUP_ON,
   CLUSTER,
+  SCHEDULE_PATH,
+  aPolicy,
+  aSchedule,
   aStep,
   aSummary,
   anOperation,
@@ -43,6 +46,7 @@ vi.mock('../src/inventoryHooks', async (importOriginal) => ({
 
 beforeEach(resetServer);
 afterEach(() => {
+  onlineManager.setOnline(true);
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -102,6 +106,79 @@ describe('RunBackupDialog before a backup', () => {
     expect(await screen.findByText('Checking the members…')).toBeVisible();
     expect(server.writes).toEqual([`POST /clusters/${CLUSTER}:runBackup`]);
     expect(button('Cancel backup')).toBeEnabled();
+  });
+
+  it('asks which rule keeps the backup and says when it goes', async () => {
+    server.answers = {
+      [SCHEDULE_PATH]: aSchedule(),
+      '/backupPolicies': { policies: [aPolicy()] },
+    };
+    open();
+    expect(
+      await screen.findByText(
+        'PMM deletes it once the rule has 7 newer good backups.'
+      )
+    ).toBeVisible();
+    fireEvent.click(button('Back up now'));
+    await waitFor(() => expect(server.bodies).toEqual([{ rule_id: 'rule-1' }]));
+  });
+
+  it.each([
+    [
+      { held_since: '2026-12-24T03:00:00Z' },
+      'the scheduled backups are on hold',
+    ],
+    [
+      { state: 'BACKUP_SCHEDULE_STATE_PAUSED' as const },
+      'the scheduled backups are paused',
+    ],
+    [
+      { state: 'BACKUP_SCHEDULE_STATE_POLICY_OFF' as const },
+      'the policy is off',
+    ],
+    [
+      { rules: [{ rule_id: 'rule-1', name: 'daily', enabled: false }] },
+      'the rule is off',
+    ],
+  ])('says that nothing goes with the schedule %o', async (schedule, why) => {
+    server.answers = {
+      [SCHEDULE_PATH]: aSchedule(schedule),
+      '/backupPolicies': { policies: [aPolicy()] },
+    };
+    open();
+    expect(
+      await screen.findByText(
+        `PMM deletes it once the rule has 7 newer good backups. PMM deletes nothing while ${why}.`
+      )
+    ).toBeVisible();
+    expect(screen.queryByText('Rule daily (off)') !== null).toBe(
+      'rules' in schedule
+    );
+  });
+
+  it('keeps the backup until it is deleted when no rule is chosen', async () => {
+    server.answers = {
+      [SCHEDULE_PATH]: aSchedule(),
+      '/backupPolicies': { policies: [aPolicy()] },
+    };
+    open();
+    fireEvent.change(await screen.findByTestId('om-backup-rule'), {
+      target: { value: '' },
+    });
+    expect(screen.getByText('PMM keeps it until you delete it.')).toBeVisible();
+    fireEvent.click(button('Back up now'));
+    await waitFor(() => expect(server.bodies).toEqual([{}]));
+  });
+
+  it('names no rule when the backup schedule cannot be read', async () => {
+    server.failing[SCHEDULE_PATH] = 'the schedule cannot be read';
+    open();
+    expect(
+      await screen.findByText('the schedule cannot be read')
+    ).toBeVisible();
+    expect(screen.getByText('Kept: until you delete it')).toBeVisible();
+    fireEvent.click(button('Back up now'));
+    await waitFor(() => expect(server.bodies).toEqual([{}]));
   });
 
   it('judges what it reads once open, never what an earlier dialog left', async () => {
@@ -169,6 +246,21 @@ describe('RunBackupDialog before a backup', () => {
     fireEvent.click(button('Back up now'));
     expect(await screen.findByText('PBM is busy')).toBeVisible();
     await waitFor(() => expect(button('Back up now')).toBeEnabled());
+  });
+
+  it('is sent at once or not at all, and says when PMM did not answer', async () => {
+    server.failing[`/clusters/${CLUSTER}:runBackup`] = 'gateway timeout';
+    server.unanswered = [`/clusters/${CLUSTER}:runBackup`];
+    open();
+    await waitFor(() => expect(button('Back up now')).toBeEnabled());
+    onlineManager.setOnline(false);
+    fireEvent.click(button('Back up now'));
+    expect(
+      await screen.findByText(
+        'PMM did not answer, so it is not known whether the backup started.'
+      )
+    ).toBeVisible();
+    expect(server.writes).toEqual([`POST /clusters/${CLUSTER}:runBackup`]);
   });
 
   it('reads the cluster again after a refusal', async () => {

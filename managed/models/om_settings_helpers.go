@@ -16,6 +16,7 @@
 package models
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -26,6 +27,8 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"gopkg.in/reform.v1"
 )
 
@@ -337,11 +340,15 @@ func UpdateOmSettings(
 	}
 
 	return db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		err := writeSettingValues(tx.Querier, reg, target, who, keys, values)
+		err := LockOmSettingWrites(tx.Querier, target)
 		if err != nil {
 			return err
 		}
-		return recordSettingsChange(tx.Querier, target, principal, who, "update", keys, nil)
+		err = writeSettingValues(tx.Querier, reg, target, who, keys, values)
+		if err != nil {
+			return err
+		}
+		return recordSettingsChange(tx.Querier, reg, target, principal, who, "update", keys, nil)
 	})
 }
 
@@ -476,9 +483,9 @@ func ApplyOmSettingsChange(
 	removed = append(removed, change.Dropped...)
 	switch {
 	case len(keys) > 0:
-		return recordSettingsChange(tx.Querier, target, principal, who, "update", keys, removed)
+		return recordSettingsChange(tx.Querier, reg, target, principal, who, "update", keys, removed)
 	case len(removed) > 0:
-		return recordSettingsChange(tx.Querier, target, principal, who, "delete", removed, nil)
+		return recordSettingsChange(tx.Querier, reg, target, principal, who, "delete", removed, nil)
 	default:
 		return nil
 	}
@@ -599,10 +606,25 @@ func refuseConvergingKey(reg *OmSettingsRegistry, key string) error {
 	return nil
 }
 
-// writeSettingValues stores validated values at one scope, a secret value encrypted by reference.
+// writeSettingValues checks validated values against the database and stores them at one scope, a secret value encrypted
+// by reference.
 func writeSettingValues(
 	q *reform.Querier, reg *OmSettingsRegistry, target OmSettingTarget, who string, keys []string, values map[string]json.RawMessage,
 ) error {
+	for _, key := range keys {
+		def, _ := reg.Def(key)
+		if def.Check == nil {
+			continue
+		}
+		err := def.Check(q, values[key])
+		var refused *InvalidArgumentError
+		switch {
+		case errors.As(err, &refused):
+			return fmt.Errorf("settings: value for '%s' is invalid: %s", key, refused.Details)
+		case err != nil:
+			return status.Errorf(codes.Internal, "failed to check the value of setting %s: %s", key, err)
+		}
+	}
 	for _, key := range keys {
 		def, _ := reg.Def(key)
 		var err error
@@ -662,8 +684,53 @@ func dropSetting(q *reform.Querier, target OmSettingTarget, key string, secret b
 // omSettingScopeLockClass is the advisory lock class of settings scopes.
 const omSettingScopeLockClass = 0x4f4d5354
 
-// LockOmSettingScope takes a transaction-scoped advisory lock on one settings scope, which serializes the backup
-// storage changes at that scope.
+// LockOmSettingWrites locks scopes for a settings write in the order every other writer uses: the clusters and projects
+// first, then the scopes, a cluster before a project before the global one.
+func LockOmSettingWrites(q *reform.Querier, targets ...OmSettingTarget) error {
+	sorted := slices.Clone(targets)
+	order := []OmSettingScope{OmSettingCluster, OmSettingProject, OmSettingGlobal}
+	slices.SortFunc(sorted, func(a, b OmSettingTarget) int {
+		return cmp.Or(slices.Index(order, a.scope)-slices.Index(order, b.scope),
+			cmp.Compare(a.ClusterID(), b.ClusterID()), cmp.Compare(a.ProjectID(), b.ProjectID()))
+	})
+	for _, target := range sorted {
+		err := lockSettingOwner(q, target)
+		if err != nil {
+			return err
+		}
+	}
+	for _, target := range sorted {
+		err := LockOmSettingScope(q, target)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// lockSettingOwner keeps the project or cluster of a scope until the transaction ends.
+func lockSettingOwner(q *reform.Querier, target OmSettingTarget) error {
+	switch target.scope {
+	case OmSettingProject:
+		live, err := ShareLiveOmProject(q, *target.projectID)
+		if err != nil {
+			return err
+		}
+		if !live {
+			return NewInvalidArgumentError("project '%s' is not a live project", *target.projectID)
+		}
+	case OmSettingCluster:
+		_, err := q.Exec("SELECT 1 FROM om_clusters WHERE id = $1 FOR KEY SHARE", *target.clusterID)
+		if err != nil {
+			return fmt.Errorf("failed to lock cluster %s: %w", *target.clusterID, err)
+		}
+	case OmSettingGlobal:
+	}
+	return nil
+}
+
+// LockOmSettingScope takes a transaction-scoped advisory lock on one settings scope, which serializes the changes at
+// that scope.
 func LockOmSettingScope(q *reform.Querier, target OmSettingTarget) error {
 	var key string
 	switch target.scope {
@@ -697,12 +764,15 @@ func DeleteOmSettingOverride(
 	}
 	removed := false
 	err = db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		var err error
+		err := LockOmSettingWrites(tx.Querier, target)
+		if err != nil {
+			return err
+		}
 		removed, err = removeSettingOverride(tx.Querier, reg, target, key)
 		if err != nil || !removed {
 			return err
 		}
-		return recordSettingsChange(tx.Querier, target, principal, who, "delete", []string{key}, nil)
+		return recordSettingsChange(tx.Querier, reg, target, principal, who, "delete", []string{key}, nil)
 	})
 	return removed, err
 }
@@ -801,9 +871,20 @@ func deleteSettingRow(q *reform.Querier, target OmSettingTarget, key string) (sq
 	}
 }
 
-// recordSettingsChange writes one succeeded settings_change operation, with params holding the verb,
-// keys, removed keys and scope and never a value.
+// recordSettingsChange ends a settings write: it writes one succeeded settings_change operation, with params holding the
+// verb, keys, removed keys and scope and never a value, then runs what the registry has for a change.
 func recordSettingsChange(
+	q *reform.Querier, reg *OmSettingsRegistry, target OmSettingTarget, principal json.RawMessage, who, verb string, keys, removedKeys []string,
+) error {
+	err := insertSettingsChange(q, target, principal, who, verb, keys, removedKeys)
+	if err != nil {
+		return err
+	}
+	return reg.runChanged(q, slices.Concat(keys, removedKeys))
+}
+
+// insertSettingsChange writes the settings_change operation of a write at one scope.
+func insertSettingsChange(
 	q *reform.Querier, target OmSettingTarget, principal json.RawMessage, who, verb string, keys, removedKeys []string,
 ) error {
 	paramsMap := map[string]any{"verb": verb, "keys": keys, "scope": target.scope}
@@ -838,4 +919,54 @@ func recordSettingsChange(
 		return fmt.Errorf("failed to record settings_change: %w", err)
 	}
 	return nil
+}
+
+// OmScopedSetting is a new value of one setting at one scope, or nil to remove what the scope sets.
+type OmScopedSetting struct {
+	Target OmSettingTarget
+	Value  json.RawMessage
+}
+
+// SetOmSettingAtScopes writes one setting that is not secret at several scopes that the caller locked, records each scope
+// that changed, and runs what the registry has for a change once, when all are written; it returns whether one changed.
+func SetOmSettingAtScopes(q *reform.Querier, reg *OmSettingsRegistry, who, key string, changes []OmScopedSetting) (bool, error) {
+	err := refuseConvergingKey(reg, key)
+	if err != nil {
+		return false, err
+	}
+	keys := []string{key}
+	changed := false
+	for _, change := range changes {
+		stored, err := OmStoredSetting(q, change.Target, key)
+		if err != nil {
+			return false, err
+		}
+		verb := "update"
+		switch {
+		case change.Value == nil && stored == nil, change.Value != nil && sameJSON(stored, change.Value):
+			continue
+		case change.Value == nil:
+			verb = "delete"
+			_, err = removeSettingOverride(q, reg, change.Target, key)
+		default:
+			values := map[string]json.RawMessage{key: change.Value}
+			_, err = reg.validateValues(change.Target.scope, values)
+			if err != nil {
+				return false, err
+			}
+			err = writeSettingValues(q, reg, change.Target, who, keys, values)
+		}
+		if err != nil {
+			return false, err
+		}
+		err = insertSettingsChange(q, change.Target, nil, who, verb, keys, nil)
+		if err != nil {
+			return false, err
+		}
+		changed = true
+	}
+	if !changed {
+		return false, nil
+	}
+	return true, reg.runChanged(q, keys)
 }

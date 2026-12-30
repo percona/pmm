@@ -60,6 +60,7 @@ import { ServiceLink } from './components/ServiceLink';
 import { Duration, Percent } from './components/Metric';
 import { Age } from './components/Age';
 import { BackupBadge } from './components/BackupBadge';
+import { ScheduleChips } from './components/BackupScheduleDialog';
 import { ClusterRestoreChips } from './components/ClusterRestoreState';
 import { PbmActions } from './components/PbmActions';
 import { BackupsButton, BackupsDialog } from './components/BackupsDialog';
@@ -375,6 +376,11 @@ function useColumns(
             return (
               <Stack gap={0.5}>
                 <ClusterRestoreChips summary={summary} />
+                <ScheduleChips
+                  clusterId={summary.cluster_id}
+                  clusterName={original.cluster_name ?? null}
+                  schedule={summary.schedule}
+                />
                 <Stack direction="row" alignItems="center" gap={0.5}>
                   <BackupBadge summary={summary} />
                   <PbmAtRestIcon members={unencryptedPbmMembers(summary)} />

@@ -18,7 +18,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import MenuItem from '@mui/material/MenuItem';
 import { describe, expect, it, vi } from 'vitest';
-import { RowOverflowMenu } from '../src/components/RowOverflowMenu';
+import {
+  GatedMenuItem,
+  RowOverflowMenu,
+} from '../src/components/RowOverflowMenu';
 
 describe('RowOverflowMenu', () => {
   it('keeps its actions closed until asked', () => {
@@ -70,5 +73,26 @@ describe('RowOverflowMenu', () => {
 
     expect(onForget).toHaveBeenCalledOnce();
     await waitFor(() => expect(screen.queryByText('Forget')).toBeNull());
+  });
+});
+
+describe('GatedMenuItem', () => {
+  it('says why it is disabled without catching the pointer', async () => {
+    render(
+      <GatedMenuItem label="Back up now" refusal="Not yet" onClick={vi.fn()} />
+    );
+    const item = screen.getByRole('menuitem', { name: 'Back up now' });
+    expect(item).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.mouseOver(item.parentElement as HTMLElement);
+    const tooltip = await screen.findByRole('tooltip');
+    expect(tooltip).toHaveTextContent('Not yet');
+    expect(tooltip).not.toHaveClass('MuiTooltip-popperInteractive');
+  });
+
+  it('acts when nothing prevents it', () => {
+    const onClick = vi.fn();
+    render(<GatedMenuItem label="Delete" refusal="" onClick={onClick} />);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+    expect(onClick).toHaveBeenCalledOnce();
   });
 });
