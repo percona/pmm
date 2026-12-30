@@ -62,6 +62,7 @@ var matrixChecks = map[string]func(*matrixRun, *testing.T){
 	"pmm_get_schema":     (*matrixRun).schema,
 	"pmm_inventory":      (*matrixRun).inventory,
 	"pmm_list_metrics":   (*matrixRun).listMetrics,
+	"pmm_problems":       (*matrixRun).problems,
 	"pmm_query_detail":   (*matrixRun).queryDetail,
 	"pmm_query_metrics":  (*matrixRun).queryMetrics,
 	"pmm_service_health": (*matrixRun).health,
@@ -594,6 +595,47 @@ func (m *matrixRun) alerts(t *testing.T) {
 		if name == "mysql-b" {
 			assert.Len(t, filtered.ofRule(m.f.alerts.services), 1, "the alert of the hidden mysql-b")
 		}
+	}
+}
+
+type problemsOutput struct {
+	Problems []struct {
+		Source      string `json:"source"`
+		ServiceName string `json:"service_name"`
+	} `json:"problems"`
+	Skipped []struct {
+		Source string `json:"source"`
+	} `json:"skipped"`
+}
+
+// problems checks that pmm_problems lists the alerts of mysql-a and mysql-b only when the caller's Access Roles show the
+// service, unlike pmm_alerts, and says that it left some out.
+func (m *matrixRun) problems(t *testing.T) {
+	t.Helper()
+
+	var out problemsOutput
+	res := m.call(t, "pmm_problems", map[string]any{"limit": 100})
+	res.requireOK(t)
+	res.decode(t, &out)
+
+	var alerting []string
+	skipped := make([]string, 0, len(out.Skipped))
+	for _, p := range out.Problems {
+		if p.Source == "alert" {
+			alerting = append(alerting, p.ServiceName)
+		}
+	}
+	for _, s := range out.Skipped {
+		skipped = append(skipped, s.Source)
+	}
+	assert.Equal(t, intersection(m.allowed, "mysql-a", "mysql-b"), intersection(alerting, "mysql-a", "mysql-b"))
+	if len(intersection(m.hidden, "mysql-a", "mysql-b")) > 0 {
+		assert.Contains(t, skipped, "alert")
+	}
+
+	for _, name := range intersection(m.hidden, "mysql-b") {
+		res := m.call(t, "pmm_problems", map[string]any{"service_name": name})
+		assert.True(t, res.isError, res.text)
 	}
 }
 

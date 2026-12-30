@@ -149,6 +149,7 @@ func TestUntrustedFieldsMarked(t *testing.T) {
 	untrusted := map[string][]string{
 		"pmm_version":     {},
 		"pmm_alerts":      {"alerts[].name", "alerts[].severity", "alerts[].labels", "alerts[].summary", "alerts[].description"},
+		"pmm_problems":    {"problems[].what", "problems[].service_name", "problems[].node_name", "problems[].query"},
 		"pmm_inventory":   {"services[].service_name", "services[].node_name", "services[].version", "services[].environment", "services[].cluster"},
 		"pmm_top_queries": {"rows[].fingerprint", "rows[].dimension"},
 		"pmm_query_detail": {
@@ -185,6 +186,7 @@ func TestErrorsCarryNoStructuredContent(t *testing.T) {
 	calls := map[string]map[string]any{
 		"pmm_version":        nil,
 		"pmm_alerts":         nil,
+		"pmm_problems":       nil,
 		"pmm_inventory":      nil,
 		"pmm_top_queries":    nil,
 		"pmm_query_detail":   {"queryid": "QID-AAA"},
@@ -282,6 +284,21 @@ func TestRedactionInBothRenderings(t *testing.T) {
 			sql: func(t *testing.T) []string {
 				t.Helper()
 				return []string{customersQuery, string(readFixture(t, "explain_customers.json"))}
+			},
+		},
+		"pmm_problems": {
+			fake: func(t *testing.T) *fakePMM {
+				t.Helper()
+				row := func(avg float64) []byte {
+					return problemReport(t, reportRow{load: 1}, reportRow{"QID-A", "SELECT * FROM users WHERE email = 'user42@example.com'", 100, 0.5, avg})
+				}
+				fake := problemsFake(t, nil)
+				serveReports(t, fake, problemReport(t, reportRow{load: 1}, reportRow{dimension: "shop-mysql", load: 1}), row(1), row(0.1))
+				return fake
+			},
+			sql: func(t *testing.T) []string {
+				t.Helper()
+				return []string{"SELECT * FROM users WHERE email = 'user42@example.com'"}
 			},
 		},
 		// DDL comes back unmasked (ADR-07); the statement EXPLAIN ran to find the tables must not.
@@ -547,6 +564,11 @@ func TestEmptyAndDegradedResults(t *testing.T) {
 			{name: "RulesFail", fake: routed(withRoutes(alertsRoutes(), map[string]fixture{"GET " + rulesPath: failed})), wantErr: true},
 			{name: "SilencesFail", fake: routed(withRoutes(alertsRoutes(), map[string]fixture{"GET " + silencesPath: failed})), wantErr: true},
 		},
+		"pmm_problems": {
+			{name: "Empty", fake: routed(problemsRoutes(t))},
+			{name: "OneSourceFails", fake: routed(withRoutes(problemsRoutes(t), map[string]fixture{"GET " + rulesPath: failed}))},
+			{name: "EverySourceFails", fake: routed(nil), wantErr: true},
+		},
 		"pmm_list_metrics": {
 			{name: "NoNames", fake: routed(listRoutes(map[string]fixture{vmNames: {body: stringsBody(nil)}}))},
 			{
@@ -653,6 +675,7 @@ func TestResultMapsAreOmitempty(t *testing.T) {
 	results := map[string]reflect.Type{
 		"pmm_version":        reflect.TypeFor[versionResult](),
 		"pmm_alerts":         reflect.TypeFor[alertsResult](),
+		"pmm_problems":       reflect.TypeFor[problemsResult](),
 		"pmm_inventory":      reflect.TypeFor[inventoryResult](),
 		"pmm_top_queries":    reflect.TypeFor[topQueriesResult](),
 		"pmm_query_detail":   reflect.TypeFor[queryDetailResult](),

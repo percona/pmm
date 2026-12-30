@@ -18,6 +18,64 @@ type mockPmmAPI struct {
 	mock.Mock
 }
 
+// AccessControlEnabled provides a mock function with given fields: ctx, auth
+func (_m *mockPmmAPI) AccessControlEnabled(ctx context.Context, auth callerAuth) (bool, error) {
+	ret := _m.Called(ctx, auth)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AccessControlEnabled")
+	}
+
+	var r0 bool
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, callerAuth) (bool, error)); ok {
+		return rf(ctx, auth)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, callerAuth) bool); ok {
+		r0 = rf(ctx, auth)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, callerAuth) error); ok {
+		r1 = rf(ctx, auth)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// AlertTemplates provides a mock function with given fields: ctx, auth
+func (_m *mockPmmAPI) AlertTemplates(ctx context.Context, auth callerAuth) ([]alertTemplate, error) {
+	ret := _m.Called(ctx, auth)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AlertTemplates")
+	}
+
+	var r0 []alertTemplate
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, callerAuth) ([]alertTemplate, error)); ok {
+		return rf(ctx, auth)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, callerAuth) []alertTemplate); ok {
+		r0 = rf(ctx, auth)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]alertTemplate)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, callerAuth) error); ok {
+		r1 = rf(ctx, auth)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
 // Alerts provides a mock function with given fields: ctx, auth
 func (_m *mockPmmAPI) Alerts(ctx context.Context, auth callerAuth) ([]grafanaAlert, error) {
 	ret := _m.Called(ctx, auth)
@@ -244,6 +302,43 @@ func (_m *mockPmmAPI) GetReport(ctx context.Context, auth callerAuth, body qan_s
 	}
 
 	return r0, r1
+}
+
+// Insights provides a mock function with given fields: ctx, auth, r
+func (_m *mockPmmAPI) Insights(ctx context.Context, auth callerAuth, r insightsRequest) ([]advisorInsight, bool, error) {
+	ret := _m.Called(ctx, auth, r)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Insights")
+	}
+
+	var r0 []advisorInsight
+	var r1 bool
+	var r2 error
+	if rf, ok := ret.Get(0).(func(context.Context, callerAuth, insightsRequest) ([]advisorInsight, bool, error)); ok {
+		return rf(ctx, auth, r)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, callerAuth, insightsRequest) []advisorInsight); ok {
+		r0 = rf(ctx, auth, r)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]advisorInsight)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, callerAuth, insightsRequest) bool); ok {
+		r1 = rf(ctx, auth, r)
+	} else {
+		r1 = ret.Get(1).(bool)
+	}
+
+	if rf, ok := ret.Get(2).(func(context.Context, callerAuth, insightsRequest) error); ok {
+		r2 = rf(ctx, auth, r)
+	} else {
+		r2 = ret.Error(2)
+	}
+
+	return r0, r1, r2
 }
 
 // LabelValues provides a mock function with given fields: ctx, auth, uid, label, match, start, end, limit

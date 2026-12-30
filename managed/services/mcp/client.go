@@ -55,8 +55,12 @@ const (
 	// Bound of any datasource-proxy response read into memory.
 	maxVMResponseBytes = 4 << 20
 
-	// Bound of any response of Grafana's alerting APIs read into memory.
+	// Bound of any response of Grafana's alerting APIs, of the alert templates and of the Advisor results read into memory.
 	maxAlertingResponseBytes = 16 << 20
+
+	// Advisor results and alert templates that one request asks for.
+	insightsPageSize  = 1000
+	maxAlertTemplates = 1000
 
 	// Bound of QAN's filter lists read into memory.
 	maxQANFiltersBytes = 4 << 20
@@ -528,6 +532,54 @@ func (c *client) Silences(ctx context.Context, auth callerAuth) ([]amSilence, er
 		return nil, err
 	}
 	return out, nil
+}
+
+// AccessControlEnabled reports whether PMM filters metrics and QAN data by the caller's Access Roles.
+func (c *client) AccessControlEnabled(ctx context.Context, auth callerAuth) (bool, error) {
+	var out server_service.GetReadOnlySettingsOKBody
+	err := c.do(ctx, auth, http.MethodGet, "v1/server/settings/readonly", nil, nil, &out, 0)
+	if err != nil {
+		return false, err
+	}
+	if out.Settings == nil {
+		return false, newToolError(codePMMUnavailable, "PMM's read-only settings are empty")
+	}
+	return out.Settings.EnableAccessControl, nil
+}
+
+// Insights returns a page of the history of Advisor results, the newest first, and whether more pages follow.
+func (c *client) Insights(ctx context.Context, auth callerAuth, r insightsRequest) ([]advisorInsight, bool, error) {
+	var out struct {
+		TotalPages int              `json:"total_pages"`
+		Results    []advisorInsight `json:"results"`
+	}
+	query := url.Values{
+		"status":     {r.Status},
+		"to":         {r.To.UTC().Format(time.RFC3339Nano)},
+		"page_size":  {strconv.Itoa(insightsPageSize)},
+		"page_index": {strconv.Itoa(r.Page)},
+	}
+	if r.ServiceID != "" {
+		query.Set("service_id", r.ServiceID)
+	}
+	err := c.do(ctx, auth, http.MethodGet, "v1/advisors/insights", query, nil, &out, maxAlertingResponseBytes)
+	if err != nil {
+		return nil, false, err
+	}
+	return out.Results, len(out.Results) > 0 && r.Page+1 < out.TotalPages, nil
+}
+
+// AlertTemplates returns PMM's alert templates, up to maxAlertTemplates.
+func (c *client) AlertTemplates(ctx context.Context, auth callerAuth) ([]alertTemplate, error) {
+	var out struct {
+		Templates []alertTemplate `json:"templates"`
+	}
+	query := url.Values{"page_size": {strconv.Itoa(maxAlertTemplates)}}
+	err := c.do(ctx, auth, http.MethodGet, "v1/alerting/templates", query, nil, &out, maxAlertingResponseBytes)
+	if err != nil {
+		return nil, err
+	}
+	return out.Templates, nil
 }
 
 // parseSampleValue reads a Prometheus sample value, a JSON string that may be NaN or Inf.

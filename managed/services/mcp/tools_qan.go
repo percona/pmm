@@ -280,10 +280,6 @@ func (s *Service) topQueries(ctx context.Context, req *mcp.CallToolRequest, in t
 			rows[i].Rank = q.offset + i + 1
 		}
 	}
-	var serviceName string
-	if names := q.labels["service_name"]; len(names) == 1 {
-		serviceName = names[0]
-	}
 	if q.groupBy == groupByQuery && len(rows) > 0 {
 		serviceID := s.pinnedServiceID(ctx, auth, q.labels, w)
 		filters := refLabels(q.labels, serviceID)
@@ -301,7 +297,7 @@ func (s *Service) topQueries(ctx context.Context, req *mcp.CallToolRequest, in t
 		OrderBy:   q.orderBy,
 		RankOrder: rankOrder(q.orderBy),
 		Window:    w,
-		PMMURL:    qanOverviewURL(s.publicBaseURL(ctx, req.Extra.Header), serviceName, from, to),
+		PMMURL:    qanOverviewURL(s.publicBaseURL(ctx, req.Extra.Header), s.pinnedServiceName(ctx, auth, q.labels, w), from, to),
 		Note:      strings.TrimSpace(note + " " + serviceNote),
 	}, nil
 }
@@ -353,6 +349,24 @@ func (s *Service) pinnedServiceID(ctx context.Context, auth callerAuth, labels m
 		return ""
 	}
 	return named[0].ServiceID
+}
+
+// pinnedServiceName returns the name of the one service a report's filters pin, which QAN's page takes instead of an id,
+// and "" when they pin none or the caller's service list lacks it.
+func (s *Service) pinnedServiceName(ctx context.Context, auth callerAuth, labels map[string][]string, w window) string {
+	names, ids := labels[groupByServiceName], labels["service_id"]
+	if len(names) == 1 {
+		return names[0]
+	}
+	if len(names) > 0 || len(ids) != 1 {
+		return ""
+	}
+	svc, err := s.findService(ctx, auth, w, ids[0], "")
+	if err != nil {
+		s.l.WithField("tool", "pmm_top_queries").Debugf("Cannot find the service, pmm_url will not name it: %s.", err)
+		return ""
+	}
+	return svc.ServiceName
 }
 
 // refLabels are the filters of a report that a query_ref carries: all but the query, and but the service when

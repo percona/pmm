@@ -270,9 +270,18 @@ func (s *Service) lastHour() window {
 
 // listServices returns the services whose up series the caller can read and that sent a sample in the look-back of the window.
 func (s *Service) listServices(ctx context.Context, auth callerAuth, w window) ([]serviceInfo, error) {
+	uid, err := s.metricsDatasourceUID(ctx, auth)
+	if err != nil {
+		return nil, err
+	}
+	return s.listServicesFrom(ctx, auth, uid, w)
+}
+
+// listServicesFrom is listServices on the metrics datasource with the uid.
+func (s *Service) listServicesFrom(ctx context.Context, auth callerAuth, uid string, w window) ([]serviceInfo, error) {
 	span, _ := listSpan(w, s.now())
 	seconds := int64(span.To.Sub(span.From) / time.Second)
-	samples, err := s.queryMetrics(ctx, auth, fmt.Sprintf(serviceListQuery, seconds), span.To)
+	samples, err := s.api.QueryInstant(ctx, auth, uid, promRequest{Query: fmt.Sprintf(serviceListQuery, seconds), Time: span.To})
 	if err != nil {
 		return nil, err
 	}

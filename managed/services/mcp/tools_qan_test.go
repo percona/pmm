@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -426,6 +427,28 @@ func TestTopQueriesTool(t *testing.T) {
 		assert.Equal(t, 1, listQueries(fake), "the service_name is looked up once, for query_ref")
 	})
 
+	t.Run("LinkNamesTheService", func(t *testing.T) {
+		t.Parallel()
+
+		for _, tc := range []struct {
+			args map[string]any
+			want string
+		}{
+			{map[string]any{}, ""},
+			{map[string]any{"service_name": "shop-mysql"}, "shop-mysql"},
+			{map[string]any{"service_id": "svc-2"}, "shop-postgres"},
+			{map[string]any{"labels": map[string]any{"service_id": []string{"svc-2"}}}, "shop-postgres"},
+			{map[string]any{"labels": map[string]any{"service_id": []string{"svc-1", "svc-2"}}}, ""},
+			{map[string]any{"service_id": "svc-9"}, ""},
+		} {
+			got, text, isErr := callAs[topQueriesResult](t, newQANService(t, newFakePMM(t, qanRoutes()), true), "pmm_top_queries", tc.args)
+			require.False(t, isErr, text)
+			u, err := url.Parse(got.PMMURL)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, u.Query().Get("var-service_name"), "%v", tc.args)
+		}
+	})
+
 	t.Run("QueryRef", func(t *testing.T) {
 		t.Parallel()
 
@@ -436,8 +459,8 @@ func TestTopQueriesTool(t *testing.T) {
 			labels    map[string][]string
 		}{
 			{map[string]any{}, "", 0, nil},
-			{map[string]any{"service_id": "svc-9"}, "svc-9", 0, nil},
-			{map[string]any{"labels": map[string]any{"service_id": []string{"svc-2"}}}, "svc-2", 0, nil},
+			{map[string]any{"service_id": "svc-9"}, "svc-9", 1, nil},
+			{map[string]any{"labels": map[string]any{"service_id": []string{"svc-2"}}}, "svc-2", 1, nil},
 			{map[string]any{"labels": map[string]any{"service_id": []string{"svc-1", "svc-2"}}}, "", 1, map[string][]string{"service_id": {"svc-1", "svc-2"}}},
 			{map[string]any{"service_name": "shop-mysql"}, "svc-1", 1, nil},
 			{map[string]any{"labels": map[string]any{"service_name": []string{"shop-postgres"}}}, "svc-2", 1, nil},

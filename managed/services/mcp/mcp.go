@@ -57,7 +57,7 @@ pmm_get_explain and pmm_get_schema; a queryid alone searches the last hour. A li
 short ends with "showing a-b of n; pass offset=... for more": page with offset.
 Reference data, such as the QAN metric names that pmm_top_queries takes in
 columns and order_by, comes from pmm_catalog.
-For what is wrong now, call pmm_alerts (firing, recovering and pending alerts).
+For what is wrong now, start with pmm_problems; pmm_alerts has the detail of alerts.
 
 For metrics, start with pmm_service_health for one service. Before writing a
 pmm_query_metrics query in MetricsQL, read pmm_catalog(kind: metrics, engine: the
@@ -100,6 +100,8 @@ type Service struct {
 	liveRate    *rateLimiter
 	metricRate  *rateLimiter
 	callMetrics *callMetrics
+	// problemSourceTimeout bounds each source of pmm_problems.
+	problemSourceTimeout time.Duration
 
 	// warnPeer logs the first non-loopback rejection at the default level.
 	warnPeer sync.Once
@@ -157,6 +159,8 @@ func New(params Params) (*Service, error) {
 		liveRate:      newRateLimiter(liveCallsPerMinute, liveCallsBurst),
 		metricRate:    newRateLimiter(metricCallsPerMinute, metricCallsBurst),
 		callMetrics:   newCallMetrics(),
+
+		problemSourceTimeout: problemSourceTimeout,
 	}
 	// The endpoint defaults to off when the caller supplies no callback, so a
 	// wiring mistake cannot expose it. This matches models.MCPEnabledDefault.
@@ -278,4 +282,5 @@ func (s *Service) registerTools(server *mcp.Server) {
 	s.registerConfigTools(server)
 	s.registerMetricsTools(server)
 	s.registerAlertsTool(server)
+	s.registerProblemsTool(server)
 }

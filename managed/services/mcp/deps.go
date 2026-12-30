@@ -155,6 +155,75 @@ type queryMetrics struct {
 	Metadata    *queryMetadata         `json:"metadata"`
 }
 
+// The statuses of an advisorInsight that pmm_problems reads.
+const (
+	insightOK     = "ADVISOR_CHECK_RESULT_STATUS_OK"
+	insightFailed = "ADVISOR_CHECK_RESULT_STATUS_FAILED"
+)
+
+// insightsRequest asks for a page, counted from 0, of the Advisor results with the status that were recorded until To. A
+// fixed To keeps the pages apart while new results arrive. An empty ServiceID means every service.
+type insightsRequest struct {
+	Status    string
+	ServiceID string
+	To        time.Time
+	Page      int
+}
+
+// advisorInsight is one result of an Advisor check of GET /v1/advisors/insights.
+type advisorInsight struct {
+	CheckName   string    `json:"check_name"`
+	Status      string    `json:"status"`
+	Summary     string    `json:"summary"`
+	ServiceID   string    `json:"service_id"`
+	ServiceName string    `json:"service_name"`
+	NodeName    string    `json:"node_name"`
+	Severity    string    `json:"severity"`
+	CheckedAt   time.Time `json:"checked_at"`
+}
+
+// alertTemplate is one alert template of GET /v1/alerting/templates.
+type alertTemplate struct {
+	Name        string               `json:"name"`
+	Summary     string               `json:"summary"`
+	Expr        string               `json:"expr"`
+	Severity    string               `json:"severity"`
+	Source      string               `json:"source"`
+	Condition   string               `json:"condition"`
+	Params      []templateParam      `json:"params"`
+	Queries     []templateQuery      `json:"queries"`
+	Expressions []templateExpression `json:"expressions"`
+}
+
+// templateParam is a parameter of an alert template, with the default of its one value that is set.
+type templateParam struct {
+	Name  string `json:"name"`
+	Unit  string `json:"unit"`
+	Float *struct {
+		Default *float64 `json:"default"`
+	} `json:"float"`
+	Bool *struct {
+		Default *bool `json:"default"`
+	} `json:"bool"`
+	String *struct {
+		Default *string `json:"default"`
+	} `json:"string"`
+}
+
+// templateQuery is one query of an alert template with several steps.
+type templateQuery struct {
+	RefID      string `json:"ref_id"`
+	Expr       string `json:"expr"`
+	Datasource string `json:"datasource"`
+}
+
+// templateExpression is one server-side expression of an alert template with several steps.
+type templateExpression struct {
+	RefID      string `json:"ref_id"`
+	Type       string `json:"type"`
+	Expression string `json:"expression"`
+}
+
 // grafanaAlert is one firing, recovering or pending alert of a rule that Grafana's rules API returned to the caller.
 type grafanaAlert struct {
 	RuleUID     string
@@ -213,4 +282,7 @@ type pmmAPI interface {
 	Alerts(ctx context.Context, auth callerAuth) ([]grafanaAlert, error)
 	SilencedAlerts(ctx context.Context, auth callerAuth) ([]amAlert, error)
 	Silences(ctx context.Context, auth callerAuth) ([]amSilence, error)
+	AccessControlEnabled(ctx context.Context, auth callerAuth) (bool, error)
+	Insights(ctx context.Context, auth callerAuth, r insightsRequest) ([]advisorInsight, bool, error)
+	AlertTemplates(ctx context.Context, auth callerAuth) ([]alertTemplate, error)
 }

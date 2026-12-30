@@ -659,9 +659,11 @@ func TestListFollowsTheWindow(t *testing.T) {
 		res := callTool(t, session, "pmm_top_queries", with(window6hTo2h, "service_id", "svc-gone", "group_by", "queryid"))
 		require.False(t, res.IsError, textOf(t, res))
 		lists := queriesWith(fake, "tlast_over_time(up[")
-		require.Len(t, lists, 1)
-		assert.Contains(t, queryOf(t, lists[0]).Get("query"), "up[14400s]")
-		assert.Equal(t, "1789380000", queryOf(t, lists[0]).Get("time"))
+		require.Len(t, lists, 2, "one lookup for the engine and one for the link")
+		for _, list := range lists {
+			assert.Contains(t, queryOf(t, list).Get("query"), "up[14400s]")
+			assert.Equal(t, "1789380000", queryOf(t, list).Get("time"))
+		}
 
 		text := textOf(t, res)
 		assert.Contains(t, text, "SELECT `id` FROM `o'neil` WHERE `id` = ?", "read with MySQL's quoting")
