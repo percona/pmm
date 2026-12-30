@@ -68,10 +68,15 @@ const (
 		`|(?i:(?:^|[^a-z])(?:pass|pwd)(?:$|[^a-z]))|(?:Pass|Pwd)(?:$|[^a-z])|(?:^|[^A-Za-z])(?:pass|pwd)[A-Z]`
 )
 
-// redactions are the patterns that mask secrets in a text, applied in this order.
+// redactions are the patterns that mask secrets in a text, applied in this order. They leave a masked text as it is,
+// because a sender can mask its logs too.
 var redactions = []struct{ pattern, replacement string }{
 	// Before the tokens: it masks the scheme and the token together.
-	{`(?i)(authorization\\?["']?\s*(?:=>|[:=])\s*(?:\[\s*)?\\?["']?)[^\s"',\]\\]+(?:\s+[^\s"',\]\\]+)?`, `$1[REDACTED]`},
+	// The brackets are lazy, so that the one of the mask isn't taken for the one of a list.
+	{
+		`(?i)(authorization\\?["']?\s*(?:=>|[:=])\s*(?:\[\s*)*?\\?["']?(?:\[\s*)*?)` +
+			`(?:\[REDACTED\]|[^\s"',\[\]\\][^\s"',\]\\]*(?:\s+[^\s"',\]\\]+)?)`, `$1[REDACTED]`,
+	},
 	{`(?i)(bearer\s+)[A-Za-z0-9._~+/=-]+`, `$1[REDACTED]`},
 	{`\b(?:glsa|pmmat)_[A-Za-z0-9_]+`, `[REDACTED]`},
 	{`(?i)(\b(?:set-)?cookie\\?["']?\s*(?:=>|[:=])\s*\\?["']?)[^"'\\]+`, `$1[REDACTED]`},
@@ -90,7 +95,7 @@ var redactions = []struct{ pattern, replacement string }{
 	{`(?i)(\bset\s+password\s+for\s[^=]*=\s*(?:password\s*\(\s*)?')` + inSingleQuotes, `$1[REDACTED]`},
 	{`(?i)(\b(?:requirepass|masterauth)\\?"?\s+\\?"?)[^\s"\\]+`, `$1[REDACTED]`},
 	{`(?i)("auth"\s+)"[^"]*"(?:\s+"[^"]*")?`, `$1[REDACTED]`},
-	{`(\bAUTH\s+)[^\s"]+(?:\s+[^\s"]+)?`, `$1[REDACTED]`},
+	{`(\bAUTH\s+)(?:\[REDACTED\][^\s"]*|[^\s"]+(?:\s+[^\s"]+)?)`, `$1[REDACTED]`},
 	{`(?i)(--?` + secretKey + `\s+["']?)[^\s"']+`, `$1[REDACTED]`},
 }
 
@@ -363,14 +368,16 @@ func processors(logsRetentionDays uint32) map[string]any {
 
 		// The redactions read only text, so maps and lists become their JSON text first.
 		transformStringify: transformConfig{ErrorMode: "ignore", LogStatements: []statementGroup{
+			{Context: "resource", Statements: []string{`stringify_all(resource.attributes)`}},
 			{Context: "scope", Statements: []string{`stringify_all(scope.attributes)`}},
 			{Context: "log", Statements: []string{
 				`stringify_all(log.attributes)`,
-				`stringify_all(resource.attributes)`,
 				`set(log.body, String(log.body)) where IsMap(log.body) or IsList(log.body)`,
 			}},
 		}},
 		transformRedact: transformConfig{ErrorMode: "ignore", LogStatements: []statementGroup{
+			// Not with the logs, because that masks them again for each log.
+			{Context: "resource", Statements: redactStatements(`replace_all_patterns(resource.attributes, "value"`)},
 			{Context: "scope", Statements: redactStatements(
 				`replace_all_patterns(scope.attributes, "value"`,
 				"replace_pattern(scope.name",
@@ -381,7 +388,6 @@ func processors(logsRetentionDays uint32) map[string]any {
 				"replace_pattern(log.event_name",
 				"replace_pattern(log.severity_text",
 				`replace_all_patterns(log.attributes, "value"`,
-				`replace_all_patterns(resource.attributes, "value"`,
 			)},
 		}},
 		redactionKeys: redactionConfig{

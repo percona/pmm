@@ -212,16 +212,16 @@ func TestSecretAttributeShortWords(t *testing.T) {
 	}
 }
 
-// The collector uses Go's regexp too, so this finds a wrong pattern without a collector.
+// redact masks as the collector does, which uses Go's regexp too. So a wrong pattern shows without a collector.
+func redact(s string) string {
+	for _, r := range redactions {
+		s = regexp.MustCompile(r.pattern).ReplaceAllString(s, r.replacement)
+	}
+	return s
+}
+
 func TestRedactions(t *testing.T) {
 	t.Parallel()
-
-	redact := func(s string) string {
-		for _, r := range redactions {
-			s = regexp.MustCompile(r.pattern).ReplaceAllString(s, r.replacement)
-		}
-		return s
-	}
 
 	for line, want := range map[string]string{
 		"Authorization: Bearer hunter2 password=hunter2 glsa_abc_123 ok": "Authorization: [REDACTED] password=[REDACTED] [REDACTED] ok",
@@ -240,5 +240,27 @@ func TestRedactions(t *testing.T) {
 	}
 	for _, line := range append(corpus(t, "must-keep"), corpus(t, "known-gaps")...) {
 		assert.Equal(t, line, redact(line))
+	}
+}
+
+// The mask must not look like a secret, because a sender can mask its logs too.
+func TestRedactionsOfMaskedText(t *testing.T) {
+	t.Parallel()
+
+	secrets := []string{
+		"curl -H 'Authorization: Bearer hunter2' http://app", "Authorization: [Basic hunter2]", `"Authorization":["Basic hunter2"]`,
+		`Authorization: "[hunter2"`, "Authorization: [[hunter2]]", "Authorization => [ 'Basic hunter2' ] next word", "Authorization: hunter2 and more words",
+		`Authorization: \hunter2`, "AUTH hunter2 and more words", "AUTH default hunter2 and more words", "AUTH [REDACTED]hunter2",
+	}
+	for _, line := range secrets {
+		assert.NotContains(t, redact(line), "hunter2", line)
+	}
+	lines := secrets
+	for _, section := range []string{"must-mask", "must-keep", "known-gaps"} {
+		lines = append(lines, corpus(t, section)...)
+	}
+	for _, line := range lines {
+		masked := redact(line)
+		assert.Equal(t, masked, redact(masked), line)
 	}
 }

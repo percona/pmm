@@ -664,6 +664,36 @@ func TestContractLargeRecordIsStored(t *testing.T) {
 	}, 30*time.Second, 500*time.Millisecond)
 }
 
+// An SDK sends many records with one resource, so its attributes must be masked once.
+func TestContractResourceOfManyRecords(t *testing.T) {
+	t.Parallel()
+
+	db := oteltest.NewContractDB(t)
+	c := startCollector(t, contractParams(t, db))
+
+	records := make([]any, 100)
+	for i := range records {
+		records[i] = map[string]any{"timeUnixNano": strconv.FormatInt(time.Now().UnixNano(), 10), "body": anyValue("line")}
+	}
+	resource := map[string]any{
+		"process.command_line": "curl -H 'Authorization: Bearer hunter2' http://app",
+		"app.config":           map[string]any{"password": "hunter2"},
+	}
+	body, err := json.Marshal(map[string]any{"resourceLogs": []any{map[string]any{
+		"resource":  map[string]any{"attributes": keyValues(resource)},
+		"scopeLogs": []any{map[string]any{"logRecords": records}},
+	}}})
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, c.post(t, body, nil))
+	require.Eventually(t, func() bool {
+		return slices.Equal([]string{"100"}, strs(t, db, "SELECT toString(count()) FROM "+db.Database+".logs"))
+	}, 30*time.Second, 500*time.Millisecond)
+	assert.Equal(t, []string{"curl -H 'Authorization: [REDACTED]' http://app"},
+		strs(t, db, "SELECT DISTINCT ResourceAttributes['process.command_line'] FROM "+db.Database+".logs"))
+	assert.Equal(t, []string{`{"password":"[REDACTED]"}`},
+		strs(t, db, "SELECT DISTINCT ResourceAttributes['app.config'] FROM "+db.Database+".logs"))
+}
+
 // An external ClickHouse can know PMM's user before the collector's one.
 func TestContractEventNameWhenTheWriterComesLater(t *testing.T) {
 	t.Parallel()
