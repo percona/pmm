@@ -9,6 +9,7 @@ const remoteOptions: Record<string, { options: object; type: keyof AddServiceRes
   proxysql: { options: {}, type: 'proxysql' },
   ps: { options: { qan_mysql_perfschema: true }, type: 'mysql' },
   psmdb: { options: { qan_mongodb_profiler: true }, type: 'mongodb' },
+  valkey: { options: {}, type: 'valkey' },
 };
 const remoteServices = serviceConnections
   .filter(({ name }) => name in remoteOptions)
