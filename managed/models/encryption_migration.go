@@ -665,7 +665,17 @@ var (
 			{"admin_password", nil},
 		},
 	}
-	secretTables = []secretTable{agentsSecretTable, locationsSecretTable, omBootstrapSecretsSecretTable}
+	assistantSettingsSecretTable = secretTable{
+		name:      "assistant_settings",
+		idColumn:  "id",
+		label:     "assistant settings",
+		newRecord: func() reform.Record { return &AssistantSettings{} },
+		// encrypted on every write since the table was added
+		mayHoldPlaintext: "FALSE",
+		alwaysEncrypted:  true,
+		columns:          []secretColumn{{"api_key", nil}},
+	}
+	secretTables = []secretTable{agentsSecretTable, locationsSecretTable, omBootstrapSecretsSecretTable, assistantSettingsSecretTable}
 )
 
 // AgentsNeedingReencryption returns IDs of agents with at least one stored
@@ -687,6 +697,12 @@ func LocationsNeedingReencryption(q *reform.Querier, cipher *encryption.Cipher) 
 // run IDs of OM bootstrap secrets.
 func OmBootstrapSecretsNeedingReencryption(q *reform.Querier, cipher *encryption.Cipher) ([]string, error) {
 	return needingReencryption(q, cipher, omBootstrapSecretsSecretTable)
+}
+
+// AssistantSettingsNeedingReencryption is AgentsNeedingReencryption for the
+// API key of the PMM Assistant's model provider.
+func AssistantSettingsNeedingReencryption(q *reform.Querier, cipher *encryption.Cipher) ([]string, error) {
+	return needingReencryption(q, cipher, assistantSettingsSecretTable)
 }
 
 func needingReencryption(q *reform.Querier, cipher *encryption.Cipher, t secretTable) ([]string, error) {

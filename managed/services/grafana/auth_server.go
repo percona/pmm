@@ -102,6 +102,11 @@ var rules = map[string]role{
 	"/v1/backups":                     admin,
 	"/v1/dumps":                       admin,
 	"/v1/accesscontrol":               admin,
+	"/v1/assistant":                   admin,
+	"/v1/assistant/chat/completions":  viewer,
+	"/v1/assistant/conversations":     viewer,
+	"/v1/assistant/investigations":    viewer,
+	"/v1/assistant/pins":              viewer,
 	"/v1/ha":                          viewer,
 	"/v1/inventory":                   admin,
 	"/v1/inventory/services:getTypes": viewer,
@@ -175,6 +180,9 @@ var methodRules = map[string]role{
 	http.MethodPost + " /v1/advisors/checks":    admin,
 	http.MethodPut + " /v1/advisors/checks/":    admin,
 	http.MethodDelete + " /v1/advisors/checks/": admin,
+
+	// The assistant service returns the provider's address and key state only to admins.
+	http.MethodGet + " /v1/assistant/settings": viewer,
 
 	// OM inventory writes.
 	http.MethodPost + " /v1/om/inventory/runs:trigger":        admin,
@@ -542,6 +550,23 @@ func (s *AuthServer) shallAddLBACFilters(cleanedPath string) bool {
 func dropsFilters(cleanedPath string) bool {
 	dsUID, ok := strings.CutPrefix(cleanedPath, "/graph/api/v1/rule/test/")
 	return ok && strings.TrimSuffix(dsUID, "/") != "grafana"
+}
+
+// UserLBACFilters returns the LBAC filters of a user, or nil for a user with full access. It reads the settings from the database,
+// because the cached state is wrong for some seconds after a change.
+func (s *AuthServer) UserLBACFilters(ctx context.Context, userID int) ([]string, error) {
+	settings, err := models.GetSettings(s.db.Querier)
+	if err != nil {
+		return nil, err
+	}
+	if !settings.IsAccessControlEnabled() {
+		return nil, nil
+	}
+	if userID <= 0 {
+		return nil, ErrInvalidUserID
+	}
+
+	return s.getLBACFilters(ctx, userID)
 }
 
 // getLBACFilters retrieves LBAC filters for the user.

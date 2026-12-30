@@ -1382,6 +1382,88 @@ var databaseSchema = [][]string{
 	131: {
 		`ALTER TABLE agents ADD COLUMN connection_id VARCHAR`,
 	},
+	132: {
+		`CREATE TABLE assistant_settings (
+			id INTEGER NOT NULL CHECK (id = 1),
+			enabled BOOLEAN NOT NULL,
+			base_url VARCHAR NOT NULL,
+			model VARCHAR NOT NULL,
+			reasoning_effort VARCHAR NOT NULL,
+			api_key TEXT NOT NULL,
+
+			PRIMARY KEY (id)
+		)`,
+		`INSERT INTO assistant_settings (id, enabled, base_url, model, reasoning_effort, api_key) VALUES (1, false, '', '', '', '')`,
+	},
+	133: {
+		`CREATE TABLE assistant_conversations (
+			id VARCHAR NOT NULL,
+			user_id INTEGER NOT NULL,
+			title VARCHAR NOT NULL,
+			user_filters TEXT NOT NULL,
+			user_role INTEGER NOT NULL,
+			mixed_access BOOLEAN NOT NULL,
+			created_at TIMESTAMP NOT NULL,
+			updated_at TIMESTAMP NOT NULL,
+
+			PRIMARY KEY (id)
+		)`,
+		`CREATE INDEX assistant_conversations_user_id_updated_at_idx ON assistant_conversations (user_id, updated_at)`,
+		`CREATE INDEX assistant_conversations_updated_at_idx ON assistant_conversations (updated_at)`,
+		`CREATE TABLE assistant_messages (
+			id VARCHAR NOT NULL,
+			conversation_id VARCHAR NOT NULL REFERENCES assistant_conversations (id) ON DELETE CASCADE,
+			position INTEGER NOT NULL,
+			exchange_id VARCHAR NOT NULL,
+			role VARCHAR NOT NULL,
+			parts TEXT NOT NULL,
+			api_messages TEXT NOT NULL,
+			search_text TEXT NOT NULL,
+			created_at TIMESTAMP NOT NULL,
+
+			PRIMARY KEY (id),
+			UNIQUE (conversation_id, position)
+		)`,
+	},
+	134: {
+		`CREATE TABLE assistant_pins (
+			id VARCHAR NOT NULL,
+			user_id INTEGER NOT NULL,
+			title VARCHAR NOT NULL,
+			block TEXT NOT NULL,
+			position INTEGER NOT NULL,
+			created_at TIMESTAMP NOT NULL,
+
+			PRIMARY KEY (id)
+		)`,
+		`CREATE INDEX assistant_pins_user_id_idx ON assistant_pins (user_id)`,
+	},
+	135: {
+		`CREATE TABLE assistant_investigations (
+			id VARCHAR NOT NULL,
+			user_id INTEGER NOT NULL,
+			author VARCHAR NOT NULL,
+			title VARCHAR NOT NULL,
+			status VARCHAR NOT NULL,
+			summary TEXT NOT NULL,
+			root_cause TEXT NOT NULL,
+			fix TEXT NOT NULL,
+			evidence TEXT NOT NULL,
+			service_names VARCHAR[] NOT NULL,
+			shared BOOLEAN NOT NULL,
+			author_filters TEXT NOT NULL,
+			author_role INTEGER NOT NULL,
+			shareable BOOLEAN NOT NULL,
+			drafted BOOLEAN NOT NULL,
+			conversation_id VARCHAR REFERENCES assistant_conversations (id) ON DELETE SET NULL,
+			created_at TIMESTAMP NOT NULL,
+			updated_at TIMESTAMP NOT NULL,
+
+			PRIMARY KEY (id)
+		)`,
+		`CREATE INDEX assistant_investigations_user_id_idx ON assistant_investigations (user_id)`,
+		`CREATE INDEX assistant_investigations_conversation_id_idx ON assistant_investigations (conversation_id)`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

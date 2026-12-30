@@ -1,0 +1,359 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package assistant
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/lib/pq"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	assistantv1beta1 "github.com/percona/pmm/api/assistant/v1beta1"
+	"github.com/percona/pmm/managed/models"
+	"github.com/percona/pmm/managed/services/grafana"
+	"github.com/percona/pmm/managed/utils/tests"
+)
+
+var (
+	errNotShareable = status.New(codes.FailedPrecondition, "This chat holds data that you read with other permissions, so it can't be shared.")
+	errNoSavedChat  = status.New(codes.FailedPrecondition, "Only an investigation from a saved chat can be shared.")
+)
+
+func newInvestigationRequest() *assistantv1beta1.CreateInvestigationRequest {
+	return &assistantv1beta1.CreateInvestigationRequest{
+		Title: "Slow orders", Status: "open", Summary: "s", RootCause: "r", Fix: "f",
+		ServiceNames: []string{"mysql-1"}, Evidence: `[{"kind":"block"}]`,
+	}
+}
+
+// investigationCalls calls every method for investigations with a valid request.
+func investigationCalls(s *Service) map[string]func(ctx context.Context) error {
+	return map[string]func(ctx context.Context) error{
+		"List": func(ctx context.Context) error {
+			_, err := s.ListInvestigations(ctx, &assistantv1beta1.ListInvestigationsRequest{})
+			return err
+		},
+		"Get": func(ctx context.Context) error {
+			_, err := s.GetInvestigation(ctx, &assistantv1beta1.GetInvestigationRequest{InvestigationId: "i1"})
+			return err
+		},
+		"Create": func(ctx context.Context) error {
+			_, err := s.CreateInvestigation(ctx, newInvestigationRequest())
+			return err
+		},
+		"Update": func(ctx context.Context) error {
+			_, err := s.UpdateInvestigation(ctx, &assistantv1beta1.UpdateInvestigationRequest{InvestigationId: "i1", Shared: new(true)})
+			return err
+		},
+		"Delete": func(ctx context.Context) error {
+			_, err := s.DeleteInvestigation(ctx, &assistantv1beta1.DeleteInvestigationRequest{InvestigationId: "i1"})
+			return err
+		},
+	}
+}
+
+func TestInvestigationsNeedUser(t *testing.T) {
+	t.Parallel()
+
+	// The service has neither a database nor Access Roles, so a method that goes on without a user panics.
+	s, gc, _ := newTestService(t, nil)
+	calls := investigationCalls(s)
+	gc.On("GetUser", mock.Anything).Return(grafana.User{Role: "Admin"}, nil).Times(len(calls))
+	for method, call := range calls {
+		err := call(t.Context())
+		require.Error(t, err, method)
+		tests.AssertGRPCError(t,
+			status.New(codes.PermissionDenied, "PMM Assistant saves data only for PMM users, not for service accounts."), err)
+	}
+}
+
+func TestCreateInvestigation(t *testing.T) {
+	t.Parallel()
+
+	countQuery := `SELECT COUNT\(\*\) FROM "assistant_investigations" WHERE user_id = \$1`
+
+	t.Run("Normal", func(t *testing.T) {
+		t.Parallel()
+
+		s, sqlMock := newAccessService(t)
+		sqlMock.ExpectBegin()
+		expectUserLock(sqlMock)
+		sqlMock.ExpectQuery(countQuery).WithArgs(testUserID).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(3))
+		sqlMock.ExpectQuery(`SELECT .* FROM "assistant_conversations" WHERE id = \$1 AND user_id = \$2 FOR SHARE`).WithArgs("c1", testUserID).
+			WillReturnRows(conversationRows(&models.AssistantConversation{
+				ID: "c1", UserID: testUserID, UserFilters: testFilters, UserRole: models.AssistantRoleEditor,
+			}))
+		sqlMock.ExpectQuery(`INSERT INTO "assistant_investigations"`).
+			WithArgs(sqlmock.AnyArg(), testUserID, "alice", "Slow orders", "resolved", "s", "r", "f", `[{"kind":"block"}]`, pq.StringArray{"mysql-1"},
+				true, testFilters, 2, true, true, "c1", sqlmock.AnyArg(), sqlmock.AnyArg()).
+			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow("i1"))
+		sqlMock.ExpectCommit()
+
+		req := newInvestigationRequest()
+		req.Title, req.Summary, req.Status = " Slow\x00 orders ", "s\x00", "resolved"
+		req.Shared, req.Drafted, req.ConversationId = true, true, "c1"
+		res, err := s.CreateInvestigation(t.Context(), req)
+		require.NoError(t, err)
+
+		i := res.Investigation
+		assert.NotEmpty(t, i.InvestigationId)
+		assert.Equal(t, &assistantv1beta1.Investigation{
+			InvestigationId: i.InvestigationId, Title: "Slow orders", Status: "resolved", Summary: "s", RootCause: "r", Fix: "f",
+			ServiceNames: []string{"mysql-1"}, Author: "alice", IsAuthor: true, Shared: true, Shareable: true, CanDelete: true, Drafted: true,
+			ConversationId: "c1",
+			CreatedAt:      i.CreatedAt, UpdatedAt: i.CreatedAt,
+		}, i)
+	})
+
+	t.Run("NotShareable", func(t *testing.T) {
+		t.Parallel()
+
+		s, sqlMock := newAccessService(t)
+		sqlMock.ExpectBegin()
+		expectUserLock(sqlMock)
+		sqlMock.ExpectQuery(countQuery).WithArgs(testUserID).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(3))
+		sqlMock.ExpectQuery(`SELECT .* FROM "assistant_conversations" .* FOR SHARE`).WithArgs("c1", testUserID).
+			WillReturnRows(conversationRows(&models.AssistantConversation{ID: "c1", UserID: testUserID, MixedAccess: true}))
+		sqlMock.ExpectRollback()
+
+		req := newInvestigationRequest()
+		req.Shared, req.ConversationId = true, "c1"
+		_, err := s.CreateInvestigation(t.Context(), req)
+		tests.AssertGRPCError(t, errNotShareable, err)
+	})
+
+	t.Run("NoSavedChat", func(t *testing.T) {
+		t.Parallel()
+
+		for _, conversationID := range []string{"", "c1"} {
+			s, sqlMock := newAccessService(t)
+			sqlMock.ExpectBegin()
+			expectUserLock(sqlMock)
+			sqlMock.ExpectQuery(countQuery).WithArgs(testUserID).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(3))
+			if conversationID != "" {
+				sqlMock.ExpectQuery(`SELECT .* FROM "assistant_conversations" .* FOR SHARE`).WithArgs(conversationID, testUserID).
+					WillReturnRows(conversationRows())
+			}
+			sqlMock.ExpectRollback()
+
+			req := newInvestigationRequest()
+			req.Shared, req.ConversationId = true, conversationID
+			_, err := s.CreateInvestigation(t.Context(), req)
+			tests.AssertGRPCError(t, errNoSavedChat, err)
+		}
+	})
+
+	t.Run("Full", func(t *testing.T) {
+		t.Parallel()
+
+		s, sqlMock := newAccessService(t)
+		sqlMock.ExpectBegin()
+		expectUserLock(sqlMock)
+		sqlMock.ExpectQuery(countQuery).WithArgs(testUserID).
+			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(models.MaxAssistantInvestigations))
+		sqlMock.ExpectRollback()
+
+		err := investigationCalls(s)["Create"](t.Context())
+		tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, "You can have 200 investigations. Delete one first."), err)
+	})
+
+	for name, tt := range map[string]struct{ title, evidence, want string }{
+		"EmptyTitle": {" ", `[]`, "The title can't be empty."},
+		"Object":     {"t", `{"kind":"block"}`, "The evidence must be a JSON array of objects."},
+		"Strings":    {"t", `["secret"]`, "The evidence must be a JSON array of objects."},
+		"Null":       {"t", `null`, "The evidence must be a JSON array of objects."},
+		"Nothing":    {"t", "", "The evidence must be a JSON array of objects."},
+		"Size":       {"t", "[" + strings.Repeat(" ", maxEvidenceBytes) + "]", "The evidence can't be larger than 2097152 bytes."},
+		"Items":      {"t", "[{}" + strings.Repeat(",{}", maxEvidenceItems) + "]", "The evidence can't have more than 200 items."},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			s, _ := newAccessService(t)
+			_, err := s.CreateInvestigation(t.Context(), &assistantv1beta1.CreateInvestigationRequest{Title: tt.title, Evidence: tt.evidence})
+			tests.AssertGRPCError(t, status.New(codes.InvalidArgument, tt.want), err)
+		})
+	}
+}
+
+func TestUpdateInvestigationNeedsTitle(t *testing.T) {
+	t.Parallel()
+
+	s, _ := newAccessService(t)
+	_, err := s.UpdateInvestigation(t.Context(), &assistantv1beta1.UpdateInvestigationRequest{InvestigationId: "i1", Title: new(" ")})
+	tests.AssertGRPCError(t, status.New(codes.InvalidArgument, "The title can't be empty."), err)
+}
+
+// newTestInvestigation returns an investigation that a user saved with what newAccessService can read.
+func newTestInvestigation(userID int) *models.AssistantInvestigation {
+	return &models.AssistantInvestigation{
+		ID: "i1", UserID: userID, Author: "bob", Title: "Slow orders", Status: "open", Summary: "s", RootCause: "r", Fix: "f",
+		Evidence: `[{"kind":"block"}]`, ServiceNames: []string{"mysql-1"}, Shared: true, AuthorFilters: testFilters,
+		AuthorRole: models.AssistantRoleEditor, Shareable: true, ConversationID: new("c1"), CreatedAt: pinTime, UpdatedAt: pinTime,
+	}
+}
+
+func investigationRows(rows ...*models.AssistantInvestigation) *sqlmock.Rows {
+	res := sqlmock.NewRows(models.AssistantInvestigationTable.Columns())
+	for _, i := range rows {
+		names, _ := i.ServiceNames.Value()
+		res.AddRow(i.ID, i.UserID, i.Author, string(i.Title), string(i.Status), string(i.Summary), string(i.RootCause), string(i.Fix),
+			string(i.Evidence), names, i.Shared, string(i.AuthorFilters), int(i.AuthorRole), i.Shareable, i.Drafted, i.ConversationID,
+			i.CreatedAt, i.UpdatedAt)
+	}
+	return res
+}
+
+func TestReadInvestigations(t *testing.T) {
+	t.Parallel()
+
+	const readable = `WHERE \(user_id = \$1 OR \(shared AND author_role <= \$3 AND \(\$2 = '\[\]' OR author_filters = \$2\)\)\)`
+	for name, tt := range map[string]struct {
+		userID int
+		want   *assistantv1beta1.Investigation
+	}{
+		"Own": {testUserID, &assistantv1beta1.Investigation{IsAuthor: true, CanDelete: true, ConversationId: "c1"}},
+		// The chat stays private, and an Editor can't delete the investigation of another user.
+		"Shared": {testUserID + 1, &assistantv1beta1.Investigation{}},
+	} {
+		want := tt.want
+		want.InvestigationId, want.Title, want.Status, want.Summary, want.RootCause, want.Fix = "i1", "Slow orders", "open", "s", "r", "f"
+		want.ServiceNames, want.Author, want.Shared, want.Shareable = []string{"mysql-1"}, "bob", true, true
+		want.CreatedAt, want.UpdatedAt = timestamppb.New(pinTime), timestamppb.New(pinTime)
+
+		t.Run("Get"+name, func(t *testing.T) {
+			t.Parallel()
+
+			s, sqlMock := newAccessService(t)
+			sqlMock.ExpectQuery(`SELECT .* FROM "assistant_investigations" `+readable+` AND id = \$4`).WithArgs(testUserID, testFilters, 2, "i1").
+				WillReturnRows(investigationRows(newTestInvestigation(tt.userID)))
+
+			res, err := s.GetInvestigation(t.Context(), &assistantv1beta1.GetInvestigationRequest{InvestigationId: "i1"})
+			require.NoError(t, err)
+			assert.Equal(t, &assistantv1beta1.GetInvestigationResponse{Investigation: want, Evidence: `[{"kind":"block"}]`}, res)
+		})
+
+		t.Run("List"+name, func(t *testing.T) {
+			t.Parallel()
+
+			s, sqlMock := newAccessService(t)
+			sqlMock.ExpectQuery(`SELECT COUNT\(\*\) FROM "assistant_investigations" `+readable+` AND status = \$4 AND`).
+				WithArgs(testUserID, testFilters, 2, "open", "mysql-1", "orders").
+				WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(5))
+			sqlMock.ExpectQuery(`SELECT .* FROM assistant_investigations `+readable+` AND status = \$4 AND .* LIMIT \$7 OFFSET \$8`).
+				WithArgs(testUserID, testFilters, 2, "open", "mysql-1", "orders", 2, 4).
+				WillReturnRows(investigationRows(newTestInvestigation(tt.userID)))
+
+			res, err := s.ListInvestigations(t.Context(), &assistantv1beta1.ListInvestigationsRequest{
+				PageSize: new(int32(2)), PageIndex: new(int32(2)), Status: "open", ServiceName: "mysql-1", Search: " orders\x00 ",
+			})
+			require.NoError(t, err)
+			assert.Equal(t, &assistantv1beta1.ListInvestigationsResponse{
+				TotalItems: 5, TotalPages: 3, Investigations: []*assistantv1beta1.Investigation{want},
+			}, res)
+		})
+	}
+
+	t.Run("NotFound", func(t *testing.T) {
+		t.Parallel()
+
+		s, sqlMock := newAccessService(t)
+		sqlMock.ExpectQuery(`SELECT .* FROM "assistant_investigations"`).WillReturnRows(investigationRows())
+		tests.AssertGRPCError(t, status.New(codes.NotFound, "Investigation not found."), investigationCalls(s)["Get"](t.Context()))
+	})
+}
+
+func TestUpdateInvestigation(t *testing.T) {
+	t.Parallel()
+
+	newService := func(t *testing.T, investigation *models.AssistantInvestigation) (*Service, sqlmock.Sqlmock) {
+		t.Helper()
+
+		s, sqlMock := newAccessService(t)
+		sqlMock.ExpectBegin()
+		sqlMock.ExpectQuery(`SELECT .* FROM "assistant_investigations" WHERE id = \$1 AND user_id = \$2 FOR UPDATE`).WithArgs("i1", testUserID).
+			WillReturnRows(investigationRows(investigation))
+		return s, sqlMock
+	}
+
+	t.Run("OtherPermissions", func(t *testing.T) {
+		t.Parallel()
+
+		investigation := newTestInvestigation(testUserID)
+		investigation.AuthorRole = models.AssistantRoleViewer
+		s, sqlMock := newService(t, investigation)
+		sqlMock.ExpectExec(`UPDATE "assistant_investigations" SET`).
+			WithArgs("Slow orders", "open", "s2", "r", "f", false, false, sqlmock.AnyArg(), "i1").
+			WillReturnResult(sqlmock.NewResult(0, 1))
+		sqlMock.ExpectCommit()
+
+		res, err := s.UpdateInvestigation(t.Context(), &assistantv1beta1.UpdateInvestigationRequest{InvestigationId: "i1", Summary: new("s2")})
+		require.NoError(t, err)
+		assert.Equal(t, "s2", res.Investigation.Summary)
+		assert.False(t, res.Investigation.Shared)
+		assert.False(t, res.Investigation.Shareable)
+	})
+
+	t.Run("NotShareable", func(t *testing.T) {
+		t.Parallel()
+
+		for conversationID, want := range map[*string]*status.Status{new("c1"): errNotShareable, nil: errNoSavedChat} {
+			investigation := newTestInvestigation(testUserID)
+			investigation.Shared, investigation.Shareable, investigation.ConversationID = false, false, conversationID
+			s, sqlMock := newService(t, investigation)
+			sqlMock.ExpectRollback()
+
+			tests.AssertGRPCError(t, want, investigationCalls(s)["Update"](t.Context()))
+		}
+	})
+}
+
+func TestDeleteInvestigation(t *testing.T) {
+	t.Parallel()
+
+	for name, tt := range map[string]struct {
+		userID int
+		want   *status.Status
+	}{
+		"Own":    {testUserID, nil},
+		"Shared": {testUserID + 1, status.New(codes.NotFound, "Investigation not found.")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			s, sqlMock := newAccessService(t)
+			sqlMock.ExpectBegin()
+			sqlMock.ExpectQuery(`SELECT .* FROM "assistant_investigations" .* FOR UPDATE`).WithArgs(testUserID, testFilters, 2, "i1").
+				WillReturnRows(investigationRows(newTestInvestigation(tt.userID)))
+			if tt.want != nil {
+				sqlMock.ExpectRollback()
+				tests.AssertGRPCError(t, tt.want, investigationCalls(s)["Delete"](t.Context()))
+				return
+			}
+			sqlMock.ExpectExec(`DELETE FROM "assistant_investigations" WHERE "id" = \$1`).WithArgs("i1").WillReturnResult(sqlmock.NewResult(0, 1))
+			sqlMock.ExpectCommit()
+			require.NoError(t, investigationCalls(s)["Delete"](t.Context()))
+		})
+	}
+}

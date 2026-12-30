@@ -68,6 +68,7 @@ import (
 	agentpb "github.com/percona/pmm/api/agent/pb"
 	agentv1 "github.com/percona/pmm/api/agent/v1"
 	alertingv1 "github.com/percona/pmm/api/alerting/v1"
+	assistantv1beta1 "github.com/percona/pmm/api/assistant/v1beta1"
 	backupv1 "github.com/percona/pmm/api/backup/v1"
 	dumpv1beta1 "github.com/percona/pmm/api/dump/v1beta1"
 	hav1 "github.com/percona/pmm/api/ha/v1"
@@ -81,6 +82,7 @@ import (
 	"github.com/percona/pmm/managed/services/agents"
 	agentgrpc "github.com/percona/pmm/managed/services/agents/grpc"
 	"github.com/percona/pmm/managed/services/alerting"
+	"github.com/percona/pmm/managed/services/assistant"
 	"github.com/percona/pmm/managed/services/backup"
 	"github.com/percona/pmm/managed/services/checks"
 	"github.com/percona/pmm/managed/services/config" //nolint:staticcheck
@@ -139,7 +141,8 @@ const (
 	cleanInterval  = 10 * time.Minute
 	cleanOlderThan = 30 * time.Minute
 
-	advisorHistoryCleanInterval = time.Hour
+	advisorHistoryCleanInterval   = time.Hour
+	assistantHistoryCleanInterval = time.Hour
 
 	defaultContextTimeout = 10 * time.Second
 	pProfProfileDuration  = 30 * time.Second
@@ -226,6 +229,7 @@ type gRPCServerDeps struct {
 	agentsStateUpdater        *agents.StateUpdater
 	externalExporterStatusSvc *agents.ExternalExporterStatusService
 	grafanaClient             *grafana.Client
+	assistant                 *assistant.Service
 	templatesService          *alerting.Service
 	backupService             *backup.Service
 	dumpService               *dump.Service
@@ -354,6 +358,8 @@ func runGRPCServer(ctx context.Context, deps *gRPCServerDeps) {
 
 	userv1.RegisterUserServiceServer(gRPCServer, user.NewUserService(deps.db, deps.grafanaClient))
 
+	assistantv1beta1.RegisterAssistantServiceServer(gRPCServer, deps.assistant)
+
 	hav1.RegisterHAServiceServer(gRPCServer, ha.NewHAServer(deps.ha))
 
 	omv1.RegisterOmServiceServer(gRPCServer, deps.omService)
@@ -408,6 +414,7 @@ type http1ServerDeps struct {
 	logs       *server.Logs
 	authServer *grafana.AuthServer
 	mcpHandler http.Handler
+	assistant  *assistant.Service
 }
 
 // runHTTP1Server runs grpc-gateway and other HTTP 1.1 APIs (like auth_request and logs.zip)
@@ -477,6 +484,8 @@ func runHTTP1Server(ctx context.Context, deps *http1ServerDeps) {
 
 		userv1.RegisterUserServiceHandler,
 
+		assistantv1beta1.RegisterAssistantServiceHandler,
+
 		hav1.RegisterHAServiceHandler,
 	} {
 		err := r(ctx, proxyMux, sharedConn)
@@ -490,6 +499,8 @@ func runHTTP1Server(ctx context.Context, deps *http1ServerDeps) {
 	mux.Handle("/auth_request", deps.authServer)
 	mux.Handle("/mcp", deps.mcpHandler)
 	mux.Handle("/mcp/", deps.mcpHandler)
+	mux.Handle("POST /v1/assistant/chat/completions", deps.assistant.Handler())
+	mux.Handle("/v1/assistant/", http.NewCrossOriginProtection().Handler(proxyMux))
 	mux.Handle("/", proxyMux)
 
 	server := &http.Server{ //nolint:gosec
@@ -1026,6 +1037,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 
 	cleaner := clean.New(db)
 	advisorHistoryCleaner := clean.NewInsights(db)
+	assistantHistoryCleaner := clean.NewAssistant(db)
 	externalRules := vmalert.NewExternalRules()
 	vmdb, err := victoriametrics.NewVictoriaMetrics(*victoriaMetricsConfigF, db, vmParams, chParams, haService)
 	if err != nil {
@@ -1294,6 +1306,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	if err != nil {
 		l.Fatalf("Failed to create MCP service: %+v.", err)
 	}
+	assistantService := assistant.New(db, grafanaClient, authServer)
 
 	l.Info("Starting services...")
 	var wg sync.WaitGroup
@@ -1377,6 +1390,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 				db:                        db,
 				dumpService:               dumpService,
 				grafanaClient:             grafanaClient,
+				assistant:                 assistantService,
 				handler:                   agentsHandler,
 				ha:                        haService,
 				internalNodePrefixes:      internalNodePrefixes,
@@ -1404,6 +1418,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 			logs:       logs,
 			authServer: authServer,
 			mcpHandler: mcpService.Handler(),
+			assistant:  assistantService,
 		})
 	})
 
@@ -1418,6 +1433,10 @@ func main() { //nolint:gocognit,maintidx,cyclop
 
 	haService.AddLeaderService(ha.NewContextService("advisor-history-cleaner", func(ctx context.Context) error {
 		advisorHistoryCleaner.Run(ctx, advisorHistoryCleanInterval)
+		return nil
+	}))
+	haService.AddLeaderService(ha.NewContextService("assistant-history-cleaner", func(ctx context.Context) error {
+		assistantHistoryCleaner.Run(ctx, assistantHistoryCleanInterval)
 		return nil
 	}))
 

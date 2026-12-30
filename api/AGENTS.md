@@ -60,6 +60,7 @@ domain/v1/
 | `AdvisorService` | `advisors/v1/` | Advisor checks execution and results |
 | `AlertingService` | `alerting/v1/` | Alert templates and rules |
 | `AccessControlService` | `accesscontrol/v1beta1/` | Role management |
+| `AssistantService` | `assistant/v1beta1/` | Model provider settings, saved chats, pins and investigations of the PMM Assistant |
 | `RealtimeAnalyticsService` | `realtimeanalytics/v1/` | RTA sessions and queries |
 | `AgentService` | `agent/v1/` | Bidirectional agent ↔ server stream |
 | `AgentLocalService` | `agentlocal/v1/` | Agent local status and reload |

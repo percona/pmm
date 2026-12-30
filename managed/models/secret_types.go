@@ -265,6 +265,28 @@ func (OmAdminPassword) GoString() string { return redacted }
 // Reveal returns the plaintext; safe to call on nil, which yields "".
 func (s *OmAdminPassword) Reveal() string { return reveal(s) }
 
+// AssistantAPIKey is assistant_settings.api_key, encrypted at rest.
+type AssistantAPIKey string
+
+// Value implements database/sql/driver.Valuer interface.
+func (s AssistantAPIKey) Value() (driver.Value, error) {
+	return encryptedValue(string(s), "assistant_settings.api_key")
+}
+
+// Scan implements database/sql.Scanner interface.
+func (s *AssistantAPIKey) Scan(src any) error {
+	return scanEncrypted((*string)(s), src, "assistant_settings.api_key")
+}
+
+// String implements fmt.Stringer; the secret is redacted.
+func (AssistantAPIKey) String() string { return redacted }
+
+// GoString implements fmt.GoStringer; the secret is redacted.
+func (AssistantAPIKey) GoString() string { return redacted }
+
+// Reveal returns the plaintext; safe to call on nil, which yields "".
+func (s *AssistantAPIKey) Reveal() string { return reveal(s) }
+
 // optionAssociatedData binds a secret field of an options blob to its column and JSON key.
 func optionAssociatedData(column, field string) []byte {
 	return []byte(column + "." + field)

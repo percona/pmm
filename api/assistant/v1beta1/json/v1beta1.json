@@ -1,0 +1,2229 @@
+{
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "schemes": [
+    "https",
+    "http"
+  ],
+  "swagger": "2.0",
+  "info": {
+    "title": "PMM Assistant API",
+    "version": "v1beta1"
+  },
+  "paths": {
+    "/v1/assistant/conversations": {
+      "post": {
+        "description": "Saves a new conversation, or repeats a request that saved it. PMM keeps the 200 last used conversations of a user and deletes one that has not been used for 90 days.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Create a PMM Assistant conversation",
+        "operationId": "CreateConversation",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "x-order": 0
+                },
+                "messages": {
+                  "description": "First messages of the chat.",
+                  "type": "array",
+                  "items": {
+                    "description": "ConversationMessage is one message of a saved chat.",
+                    "type": "object",
+                    "properties": {
+                      "role": {
+                        "description": "Who wrote the message: user or assistant.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "parts": {
+                        "description": "JSON array of the parts that PMM's UI shows: text, tool calls and their results.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "api_messages": {
+                        "description": "JSON array of the Chat Completions messages that the model gets when the chat goes on.",
+                        "type": "string",
+                        "x-order": 2
+                      },
+                      "created_at": {
+                        "description": "Time when the message was first saved; ignored in requests.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 3
+                      },
+                      "exchange_id": {
+                        "description": "ID that the client gives to a question and its answer, the same for both.",
+                        "type": "string",
+                        "x-order": 4
+                      }
+                    }
+                  },
+                  "x-order": 1
+                },
+                "conversation_id": {
+                  "description": "ID that the client gives to the conversation. If the caller already has the conversation, its title stays and its messages are\nsaved as in AppendMessages, so a request can be repeated.",
+                  "type": "string",
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "conversation": {
+                  "description": "Conversation is a saved chat with the PMM Assistant. Only the user who had it can read or change it.",
+                  "type": "object",
+                  "properties": {
+                    "conversation_id": {
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "title": {
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 2
+                    },
+                    "updated_at": {
+                      "description": "Time of the last saved message.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 3
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "description": "Deletes the saved conversations of the user who asks, and their messages.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Delete all PMM Assistant conversations",
+        "operationId": "DeleteAllConversations",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/assistant/conversations/{conversation_id}": {
+      "get": {
+        "description": "Returns a saved conversation of the user who asks, with its messages. The conversation of another user is not found, for administrators too.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Get a PMM Assistant conversation",
+        "operationId": "GetConversation",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "conversation_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "conversation": {
+                  "description": "Conversation is a saved chat with the PMM Assistant. Only the user who had it can read or change it.",
+                  "type": "object",
+                  "properties": {
+                    "conversation_id": {
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "title": {
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 2
+                    },
+                    "updated_at": {
+                      "description": "Time of the last saved message.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 3
+                    }
+                  },
+                  "x-order": 0
+                },
+                "messages": {
+                  "description": "Messages in the order of the chat.",
+                  "type": "array",
+                  "items": {
+                    "description": "ConversationMessage is one message of a saved chat.",
+                    "type": "object",
+                    "properties": {
+                      "role": {
+                        "description": "Who wrote the message: user or assistant.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "parts": {
+                        "description": "JSON array of the parts that PMM's UI shows: text, tool calls and their results.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "api_messages": {
+                        "description": "JSON array of the Chat Completions messages that the model gets when the chat goes on.",
+                        "type": "string",
+                        "x-order": 2
+                      },
+                      "created_at": {
+                        "description": "Time when the message was first saved; ignored in requests.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 3
+                      },
+                      "exchange_id": {
+                        "description": "ID that the client gives to a question and its answer, the same for both.",
+                        "type": "string",
+                        "x-order": 4
+                      }
+                    }
+                  },
+                  "x-order": 1
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "description": "Changes the title of a saved conversation.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Rename a PMM Assistant conversation",
+        "operationId": "RenameConversation",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "conversation_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "x-order": 0
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "conversation": {
+                  "description": "Conversation is a saved chat with the PMM Assistant. Only the user who had it can read or change it.",
+                  "type": "object",
+                  "properties": {
+                    "conversation_id": {
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "title": {
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 2
+                    },
+                    "updated_at": {
+                      "description": "Time of the last saved message.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 3
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "description": "Deletes a saved conversation and its messages.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Delete a PMM Assistant conversation",
+        "operationId": "DeleteConversation",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "conversation_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/assistant/conversations/{conversation_id}/messages": {
+      "post": {
+        "description": "Saves messages from a position on, and replaces the answers that are there. It fails if the messages there belong to another exchange, because the chat went on somewhere else.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Add messages to a PMM Assistant conversation",
+        "operationId": "AppendMessages",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "conversation_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "position": {
+                  "description": "Position of the first of the messages in the chat, starts from 0. An answer that is already at the position of a sent one is\nreplaced if both have the same exchange_id, so a request can be repeated.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "messages": {
+                  "type": "array",
+                  "items": {
+                    "description": "ConversationMessage is one message of a saved chat.",
+                    "type": "object",
+                    "properties": {
+                      "role": {
+                        "description": "Who wrote the message: user or assistant.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "parts": {
+                        "description": "JSON array of the parts that PMM's UI shows: text, tool calls and their results.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "api_messages": {
+                        "description": "JSON array of the Chat Completions messages that the model gets when the chat goes on.",
+                        "type": "string",
+                        "x-order": 2
+                      },
+                      "created_at": {
+                        "description": "Time when the message was first saved; ignored in requests.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 3
+                      },
+                      "exchange_id": {
+                        "description": "ID that the client gives to a question and its answer, the same for both.",
+                        "type": "string",
+                        "x-order": 4
+                      }
+                    }
+                  },
+                  "x-order": 1
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "conversation": {
+                  "description": "Conversation is a saved chat with the PMM Assistant. Only the user who had it can read or change it.",
+                  "type": "object",
+                  "properties": {
+                    "conversation_id": {
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "title": {
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 2
+                    },
+                    "updated_at": {
+                      "description": "Time of the last saved message.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 3
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/assistant/conversations:search": {
+      "post": {
+        "description": "Returns the saved conversations of the user who asks, the last used first, without their messages.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "List or search PMM Assistant conversations",
+        "operationId": "ListConversations",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "page_size": {
+                  "description": "Maximum number of results per page.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-nullable": true,
+                  "x-order": 0
+                },
+                "page_index": {
+                  "description": "Index of the requested page, starts from 0.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-nullable": true,
+                  "x-order": 1
+                },
+                "search": {
+                  "description": "Return only conversations with this text in the title or in a message of the user, in upper or lower case.",
+                  "type": "string",
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "total_items": {
+                  "description": "Total number of results.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "total_pages": {
+                  "description": "Total number of pages.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 1
+                },
+                "conversations": {
+                  "description": "Conversations of the caller, the last used first.",
+                  "type": "array",
+                  "items": {
+                    "description": "Conversation is a saved chat with the PMM Assistant. Only the user who had it can read or change it.",
+                    "type": "object",
+                    "properties": {
+                      "conversation_id": {
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "title": {
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 2
+                      },
+                      "updated_at": {
+                        "description": "Time of the last saved message.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 3
+                      }
+                    }
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/assistant/investigations": {
+      "post": {
+        "description": "Saves an investigation. Only its author can read it, unless it is shared: then users with at least the author's Grafana role can read it too, if they have the same Access Role filters or no limits.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Create a PMM Assistant investigation",
+        "operationId": "CreateInvestigation",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "x-order": 0
+                },
+                "status": {
+                  "description": "open or resolved.",
+                  "type": "string",
+                  "x-order": 1
+                },
+                "summary": {
+                  "type": "string",
+                  "x-order": 2
+                },
+                "root_cause": {
+                  "type": "string",
+                  "x-order": 3
+                },
+                "fix": {
+                  "type": "string",
+                  "x-order": 4
+                },
+                "service_names": {
+                  "description": "Names of the monitored services that it is about.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "x-order": 5
+                },
+                "evidence": {
+                  "description": "JSON array of the charts, lists and steps that show the problem. It can't be changed later.",
+                  "type": "string",
+                  "x-order": 6
+                },
+                "shared": {
+                  "description": "True to let other users read it. It fails without a chat of the caller in conversation_id, and if that chat holds data that the\ncaller read with other permissions.",
+                  "type": "boolean",
+                  "x-order": 7
+                },
+                "drafted": {
+                  "description": "True if the texts began as a draft of the model.",
+                  "type": "boolean",
+                  "x-order": 8
+                },
+                "conversation_id": {
+                  "description": "The caller's chat that it is saved from, if any.",
+                  "type": "string",
+                  "x-order": 9
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "investigation": {
+                  "description": "Investigation is the saved record of a problem: what it was, its cause and its fix, with the data that shows it.",
+                  "type": "object",
+                  "properties": {
+                    "investigation_id": {
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "title": {
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "status": {
+                      "description": "open or resolved.",
+                      "type": "string",
+                      "x-order": 2
+                    },
+                    "summary": {
+                      "type": "string",
+                      "x-order": 3
+                    },
+                    "root_cause": {
+                      "type": "string",
+                      "x-order": 4
+                    },
+                    "fix": {
+                      "type": "string",
+                      "x-order": 5
+                    },
+                    "service_names": {
+                      "description": "Names of the monitored services that it is about.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 6
+                    },
+                    "author": {
+                      "description": "Login of the user who saved it.",
+                      "type": "string",
+                      "x-order": 7
+                    },
+                    "is_author": {
+                      "description": "True if the caller saved it. Only then the caller can change it.",
+                      "type": "boolean",
+                      "x-order": 8
+                    },
+                    "shared": {
+                      "description": "True if other users can read it: those with at least the Grafana role that the author had when it was saved, and with the same\nAccess Role filters or no limits.",
+                      "type": "boolean",
+                      "x-order": 9
+                    },
+                    "drafted": {
+                      "description": "True if its texts began as a draft of the model.",
+                      "type": "boolean",
+                      "x-order": 10
+                    },
+                    "conversation_id": {
+                      "description": "The chat that it was saved from. Empty if the chat was deleted, and for callers who are not the author.",
+                      "type": "string",
+                      "x-order": 11
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 12
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 13
+                    },
+                    "shareable": {
+                      "description": "False if it can't be shared: it is not from a saved chat, or it can hold data that its author read with other permissions than\nwhen it was saved.",
+                      "type": "boolean",
+                      "x-order": 14
+                    },
+                    "can_delete": {
+                      "description": "True if the caller can delete it: its author can, and PMM administrators if it is shared.",
+                      "type": "boolean",
+                      "x-order": 15
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/assistant/investigations/{investigation_id}": {
+      "get": {
+        "description": "Returns an investigation with its evidence. One that the user who asks can not read is not found, for administrators too.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Get a PMM Assistant investigation",
+        "operationId": "GetInvestigation",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "investigation_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "investigation": {
+                  "description": "Investigation is the saved record of a problem: what it was, its cause and its fix, with the data that shows it.",
+                  "type": "object",
+                  "properties": {
+                    "investigation_id": {
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "title": {
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "status": {
+                      "description": "open or resolved.",
+                      "type": "string",
+                      "x-order": 2
+                    },
+                    "summary": {
+                      "type": "string",
+                      "x-order": 3
+                    },
+                    "root_cause": {
+                      "type": "string",
+                      "x-order": 4
+                    },
+                    "fix": {
+                      "type": "string",
+                      "x-order": 5
+                    },
+                    "service_names": {
+                      "description": "Names of the monitored services that it is about.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 6
+                    },
+                    "author": {
+                      "description": "Login of the user who saved it.",
+                      "type": "string",
+                      "x-order": 7
+                    },
+                    "is_author": {
+                      "description": "True if the caller saved it. Only then the caller can change it.",
+                      "type": "boolean",
+                      "x-order": 8
+                    },
+                    "shared": {
+                      "description": "True if other users can read it: those with at least the Grafana role that the author had when it was saved, and with the same\nAccess Role filters or no limits.",
+                      "type": "boolean",
+                      "x-order": 9
+                    },
+                    "drafted": {
+                      "description": "True if its texts began as a draft of the model.",
+                      "type": "boolean",
+                      "x-order": 10
+                    },
+                    "conversation_id": {
+                      "description": "The chat that it was saved from. Empty if the chat was deleted, and for callers who are not the author.",
+                      "type": "string",
+                      "x-order": 11
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 12
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 13
+                    },
+                    "shareable": {
+                      "description": "False if it can't be shared: it is not from a saved chat, or it can hold data that its author read with other permissions than\nwhen it was saved.",
+                      "type": "boolean",
+                      "x-order": 14
+                    },
+                    "can_delete": {
+                      "description": "True if the caller can delete it: its author can, and PMM administrators if it is shared.",
+                      "type": "boolean",
+                      "x-order": 15
+                    }
+                  },
+                  "x-order": 0
+                },
+                "evidence": {
+                  "description": "JSON array of the charts, lists and steps that were saved with it.",
+                  "type": "string",
+                  "x-order": 1
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "description": "Changes the texts, the status or the sharing of an investigation of the user who asks. Fields that are not set stay unchanged. If the permissions of the user changed since it was saved, new texts make it private.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Change a PMM Assistant investigation",
+        "operationId": "UpdateInvestigation",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "investigation_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 0
+                },
+                "status": {
+                  "description": "open or resolved.",
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 1
+                },
+                "summary": {
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 2
+                },
+                "root_cause": {
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 3
+                },
+                "fix": {
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 4
+                },
+                "shared": {
+                  "description": "True to let other users read it. It fails if the investigation is not shareable.",
+                  "type": "boolean",
+                  "x-nullable": true,
+                  "x-order": 5
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "investigation": {
+                  "description": "Investigation is the saved record of a problem: what it was, its cause and its fix, with the data that shows it.",
+                  "type": "object",
+                  "properties": {
+                    "investigation_id": {
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "title": {
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "status": {
+                      "description": "open or resolved.",
+                      "type": "string",
+                      "x-order": 2
+                    },
+                    "summary": {
+                      "type": "string",
+                      "x-order": 3
+                    },
+                    "root_cause": {
+                      "type": "string",
+                      "x-order": 4
+                    },
+                    "fix": {
+                      "type": "string",
+                      "x-order": 5
+                    },
+                    "service_names": {
+                      "description": "Names of the monitored services that it is about.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 6
+                    },
+                    "author": {
+                      "description": "Login of the user who saved it.",
+                      "type": "string",
+                      "x-order": 7
+                    },
+                    "is_author": {
+                      "description": "True if the caller saved it. Only then the caller can change it.",
+                      "type": "boolean",
+                      "x-order": 8
+                    },
+                    "shared": {
+                      "description": "True if other users can read it: those with at least the Grafana role that the author had when it was saved, and with the same\nAccess Role filters or no limits.",
+                      "type": "boolean",
+                      "x-order": 9
+                    },
+                    "drafted": {
+                      "description": "True if its texts began as a draft of the model.",
+                      "type": "boolean",
+                      "x-order": 10
+                    },
+                    "conversation_id": {
+                      "description": "The chat that it was saved from. Empty if the chat was deleted, and for callers who are not the author.",
+                      "type": "string",
+                      "x-order": 11
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 12
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 13
+                    },
+                    "shareable": {
+                      "description": "False if it can't be shared: it is not from a saved chat, or it can hold data that its author read with other permissions than\nwhen it was saved.",
+                      "type": "boolean",
+                      "x-order": 14
+                    },
+                    "can_delete": {
+                      "description": "True if the caller can delete it: its author can, and PMM administrators if it is shared.",
+                      "type": "boolean",
+                      "x-order": 15
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "description": "Deletes an investigation of the user who asks. PMM administrators can also delete a shared one that they can read.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Delete a PMM Assistant investigation",
+        "operationId": "DeleteInvestigation",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "investigation_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/assistant/investigations:search": {
+      "post": {
+        "description": "Returns the investigations that the user who asks can read, the last changed first, without their evidence.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "List or search PMM Assistant investigations",
+        "operationId": "ListInvestigations",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "page_size": {
+                  "description": "Maximum number of results per page.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-nullable": true,
+                  "x-order": 0
+                },
+                "page_index": {
+                  "description": "Index of the requested page, starts from 0.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-nullable": true,
+                  "x-order": 1
+                },
+                "search": {
+                  "description": "Return only investigations with this text in the title, the texts or the service names, in upper or lower case.",
+                  "type": "string",
+                  "x-order": 2
+                },
+                "scope": {
+                  "description": "Return only the caller's own (mine), or only those that other users share with the caller (shared); empty for both.",
+                  "type": "string",
+                  "x-order": 3
+                },
+                "status": {
+                  "description": "Return only investigations with this status: open or resolved; empty for both.",
+                  "type": "string",
+                  "x-order": 4
+                },
+                "service_name": {
+                  "description": "Return only investigations about the service with this name.",
+                  "type": "string",
+                  "x-order": 5
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "total_items": {
+                  "description": "Total number of results.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "total_pages": {
+                  "description": "Total number of pages.",
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 1
+                },
+                "investigations": {
+                  "description": "Investigations that the caller can read, the last changed first.",
+                  "type": "array",
+                  "items": {
+                    "description": "Investigation is the saved record of a problem: what it was, its cause and its fix, with the data that shows it.",
+                    "type": "object",
+                    "properties": {
+                      "investigation_id": {
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "title": {
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "status": {
+                        "description": "open or resolved.",
+                        "type": "string",
+                        "x-order": 2
+                      },
+                      "summary": {
+                        "type": "string",
+                        "x-order": 3
+                      },
+                      "root_cause": {
+                        "type": "string",
+                        "x-order": 4
+                      },
+                      "fix": {
+                        "type": "string",
+                        "x-order": 5
+                      },
+                      "service_names": {
+                        "description": "Names of the monitored services that it is about.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "x-order": 6
+                      },
+                      "author": {
+                        "description": "Login of the user who saved it.",
+                        "type": "string",
+                        "x-order": 7
+                      },
+                      "is_author": {
+                        "description": "True if the caller saved it. Only then the caller can change it.",
+                        "type": "boolean",
+                        "x-order": 8
+                      },
+                      "shared": {
+                        "description": "True if other users can read it: those with at least the Grafana role that the author had when it was saved, and with the same\nAccess Role filters or no limits.",
+                        "type": "boolean",
+                        "x-order": 9
+                      },
+                      "drafted": {
+                        "description": "True if its texts began as a draft of the model.",
+                        "type": "boolean",
+                        "x-order": 10
+                      },
+                      "conversation_id": {
+                        "description": "The chat that it was saved from. Empty if the chat was deleted, and for callers who are not the author.",
+                        "type": "string",
+                        "x-order": 11
+                      },
+                      "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 12
+                      },
+                      "updated_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 13
+                      },
+                      "shareable": {
+                        "description": "False if it can't be shared: it is not from a saved chat, or it can hold data that its author read with other permissions than\nwhen it was saved.",
+                        "type": "boolean",
+                        "x-order": 14
+                      },
+                      "can_delete": {
+                        "description": "True if the caller can delete it: its author can, and PMM administrators if it is shared.",
+                        "type": "boolean",
+                        "x-order": 15
+                      }
+                    }
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/assistant/pins": {
+      "get": {
+        "description": "Returns the charts and lists that the user who asks has pinned, in their order.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "List PMM Assistant pins",
+        "operationId": "ListPins",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "pins": {
+                  "description": "Pins of the caller, in the order that the caller gave them.",
+                  "type": "array",
+                  "items": {
+                    "description": "Pin is a chart or list of an answer that a user keeps on the PMM Assistant page. Only that user can read or change it.",
+                    "type": "object",
+                    "properties": {
+                      "pin_id": {
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "title": {
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "block": {
+                        "description": "JSON object with what to show: the arguments of the tool pmm_ui_show_block. It has no data: PMM's UI loads it with the\npermissions of the user.",
+                        "type": "string",
+                        "x-order": 2
+                      },
+                      "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 3
+                      }
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "description": "Pins a chart or list, without its data. A user can have 30 pins.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Create a PMM Assistant pin",
+        "operationId": "CreatePin",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "x-order": 0
+                },
+                "block": {
+                  "description": "JSON object with what to show: the arguments of the tool pmm_ui_show_block.",
+                  "type": "string",
+                  "x-order": 1
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "pin": {
+                  "description": "Pin is a chart or list of an answer that a user keeps on the PMM Assistant page. Only that user can read or change it.",
+                  "type": "object",
+                  "properties": {
+                    "pin_id": {
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "title": {
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "block": {
+                      "description": "JSON object with what to show: the arguments of the tool pmm_ui_show_block. It has no data: PMM's UI loads it with the\npermissions of the user.",
+                      "type": "string",
+                      "x-order": 2
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 3
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/assistant/pins/{pin_id}": {
+      "put": {
+        "description": "Changes the title of a pin.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Rename a PMM Assistant pin",
+        "operationId": "RenamePin",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "pin_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "x-order": 0
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "pin": {
+                  "description": "Pin is a chart or list of an answer that a user keeps on the PMM Assistant page. Only that user can read or change it.",
+                  "type": "object",
+                  "properties": {
+                    "pin_id": {
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "title": {
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "block": {
+                      "description": "JSON object with what to show: the arguments of the tool pmm_ui_show_block. It has no data: PMM's UI loads it with the\npermissions of the user.",
+                      "type": "string",
+                      "x-order": 2
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 3
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "description": "Deletes a pin.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Delete a PMM Assistant pin",
+        "operationId": "DeletePin",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "pin_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/assistant/pins:reorder": {
+      "post": {
+        "description": "Changes the order of the pins. It fails if the IDs are not the ones of all pins of the user who asks.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Reorder PMM Assistant pins",
+        "operationId": "ReorderPins",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "pin_ids": {
+                  "description": "IDs of all pins of the caller, in the new order.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "pins": {
+                  "type": "array",
+                  "items": {
+                    "description": "Pin is a chart or list of an answer that a user keeps on the PMM Assistant page. Only that user can read or change it.",
+                    "type": "object",
+                    "properties": {
+                      "pin_id": {
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "title": {
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "block": {
+                        "description": "JSON object with what to show: the arguments of the tool pmm_ui_show_block. It has no data: PMM's UI loads it with the\npermissions of the user.",
+                        "type": "string",
+                        "x-order": 2
+                      },
+                      "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 3
+                      }
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/assistant/settings": {
+      "get": {
+        "description": "Returns the model provider that the PMM Assistant uses. Callers who are not administrators get only whether it is on, and its model.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Get PMM Assistant settings",
+        "operationId": "GetSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "settings": {
+                  "description": "Settings is the model provider that the PMM Assistant uses.",
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "description": "True if the PMM Assistant is on. It can be on only with a base URL and a model.",
+                      "type": "boolean",
+                      "x-order": 0
+                    },
+                    "base_url": {
+                      "description": "Root of the provider's OpenAI-compatible API, the part before /chat/completions. Empty for callers who are not administrators.",
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "model": {
+                      "description": "The provider's model ID.",
+                      "type": "string",
+                      "x-order": 2
+                    },
+                    "reasoning_effort": {
+                      "description": "Reasoning effort sent to the provider: low, medium or high; empty for the provider's default and for callers who are not administrators.",
+                      "type": "string",
+                      "x-order": 3
+                    },
+                    "api_key_set": {
+                      "description": "True if an API key is stored. The key itself is never returned. Always false for callers who are not administrators.",
+                      "type": "boolean",
+                      "x-order": 4
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "description": "Changes the model provider that the PMM Assistant uses. Fields that are not set stay unchanged.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Change PMM Assistant settings",
+        "operationId": "ChangeSettings",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "description": "Turn the PMM Assistant on or off.",
+                  "type": "boolean",
+                  "x-nullable": true,
+                  "x-order": 0
+                },
+                "base_url": {
+                  "description": "Root of the provider's OpenAI-compatible API, for example https://api.openai.com/v1. A change of its scheme, host or port\nremoves the stored API key unless api_key is set too.",
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 1
+                },
+                "model": {
+                  "description": "The provider's model ID. It has to support tool calling.",
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 2
+                },
+                "reasoning_effort": {
+                  "description": "Reasoning effort sent to the provider: low, medium or high; empty for the provider's default.",
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 3
+                },
+                "api_key": {
+                  "description": "The provider's API key. Unset leaves the stored key unchanged; an empty string removes it.",
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 4
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "settings": {
+                  "description": "Settings is the model provider that the PMM Assistant uses.",
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "description": "True if the PMM Assistant is on. It can be on only with a base URL and a model.",
+                      "type": "boolean",
+                      "x-order": 0
+                    },
+                    "base_url": {
+                      "description": "Root of the provider's OpenAI-compatible API, the part before /chat/completions. Empty for callers who are not administrators.",
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "model": {
+                      "description": "The provider's model ID.",
+                      "type": "string",
+                      "x-order": 2
+                    },
+                    "reasoning_effort": {
+                      "description": "Reasoning effort sent to the provider: low, medium or high; empty for the provider's default and for callers who are not administrators.",
+                      "type": "string",
+                      "x-order": 3
+                    },
+                    "api_key_set": {
+                      "description": "True if an API key is stored. The key itself is never returned. Always false for callers who are not administrators.",
+                      "type": "boolean",
+                      "x-order": 4
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/assistant/settings:test": {
+      "post": {
+        "description": "Sends one short request to the provider with the stored settings.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Test the PMM Assistant's model provider",
+        "operationId": "TestConnection",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "description": "True if the provider answered.",
+                  "type": "boolean",
+                  "x-order": 0
+                },
+                "reason": {
+                  "description": "Why the test failed; empty if it didn't.",
+                  "type": "string",
+                  "x-order": 1
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "description": "AssistantService manages the model provider of the PMM Assistant, and what its users save: chats, pins and investigations.",
+      "name": "AssistantService"
+    }
+  ]
+}

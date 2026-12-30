@@ -587,6 +587,7 @@ func TestMigrationReadsSecretsTheModelsWrite(t *testing.T) {
 		AdminUsername:   "dba",
 		AdminPassword:   "admin-password",
 	}))
+	require.NoError(t, q.Update(&models.AssistantSettings{ID: 1, APIKey: "api-key"}))
 
 	ids, err := models.AgentsNeedingReencryption(q, cipher)
 	require.NoError(t, err)
@@ -595,6 +596,9 @@ func TestMigrationReadsSecretsTheModelsWrite(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, ids)
 	ids, err = models.OmBootstrapSecretsNeedingReencryption(q, cipher)
+	require.NoError(t, err)
+	assert.Empty(t, ids)
+	ids, err = models.AssistantSettingsNeedingReencryption(q, cipher)
 	require.NoError(t, err)
 	assert.Empty(t, ids)
 	require.NoError(t, models.MigrateEncryption(q))

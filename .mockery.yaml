@@ -12,6 +12,10 @@ packages:
   github.com/percona/pmm/managed/services/agents:
     interfaces:
       qanClient:
+  github.com/percona/pmm/managed/services/assistant:
+    interfaces:
+      accessRoles:
+      grafanaClient:
   github.com/percona/pmm/managed/services/backup:
     interfaces:
       agentService:

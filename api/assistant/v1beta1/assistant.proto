@@ -1,0 +1,610 @@
+syntax = "proto3";
+
+package assistant.v1beta1;
+
+import "extensions/v1/redact.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+import "protoc-gen-openapiv2/options/annotations.proto";
+import "validate/validate.proto";
+
+option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_swagger) = {
+  info: {title: "Assistant API"}
+};
+
+// Settings is the model provider that the PMM Assistant uses.
+message Settings {
+  // True if the PMM Assistant is on. It can be on only with a base URL and a model.
+  bool enabled = 1;
+  // Root of the provider's OpenAI-compatible API, the part before /chat/completions. Empty for callers who are not administrators.
+  string base_url = 2;
+  // The provider's model ID.
+  string model = 3;
+  // Reasoning effort sent to the provider: low, medium or high; empty for the provider's default and for callers who are not administrators.
+  string reasoning_effort = 4;
+  // True if an API key is stored. The key itself is never returned. Always false for callers who are not administrators.
+  bool api_key_set = 5;
+}
+
+message GetSettingsRequest {}
+
+message GetSettingsResponse {
+  Settings settings = 1;
+}
+
+message ChangeSettingsRequest {
+  // Turn the PMM Assistant on or off.
+  optional bool enabled = 1;
+  // Root of the provider's OpenAI-compatible API, for example https://api.openai.com/v1. A change of its scheme, host or port
+  // removes the stored API key unless api_key is set too.
+  optional string base_url = 2 [(validate.rules).string.max_len = 2048];
+  // The provider's model ID. It has to support tool calling.
+  optional string model = 3 [(validate.rules).string.max_len = 256];
+  // Reasoning effort sent to the provider: low, medium or high; empty for the provider's default.
+  optional string reasoning_effort = 4 [(validate.rules).string = {
+    in: [
+      "",
+      "low",
+      "medium",
+      "high"
+    ]
+  }];
+  // The provider's API key. Unset leaves the stored key unchanged; an empty string removes it.
+  optional string api_key = 5 [
+    (validate.rules).string.max_len = 4096,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
+}
+
+message ChangeSettingsResponse {
+  Settings settings = 1;
+}
+
+message TestConnectionRequest {}
+
+message TestConnectionResponse {
+  // True if the provider answered.
+  bool ok = 1;
+  // Why the test failed; empty if it didn't.
+  string reason = 2;
+}
+
+// Conversation is a saved chat with the PMM Assistant. Only the user who had it can read or change it.
+message Conversation {
+  string conversation_id = 1;
+  string title = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  google.protobuf.Timestamp created_at = 3;
+  // Time of the last saved message.
+  google.protobuf.Timestamp updated_at = 4;
+}
+
+// ConversationMessage is one message of a saved chat.
+message ConversationMessage {
+  // Who wrote the message: user or assistant.
+  string role = 1 [(validate.rules).string = {
+    in: [
+      "user",
+      "assistant"
+    ]
+  }];
+  // JSON array of the parts that PMM's UI shows: text, tool calls and their results.
+  string parts = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // JSON array of the Chat Completions messages that the model gets when the chat goes on.
+  string api_messages = 3 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // Time when the message was first saved; ignored in requests.
+  google.protobuf.Timestamp created_at = 4;
+  // ID that the client gives to a question and its answer, the same for both.
+  string exchange_id = 5 [(validate.rules).string.uuid = true];
+}
+
+message ListConversationsRequest {
+  // Maximum number of results per page.
+  optional int32 page_size = 1 [(validate.rules).int32.gte = 1];
+  // Index of the requested page, starts from 0.
+  optional int32 page_index = 2 [(validate.rules).int32.gte = 0];
+  // Return only conversations with this text in the title or in a message of the user, in upper or lower case.
+  string search = 3 [
+    (validate.rules).string.max_len = 200,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
+}
+
+message ListConversationsResponse {
+  // Total number of results.
+  int32 total_items = 1;
+  // Total number of pages.
+  int32 total_pages = 2;
+  // Conversations of the caller, the last used first.
+  repeated Conversation conversations = 3;
+}
+
+message GetConversationRequest {
+  string conversation_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+message GetConversationResponse {
+  Conversation conversation = 1;
+  // Messages in the order of the chat.
+  repeated ConversationMessage messages = 2;
+}
+
+message CreateConversationRequest {
+  string title = 1 [
+    (validate.rules).string.max_len = 200,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
+  // First messages of the chat.
+  repeated ConversationMessage messages = 2;
+  // ID that the client gives to the conversation. If the caller already has the conversation, its title stays and its messages are
+  // saved as in AppendMessages, so a request can be repeated.
+  string conversation_id = 3 [(validate.rules).string.uuid = true];
+}
+
+message CreateConversationResponse {
+  Conversation conversation = 1;
+}
+
+message AppendMessagesRequest {
+  string conversation_id = 1 [(validate.rules).string.min_len = 1];
+  // Position of the first of the messages in the chat, starts from 0. An answer that is already at the position of a sent one is
+  // replaced if both have the same exchange_id, so a request can be repeated.
+  int32 position = 2 [(validate.rules).int32.gte = 0];
+  repeated ConversationMessage messages = 3 [(validate.rules).repeated.min_items = 1];
+}
+
+message AppendMessagesResponse {
+  Conversation conversation = 1;
+}
+
+message RenameConversationRequest {
+  string conversation_id = 1 [(validate.rules).string.min_len = 1];
+  string title = 2 [
+    (validate.rules).string.max_len = 200,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
+}
+
+message RenameConversationResponse {
+  Conversation conversation = 1;
+}
+
+message DeleteConversationRequest {
+  string conversation_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+message DeleteConversationResponse {}
+
+message DeleteAllConversationsRequest {}
+
+message DeleteAllConversationsResponse {}
+
+// Pin is a chart or list of an answer that a user keeps on the PMM Assistant page. Only that user can read or change it.
+message Pin {
+  string pin_id = 1;
+  string title = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // JSON object with what to show: the arguments of the tool pmm_ui_show_block. It has no data: PMM's UI loads it with the
+  // permissions of the user.
+  string block = 3 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  google.protobuf.Timestamp created_at = 4;
+}
+
+message ListPinsRequest {}
+
+message ListPinsResponse {
+  // Pins of the caller, in the order that the caller gave them.
+  repeated Pin pins = 1;
+}
+
+message CreatePinRequest {
+  string title = 1 [
+    (validate.rules).string.max_len = 200,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
+  // JSON object with what to show: the arguments of the tool pmm_ui_show_block.
+  string block = 2 [
+    (validate.rules).string.max_bytes = 16384,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
+}
+
+message CreatePinResponse {
+  Pin pin = 1;
+}
+
+message RenamePinRequest {
+  string pin_id = 1 [(validate.rules).string.min_len = 1];
+  string title = 2 [
+    (validate.rules).string.max_len = 200,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
+}
+
+message RenamePinResponse {
+  Pin pin = 1;
+}
+
+message ReorderPinsRequest {
+  // IDs of all pins of the caller, in the new order.
+  repeated string pin_ids = 1;
+}
+
+message ReorderPinsResponse {
+  repeated Pin pins = 1;
+}
+
+message DeletePinRequest {
+  string pin_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+message DeletePinResponse {}
+
+// Investigation is the saved record of a problem: what it was, its cause and its fix, with the data that shows it.
+message Investigation {
+  string investigation_id = 1;
+  string title = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // open or resolved.
+  string status = 3;
+  string summary = 4 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  string root_cause = 5 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  string fix = 6 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // Names of the monitored services that it is about.
+  repeated string service_names = 7;
+  // Login of the user who saved it.
+  string author = 8;
+  // True if the caller saved it. Only then the caller can change it.
+  bool is_author = 9;
+  // True if other users can read it: those with at least the Grafana role that the author had when it was saved, and with the same
+  // Access Role filters or no limits.
+  bool shared = 10;
+  // True if its texts began as a draft of the model.
+  bool drafted = 11;
+  // The chat that it was saved from. Empty if the chat was deleted, and for callers who are not the author.
+  string conversation_id = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+  // False if it can't be shared: it is not from a saved chat, or it can hold data that its author read with other permissions than
+  // when it was saved.
+  bool shareable = 15;
+  // True if the caller can delete it: its author can, and PMM administrators if it is shared.
+  bool can_delete = 16;
+}
+
+message ListInvestigationsRequest {
+  // Maximum number of results per page.
+  optional int32 page_size = 1 [(validate.rules).int32.gte = 1];
+  // Index of the requested page, starts from 0.
+  optional int32 page_index = 2 [(validate.rules).int32.gte = 0];
+  // Return only investigations with this text in the title, the texts or the service names, in upper or lower case.
+  string search = 3 [
+    (validate.rules).string.max_len = 200,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
+  // Return only the caller's own (mine), or only those that other users share with the caller (shared); empty for both.
+  string scope = 4 [(validate.rules).string = {
+    in: [
+      "",
+      "mine",
+      "shared"
+    ]
+  }];
+  // Return only investigations with this status: open or resolved; empty for both.
+  string status = 5 [(validate.rules).string = {
+    in: [
+      "",
+      "open",
+      "resolved"
+    ]
+  }];
+  // Return only investigations about the service with this name.
+  string service_name = 6 [(validate.rules).string.max_len = 256];
+}
+
+message ListInvestigationsResponse {
+  // Total number of results.
+  int32 total_items = 1;
+  // Total number of pages.
+  int32 total_pages = 2;
+  // Investigations that the caller can read, the last changed first.
+  repeated Investigation investigations = 3;
+}
+
+message GetInvestigationRequest {
+  string investigation_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+message GetInvestigationResponse {
+  Investigation investigation = 1;
+  // JSON array of the charts, lists and steps that were saved with it.
+  string evidence = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+}
+
+message CreateInvestigationRequest {
+  string title = 1 [
+    (validate.rules).string.max_len = 200,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
+  // open or resolved.
+  string status = 2 [(validate.rules).string = {
+    in: [
+      "open",
+      "resolved"
+    ]
+  }];
+  string summary = 3 [
+    (validate.rules).string.max_len = 10000,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
+  string root_cause = 4 [
+    (validate.rules).string.max_len = 10000,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
+  string fix = 5 [
+    (validate.rules).string.max_len = 10000,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
+  // Names of the monitored services that it is about.
+  repeated string service_names = 6 [(validate.rules).repeated = {
+    max_items: 50
+    items: {
+      string: {
+        min_len: 1
+        max_len: 256
+      }
+    }
+  }];
+  // JSON array of the charts, lists and steps that show the problem. It can't be changed later.
+  string evidence = 7 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // True to let other users read it. It fails without a chat of the caller in conversation_id, and if that chat holds data that the
+  // caller read with other permissions.
+  bool shared = 8;
+  // True if the texts began as a draft of the model.
+  bool drafted = 9;
+  // The caller's chat that it is saved from, if any.
+  string conversation_id = 10;
+}
+
+message CreateInvestigationResponse {
+  Investigation investigation = 1;
+}
+
+message UpdateInvestigationRequest {
+  string investigation_id = 1 [(validate.rules).string.min_len = 1];
+  optional string title = 2 [
+    (validate.rules).string.max_len = 200,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
+  // open or resolved.
+  optional string status = 3 [(validate.rules).string = {
+    in: [
+      "open",
+      "resolved"
+    ]
+  }];
+  optional string summary = 4 [
+    (validate.rules).string.max_len = 10000,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
+  optional string root_cause = 5 [
+    (validate.rules).string.max_len = 10000,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
+  optional string fix = 6 [
+    (validate.rules).string.max_len = 10000,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
+  // True to let other users read it. It fails if the investigation is not shareable.
+  optional bool shared = 7;
+}
+
+message UpdateInvestigationResponse {
+  Investigation investigation = 1;
+}
+
+message DeleteInvestigationRequest {
+  string investigation_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+message DeleteInvestigationResponse {}
+
+// AssistantService manages the model provider of the PMM Assistant, and what its users save: chats, pins and investigations.
+service AssistantService {
+  // GetSettings returns the settings of the PMM Assistant.
+  rpc GetSettings(GetSettingsRequest) returns (GetSettingsResponse) {
+    option (google.api.http) = {get: "/v1/assistant/settings"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get PMM Assistant settings"
+      description: "Returns the model provider that the PMM Assistant uses. Callers who are not administrators get only whether it is on, and its model."
+    };
+  }
+  // ChangeSettings changes the settings of the PMM Assistant.
+  rpc ChangeSettings(ChangeSettingsRequest) returns (ChangeSettingsResponse) {
+    option (google.api.http) = {
+      put: "/v1/assistant/settings"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Change PMM Assistant settings"
+      description: "Changes the model provider that the PMM Assistant uses. Fields that are not set stay unchanged."
+    };
+  }
+  // TestConnection sends one short request to the provider with the stored settings.
+  rpc TestConnection(TestConnectionRequest) returns (TestConnectionResponse) {
+    option (google.api.http) = {
+      post: "/v1/assistant/settings:test"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Test the PMM Assistant's model provider"
+      description: "Sends one short request to the provider with the stored settings."
+    };
+  }
+  // ListConversations returns the caller's conversations, without their messages.
+  rpc ListConversations(ListConversationsRequest) returns (ListConversationsResponse) {
+    // A POST request, so that the text searched for stays out of access logs.
+    option (google.api.http) = {
+      post: "/v1/assistant/conversations:search"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "List or search PMM Assistant conversations"
+      description: "Returns the saved conversations of the user who asks, the last used first, without their messages."
+    };
+  }
+  // GetConversation returns one of the caller's conversations with its messages.
+  rpc GetConversation(GetConversationRequest) returns (GetConversationResponse) {
+    option (google.api.http) = {get: "/v1/assistant/conversations/{conversation_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get a PMM Assistant conversation"
+      description: "Returns a saved conversation of the user who asks, with its messages. The conversation of another user is not found, for administrators too."
+    };
+  }
+  // CreateConversation saves a new conversation of the caller.
+  rpc CreateConversation(CreateConversationRequest) returns (CreateConversationResponse) {
+    option (google.api.http) = {
+      post: "/v1/assistant/conversations"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Create a PMM Assistant conversation"
+      description: "Saves a new conversation, or repeats a request that saved it. PMM keeps the 200 last used conversations of a user and deletes one that has not been used for 90 days."
+    };
+  }
+  // AppendMessages adds messages to one of the caller's conversations.
+  rpc AppendMessages(AppendMessagesRequest) returns (AppendMessagesResponse) {
+    option (google.api.http) = {
+      post: "/v1/assistant/conversations/{conversation_id}/messages"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Add messages to a PMM Assistant conversation"
+      description: "Saves messages from a position on, and replaces the answers that are there. It fails if the messages there belong to another exchange, because the chat went on somewhere else."
+    };
+  }
+  // RenameConversation changes the title of one of the caller's conversations.
+  rpc RenameConversation(RenameConversationRequest) returns (RenameConversationResponse) {
+    option (google.api.http) = {
+      put: "/v1/assistant/conversations/{conversation_id}"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Rename a PMM Assistant conversation"
+      description: "Changes the title of a saved conversation."
+    };
+  }
+  // DeleteConversation deletes one of the caller's conversations.
+  rpc DeleteConversation(DeleteConversationRequest) returns (DeleteConversationResponse) {
+    option (google.api.http) = {delete: "/v1/assistant/conversations/{conversation_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Delete a PMM Assistant conversation"
+      description: "Deletes a saved conversation and its messages."
+    };
+  }
+  // DeleteAllConversations deletes the caller's conversations.
+  rpc DeleteAllConversations(DeleteAllConversationsRequest) returns (DeleteAllConversationsResponse) {
+    option (google.api.http) = {delete: "/v1/assistant/conversations"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Delete all PMM Assistant conversations"
+      description: "Deletes the saved conversations of the user who asks, and their messages."
+    };
+  }
+  // ListPins returns the caller's pins.
+  rpc ListPins(ListPinsRequest) returns (ListPinsResponse) {
+    option (google.api.http) = {get: "/v1/assistant/pins"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "List PMM Assistant pins"
+      description: "Returns the charts and lists that the user who asks has pinned, in their order."
+    };
+  }
+  // CreatePin saves a new pin of the caller after the others.
+  rpc CreatePin(CreatePinRequest) returns (CreatePinResponse) {
+    option (google.api.http) = {
+      post: "/v1/assistant/pins"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Create a PMM Assistant pin"
+      description: "Pins a chart or list, without its data. A user can have 30 pins."
+    };
+  }
+  // ReorderPins changes the order of the caller's pins.
+  rpc ReorderPins(ReorderPinsRequest) returns (ReorderPinsResponse) {
+    option (google.api.http) = {
+      post: "/v1/assistant/pins:reorder"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Reorder PMM Assistant pins"
+      description: "Changes the order of the pins. It fails if the IDs are not the ones of all pins of the user who asks."
+    };
+  }
+  // RenamePin changes the title of one of the caller's pins.
+  rpc RenamePin(RenamePinRequest) returns (RenamePinResponse) {
+    option (google.api.http) = {
+      put: "/v1/assistant/pins/{pin_id}"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Rename a PMM Assistant pin"
+      description: "Changes the title of a pin."
+    };
+  }
+  // DeletePin deletes one of the caller's pins.
+  rpc DeletePin(DeletePinRequest) returns (DeletePinResponse) {
+    option (google.api.http) = {delete: "/v1/assistant/pins/{pin_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Delete a PMM Assistant pin"
+      description: "Deletes a pin."
+    };
+  }
+  // ListInvestigations returns the investigations that the caller can read, without their evidence.
+  rpc ListInvestigations(ListInvestigationsRequest) returns (ListInvestigationsResponse) {
+    // A POST request, so that the text searched for stays out of access logs.
+    option (google.api.http) = {
+      post: "/v1/assistant/investigations:search"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "List or search PMM Assistant investigations"
+      description: "Returns the investigations that the user who asks can read, the last changed first, without their evidence."
+    };
+  }
+  // GetInvestigation returns an investigation that the caller can read, with its evidence.
+  rpc GetInvestigation(GetInvestigationRequest) returns (GetInvestigationResponse) {
+    option (google.api.http) = {get: "/v1/assistant/investigations/{investigation_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get a PMM Assistant investigation"
+      description: "Returns an investigation with its evidence. One that the user who asks can not read is not found, for administrators too."
+    };
+  }
+  // CreateInvestigation saves a new investigation of the caller.
+  rpc CreateInvestigation(CreateInvestigationRequest) returns (CreateInvestigationResponse) {
+    option (google.api.http) = {
+      post: "/v1/assistant/investigations"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Create a PMM Assistant investigation"
+      description: "Saves an investigation. Only its author can read it, unless it is shared: then users with at least the author's Grafana role can read it too, if they have the same Access Role filters or no limits."
+    };
+  }
+  // UpdateInvestigation changes one of the caller's investigations. New texts can hold data that the caller reads with other
+  // permissions than when the investigation was saved: then it becomes private, and stays so.
+  rpc UpdateInvestigation(UpdateInvestigationRequest) returns (UpdateInvestigationResponse) {
+    option (google.api.http) = {
+      put: "/v1/assistant/investigations/{investigation_id}"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Change a PMM Assistant investigation"
+      description: "Changes the texts, the status or the sharing of an investigation of the user who asks. Fields that are not set stay unchanged. If the permissions of the user changed since it was saved, new texts make it private."
+    };
+  }
+  // DeleteInvestigation deletes an investigation of the caller, or for PMM administrators a shared one that they can read.
+  rpc DeleteInvestigation(DeleteInvestigationRequest) returns (DeleteInvestigationResponse) {
+    option (google.api.http) = {delete: "/v1/assistant/investigations/{investigation_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Delete a PMM Assistant investigation"
+      description: "Deletes an investigation of the user who asks. PMM administrators can also delete a shared one that they can read."
+    };
+  }
+}

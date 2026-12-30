@@ -566,6 +566,77 @@ func TestClientTraceMasksCredentials(t *testing.T) {
 	assertNoSecretsLogged(t, hook, append(secrets, rotated, issuedToken))
 }
 
+func TestCallerUserID(t *testing.T) {
+	t.Parallel()
+
+	ts := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+		assert.Equal(t, "/api/user", req.URL.Path)
+		assert.Equal(t, "Basic dTpw", req.Header.Get("Authorization"))
+		assert.Equal(t, "pmm_session=s", req.Header.Get("Cookie"))
+		assert.Empty(t, req.Header.Get("X-Webauth-User"))
+		_, _ = rw.Write([]byte(`{"id":7,"login":"dba"}`))
+	}))
+	t.Cleanup(ts.Close)
+
+	h := http.Header{}
+	h.Set("Authorization", "Basic dTpw")
+	h.Set("Cookie", "pmm_session=s")
+	h.Set("X-Webauth-User", "admin")
+	userID, err := NewClient(ts.Listener.Addr().String()).CallerUserID(t.Context(), h)
+	require.NoError(t, err)
+	assert.Equal(t, 7, userID)
+}
+
+func TestGetUser(t *testing.T) {
+	t.Parallel()
+
+	const session = "Basic dTpw"
+	for name, tc := range map[string]struct {
+		authorization string
+		user, orgs    string
+		want          User
+	}{
+		"Editor": {
+			authorization: session,
+			user:          `{"id":7,"login":"dba"}`,
+			orgs:          `[{"orgId":2,"role":"Admin"},{"orgId":1,"role":"Editor"}]`,
+			want:          User{ID: 7, Login: "dba", Role: "Editor"},
+		},
+		"GrafanaAdmin": {
+			authorization: session,
+			user:          `{"id":1,"login":"admin","isGrafanaAdmin":true}`,
+			want:          User{ID: 1, Login: "admin", Role: "GrafanaAdmin"},
+		},
+		"ServiceAccount": {
+			authorization: "Bearer glsa_token",
+			want:          User{Role: "Viewer"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			ts := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+				assert.Equal(t, tc.authorization, req.Header.Get("Authorization"))
+				switch req.URL.Path {
+				case "/api/user":
+					_, _ = rw.Write([]byte(tc.user))
+				case "/api/user/orgs":
+					_, _ = rw.Write([]byte(tc.orgs))
+				default:
+					assert.Equal(t, "/api/auth/serviceaccount", req.URL.Path)
+					_, _ = rw.Write([]byte(`{"orgId":1,"role":"Viewer"}`))
+				}
+			}))
+			t.Cleanup(ts.Close)
+
+			ctx := metadata.NewIncomingContext(t.Context(), metadata.Pairs("Authorization", tc.authorization))
+			user, err := NewClient(ts.Listener.Addr().String()).GetUser(ctx)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, user)
+		})
+	}
+}
+
 func TestMaskDump(t *testing.T) {
 	t.Parallel()
 

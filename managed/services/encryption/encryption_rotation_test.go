@@ -200,6 +200,49 @@ func TestEncryptionRotationOmBootstrapSecrets(t *testing.T) {
 	assert.Equal(t, "om-key-file", secret.KeyFile.Reveal())
 }
 
+// TestEncryptionRotationAssistantSettings checks that rotation re-encrypts
+// the assistant's API key and that waitForReencryption waits for it.
+func TestEncryptionRotationAssistantSettings(t *testing.T) {
+	keyPath := filepath.Join(t.TempDir(), "encryption.key")
+	t.Setenv(encryption.CustomEncryptionKeyPathEnvVar, keyPath)
+	require.NoError(t, os.WriteFile(keyPath, []byte(originalEncryptionKey), 0o600))
+
+	db := testdb.Open(t, models.SkipFixtures, nil)
+	t.Cleanup(func() {
+		assert.NoError(t, db.Close())
+	})
+	q := reform.NewDB(db, postgresql.Dialect, nil).Querier
+
+	provider := encryption.NewFileKeyProvider(keyPath)
+	oldCipher, err := encryption.LoadCipher(provider)
+	require.NoError(t, err)
+	encryption.SetDefaultCipher(oldCipher)
+	require.NoError(t, models.MigrateEncryption(q))
+	require.NoError(t, q.Update(&models.AssistantSettings{ID: 1, APIKey: "fake-key"}))
+
+	_, err = encryption.AddNewPrimaryKey(provider)
+	require.NoError(t, err)
+	newCipher, err := encryption.LoadCipher(provider)
+	require.NoError(t, err)
+	encryption.SetDefaultCipher(newCipher)
+
+	ids, err := models.AssistantSettingsNeedingReencryption(q, newCipher)
+	require.NoError(t, err)
+	require.Equal(t, []string{"1"}, ids)
+
+	require.NoError(t, models.MigrateEncryption(q))
+	require.NoError(t, waitForReencryption(q, newCipher))
+	_, err = encryption.PruneRetiredKeys(provider)
+	require.NoError(t, err)
+	prunedCipher, err := encryption.LoadCipher(provider)
+	require.NoError(t, err)
+	encryption.SetDefaultCipher(prunedCipher)
+
+	settings, err := models.FindAssistantSettings(q)
+	require.NoError(t, err)
+	assert.Equal(t, "fake-key", settings.APIKey.Reveal())
+}
+
 // generateTLSKeyPair returns a self-signed certificate and its private key, both PEM encoded.
 func generateTLSKeyPair(t *testing.T) (string, string) {
 	t.Helper()

@@ -228,6 +228,7 @@ func (c *Client) do(ctx context.Context, method, path, rawQuery string, headers 
 type authUser struct {
 	role   role
 	userID int
+	login  string
 }
 
 // role defines Grafana user role within the organization
@@ -267,8 +268,46 @@ func (c *Client) GetUserID(ctx context.Context) (int, error) {
 		return 0, err
 	}
 
+	return c.getUserID(ctx, authHeaders)
+}
+
+// User is the Grafana user who sent a request.
+type User struct {
+	// ID is 0 for all service accounts, which have no Login either.
+	ID    int
+	Login string
+	// Role is the user's role as in the Grafana API, or GrafanaAdmin.
+	Role string
+}
+
+// GetUser returns the current Grafana user.
+func (c *Client) GetUser(ctx context.Context) (User, error) {
+	authHeaders, err := auth.GetHeadersFromContext(ctx)
+	if err != nil {
+		return User{}, err
+	}
+
+	u, err := c.getAuthUser(ctx, authHeaders)
+	if err != nil {
+		return User{}, err
+	}
+	return User{ID: u.userID, Login: u.login, Role: u.role.String()}, nil
+}
+
+// CallerUserID returns the ID of the Grafana user, or service account, whose credentials are in the headers of an HTTP request.
+func (c *Client) CallerUserID(ctx context.Context, h http.Header) (int, error) {
+	authHeaders := make(http.Header)
+	for _, name := range []string{"Authorization", "Cookie"} {
+		if value := h.Get(name); value != "" {
+			authHeaders.Set(name, value)
+		}
+	}
+	return c.getUserID(ctx, authHeaders)
+}
+
+func (c *Client) getUserID(ctx context.Context, authHeaders http.Header) (int, error) {
 	var m map[string]any
-	err = c.do(ctx, http.MethodGet, "/api/user", "", authHeaders, nil, &m)
+	err := c.do(ctx, http.MethodGet, "/api/user", "", authHeaders, nil, &m)
 	if err != nil {
 		return 0, err
 	}
@@ -328,10 +367,12 @@ func (c *Client) getAuthUser(ctx context.Context, authHeaders http.Header) (auth
 
 	id, _ := m["id"].(float64)
 	userID := int(id)
+	login, _ := m["login"].(string)
 	if a, _ := m["isGrafanaAdmin"].(bool); a {
 		return authUser{
 			role:   grafanaAdmin,
 			userID: userID,
+			login:  login,
 		}, nil
 	}
 
@@ -357,6 +398,7 @@ func (c *Client) getAuthUser(ctx context.Context, authHeaders http.Header) (auth
 			return authUser{
 				role:   c.convertRole(role),
 				userID: userID,
+				login:  login,
 			}, nil
 		}
 	}

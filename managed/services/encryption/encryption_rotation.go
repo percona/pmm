@@ -194,11 +194,15 @@ func waitForReencryption(q *reform.Querier, cipher *encryption.Cipher) error {
 		if err != nil {
 			return err
 		}
+		assistantIDs, err := models.AssistantSettingsNeedingReencryption(q, cipher)
+		if err != nil {
+			return err
+		}
 		checkStale, err := models.KeyCheckNeedsReencryption(q, cipher)
 		if err != nil {
 			return err
 		}
-		lastCount = len(agentIDs) + len(locationIDs) + len(omSecretIDs)
+		lastCount = len(agentIDs) + len(locationIDs) + len(omSecretIDs) + len(assistantIDs)
 		if checkStale {
 			lastCount++
 		}

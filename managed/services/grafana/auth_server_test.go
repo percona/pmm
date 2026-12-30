@@ -226,6 +226,34 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodPost, "/mcp", viewer},
 		{http.MethodPost, "/mcp/", viewer},
 		{http.MethodGet, "/mcpx", grafanaAdmin},
+
+		// Viewers use the PMM Assistant; only admins set it up.
+		{http.MethodPost, "/v1/assistant/chat/completions", viewer},
+		{http.MethodGet, "/v1/assistant/settings", viewer},
+		{http.MethodPut, "/v1/assistant/settings", admin},
+		{http.MethodPost, "/v1/assistant/settings:test", admin},
+		{http.MethodPost, "/v1/assistant/chat", admin},
+		{http.MethodPost, "/v1/assistant/conversations:search", viewer},
+		{http.MethodPost, "/v1/assistant/conversations", viewer},
+		{http.MethodDelete, "/v1/assistant/conversations", viewer},
+		{http.MethodGet, "/v1/assistant/conversations/c-1", viewer},
+		{http.MethodPut, "/v1/assistant/conversations/c-1", viewer},
+		{http.MethodDelete, "/v1/assistant/conversations/c-1", viewer},
+		{http.MethodPost, "/v1/assistant/conversations/c-1/messages", viewer},
+		{http.MethodGet, "/v1/assistant/conversationsX", admin},
+		{http.MethodGet, "/v1/assistant/pins", viewer},
+		{http.MethodPost, "/v1/assistant/pins", viewer},
+		{http.MethodPost, "/v1/assistant/pins:reorder", viewer},
+		{http.MethodPut, "/v1/assistant/pins/p-1", viewer},
+		{http.MethodDelete, "/v1/assistant/pins/p-1", viewer},
+		{http.MethodGet, "/v1/assistant/pinsX", admin},
+		{http.MethodPost, "/v1/assistant/investigations:search", viewer},
+		{http.MethodPost, "/v1/assistant/investigations", viewer},
+		{http.MethodGet, "/v1/assistant/investigations/i-1", viewer},
+		{http.MethodPut, "/v1/assistant/investigations/i-1", viewer},
+		{http.MethodDelete, "/v1/assistant/investigations/i-1", viewer},
+		{http.MethodGet, "/v1/assistant/investigationsX", admin},
+		{http.MethodPost, "/assistant.v1beta1.AssistantService/ChangeSettings", grafanaAdmin},
 		// Advisors: editors run checks and schedules, and send test emails to schedule recipients.
 		{http.MethodPost, "/v1/advisors/checks:start", editor},
 		{http.MethodPost, "/v1/advisors/checks:batchChange", editor},
@@ -893,6 +921,49 @@ func TestLBACFilters(t *testing.T) {
 
 	_, err = LBACFilters(metadata.NewIncomingContext(t.Context(), metadata.Pairs("x-proxy-filter", "not base64")))
 	require.EqualError(t, err, "failed to decode LBAC filters: illegal base64 data at input byte 3")
+}
+
+func TestUserLBACFilters(t *testing.T) {
+	sqlDB := testdb.Open(t, models.SetupFixtures, nil)
+	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+	s := NewAuthServer(NewClient("127.0.0.1:3000"), db)
+	// The cached state must not matter: it lags behind the settings.
+	s.accessControl = &accessControl{enabled: false, lastUpdated: time.Now().Add(time.Hour)}
+
+	const limited, unlimited, unknown = 1337, 1338, 1339
+	mysql := &models.Role{Title: "MySQL", Filter: `{service_type="mysql"}`}
+	full := &models.Role{Title: "Everything"}
+	require.NoError(t, models.CreateRole(db.Querier, mysql))
+	require.NoError(t, models.CreateRole(db.Querier, full))
+	for userID, roleIDs := range map[int][]int{limited: {int(mysql.ID)}, unlimited: {int(mysql.ID), int(full.ID)}} {
+		require.NoError(t, db.InTransaction(func(tx *reform.TX) error { return models.AssignRoles(tx, userID, roleIDs) }))
+	}
+
+	for _, enabled := range []bool{false, true} {
+		_, err := models.UpdateSettings(db.Querier, &models.ChangeSettingsParams{EnableAccessControl: &enabled})
+		require.NoError(t, err)
+
+		filters, err := s.UserLBACFilters(t.Context(), limited)
+		require.NoError(t, err)
+		if enabled {
+			assert.Equal(t, []string{mysql.Filter}, filters)
+		} else {
+			assert.Empty(t, filters)
+		}
+		// A user without a role gets the default one, which has full access.
+		for _, userID := range []int{unlimited, unknown} {
+			filters, err = s.UserLBACFilters(t.Context(), userID)
+			require.NoError(t, err)
+			assert.Empty(t, filters)
+		}
+	}
+
+	_, err := s.UserLBACFilters(t.Context(), 0)
+	require.ErrorIs(t, err, ErrInvalidUserID)
+
+	require.NoError(t, sqlDB.Close())
+	_, err = s.UserLBACFilters(t.Context(), limited)
+	require.Error(t, err)
 }
 
 func TestDropsFilters(t *testing.T) {
