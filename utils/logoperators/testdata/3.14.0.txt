@@ -151,8 +151,6 @@ recombine.output
 recombine.overwrite_with
 recombine.type
 regex_parser
-regex_parser.cache
-regex_parser.cache.size
 regex_parser.drop_field
 regex_parser.id
 regex_parser.if

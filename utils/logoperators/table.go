@@ -71,13 +71,11 @@ type operatorType struct {
 //   - source_identifier, max_log_size and max_batch_size of recombine: pmm-agent sets the limits, and the default
 //     identifier keeps the lines of each file apart;
 //   - attributes of a router's route could set log.file.path;
+//   - cache of regex_parser keeps up to 65535 whole records in memory;
 //   - header_attribute of csv_parser takes the names of attributes from the record.
 var operatorTypes = map[string]operatorType{
-	"regex_parser": {keys: parser(map[string]key{
-		"regex": {},
-		"cache": {kind: block, keys: map[string]key{"size": {}}},
-	})},
-	"json_parser": {keys: parser(map[string]key{"parse_ints": {}})},
+	"regex_parser": {keys: parser(map[string]key{"regex": {}})},
+	"json_parser":  {keys: parser(map[string]key{"parse_ints": {}})},
 	"csv_parser": {keys: parser(map[string]key{
 		"header": {kind: text}, "header_delimiter": {}, "delimiter": {}, "lazy_quotes": {}, "ignore_quotes": {},
 	})},

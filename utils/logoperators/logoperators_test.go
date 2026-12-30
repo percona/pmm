@@ -62,6 +62,10 @@ func TestCheckRejects(t *testing.T) {
 			"operator 0: key 'max_batch_size' is not allowed for type 'recombine'",
 		},
 
+		"cache of a parser": {
+			"- type: regex_parser\n  regex: '(?P<x>.*)'\n  cache: {size: 65535}\n",
+			"operator 0: key 'cache' is not allowed for type 'regex_parser'",
+		},
 		"body of a parser": {
 			"- type: json_parser\n  body: attributes.x\n",
 			"operator 0: key 'body' is not allowed for type 'json_parser'",
