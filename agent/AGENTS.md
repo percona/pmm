@@ -23,7 +23,7 @@ The `client` package maintains a persistent bidirectional gRPC stream (`Agent.Co
 
 - **Server → Agent**: `SetStateRequest`, `StartAction`, `StopAction`, `CheckConnection`, `StartJob`, `StopJob`, `Ping`, `GetVersions`, `PBMSwitchPITR`, `AgentLogs`
 - **Agent → Server**: `StateChanged`, `QanCollect`, `ActionResult`, `JobResult`, `Pong`
-- A separate RTA channel streams `CollectRequest` data via client-streaming RPC
+- A separate RTA channel streams `CollectRequest` data via client-streaming RPC on the same connection; when it closes, `client.processRTAChannel` reopens it with its own backoff, without a reconnect
 
 #### The request loop must never block indefinitely
 

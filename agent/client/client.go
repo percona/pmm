@@ -69,6 +69,9 @@ const (
 	// One slot is enough for the state queue: a SetStateRequest carries the whole desired
 	// state, so one that has not been applied yet is fully superseded by a newer one.
 	setStatesCap = 1
+	// An RTA stream that lived longer than this was accepted by the server. A refused one can look
+	// healthy for 30 seconds: without RTA data, only the next health ping shows the failure.
+	rtaStableTime = time.Minute
 )
 
 // configGetter allows to get a config.
@@ -88,8 +91,12 @@ type Client struct {
 	backoff *backoff.Backoff
 	done    chan struct{}
 
+	// delays before the RTA channel is opened again; processRTAChannel is its only user
+	rtaBackoff *backoff.Backoff
+
 	// for unit tests only
-	dialTimeout time.Duration
+	dialTimeout   time.Duration
+	rtaStableTime time.Duration
 
 	runner *runner.Runner
 
@@ -123,7 +130,9 @@ func New(
 		serviceInfoBroker: sib,
 		l:                 logrus.WithField("component", "client"),
 		backoff:           backoff.New(backoffMinDelay, backoffMaxDelay),
+		rtaBackoff:        backoff.New(backoffMinDelay, backoffMaxDelay),
 		dialTimeout:       dialTimeout,
+		rtaStableTime:     rtaStableTime,
 		runner:            r,
 		cus:               cus,
 		logStore:          logStore,
@@ -237,6 +246,8 @@ func (c *Client) Run(ctx context.Context) error {
 	}
 
 	c.backoff.Reset()
+	// A client runs again after a lost connection, so its delay can have grown on the one before.
+	c.rtaBackoff.Reset()
 
 	defer func() {
 		err := sharedConn.Close()
@@ -253,7 +264,7 @@ func (c *Client) Run(ctx context.Context) error {
 	c.rtaChannel = rtaChannel
 	c.rw.Unlock()
 
-	c.runProcessors(ctx)
+	c.runProcessors(ctx, sharedConn)
 	return nil
 }
 
@@ -276,9 +287,12 @@ func (c *Client) Run(ctx context.Context) error {
 //  3. processChannelRequests reads requests from the channel and processes them; processPings
 //     answers Ping from a queue of its own. Both exit when the channel is closed.
 //
+//  4. processRTAChannel opens the RTA channel again on conn after it closes. It exits only on ctx,
+//     so that a failing RTA stream does not end the connection.
+//
 // TODO Make 2 and 3 behave more like 1 - that seems to be simpler.
 // https://jira.percona.com/browse/PMM-4245
-func (c *Client) runProcessors(ctx context.Context) {
+func (c *Client) runProcessors(ctx context.Context, conn *grpc.ClientConn) {
 	// The statuses those buffered changes describe are reported from the actual state below
 	// instead, which is why they can be dropped here.
 	c.supervisor.ClearChangesChannel()
@@ -327,6 +341,9 @@ func (c *Client) runProcessors(ctx context.Context) {
 	start("processJobsResults", c.processJobsResults)
 	start("processSupervisorRequests", func(ctx context.Context) {
 		c.processSupervisorRequests(ctx, reported)
+	})
+	start("processRTAChannel", func(ctx context.Context) {
+		c.processRTAChannel(ctx, conn)
 	})
 	start("processPings", c.processPings)
 	start("processChannelRequests", func(ctx context.Context) {
@@ -490,7 +507,13 @@ func (c *Client) processSupervisorRequests(ctx context.Context, reported <-chan 
 					continue
 				}
 
-				c.rtaChannel.Send(collect)
+				// processRTAChannel can replace the channel at any time. Data for a closed one is dropped:
+				// the next collection replaces it anyway.
+				c.rw.RLock()
+				rtaChannel := c.rtaChannel
+				c.rw.RUnlock()
+
+				rtaChannel.Send(collect)
 			case <-ctx.Done():
 				c.l.Infof("Supervisor RTARequests() channel drained.")
 				return
@@ -498,6 +521,49 @@ func (c *Client) processSupervisorRequests(ctx context.Context, reported <-chan 
 		}
 	})
 	wg.Wait()
+}
+
+// processRTAChannel opens the RTA channel again each time it closes, on the same connection, so that
+// one failed send does not leave Real-Time Analytics without data until the agent reconnects.
+func (c *Client) processRTAChannel(ctx context.Context, conn *grpc.ClientConn) {
+	c.rw.RLock()
+	rtaChannel := c.rtaChannel
+	c.rw.RUnlock()
+
+	opened := time.Now()
+	for {
+		select {
+		case <-rtaChannel.Closed():
+		case <-ctx.Done():
+			return
+		}
+
+		if time.Since(opened) > c.rtaStableTime {
+			c.rtaBackoff.Reset()
+		}
+		delay := c.rtaBackoff.Delay()
+		c.l.Warnf("Real-Time Analytics channel is closed: %v. Opening it again in %s.", rtaChannel.Wait(), delay)
+
+		select {
+		case <-time.After(delay):
+		case <-ctx.Done():
+			return
+		}
+
+		opened = time.Now()
+		dialCtx, dialCancel := context.WithTimeout(ctx, c.dialTimeout)
+		newChannel, err := createChannelToRealTimeAnalyticsService(dialCtx, conn, c.cfg.Get(), c.l)
+		dialCancel()
+		if err != nil {
+			// Already logged. The old channel is still closed, so the loop waits and tries again.
+			continue
+		}
+
+		rtaChannel = newChannel
+		c.rw.Lock()
+		c.rtaChannel = rtaChannel
+		c.rw.Unlock()
+	}
 }
 
 // processPings answers Ping from its own goroutine, so that a pong is never queued behind a request
@@ -1083,23 +1149,12 @@ func createChannelToAgentService(dialCtx context.Context, conn *grpc.ClientConn,
 }
 
 // createChannelToRealTimeAnalyticsService tries to create a uni-directional communication channel to the Real-Time Analytics service using the provided gRPC connection.
+// The Agents service uses the same connection, so it stays open on failure: closing it is up to the caller.
 func createChannelToRealTimeAnalyticsService(dialCtx context.Context, conn *grpc.ClientConn, cfg *config.Config, l *logrus.Entry) (*channel.RTAChannel, error) {
 	// gRPC stream is created without lifetime timeout.
 	// However, we need to cancel it if communication channel can't be established
 	// when pmm-managed is down. A separate timer is used for that.
 	streamCtx, streamCancel := context.WithCancel(context.Background())
-	teardown := func() {
-		streamCancel()
-
-		err := conn.Close()
-		if err != nil {
-			l.Debugf("Connection closed: %s.", err)
-			return
-		}
-
-		l.Debugf("Connection closed.")
-	}
-
 	d, ok := dialCtx.Deadline()
 	if !ok {
 		panic("no deadline in dialCtx")
@@ -1119,7 +1174,7 @@ func createChannelToRealTimeAnalyticsService(dialCtx context.Context, conn *grpc
 	stream, err := rtav1.NewCollectorServiceClient(conn).Collect(streamCtx, grpc.UseCompressor(grpc_gzip.Name)) //nolint:contextcheck
 	if err != nil {
 		l.Errorf("Failed to establish client streaming communication channel to Real-Time Analytics Service: %s.", err)
-		teardown()
+		streamCancel()
 
 		return nil, fmt.Errorf("failed to connect: %w", err)
 	}

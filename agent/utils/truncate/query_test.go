@@ -85,8 +85,7 @@ func TestQueryLimits(t *testing.T) {
 	}
 }
 
-// TestQueryAllocations is the regression test for PMM-15544: the memory used must depend on what is kept of the query,
-// not on its size.
+// TestQueryAllocations checks that the memory used depends on what is kept of the query, not on its size.
 func TestQueryAllocations(t *testing.T) { //nolint:paralleltest // it measures the allocations of the whole process
 	const (
 		size     = 10 * 1024 * 1024

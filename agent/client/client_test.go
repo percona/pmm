@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"net"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -29,13 +30,16 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/connectivity"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/prototext"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/percona/pmm/agent/client/channel"
 	"github.com/percona/pmm/agent/config"
 	"github.com/percona/pmm/agent/connectionuptime"
 	"github.com/percona/pmm/agent/runner"
+	"github.com/percona/pmm/agent/utils/backoff"
 	agentv1 "github.com/percona/pmm/api/agent/v1"
 	agentlocal "github.com/percona/pmm/api/agentlocal/v1"
 	rtav1 "github.com/percona/pmm/api/realtimeanalytics/v1"
@@ -756,5 +760,347 @@ func TestArgListFromMongoDBParams(t *testing.T) {
 			actual := argListFromMongoDBParams(tc.req)
 			assert.ElementsMatch(t, tc.expected, actual)
 		})
+	}
+}
+
+type testRTAServer struct {
+	rtav1.UnimplementedCollectorServiceServer
+
+	collectFunc func(stream rtav1.CollectorService_CollectServer) error
+}
+
+func (s *testRTAServer) Collect(stream rtav1.CollectorService_CollectServer) error {
+	return s.collectFunc(stream)
+}
+
+// rtaTest is a running client, connected to a server with both the Agents and the Real-Time Analytics services.
+type rtaTest struct {
+	client      *Client
+	requests    chan *rtav1.CollectRequest // what the supervisor sends
+	runDone     chan struct{}              // closed when Run returns
+	connections atomic.Int32               // number of streams to the Agents service
+	cancel      context.CancelFunc
+}
+
+// startRTATest runs a client against collect; configure, if not nil, changes the client before it starts.
+func startRTATest(t *testing.T, configure func(*Client), collect func(rtav1.CollectorService_CollectServer) error) *rtaTest {
+	t.Helper()
+
+	rt := &rtaTest{
+		requests: make(chan *rtav1.CollectRequest),
+		runDone:  make(chan struct{}),
+	}
+
+	lis, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+
+	server := grpc.NewServer()
+	agentv1.RegisterAgentServiceServer(server, &testServer{
+		connectFunc: func(stream agentv1.AgentService_ConnectServer) error {
+			rt.connections.Add(1)
+
+			err := agentv1.SendServerConnectMetadata(stream, &agentv1.ServerConnectMetadata{ServerVersion: "3.0.0"})
+			if err != nil {
+				return err
+			}
+
+			for {
+				msg, err := stream.Recv()
+				if err != nil {
+					return err
+				}
+				if msg.GetPing() == nil {
+					continue
+				}
+				err = stream.Send(&agentv1.ServerMessage{
+					Id:      msg.Id,
+					Payload: (&agentv1.Pong{CurrentTime: timestamppb.Now()}).ServerMessageResponsePayload(),
+				})
+				if err != nil {
+					return err
+				}
+			}
+		},
+	})
+	rtav1.RegisterCollectorServiceServer(server, &testRTAServer{collectFunc: collect})
+
+	serveError := make(chan error, 1)
+	go func() {
+		serveError <- server.Serve(lis)
+	}()
+	t.Cleanup(func() {
+		server.Stop()
+		require.NoError(t, <-serveError)
+	})
+
+	cfgStorage := config.NewStorage(&config.Config{
+		ID: "agent_id",
+		Server: config.Server{
+			Address:    lis.Addr().String(),
+			WithoutTLS: true,
+		},
+	})
+
+	s := &mockSupervisor{}
+	s.On("Changes").Return(make(<-chan *agentv1.StateChangedRequest))
+	s.On("QANRequests").Return(make(<-chan *agentv1.QANCollectRequest))
+	s.On("RTARequests").Return((<-chan *rtav1.CollectRequest)(rt.requests))
+	s.On("AgentsList").Return([]*agentlocal.AgentInfo{})
+	s.On("ClearChangesChannel").Return()
+
+	r := runner.New(cfgStorage.Get().RunnerCapacity, cfgStorage.Get().RunnerMaxConnectionsPerService)
+	rt.client = New(cfgStorage, s, r, nil, nil, nil, connectionuptime.NewService(time.Hour), nil)
+	if configure != nil {
+		configure(rt.client)
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	rt.cancel = cancel
+	t.Cleanup(cancel)
+	go func() {
+		defer close(rt.runDone)
+		_ = rt.client.Run(ctx)
+	}()
+
+	return rt
+}
+
+// sendUntil sends a query every 50 ms, as the supervisor does, until stop is closed, for 10 seconds at most.
+func (rt *rtaTest) sendUntil(t *testing.T, stop <-chan struct{}) {
+	t.Helper()
+
+	expired := time.After(10 * time.Second)
+	for {
+		select {
+		case rt.requests <- &rtav1.CollectRequest{Queries: []*rtav1.QueryData{{QueryId: "query"}}}:
+		case <-time.After(5 * time.Second):
+			t.Fatal("the sender of RTA requests is blocked")
+		}
+
+		select {
+		case <-stop:
+			return
+		case <-rt.runDone:
+			t.Fatal("Run returned")
+		case <-expired:
+			t.Fatal("timed out")
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+}
+
+// TestRTAChannelReopened checks that RTA data arrives again after the server ends the RTA stream,
+// on the same connection.
+func TestRTAChannelReopened(t *testing.T) {
+	t.Parallel()
+
+	var streams atomic.Int32
+	received := make(chan struct{})
+	rt := startRTATest(t, nil, func(stream rtav1.CollectorService_CollectServer) error {
+		n := streams.Add(1)
+
+		_, err := stream.Recv()
+		if err != nil {
+			return err
+		}
+		if n == 1 {
+			return status.Error(codes.ResourceExhausted, "message larger than max")
+		}
+		if n == 2 {
+			close(received)
+		}
+
+		<-stream.Context().Done()
+		return stream.Context().Err()
+	})
+
+	rt.sendUntil(t, received)
+
+	assert.EqualValues(t, 2, streams.Load())
+	assert.EqualValues(t, 1, rt.connections.Load())
+}
+
+// TestRTAChannelRefused checks how often a server that refuses all RTA streams is asked with the default delays,
+// and that the connection to the Agents service does not suffer.
+func TestRTAChannelRefused(t *testing.T) {
+	t.Parallel()
+
+	var streams atomic.Int32
+	rt := startRTATest(t, nil, func(rtav1.CollectorService_CollectServer) error {
+		streams.Add(1)
+		return status.Error(codes.Unavailable, "refused by the test")
+	})
+
+	stop := make(chan struct{})
+	time.AfterFunc(5*time.Second, func() { close(stop) })
+	rt.sendUntil(t, stop)
+
+	assert.GreaterOrEqual(t, streams.Load(), int32(2))
+	assert.LessOrEqual(t, streams.Load(), int32(6))
+	assert.EqualValues(t, 1, rt.connections.Load())
+}
+
+// TestRTAChannelDelayGrows checks that a server that keeps refusing RTA streams is asked less and less often.
+func TestRTAChannelDelayGrows(t *testing.T) {
+	t.Parallel()
+
+	const (
+		streams = 10
+		// The 9th delay is 50 ms * 1.5^8, about 1.3 s, and at least half of that. Without growth it is at most 75 ms.
+		minLastGap = 600 * time.Millisecond
+	)
+
+	opened := make(chan time.Time, 100)
+	var count atomic.Int32
+	done := make(chan struct{})
+	configure := func(c *Client) { c.rtaBackoff = backoff.New(50*time.Millisecond, time.Minute) }
+	rt := startRTATest(t, configure, func(rtav1.CollectorService_CollectServer) error {
+		n := count.Add(1)
+		if n <= streams {
+			opened <- time.Now()
+		}
+		if n == streams {
+			close(done)
+		}
+		return status.Error(codes.Unavailable, "refused by the test")
+	})
+
+	rt.sendUntil(t, done)
+
+	var previous, last time.Time
+	for range streams {
+		previous, last = last, <-opened
+	}
+	assert.Greater(t, last.Sub(previous), minLastGap)
+}
+
+// growDelay makes the next delay of b longer than any test runs.
+func growDelay(b *backoff.Backoff) {
+	for range 30 {
+		b.Delay()
+	}
+}
+
+// TestRTAChannelDelayStartsAgain checks when the delay goes back to its minimum.
+func TestRTAChannelDelayStartsAgain(t *testing.T) {
+	t.Parallel()
+
+	// collect fails the first stream after its first message, and closes reopened when the second one opens.
+	newCollect := func() (func(rtav1.CollectorService_CollectServer) error, <-chan struct{}) {
+		var streams atomic.Int32
+		reopened := make(chan struct{})
+
+		return func(stream rtav1.CollectorService_CollectServer) error {
+			if streams.Add(1) == 2 {
+				close(reopened)
+			}
+			_, err := stream.Recv()
+			if err != nil {
+				return err
+			}
+			return status.Error(codes.Unavailable, "refused by the test")
+		}, reopened
+	}
+
+	t.Run("on a new connection", func(t *testing.T) {
+		t.Parallel()
+
+		collect, reopened := newCollect()
+		// The same client runs again after a lost connection, so it can start with a delay that has already grown.
+		rt := startRTATest(t, func(c *Client) {
+			c.rtaBackoff = backoff.New(50*time.Millisecond, time.Hour)
+			growDelay(c.rtaBackoff)
+		}, collect)
+
+		rt.sendUntil(t, reopened)
+	})
+
+	t.Run("after a stream that lived long enough", func(t *testing.T) {
+		t.Parallel()
+
+		collect, reopened := newCollect()
+		rt := startRTATest(t, func(c *Client) {
+			c.rtaBackoff = backoff.New(50*time.Millisecond, time.Hour)
+			c.rtaStableTime = time.Millisecond
+		}, collect)
+
+		// While the first stream is open, nothing else uses rtaBackoff.
+		require.Eventually(t, func() bool {
+			rt.client.rw.RLock()
+			defer rt.client.rw.RUnlock()
+			return rt.client.rtaChannel != nil
+		}, 10*time.Second, 10*time.Millisecond)
+		growDelay(rt.client.rtaBackoff)
+		time.Sleep(10 * time.Millisecond) // longer than rtaStableTime
+
+		rt.sendUntil(t, reopened)
+	})
+}
+
+// failingRTAStream is an RTA stream that closes its channel on the first message.
+type failingRTAStream struct {
+	rtav1.CollectorService_CollectClient
+}
+
+func (failingRTAStream) Send(*rtav1.CollectRequest) error {
+	return errors.New("refused by the test")
+}
+
+func (failingRTAStream) CloseAndRecv() (*rtav1.CollectResponse, error) {
+	return &rtav1.CollectResponse{}, nil
+}
+
+// TestRTAChannelFailedReopen checks that the client keeps trying when no RTA stream can be opened, and leaves the
+// connection open, because the Agents service uses it too.
+func TestRTAChannelFailedReopen(t *testing.T) {
+	t.Parallel()
+
+	cfg := &config.Config{ID: "agent_id", Server: config.Server{Address: "127.0.0.1:1", WithoutTLS: true}}
+	c := New(config.NewStorage(cfg), nil, nil, nil, nil, nil, nil, nil)
+	c.dialTimeout = 50 * time.Millisecond
+	c.rtaBackoff = backoff.New(time.Millisecond, time.Millisecond)
+	c.rtaChannel = channel.NewRTAChannel(failingRTAStream{})
+	c.rtaChannel.Send(&rtav1.CollectRequest{})
+
+	conn, err := createConnectionToServer(cfg, c.l)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, conn.Close()) })
+
+	// Long enough for several attempts.
+	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+	defer cancel()
+	c.processRTAChannel(ctx, conn)
+
+	require.Error(t, ctx.Err(), "the client gave up before its context ended")
+	assert.NotEqual(t, connectivity.Shutdown, conn.GetState())
+}
+
+// TestRTAChannelCancelWhileWaiting checks that the wait before the next RTA stream does not hold up Done().
+func TestRTAChannelCancelWhileWaiting(t *testing.T) {
+	t.Parallel()
+
+	refused := make(chan struct{})
+	var once sync.Once
+	// The delay is at least 30 seconds, so only the cancellation can end the wait in time.
+	configure := func(c *Client) { c.rtaBackoff = backoff.New(time.Minute, time.Minute) }
+	rt := startRTATest(t, configure, func(rtav1.CollectorService_CollectServer) error {
+		once.Do(func() { close(refused) })
+		return status.Error(codes.Unavailable, "refused by the test")
+	})
+
+	rt.sendUntil(t, refused)
+
+	rt.client.rw.RLock()
+	rtaChannel := rt.client.rtaChannel
+	rt.client.rw.RUnlock()
+	rt.sendUntil(t, rtaChannel.Closed())
+
+	rt.cancel()
+	awaitClosed(t, rt.runDone, "Run to return")
+
+	select {
+	case <-rt.client.Done():
+	case <-time.After(3 * time.Second):
+		t.Fatal("Done() is not closed while the client waits to open the RTA channel again")
 	}
 }

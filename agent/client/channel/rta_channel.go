@@ -131,10 +131,16 @@ func (c *RTAChannel) close(err error) {
 
 // Wait blocks until channel is closed and returns the reason why it was closed.
 //
-// When Wait returns, underlying gRPC connection should be terminated to prevent goroutine leak.
+// The stream has already failed by then, so the underlying gRPC connection can stay open for a new one.
 func (c *RTAChannel) Wait() error {
 	<-c.closeWait
 	return c.closeErr
+}
+
+// Closed returns a channel that is closed together with RTAChannel, for callers that also wait for something else.
+// Once it is closed, Wait returns the reason without blocking.
+func (c *RTAChannel) Closed() <-chan struct{} {
+	return c.closeWait
 }
 
 // Send sends message to pmm-managed. It is no-op once channel is closed (see Wait).

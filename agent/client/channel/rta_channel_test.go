@@ -15,7 +15,9 @@
 package channel
 
 import (
+	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -72,4 +74,40 @@ func TestRTAChannelSendInvalidUTF8(t *testing.T) {
 	assert.Equal(t, "SELECT 'caf�'", query.QueryText)
 	assert.Equal(t, "caf�", query.GetPostgresqlPayload().DatabaseName)
 	assert.Equal(t, "SELECT 'caf�'", query.GetPostgresqlPayload().BlockedBy[0].BlockingQuery)
+}
+
+func TestRTAChannelSendAfterClose(t *testing.T) {
+	stream := &marshalingStream{}
+	c := NewRTAChannel(stream)
+
+	select {
+	case <-c.Closed():
+		t.Fatal("a new channel is closed")
+	default:
+	}
+
+	errClosed := errors.New("closed by the test")
+	c.close(errClosed)
+
+	sent := make(chan struct{})
+	go func() {
+		defer close(sent)
+		c.Send(&rtav1.CollectRequest{})
+		c.Send(&rtav1.CollectRequest{})
+	}()
+
+	select {
+	case <-sent:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Send blocks on a closed channel")
+	}
+
+	select {
+	case <-c.Closed():
+	default:
+		t.Fatal("Closed does not report the closed channel")
+	}
+
+	require.ErrorIs(t, c.Wait(), errClosed)
+	assert.Empty(t, stream.sent)
 }
