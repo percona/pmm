@@ -293,13 +293,13 @@ build {
       # playbook installs it for the jobs as well.
       "sudo dnf install -y -q python3.12 git",
       "python3.12 -m venv /tmp/factory-ansible",
-      "/tmp/factory-ansible/bin/pip install --quiet \"ansible-core==$${ANSIBLE_CORE_VERSION}\"",
+      "/tmp/factory-ansible/bin/pip install --quiet --no-cache-dir \"ansible-core==$${ANSIBLE_CORE_VERSION}\"",
       # No pipe here: `head` closing the pipe early makes ansible-playbook die
       # of a broken pipe, and under pipefail that fails the build.
       "/tmp/factory-ansible/bin/ansible-playbook --version > /tmp/ansible-version.txt",
       "grep -F \"core $${ANSIBLE_CORE_VERSION}\" /tmp/ansible-version.txt",
-      # --offline forbids any request to Ansible Galaxy: requirements.yml lists
-      # git repositories at pinned commits.
+      # --offline: nothing is looked up on Ansible Galaxy, and a collection or
+      # dependency that requirements.yml does not list as a git repository fails.
       "cd /tmp/ansible && /tmp/factory-ansible/bin/ansible-galaxy collection install --offline -r requirements.yml",
       # The playbook targets `hosts: default`, and the modules must keep running
       # under the system python: it owns the dnf, selinux and libselinux

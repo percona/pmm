@@ -128,6 +128,10 @@ packer build -only=jenkins-farm.amazon-ebs.amd64-agent -var env=test aws.pkr.hcl
   dependency.
 - Dependabot covers the workflow's actions but not the Packer plugin pins in
   `aws.pkr.hcl` and `smoke/smoke.pkr.hcl`. Bump them by hand.
+- Nothing bumps the collection pins in `ansible/requirements.yml` either.
+  `git ls-remote <url> 'refs/tags/<version>^{}'` prints the commit of an annotated
+  tag (without `^{}` for a lightweight one). A dependency the new version adds has
+  to be listed in the file as well, the install fails on it otherwise.
 - Every job calling `java` on these agents now gets Java 21. Java 17 is removed
   from the image, no pmm.cd job addresses it by path.
 - `do.pkr.hcl` (DigitalOcean) and `ansible/agent-do.yml` still install Java 17. The

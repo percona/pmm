@@ -125,7 +125,7 @@ build {
       # The image carries no Ansible: the factory's controller and its collections are removed at the end of the bake.
       "! rpm -q ansible-core >/dev/null || { echo 'ansible-core is installed, the image must carry no Ansible'; exit 1; }",
       "for c in ansible ansible-playbook ansible-galaxy; do ! command -v \"$${c}\" >/dev/null || { echo \"$${c} found at $(command -v \"$${c}\"), the image must carry no Ansible\"; exit 1; }; done",
-      "for d in /usr/share/ansible/collections /root/.ansible \"$${HOME}/.ansible\"; do ! sudo test -e \"$${d}\" || { echo \"Ansible files left at $${d}\"; exit 1; }; done",
+      "for d in /tmp/factory-ansible /tmp/ansible /usr/share/ansible/collections /root/.ansible \"$${HOME}/.ansible\"; do ! sudo test -e \"$${d}\" || { echo \"Ansible files left at $${d}\"; exit 1; }; done",
       "java -XX:MaxRAMPercentage=25 -XX:+PrintFlagsFinal -version 2>/dev/null | grep -q MaxHeapSize || { echo 'JVM did not start with the agent heap policy'; exit 1; }",
       "rpm -q amazon-ssm-agent >/dev/null || { echo 'ssm-agent not baked'; exit 1; }",
       "systemctl is-active --quiet amazon-ssm-agent || { echo 'ssm-agent not active'; exit 1; }",
