@@ -348,7 +348,7 @@ func TestCheckPMMAgentRemovable(t *testing.T) {
 	require.NoError(t, err)
 	pmmAgent, err := models.CreatePMMAgent(db.Querier, node.NodeID, nil)
 	require.NoError(t, err)
-	nodeExporter, err := models.CreateNodeExporter(db.Querier, pmmAgent.AgentID, nil, true, false, nil, nil, "")
+	nodeExporter, err := models.CreateNodeExporter(db.Querier, pmmAgent.AgentID, nil, true, false, nil, nil, "", nil)
 	require.NoError(t, err)
 
 	prefixes := []string{clientNodePrefix}
