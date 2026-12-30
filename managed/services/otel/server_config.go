@@ -62,9 +62,22 @@ const (
 	// A quoted value with its quotes, even when it isn't closed. The quotes can be escaped themselves, as in a JSON text.
 	singleQuoted = `(?:\\'(?:[^'\\]|\\[^'\\]|\\\\\\?.)*(?:\\')?|'` + inSingleQuotes + `'?)`
 	doubleQuoted = `(?:\\"(?:[^"\\]|\\[^"\\]|\\\\\\?.)*(?:\\")?|"` + inDoubleQuotes + `"?)`
+	// In a JSON text, a line break and a tab are written as \n, \r and \t, with more backslashes in a JSON text inside of
+	// another one. They end a value, and a word can start after them.
+	escapedSpace = `(?-i:\\+[nrt])`
+	space        = `(?:\s|` + escapedSpace + `)`
+	wordStart    = `(?:\b|` + escapedSpace + `)`
+	// The space inside a line, and after the name of a command, which can go on after a backslash at the end of a line.
+	blank        = `(?-i:[ \t]|\\+t)`
+	continuation = `(?-i:\\(?:\r?\n|\\(?:\\r)?\\n))`
+	gap          = `(?:\s|` + blank + `|` + continuation + `)+` + escapedSpace + `*`
 	// The value after a command line flag, and after a Redis command, where a word can have a single quote in it.
-	flagValue  = `(?:` + doubleQuoted + `|` + singleQuoted + `|[^\s"']*[^\s"'\\])`
-	redisValue = `(?:` + doubleQuoted + `|` + singleQuoted + `[^\s"]*|[^\s"]*[^\s"\\])`
+	flagValue  = `(?:` + doubleQuoted + `|` + singleQuoted + `|(?:[^\s"'\\]|(?-i:\\+[^\s"'\\nrt]))+)`
+	redisWord  = `(?:[^\s"\\]|(?-i:\\+[^\s"\\nrt]))`
+	redisValue = `(?:` + doubleQuoted + `|` + singleQuoted + redisWord + `*|` + redisWord + `+)`
+
+	// What comes before the quoted password in a CREATE USER or ALTER USER statement.
+	identifiedBy = `identified` + space + `+(?:with` + space + `+\S+` + space + `+)?(?:by|as)` + space + `+`
 
 	// The name of an attribute whose whole value is a secret. A name can have anything in front of these words, such as
 	// "PGPASSWORD", but no lower case letter behind them, so that "tokenizer" doesn't match.
@@ -81,11 +94,11 @@ var redactions = []struct{ pattern, replacement string }{
 	// The brackets are lazy, so that the one of the mask isn't taken for the one of a list.
 	{
 		`(?i)(authorization\\?["']?\s*(?:=>|[:=])\s*(?:\[\s*)*?\\?["']?(?:\[\s*)*?)` +
-			`(?:\[REDACTED\]|[^\s"',\[\]\\][^\s"',\]\\]*(?:\s+[^\s"',\]\\]+)?)`, `$1[REDACTED]`,
+			`(?:\[REDACTED\]|[^\s"',\[\]\\][^\s"',\]\\]*(?:` + blank + `+[^\s"',\]\\]+)?)`, `$1[REDACTED]`,
 	},
 	{`(?i)(bearer\s+)[A-Za-z0-9._~+/=-]+`, `$1[REDACTED]`},
-	{`\b(?:glsa|pmmat)_[A-Za-z0-9_]+`, `[REDACTED]`},
-	{`(?i)(\b(?:set-)?cookie\\?["']?\s*(?:=>|[:=])\s*\\?["']?)[^"'\\]+`, `$1[REDACTED]`},
+	{`(` + wordStart + `)(?:glsa|pmmat)_[A-Za-z0-9_]+`, `$1[REDACTED]`},
+	{`(?i)(` + wordStart + `(?:set-)?cookie\\?["']?\s*(?:=>|[:=])(?:` + gap + `)?\\?["']?)[^"'\\]+`, `$1[REDACTED]`},
 	{`(?i)(` + secretKey + `\\"\s*(?:=>|[:=])\s*\\")[^"\\]*`, `$1[REDACTED]`},
 	{`(?i)(` + secretKey + `["']?\s*(?:=>|[:=])\s*\\?")` + inDoubleQuotes, `$1[REDACTED]`},
 	{`(?i)(` + secretKey + `["']?\s*(?:=>|[:=])\s*')` + inSingleQuotes, `$1[REDACTED]`},
@@ -94,15 +107,22 @@ var redactions = []struct{ pattern, replacement string }{
 	{`(?i)(` + secretKey + `["']?\s*(?:=>|[:=])\s*)[^\s"',&;)\[\\]{4,}`, `$1[REDACTED]`},
 	{`(://[^:/@\s]*:)[^@/\s]+@`, `$1[REDACTED]@`},
 	{`([^\s:]:)[^@\s]+(@(?:tcp|udp|unix)\()`, `$1[REDACTED]$2`},
-	{`(?i)(identified\s+(?:with\s+\S+\s+)?(?:by|as)\s+')` + inSingleQuotes, `$1[REDACTED]`},
-	{`(?i)(identified\s+(?:with\s+\S+\s+)?(?:by|as)\s+")` + inDoubleQuotes, `$1[REDACTED]`},
-	{`(?i)(\bpassword\s+E?')` + inSingleQuotes, `$1[REDACTED]`},
-	{`(?i)(\bpassword\s+\$[A-Za-z0-9_]*\$)[^$]*`, `$1[REDACTED]`},
-	{`(?i)(\bset\s+password\s+for\s[^=]*=\s*(?:password\s*\(\s*)?')` + inSingleQuotes, `$1[REDACTED]`},
-	{`(?i)(\b(?:requirepass|masterauth)\\?"?\s+)` + redisValue, `$1[REDACTED]`},
+	{`(?i)(` + identifiedBy + `')` + inSingleQuotes, `$1[REDACTED]`},
+	{`(?i)(` + identifiedBy + `")` + inDoubleQuotes, `$1[REDACTED]`},
+	{`(?i)(` + wordStart + `password` + space + `+E?')` + inSingleQuotes, `$1[REDACTED]`},
+	{`(?i)(` + wordStart + `password` + space + `+\$[A-Za-z0-9_]*\$)[^$]*`, `$1[REDACTED]`},
+	{
+		`(?i)(` + wordStart + `set` + space + `+password` + space + `+for` + space + `[^=]*=` + space + `*` +
+			`(?:password` + space + `*\(` + space + `*)?')` + inSingleQuotes, `$1[REDACTED]`,
+	},
+	{`(?i)(` + wordStart + `(?:requirepass|masterauth)\\?"?` + gap + `)` + redisValue, `$1[REDACTED]`},
 	{`(?i)("auth"\s+)` + doubleQuoted + `(?:\s+` + doubleQuoted + `)?`, `$1[REDACTED]`},
-	{`(\bAUTH\s+(?:\\+\s+)?)(?:\[REDACTED\](?:[^\s"]*[^\s"\\])?|` + redisValue + `(?:\\*\s+` + redisValue + `)?)`, `$1[REDACTED]`},
-	{`(?i)(--?` + secretKey + `\s+)` + flagValue, `$1[REDACTED]`},
+	// The second word is the password after a user name, and only on the same line: the next one can start with AUTH too.
+	{
+		`(` + wordStart + `AUTH` + gap + `(?:\\+` + gap + `)?)` +
+			`(?:\[REDACTED\]` + redisWord + `*|` + redisValue + `(?:(?:` + blank + `|` + continuation + `)+` + redisValue + `)?)`, `$1[REDACTED]`,
+	},
+	{`(?i)(--?` + secretKey + gap + `)` + flagValue, `$1[REDACTED]`},
 }
 
 // ServerConfigParams are the values that the config of the server collector depends on.

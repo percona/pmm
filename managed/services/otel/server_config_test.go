@@ -248,6 +248,37 @@ func TestRedactions(t *testing.T) {
 	}
 }
 
+// A value ends with its line, whether the text has a line break or the two characters of one, as in a JSON text.
+func TestRedactionsOfLines(t *testing.T) {
+	t.Parallel()
+
+	for text, want := range map[string]string{
+		"AUTH hunter2\nAUTH hunter2\nPING":                "AUTH [REDACTED]\nAUTH [REDACTED]\nPING",
+		"AUTH default hunter2\nGET a":                     "AUTH [REDACTED]\nGET a",
+		"Authorization: hunter2\r\nCookie: a=hunter2":     "Authorization: [REDACTED]\r\nCookie: [REDACTED]",
+		"Authorization: Basic hunter2\r\nHost: app":       "Authorization: [REDACTED]\r\nHost: app",
+		"requirepass hunter2\nmasterauth hunter2\nport 1": "requirepass [REDACTED]\nmasterauth [REDACTED]\nport 1",
+		"a --password hunter2\nb --password hunter2\nc":   "a --password [REDACTED]\nb --password [REDACTED]\nc",
+		"ALTER USER a\nPASSWORD 'hunter2'\nVALID":         "ALTER USER a\nPASSWORD '[REDACTED]'\nVALID",
+		"the token is\nglsa_hunter2\nok":                  "the token is\n[REDACTED]\nok",
+	} {
+		assert.Equal(t, want, redact(text))
+		escape := strings.NewReplacer("\n", `\n`, "\r", `\r`)
+		assert.Equal(t, escape.Replace(want), redact(escape.Replace(text)))
+	}
+
+	// A line of a script or a config file in the field of a structured log.
+	for _, line := range corpus(t, "must-mask") {
+		if strings.ContainsAny(line, `"\`) {
+			continue
+		}
+		for _, br := range []string{`\n`, `\r\n`, "\n"} {
+			text := `{"text":"first` + br + line + br + line + br + `last"}`
+			assert.NotContains(t, redact(text), "hunter2", text)
+		}
+	}
+}
+
 // The mask must not look like a secret, because a sender can mask its logs too.
 func TestRedactionsOfMaskedText(t *testing.T) {
 	t.Parallel()

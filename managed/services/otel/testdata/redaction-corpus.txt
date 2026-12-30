@@ -68,6 +68,25 @@ AUTH pa'hunter2
 AUTH default 'it'hunter2
 requirepass pa'hunter2
 "AUTH" "it\"s hunter2"
+{"request":"GET / HTTP/1.1\r\nCookie: session=hunter2\r\nHost: app"}
+{"request":"GET / HTTP/1.1\r\nSet-Cookie:\tsession=hunter2"}
+{"request":"Authorization: hunter2\r\nCookie: session=hunter2"}
+{"sql":"ALTER USER a\nPASSWORD 'hunter2'"}
+{"sql":"ALTER ROLE a\nPASSWORD $$hunter2$$"}
+{"sql":"-- bob\nSET\tPASSWORD\nFOR bob =\n'hunter2'"}
+{"sql":"CREATE USER a\nIDENTIFIED WITH x\nBY\n\t'hunter2'"}
+{"conf":"requirepass hunter2\nmasterauth hunter2\n"}
+{"conf":"port 1\r\n\trequirepass\thunter2\r\nmasterauth 'x hunter2'"}
+{"cmd":"redis-server --requirepass hunter2\n--masterauth hunter2"}
+{"cmd":"redis-cli\nAUTH hunter2\nAUTH hunter2\n"}
+{"cmd":"AUTH default hunter2\nAUTH default hunter2"}
+{"cmd":"AUTH default \\\n  hunter2"}
+{"cmd":"mysql --password \\\n  hunter2"}
+{"cmd":"mysql --password hunter2\nmysql --password\thunter2"}
+{"msg":"the token is\nglsa_hunter2"}
+{"line":"{\"cmd\":\"--requirepass hunter2\\n--masterauth hunter2\\nAUTH hunter2\"}"}
+{"line":"{\"http\":\"GET /\\r\\nCookie: a=hunter2\\r\\n\",\"sql\":\"ALTER USER a\\nPASSWORD\\n'hunter2'\"}"}
+{"msg":"the token is\tpmmat_hunter2"}
 pmm-admin config --server-url=https://admin:hunter2@pmm:443
 
 # must-keep
@@ -89,6 +108,8 @@ KEY access_key_idx (a)
 foreign key=fk_orders
 token => ok
 see the secret-key page
+{"path":"C:\\new\\requirepass","msg":"no\nauth\nneeded"}
+{"msg":"cookie\nstore\ncleaned"}
 ^anchor$ costs $5 ${env:HOME}
 
 # known-gaps
@@ -98,3 +119,4 @@ password: abc
 INSERT INTO users (name, password) VALUES ('bob', 'hunter2')
 SELECT * FROM customers WHERE email = 'bob@example.com'
 card 4111 1111 1111 1111 was declined
+{"conf":"password:\n  hunter2"}

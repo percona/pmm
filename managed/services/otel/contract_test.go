@@ -484,6 +484,9 @@ func TestContractRedactionOfOtherFields(t *testing.T) {
 			"scope":{"name":"app password=hunter2","version":"1 password=hunter2","attributes":[
 				{"key":"db.password","value":{"stringValue":"hunter2"}},
 				{"key":"map","value":{"kvlistValue":{"values":[{"key":"password","value":{"stringValue":"hunter2"}}]}}},
+				{"key":"lines","value":{"kvlistValue":{"values":[
+					{"key":"http","value":{"stringValue":"GET /\r\nCookie: a=hunter2\r\nHost: app"}},
+					{"key":"redis","value":{"stringValue":"--requirepass hunter2\n--masterauth hunter2\nAUTH hunter2\nPING"}}]}}},
 				{"key":"plain","value":{"stringValue":"kept"}},
 				{"key":"text","value":{"stringValue":"Authorization: Bearer hunter2"}}]},
 			"logRecords":[
@@ -505,8 +508,10 @@ func TestContractRedactionOfOtherFields(t *testing.T) {
 	assert.Equal(t, map[string]string{
 		"db.password": "****",
 		"map":         `{"password":"[REDACTED]"}`,
-		"plain":       "kept",
-		"text":        "Authorization: [REDACTED]",
+		"lines": `{"http":"GET /\r\nCookie: [REDACTED]\r\nHost: app",` +
+			`"redis":"--requirepass [REDACTED]\n--masterauth [REDACTED]\nAUTH [REDACTED]\nPING"}`,
+		"plain": "kept",
+		"text":  "Authorization: [REDACTED]",
 	}, scope)
 }
 
