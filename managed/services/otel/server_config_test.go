@@ -16,6 +16,7 @@
 package otel
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -105,7 +106,7 @@ func TestServerCollectorConfigDelivery(t *testing.T) {
 	assert.Equal(t, "file_storage", lookup(t, cfg, "exporters", "clickhouse", "sending_queue", "storage"))
 	assert.Equal(t, "bytes", lookup(t, cfg, "exporters", "clickhouse", "sending_queue", "sizer"))
 	assert.Equal(t, 4, lookup(t, cfg, "exporters", "clickhouse", "sending_queue", "num_consumers"))
-	assert.Equal(t, map[string]any{"sizer": "bytes", "min_size": 1048576, "max_size": 8388608, "flush_timeout": "5s"},
+	assert.Equal(t, map[string]any{"sizer": "bytes", "min_size": 1048576, "max_size": 33554432, "flush_timeout": "5s"},
 		lookup(t, cfg, "exporters", "clickhouse", "sending_queue", "batch"))
 	assert.Equal(t, []any{
 		"memory_limiter", "resource/identity", "transform/identity", "transform/timestamp", "filter/retention",
@@ -149,6 +150,15 @@ func corpus(t *testing.T, section string) []string {
 	}
 	require.NotEmpty(t, res)
 	return res
+}
+
+// The collector drops a record above the maximum of a batch, after it told the sender that all is well.
+func TestBatchHoldsTheLargestRequest(t *testing.T) {
+	t.Parallel()
+
+	escaped, err := json.Marshal("\x1b")
+	require.NoError(t, err)
+	assert.Greater(t, batchMaxBytes, (len(escaped)-len(`""`))*maxRequestBodySize)
 }
 
 func TestSecretAttribute(t *testing.T) {

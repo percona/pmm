@@ -29,6 +29,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -39,6 +40,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/encoding/protowire"
 
 	"github.com/percona/pmm/managed/services/otel/oteltest"
 )
@@ -123,7 +125,9 @@ func (c *collector) post(t *testing.T, body []byte, header http.Header) int {
 	if req.Header == nil {
 		req.Header = make(http.Header)
 	}
-	req.Header.Set("Content-Type", "application/json")
+	if req.Header.Get("Content-Type") == "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	// The collector closes an idle connection after a minute. A POST that reuses it just then fails with EOF.
 	req.Close = true
 	resp, err := http.DefaultClient.Do(req)
@@ -632,6 +636,31 @@ func TestContractRequestSizeLimit(t *testing.T) {
 	assert.Equal(t, http.StatusOK, post("small-", 3<<20))
 	require.Eventually(t, func() bool { return len(storedBodies(t, db, "small-%")) == 1 }, 30*time.Second, 500*time.Millisecond)
 	assert.Empty(t, storedBodies(t, db, "big-%"))
+}
+
+// The collector answers 200 and then drops a record that is larger than a batch can be.
+func TestContractLargeRecordIsStored(t *testing.T) {
+	t.Parallel()
+
+	db := oteltest.NewContractDB(t)
+	c := startCollector(t, contractParams(t, db))
+
+	// A body that isn't text becomes JSON, which writes each of these characters with 6.
+	text := strings.Repeat("\x1b", 1_500_000)
+	field := func(num protowire.Number, b []byte) []byte {
+		return protowire.AppendBytes(protowire.AppendTag(nil, num, protowire.BytesType), b)
+	}
+	// KeyValue, KeyValueList and AnyValue of OTLP.
+	body := field(6, field(1, append(field(1, []byte("text")), field(2, field(1, []byte(text)))...)))
+	logRecord := protowire.AppendFixed64(protowire.AppendTag(nil, 1, protowire.Fixed64Type), uint64(time.Now().UnixNano()))
+	logRecord = append(logRecord, field(5, body)...)
+	// LogRecord, ScopeLogs and ResourceLogs.
+	req := field(1, field(2, field(2, logRecord)))
+	require.LessOrEqual(t, len(req), maxRequestBodySize)
+	require.Equal(t, http.StatusOK, c.post(t, req, http.Header{"Content-Type": {"application/x-protobuf"}}))
+	require.Eventually(t, func() bool {
+		return slices.Equal([]string{strconv.Itoa(len(`{"text":""}`) + 6*len(text))}, strs(t, db, "SELECT toString(length(Body)) FROM "+db.Database+".logs"))
+	}, 30*time.Second, 500*time.Millisecond)
 }
 
 func TestContractFullQueueRefuses(t *testing.T) {

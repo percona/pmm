@@ -30,9 +30,10 @@ const (
 	memoryLimitMiB     = 256
 
 	// A batch stays in memory until ClickHouse has it, so its bytes and the number of consumers limit the memory that a
-	// ClickHouse outage takes. A single record above the maximum is lost, so it is well above the largest request.
+	// ClickHouse outage takes. A single record above the maximum is lost, and a request can become 6 times as large:
+	// JSON writes a control character with 6.
 	batchMinBytes  = 1 << 20
-	batchMaxBytes  = 8 << 20
+	batchMaxBytes  = 8 * maxRequestBodySize
 	queueConsumers = 4
 
 	fileStorage = "file_storage"

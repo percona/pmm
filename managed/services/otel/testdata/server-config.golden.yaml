@@ -251,7 +251,7 @@ exporters:
             batch:
                 sizer: bytes
                 min_size: 1048576
-                max_size: 8388608
+                max_size: 33554432
                 flush_timeout: 5s
 extensions:
     file_storage:
