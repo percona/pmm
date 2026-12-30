@@ -980,7 +980,7 @@ func (s *Server) UpdateConfigurations(ctx context.Context) error {
 		return fmt.Errorf("failed to update supervisord configuration: %w", err)
 	}
 	// Not returned: start-up retries on every error, and OTEL must not hold it up. otel.Service tries again on its own.
-	err = s.otel.UpdateConfiguration(ctx, settings)
+	err = s.otel.UpdateConfiguration(ctx)
 	if err != nil {
 		s.l.Errorf("Failed to update the OpenTelemetry Collector: %s.", err)
 	}

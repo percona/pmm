@@ -124,11 +124,7 @@ func (s *Service) Run(ctx context.Context) {
 // reconcile applies the stored settings, and asks for a new state of this server's pmm-agent when the collector starts
 // or stops: in HA, the replica that changed the settings can't do that for the others.
 func (s *Service) reconcile(ctx context.Context) error {
-	settings, err := models.GetSettings(s.db.WithContext(ctx))
-	if err != nil {
-		return err
-	}
-	run, err := s.update(ctx, settings)
+	run, err := s.update(ctx)
 	if err != nil {
 		return err
 	}
@@ -140,9 +136,10 @@ func (s *Service) reconcile(ctx context.Context) error {
 	return nil
 }
 
-// UpdateConfiguration writes the config of the collector and starts, restarts or stops it as needed.
-func (s *Service) UpdateConfiguration(ctx context.Context, settings *models.Settings) error {
-	_, err := s.update(ctx, settings)
+// UpdateConfiguration applies the stored settings: it writes the config of the collector and starts, restarts or stops it
+// as needed.
+func (s *Service) UpdateConfiguration(ctx context.Context) error {
+	_, err := s.update(ctx)
 	return err
 }
 
@@ -164,12 +161,13 @@ func (s *Service) EnableError() error {
 	return nil
 }
 
-// update returns whether the collector has to run.
-func (s *Service) update(ctx context.Context, settings *models.Settings) (bool, error) {
+// update returns whether the collector has to run. It reads the settings under the lock, so that an update that waited for
+// another one doesn't apply old settings.
+func (s *Service) update(ctx context.Context) (bool, error) {
 	s.updateM.Lock()
 	defer s.updateM.Unlock()
 
-	run, err := s.apply(ctx, settings)
+	run, err := s.apply(ctx)
 	var lastError string
 	if err != nil {
 		lastError = err.Error()
@@ -178,7 +176,11 @@ func (s *Service) update(ctx context.Context, settings *models.Settings) (bool, 
 	return run, err
 }
 
-func (s *Service) apply(ctx context.Context, settings *models.Settings) (bool, error) {
+func (s *Service) apply(ctx context.Context) (bool, error) {
+	settings, err := models.GetSettings(s.db.WithContext(ctx))
+	if err != nil {
+		return false, err
+	}
 	run, err := s.shouldRun(ctx, settings)
 	if err != nil {
 		return false, err

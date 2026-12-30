@@ -130,7 +130,7 @@ type omService interface {
 // otelService is a subset of methods of otel.Service used by this package.
 // We use it instead of the real type for testing and to avoid a dependency cycle.
 type otelService interface {
-	UpdateConfiguration(ctx context.Context, settings *models.Settings) error
+	UpdateConfiguration(ctx context.Context) error
 	// EnableError returns why the OpenTelemetry Collector can't be turned on, or nil when it can.
 	EnableError() error
 }

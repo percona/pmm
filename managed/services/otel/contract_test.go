@@ -704,17 +704,19 @@ func TestContractEventNameWhenTheWriterComesLater(t *testing.T) {
 
 	ts := newTestService(t)
 	ts.storage = contractStorage(t, db, nil)
+	ts.expectSettings(enabledRow)
 	ts.expectState("", true)
 	ts.supervisord.On("UpdateOtelCollector").Return(nil).Twice()
 	var c *collector
 	ts.supervisord.On("RestartSupervisedService", mock.Anything, "otel-collector").Return(nil).Once().
 		Run(func(mock.Arguments) { c = startCollector(t, params) })
-	require.ErrorContains(t, ts.UpdateConfiguration(t.Context(), enabledSettings()), "Authentication failed")
+	require.ErrorContains(t, ts.UpdateConfiguration(t.Context()), "Authentication failed")
 	require.Nil(t, c)
 
 	db.Exec(t, "ALTER USER "+params.Username+" IDENTIFIED BY '"+strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(params.Password)+"'")
+	ts.expectSettings(enabledRow)
 	ts.expectState("", true)
-	require.NoError(t, ts.UpdateConfiguration(t.Context(), enabledSettings()))
+	require.NoError(t, ts.UpdateConfiguration(t.Context()))
 	r := now("writer-" + uuid.NewString())
 	r.eventName = "checkout.failed"
 	require.Equal(t, http.StatusOK, c.postLogs(t, r))

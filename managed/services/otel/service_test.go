@@ -41,15 +41,6 @@ const (
 	disabledRow = `{"otel":{"collector_enabled":false,"logs_retention_days":7,"traces_retention_days":7,"max_disk_gb":10}}`
 )
 
-func enabledSettings() *models.Settings {
-	return &models.Settings{Otel: models.OtelSettings{
-		CollectorEnabled:    new(true),
-		LogsRetentionDays:   7,
-		TracesRetentionDays: 7,
-		MaxDiskGB:           10,
-	}}
-}
-
 type testService struct {
 	*Service
 
@@ -161,11 +152,12 @@ func TestUpdateConfigurationFirstEnable(t *testing.T) {
 	t.Parallel()
 
 	ts := newTestService(t)
+	ts.expectSettings(enabledRow)
 	ts.expectState("", true)
 	ts.expectPass("")
 	ts.expectStart(nil)
 
-	require.NoError(t, ts.UpdateConfiguration(t.Context(), enabledSettings()))
+	require.NoError(t, ts.UpdateConfiguration(t.Context()))
 	b, err := os.ReadFile(ts.configPath)
 	require.NoError(t, err)
 	assert.Equal(t, ts.config(t), string(b))
@@ -189,18 +181,20 @@ func TestUpdateConfigurationStartsWhenClickHouseAnswers(t *testing.T) {
 			if status != "" {
 				ts.runs(t)
 			}
+			ts.expectSettings(enabledRow)
 			ts.expectState("", true)
 			ts.expectPass(status)
 			ts.clickHouseM.ExpectQuery(queryTable).WithArgs("otel").WillReturnError(errors.New("connection refused"))
-			err := ts.UpdateConfiguration(t.Context(), enabledSettings())
+			err := ts.UpdateConfiguration(t.Context())
 			require.EqualError(t, err, "the collector waits for the logs table in ClickHouse: connection refused")
 			assert.Equal(t, err.Error(), ts.LastError())
 			assert.False(t, ts.hasPermit())
 
+			ts.expectSettings(enabledRow)
 			ts.expectState("", true)
 			ts.expectPass(status)
 			ts.expectStart(nil)
-			require.NoError(t, ts.UpdateConfiguration(t.Context(), enabledSettings()))
+			require.NoError(t, ts.UpdateConfiguration(t.Context()))
 			assert.Empty(t, ts.LastError())
 			assert.True(t, ts.permitted)
 		})
@@ -212,18 +206,20 @@ func TestUpdateConfigurationStartsWhenTheWriterSeesTheTable(t *testing.T) {
 	t.Parallel()
 
 	ts := newTestService(t)
+	ts.expectSettings(enabledRow)
 	ts.expectState("", true)
 	ts.expectPass("")
 	expectTable(ts.clickHouseM)
 	ts.writerM.ExpectQuery(queryTable).WithArgs("otel").WillReturnError(errors.New("Authentication failed"))
-	require.EqualError(t, ts.UpdateConfiguration(t.Context(), enabledSettings()),
+	require.EqualError(t, ts.UpdateConfiguration(t.Context()),
 		"the collector waits until otel_writer sees the logs table in ClickHouse: Authentication failed")
 	assert.False(t, ts.hasPermit())
 
+	ts.expectSettings(enabledRow)
 	ts.expectState("", true)
 	ts.expectPass("")
 	ts.expectStart(nil)
-	require.NoError(t, ts.UpdateConfiguration(t.Context(), enabledSettings()))
+	require.NoError(t, ts.UpdateConfiguration(t.Context()))
 }
 
 // pmm-managed can have stopped between a change of the config and the restart of the collector.
@@ -232,14 +228,16 @@ func TestUpdateConfigurationRestartsOnceAfterItsOwnStart(t *testing.T) {
 
 	ts := newTestService(t)
 	ts.writeConfig(t, ts.config(t))
+	ts.expectSettings(enabledRow)
 	ts.expectState("", true)
 	ts.expectPass("")
 	ts.expectStart(nil)
-	require.NoError(t, ts.UpdateConfiguration(t.Context(), enabledSettings()))
+	require.NoError(t, ts.UpdateConfiguration(t.Context()))
 
+	ts.expectSettings(enabledRow)
 	ts.expectState("", true)
 	ts.expectPass("RUNNING")
-	require.NoError(t, ts.UpdateConfiguration(t.Context(), enabledSettings()))
+	require.NoError(t, ts.UpdateConfiguration(t.Context()))
 }
 
 func TestUpdateConfigurationRestartsOnConfigChange(t *testing.T) {
@@ -248,11 +246,12 @@ func TestUpdateConfigurationRestartsOnConfigChange(t *testing.T) {
 	ts := newTestService(t)
 	ts.runs(t)
 	ts.writeConfig(t, "stale")
+	ts.expectSettings(enabledRow)
 	ts.expectState("", true)
 	ts.expectPass("")
 	ts.expectStart(nil)
 
-	require.NoError(t, ts.UpdateConfiguration(t.Context(), enabledSettings()))
+	require.NoError(t, ts.UpdateConfiguration(t.Context()))
 }
 
 func TestUpdateConfigurationRestartsAgainAfterFailedRestart(t *testing.T) {
@@ -261,17 +260,19 @@ func TestUpdateConfigurationRestartsAgainAfterFailedRestart(t *testing.T) {
 	ts := newTestService(t)
 	ts.runs(t)
 	ts.writeConfig(t, "stale")
+	ts.expectSettings(enabledRow)
 	ts.expectState("", true)
+	ts.expectSettings(enabledRow)
 	ts.expectState("", true)
 	ts.expectPass("")
 	ts.expectStart(errors.New("no supervisord"))
-	require.EqualError(t, ts.UpdateConfiguration(t.Context(), enabledSettings()), "failed to restart the collector: no supervisord")
+	require.EqualError(t, ts.UpdateConfiguration(t.Context()), "failed to restart the collector: no supervisord")
 	assert.True(t, ts.permitted)
 	assert.False(t, ts.hasPermit())
 
 	ts.expectPass("")
 	ts.expectStart(nil)
-	require.NoError(t, ts.UpdateConfiguration(t.Context(), enabledSettings()))
+	require.NoError(t, ts.UpdateConfiguration(t.Context()))
 }
 
 func TestUpdateConfigurationUnchangedLeavesTheProgram(t *testing.T) {
@@ -283,9 +284,10 @@ func TestUpdateConfigurationUnchangedLeavesTheProgram(t *testing.T) {
 
 			ts := newTestService(t)
 			ts.runs(t)
+			ts.expectSettings(enabledRow)
 			ts.expectState("", true)
 			ts.expectPass(status)
-			require.NoError(t, ts.UpdateConfiguration(t.Context(), enabledSettings()))
+			require.NoError(t, ts.UpdateConfiguration(t.Context()))
 		})
 	}
 
@@ -294,18 +296,17 @@ func TestUpdateConfigurationUnchangedLeavesTheProgram(t *testing.T) {
 
 		ts := newTestService(t)
 		ts.runs(t)
+		ts.expectSettings(enabledRow)
 		ts.expectState("", true)
 		ts.expectPass("")
 		ts.supervisord.On("ProgramStatus", mock.Anything, "otel-collector").Return("").Once()
-		require.NoError(t, ts.UpdateConfiguration(t.Context(), enabledSettings()))
+		require.NoError(t, ts.UpdateConfiguration(t.Context()))
 	})
 }
 
 func TestUpdateConfigurationDisabled(t *testing.T) {
 	t.Parallel()
 
-	settings := enabledSettings()
-	settings.Otel.CollectorEnabled = new(false)
 	for status, stops := range map[string]bool{
 		"RUNNING": true, "STARTING": true, "BACKOFF": true,
 		"STOPPING": false, "STOPPED": false, "EXITED": false, "FATAL": false, "UNKNOWN": false,
@@ -314,11 +315,12 @@ func TestUpdateConfigurationDisabled(t *testing.T) {
 			t.Parallel()
 
 			ts := newTestService(t)
+			ts.expectSettings(disabledRow)
 			ts.expectPass(status)
 			if stops {
 				ts.supervisord.On("StopSupervisedService", "otel-collector").Return(nil).Once()
 			}
-			require.NoError(t, ts.UpdateConfiguration(t.Context(), settings))
+			require.NoError(t, ts.UpdateConfiguration(t.Context()))
 			assert.NoFileExists(t, ts.configPath)
 		})
 	}
@@ -327,10 +329,11 @@ func TestUpdateConfigurationDisabled(t *testing.T) {
 		t.Parallel()
 
 		ts := newTestService(t)
+		ts.expectSettings(enabledRow)
 		ts.expectState(models.OtelPausedByDatasource, true)
 		ts.expectPass("RUNNING")
 		ts.supervisord.On("StopSupervisedService", "otel-collector").Return(errors.New("no supervisord")).Once()
-		require.EqualError(t, ts.UpdateConfiguration(t.Context(), enabledSettings()), "failed to stop the collector: no supervisord")
+		require.EqualError(t, ts.UpdateConfiguration(t.Context()), "failed to stop the collector: no supervisord")
 	})
 }
 
@@ -349,10 +352,11 @@ func TestUpdateConfigurationWaitsWhilePaused(t *testing.T) {
 			t.Parallel()
 
 			ts := newTestService(t)
+			ts.expectSettings(enabledRow)
 			ts.expectState(tc.pauseReason, tc.evaluated)
 			ts.expectPass("STOPPED")
 
-			require.NoError(t, ts.UpdateConfiguration(t.Context(), enabledSettings()))
+			require.NoError(t, ts.UpdateConfiguration(t.Context()))
 			assert.NoFileExists(t, ts.configPath)
 		})
 	}
@@ -363,13 +367,14 @@ func TestUpdateConfigurationReadsTheCopyOfLostSettings(t *testing.T) {
 	t.Parallel()
 
 	ts := newTestService(t)
+	ts.expectSettings("{}")
 	ts.sql.ExpectQuery("SELECT settings FROM otel_state").WillReturnRows(sqlmock.NewRows([]string{"settings"}).
 		AddRow(`{"collector_enabled":true,"logs_retention_days":7}`))
 	ts.expectState("", true)
 	ts.expectPass("")
 	ts.expectStart(nil)
 
-	require.NoError(t, ts.UpdateConfiguration(t.Context(), &models.Settings{}))
+	require.NoError(t, ts.UpdateConfiguration(t.Context()))
 	b, err := os.ReadFile(ts.configPath)
 	require.NoError(t, err)
 	assert.Equal(t, ts.config(t), string(b))
@@ -379,18 +384,20 @@ func TestUpdateConfigurationRecordsError(t *testing.T) {
 	t.Parallel()
 
 	ts := newTestService(t)
+	ts.expectSettings(enabledRow)
 	ts.expectState("", true)
+	ts.expectSettings(enabledRow)
 	ts.expectState("", true)
 	ts.supervisord.On("UpdateOtelCollector").Return(errors.New("no supervisord")).Once()
 	ts.expectPass("")
 	ts.expectStart(nil)
 
 	assert.Empty(t, ts.LastError())
-	err := ts.UpdateConfiguration(t.Context(), enabledSettings())
+	err := ts.UpdateConfiguration(t.Context())
 	require.EqualError(t, err, "failed to update the collector's program: no supervisord")
 	assert.Equal(t, err.Error(), ts.LastError())
 
-	require.NoError(t, ts.UpdateConfiguration(t.Context(), enabledSettings()))
+	require.NoError(t, ts.UpdateConfiguration(t.Context()))
 	assert.Empty(t, ts.LastError())
 }
 
@@ -400,8 +407,9 @@ func TestUpdateConfigurationNeverRunsWithDefaultPasswords(t *testing.T) {
 
 	ts := newTestService(t)
 	ts.externalDefaultPasswords = true
+	ts.expectSettings(enabledRow)
 	ts.expectPass("STOPPED")
-	require.NoError(t, ts.UpdateConfiguration(t.Context(), enabledSettings()))
+	require.NoError(t, ts.UpdateConfiguration(t.Context()))
 	assert.NoFileExists(t, ts.configPath)
 }
 
@@ -444,6 +452,33 @@ func TestReconcileRequestsStateUpdateOnChange(t *testing.T) {
 	ts.state.On("RequestStateUpdate", mock.Anything, models.PMMServerAgentID).Once()
 	require.NoError(t, ts.reconcile(t.Context()))
 	ts.state.AssertNumberOfCalls(t, "RequestStateUpdate", 2)
+}
+
+func TestUpdatesReadTheSettingsUnderTheLock(t *testing.T) {
+	t.Parallel()
+
+	for name, update := range map[string]func(*Service, context.Context) error{
+		"Reconcile":           (*Service).reconcile,
+		"UpdateConfiguration": (*Service).UpdateConfiguration,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			ts := newTestService(t)
+			ts.updateM.Lock()
+			done := make(chan error, 1)
+			go func() { done <- update(ts.Service, t.Context()) }()
+			// Time for a read that is too early. The mock refuses it, because nothing is expected yet.
+			time.Sleep(50 * time.Millisecond)
+
+			// While the update waits, the collector is switched off.
+			ts.expectSettings(disabledRow)
+			ts.expectPass("STOPPED")
+			ts.updateM.Unlock()
+			require.NoError(t, <-done)
+			assert.NoFileExists(t, ts.configPath)
+		})
+	}
 }
 
 func TestRunLogsAFailureOnce(t *testing.T) {

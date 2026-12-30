@@ -107,7 +107,7 @@ func newTestServerWithHA(t *testing.T, db *reform.DB, haEnabled bool) (*Server, 
 
 	var otel mockOtelService
 	otel.Test(t)
-	otel.On("UpdateConfiguration", mock.Anything, mock.Anything).Return(nil)
+	otel.On("UpdateConfiguration", mock.Anything).Return(nil)
 	otel.On("EnableError").Return(nil)
 	var otelCleaner mockOtelCleaner
 	otelCleaner.Test(t)
@@ -1030,9 +1030,7 @@ func TestUpdateConfigurationsAppliesOtel(t *testing.T) {
 
 			s, _ := newTestServer(t, reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf)))
 			otel := newMockOtelService(t)
-			otel.On("UpdateConfiguration", mock.Anything, mock.MatchedBy(func(settings *models.Settings) bool {
-				return settings.IsOtelCollectorEnabled() && settings.Otel.LogsRetentionDays == 3
-			})).Return(otelErr).Once()
+			otel.On("UpdateConfiguration", mock.Anything).Return(otelErr).Once()
 			s.otel = otel
 
 			require.NoError(t, s.UpdateConfigurations(t.Context()))
