@@ -18,19 +18,12 @@ import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import { describe, expect, it } from 'vitest';
 import Table from '../../../components/table/table';
-import { nameColumns, renderInPmm } from '../../../test-utils';
+import { colorOf, nameColumns, renderInPmm } from '../../../test-utils';
 import { pmmColorTokens } from './pmm-color-tokens';
 
 // The floating shadow, as computed styles list it.
 const FLOATING_SHADOW_LIGHT =
   '0px 1px 2px rgba(20, 18, 24, 0.06),0px 8px 24px rgba(20, 18, 24, 0.12)';
-
-// A color as computed styles report it.
-const colorOf = (color: string) => {
-  const probe = document.createElement('div');
-  probe.style.backgroundColor = color;
-  return probe.style.backgroundColor;
-};
 
 describe('pmm theme shapes', () => {
   it.each(['contained', 'outlined'] as const)(

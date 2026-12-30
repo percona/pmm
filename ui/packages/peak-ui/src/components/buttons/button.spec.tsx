@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
-import { createTheme, ThemeProvider } from '@mui/material/styles';
+import { alpha, createTheme, ThemeProvider } from '@mui/material/styles';
 import type { Theme, PaletteMode } from '@mui/material/styles';
 import type { ButtonProps } from '@mui/material/Button';
 import Button from '@mui/material/Button';
@@ -157,6 +157,37 @@ describe.each(THEMES)('MuiButton design contract — %s theme', (themeName) => {
         }
 
         expect(disabled.color).toBe(theme.palette.text.disabled);
+      }
+    );
+
+    it.each(['error', 'success', 'warning', 'info'] as const)(
+      'keeps %s buttons in their own color',
+      (color) => {
+        const tone = theme.palette[color];
+        const hover = (variant: (typeof VARIANTS)[number]) =>
+          (rootStyle(theme, { variant, color })['&:hover'] ?? {}) as Record<
+            string,
+            unknown
+          >;
+
+        expect(hover('contained').backgroundColor).toBe(tone.dark);
+        expect(hover('contained').color).toBe(
+          theme.palette.getContrastText(tone.dark)
+        );
+        expect(
+          rootStyle(theme, { variant: 'outlined', color }).borderColor
+        ).toBe(tone.main);
+        // MUI tints these from the color's own palette entry.
+        for (const variant of ['outlined', 'text'] as const) {
+          expect(hover(variant)).not.toHaveProperty('backgroundColor');
+          expect(hover(variant)).not.toHaveProperty('color');
+          expect(hover(variant)).not.toHaveProperty('borderColor');
+          expect(
+            rootStyle(theme, { variant, color })['&.Mui-focusVisible']
+          ).toEqual(
+            expect.objectContaining({ backgroundColor: alpha(tone.main, 0.3) })
+          );
+        }
       }
     );
 

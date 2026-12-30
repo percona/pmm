@@ -1,19 +1,18 @@
-import type { ThemeOptions } from '@mui/material';
+import { createTheme, type Theme, type ThemeOptions } from '@mui/material';
 import { describe, expect, it } from 'vitest';
 import baseThemeOptions from './themes/base/BaseTheme';
 import { mergeThemeOptions } from './merge-theme-options';
 
-const mockTheme = {
-  palette: {
-    mode: 'light',
-    divider: '#ccc',
-    background: { default: '#fafafa', paper: '#fff' },
-  },
-} as const;
-
 describe('mergeThemeOptions', () => {
   it('composes CssBaseline object overrides with child function overrides', () => {
-    const merged = mergeThemeOptions(baseThemeOptions('light'), {
+    const base: ThemeOptions = {
+      components: {
+        MuiCssBaseline: {
+          styleOverrides: { code: { color: 'black' } },
+        },
+      },
+    };
+    const merged = mergeThemeOptions(base, {
       components: {
         MuiCssBaseline: {
           styleOverrides: () => ({
@@ -27,10 +26,10 @@ describe('mergeThemeOptions', () => {
     expect(typeof styleOverrides).toBe('function');
 
     const resolved = (
-      styleOverrides as (theme: typeof mockTheme) => Record<string, unknown>
-    )(mockTheme);
+      styleOverrides as (theme: Theme) => Record<string, unknown>
+    )(createTheme());
 
-    expect(resolved['code:not(pre code)']).toBeDefined();
+    expect(resolved.code).toMatchObject({ color: 'black' });
     expect(resolved.body).toMatchObject({ backgroundColor: 'blue' });
   });
 
@@ -82,8 +81,11 @@ describe('mergeThemeOptions', () => {
       },
     });
 
-    const inlineCode =
-      merged.components?.MuiCssBaseline?.styleOverrides?.['code:not(pre code)'];
+    const styleOverrides = merged.components?.MuiCssBaseline
+      ?.styleOverrides as (theme: Theme) => Record<string, unknown>;
+    const inlineCode = styleOverrides(createTheme(baseThemeOptions('light')))[
+      'code:not(pre code)'
+    ];
 
     expect(inlineCode).toMatchObject({ color: 'hotpink' });
     expect(inlineCode).toHaveProperty('fontFamily');

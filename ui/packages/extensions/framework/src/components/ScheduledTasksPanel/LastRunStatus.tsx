@@ -42,7 +42,8 @@ export interface LastRunStatusProps {
   onOpenRun?: () => void;
 }
 
-const mutedChipSx = {
+/** Chips that report the absence of something, such as a run or a schedule. */
+export const mutedChipSx = {
   color: 'text.secondary',
   borderColor: 'divider',
 } as const;

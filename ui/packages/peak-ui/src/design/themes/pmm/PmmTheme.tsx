@@ -1,9 +1,4 @@
-import {
-  PaletteMode,
-  ThemeOptions,
-  createTheme,
-  getContrastRatio,
-} from '@mui/material';
+import { PaletteMode, ThemeOptions, createTheme } from '@mui/material';
 import { mergeThemeOptions } from '../../merge-theme-options';
 
 import { dialogClasses } from '@mui/material/Dialog';
@@ -40,12 +35,6 @@ export const pmmPrimaryDark = {
   outlinedBorder: 'rgba(182, 178, 255, 0.75)',
 };
 
-const readableOn = (background: string) =>
-  getContrastRatio(primitives.pure.white, background) >=
-  getContrastRatio(primitives.pure.black, background)
-    ? primitives.pure.white
-    : primitives.pure.black;
-
 const fontBody =
   "'Inter', 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif";
 
@@ -78,6 +67,8 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
   const newOptions: ThemeOptions = {
     palette: {
       mode,
+      // Button labels pick black or white at WCAG AA.
+      contrastThreshold: 4.5,
       primary,
       background: { default: tokens.canvas, paper: tokens.surface },
       surfaces: { low: tokens.canvas, high: tokens.surface },
@@ -148,11 +139,6 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
           body: {
             backgroundColor: theme.palette.background.default,
           },
-          'code:not(pre code)': {
-            color: tokens.textSecondary,
-            backgroundColor: tokens.hover,
-            borderColor: tokens.border,
-          },
         }),
       },
       MuiInputBase: {
@@ -161,9 +147,12 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
             fontSize: theme.typography.inputText.fontSize,
             lineHeight: theme.typography.inputText.lineHeight,
           }),
-          input: {
-            '&::placeholder': { color: tokens.textSecondary, opacity: 1 },
-          },
+          input: ({ theme }) => ({
+            '&::placeholder': {
+              color: theme.palette.text.secondary,
+              opacity: 1,
+            },
+          }),
         },
       },
       MuiButton: {
@@ -184,23 +173,14 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
                     '&.Mui-disabled': { borderWidth: 1 },
                   }
                 : {};
-            const tone =
-              ownerState.color && ownerState.color !== 'inherit'
-                ? theme.palette[ownerState.color]
-                : theme.palette.primary;
-            // Each color hovers to its own dark shade, under a label that stays readable.
-            const fill =
-              variant === 'contained' && ownerState.color !== 'inherit'
-                ? {
-                    color: readableOn(tone.main),
-                    '&:hover': {
-                      backgroundColor: tone.dark,
-                      color: readableOn(tone.dark),
-                    },
-                  }
-                : {};
+            const color = ownerState.color ?? 'primary';
             return {
-              ...fill,
+              ...(variant === 'contained' &&
+                color !== 'inherit' && {
+                  color: theme.palette.getContrastText(
+                    theme.palette[color].main
+                  ),
+                }),
               borderRadius: theme.shape.borderRadiusMd,
               minHeight: { large: 40, medium: 36, small: 30 }[size],
               padding: `4px ${sidePadding[size]}px`,
@@ -211,7 +191,6 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
               ...hairline,
               boxShadow: 'none',
               '&:hover': {
-                ...fill['&:hover'],
                 ...hairline['&:hover'],
                 boxShadow: 'none',
               },
@@ -388,18 +367,19 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
       },
       MuiTableRow: {
         styleOverrides: {
-          root: {
-            // Nested under the body so it outranks the row tints the table sets through sx.
-            '.MuiTableBody-root &:hover > td': {
-              backgroundColor: tokens.hover,
+          root: ({ theme }) => ({
+            // Nested under the body so it outranks the row tints material-react-table sets through sx;
+            // data-index marks its rows, so plain tables get no hover tint.
+            '.MuiTableBody-root &[data-index]:hover > td': {
+              backgroundColor: theme.palette.action.hover,
               '&::after': { backgroundColor: 'transparent' },
             },
             '.MuiTableBody-root &.Mui-selected > td, .MuiTableBody-root &.Mui-selected:hover > td':
               {
-                backgroundColor: tokens.selected,
+                backgroundColor: theme.palette.action.selected,
                 '&::after': { backgroundColor: 'transparent' },
               },
-          },
+          }),
         },
       },
       MuiAlert: {
@@ -449,9 +429,6 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
           },
         },
       }),
-      MuiAccordion: {
-        styleOverrides: { root: { borderColor: tokens.border } },
-      },
       // The base's lighter outlined tones are below 4.5:1 on light surfaces.
       ...(mode === 'light' && {
         MuiChip: {

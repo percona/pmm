@@ -13,7 +13,11 @@ import {
 } from '@mui/material/styles';
 import { describe, expect, it } from 'vitest';
 import Table from '../../../components/table';
-import { renderInPmm as renderInPmmMode } from '../../../test-utils';
+import {
+  colorOf,
+  nameColumns,
+  renderInPmm as renderInPmmMode,
+} from '../../../test-utils';
 import pmmThemeOptions from './PmmTheme';
 import { pmmColorTokens } from './pmm-color-tokens';
 
@@ -26,11 +30,17 @@ const COLORS = [
   'success',
 ] as const;
 
-// A color as computed styles report it.
-const colorOf = (color: string) => {
-  const probe = document.createElement('div');
-  probe.style.color = color;
-  return probe.style.color;
+// What a translucent color looks like over an opaque background.
+const blend = (color: string, background: string) => {
+  const channels = (value: string) =>
+    decomposeColor(value.startsWith('#') ? hexToRgb(value) : value)
+      .values as number[];
+  const [r, g, b, alpha = 1] = channels(color);
+  const base = channels(background);
+  const mixed = [r, g, b].map((channel, i) =>
+    Math.round(channel * alpha + base[i] * (1 - alpha))
+  );
+  return `rgb(${mixed.join(', ')})`;
 };
 
 describe.each(['light', 'dark'] as const)('pmm theme colors, %s', (mode) => {
@@ -85,8 +95,14 @@ describe.each(['light', 'dark'] as const)('pmm theme colors, %s', (mode) => {
     );
     const style = getComputedStyle(screen.getByRole('button'));
 
+    const { main, dark } = theme.palette[color];
+
     expect(
-      getContrastRatio(style.color, theme.palette[color].main)
+      getContrastRatio(blend(style.color, main), main)
+    ).toBeGreaterThanOrEqual(4.5);
+    const hoverLabel = theme.palette.getContrastText(dark);
+    expect(
+      getContrastRatio(blend(hoverLabel, dark), dark)
     ).toBeGreaterThanOrEqual(4.5);
   });
 
@@ -102,15 +118,11 @@ describe.each(['light', 'dark'] as const)('pmm theme colors, %s', (mode) => {
   });
 
   it('keeps secondary text readable on selected rows', () => {
-    const [r, g, b, alpha] = decomposeColor(tokens.selected).values as number[];
-    const base = decomposeColor(hexToRgb(tokens.surface)).values as number[];
-    const blended = [r, g, b].map((channel, i) =>
-      Math.round(channel * alpha + base[i] * (1 - alpha))
-    );
+    const row = blend(tokens.selected, tokens.surface);
 
-    expect(
-      getContrastRatio(tokens.textSecondary, `rgb(${blended.join(', ')})`)
-    ).toBeGreaterThanOrEqual(4.5);
+    expect(getContrastRatio(tokens.textSecondary, row)).toBeGreaterThanOrEqual(
+      4.5
+    );
   });
 
   it('paints selected table rows with the neutral token', () => {
@@ -118,7 +130,7 @@ describe.each(['light', 'dark'] as const)('pmm theme colors, %s', (mode) => {
       <Table
         tableName="rows"
         noDataMessage="No rows"
-        columns={[{ accessorKey: 'name', header: 'Name' }]}
+        columns={nameColumns}
         data={[{ name: 'mysql-1' }]}
         enableRowSelection
         state={{ rowSelection: { 0: true } }}
@@ -129,6 +141,28 @@ describe.each(['light', 'dark'] as const)('pmm theme colors, %s', (mode) => {
       getComputedStyle(screen.getByRole('cell', { name: 'mysql-1' }))
         .backgroundColor
     ).toBe(colorOf(tokens.selected));
+  });
+
+  it('tints hovered rows of material-react-table only', () => {
+    renderInPmm(
+      <Table
+        tableName="rows"
+        noDataMessage="No rows"
+        columns={nameColumns}
+        data={[{ name: 'mysql-1' }]}
+      />
+    );
+    const root = theme.components?.MuiTableRow?.styleOverrides?.root as (
+      props: unknown
+    ) => Record<string, unknown>;
+    const hovers = Object.keys(root({ theme, ownerState: {} })).filter(
+      (selector) => !selector.includes('Mui-selected')
+    );
+
+    expect(hovers).toEqual(['.MuiTableBody-root &[data-index]:hover > td']);
+    expect(
+      screen.getByRole('cell', { name: 'mysql-1' }).closest('tr')
+    ).toHaveAttribute('data-index');
   });
 
   it('colors inline code with the secondary text token', () => {

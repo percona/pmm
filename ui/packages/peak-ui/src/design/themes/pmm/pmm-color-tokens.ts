@@ -1,14 +1,19 @@
+import { primitives } from '../base';
+
+const { black } = primitives.primary;
+
 // PMM's warm neutrals, one set per mode. Text reaches 4.5:1 and controlBorder 3:1 on every surface.
+// Literals are shades the neutral scale has no step for: the off-white canvas and dark's charcoals.
 export const pmmColorTokens = {
   light: {
     canvas: '#FBFAF9',
     surface: '#FFFFFF',
-    surfaceSubtle: '#F4F3F3',
-    border: '#E5E3E3',
-    borderStrong: '#CFCCCC',
-    controlBorder: '#8A8686',
-    text: '#282727',
-    textSecondary: '#6B6767',
+    surfaceSubtle: black[50],
+    border: black[100],
+    borderStrong: black[200],
+    controlBorder: black[400],
+    text: black[950],
+    textSecondary: black[500],
     textDisabled: '#A19D9D',
     hover: 'rgba(40, 39, 39, 0.04)',
     selected: 'rgba(40, 39, 39, 0.07)',
