@@ -79,7 +79,7 @@ jobs:
                 jq -R --arg e "$engine" '{engine: $e, version: ., arches: (if . == "5.7" then ["amd64"] else ["amd64", "arm64"] end)}'
             done | jq -sc .
           }
-          all='["ps","mysql","mariadb","pxc-proxysql","psmdb","haproxy","kerberos","external","valkey","pdpgsql","pgsql","ssl-pdpgsql","pcsm"]'
+          all='["ps","mysql","mariadb","pxc-proxysql","psmdb","haproxy","kerberos","external","valkey","pdpgsql","pgsql","ssl-pdpgsql","pcsm","operations-node"]'
           if [ -n "$ENGINES" ]; then
             engines=$(jq -Rc 'split(",") | map(gsub(" "; "")) | map(select(. != ""))' <<<"$ENGINES")
             if [ "$engines" = '[]' ]; then
@@ -126,6 +126,7 @@ jobs:
               pick ssl-pdpgsql "^$images/ssl-pdpgsql/"
               pick pgsql "^$images/pgsql/(Dockerfile|pgss_setup\.sh|run_queries\.sh)$"
               pick pcsm "^$images/pcsm/Dockerfile$"
+              pick operations-node "^$images/operations-node/(Dockerfile|scan_fault\.py)$"
               engines="[$(IFS=,; echo "${picked[*]}")]"
             fi
           fi
