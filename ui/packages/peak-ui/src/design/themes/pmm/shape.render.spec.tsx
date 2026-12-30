@@ -18,18 +18,12 @@ import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import { describe, expect, it } from 'vitest';
 import Table from '../../../components/table/table';
-import { nameColumns, renderInPmm } from '../../../test-utils';
+import { colorOf, nameColumns, renderInPmm } from '../../../test-utils';
+import { pmmColorTokens } from './pmm-color-tokens';
 
 // The floating shadow, as computed styles list it.
 const FLOATING_SHADOW_LIGHT =
   '0px 1px 2px rgba(20, 18, 24, 0.06),0px 8px 24px rgba(20, 18, 24, 0.12)';
-
-// A color as computed styles report it.
-const colorOf = (color: string) => {
-  const probe = document.createElement('div');
-  probe.style.backgroundColor = color;
-  return probe.style.backgroundColor;
-};
 
 describe('pmm theme shapes', () => {
   it.each(['contained', 'outlined'] as const)(
@@ -172,7 +166,7 @@ describe('pmm theme shapes', () => {
   });
 
   it('frames tables like cards, with a muted header and no line under the last row', () => {
-    const { theme } = renderInPmm(
+    renderInPmm(
       <TableContainer data-testid="frame">
         <MuiTable>
           <TableHead>
@@ -195,12 +189,9 @@ describe('pmm theme shapes', () => {
 
     expect(frame.borderTopWidth).toBe('1px');
     expect(frame.borderRadius).toBe('12px');
-    const header = getComputedStyle(screen.getByRole('columnheader'));
-    const tint = theme.palette.action.hover;
-    expect(header.backgroundColor).toBe(
-      colorOf(theme.palette.background.paper)
-    );
-    expect(header.backgroundImage).toBe(`linear-gradient(${tint}, ${tint})`);
+    expect(
+      getComputedStyle(screen.getByRole('columnheader')).backgroundColor
+    ).toBe(colorOf(pmmColorTokens.light.surfaceSubtle));
     expect(
       getComputedStyle(screen.getByText('mysql-1')).borderBottomWidth
     ).not.toBe('0px');

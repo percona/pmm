@@ -1,4 +1,5 @@
 import {
+  alpha,
   createTheme,
   type ComponentsOverrides,
   type CSSObject,
@@ -6,6 +7,7 @@ import {
   type Theme,
   type ThemeOptions,
 } from '@mui/material/styles';
+import type { ButtonProps } from '@mui/material/Button';
 import { DatePickerToolbarClassKey } from '@mui/x-date-pickers/DatePicker';
 import { MultiSectionDigitalClockClassKey } from '@mui/x-date-pickers';
 import { inputBaseClasses } from '@mui/material/InputBase';
@@ -565,14 +567,27 @@ const rowStateStyles = (theme: Theme): CSSObject => ({
   },
 });
 
-const buttonVariantStyles = (variant: string, theme: Theme): CSSObject => {
+const buttonVariantStyles = (
+  variant: string,
+  theme: Theme,
+  color: ButtonProps['color'] = 'primary'
+): CSSObject => {
+  // Only primary has its own state tokens; MUI tints the other colors' hover from their palette entry.
+  const tone =
+    color === 'primary' || color === 'inherit'
+      ? undefined
+      : theme.palette[color];
+  const focusVisible = tone
+    ? alpha(tone.main, 0.3)
+    : theme.palette.primary.focusVisible;
   switch (variant) {
     case 'contained':
       return {
         border: '2px solid transparent',
         boxShadow: BUTTON_ELEVATION_2,
         '&:hover': {
-          backgroundColor: theme.palette.primary.dark,
+          backgroundColor: (tone ?? theme.palette.primary).dark,
+          ...(tone && { color: theme.palette.getContrastText(tone.dark) }),
           border: '2px solid transparent',
           boxShadow: BUTTON_ELEVATION_4,
         },
@@ -587,16 +602,18 @@ const buttonVariantStyles = (variant: string, theme: Theme): CSSObject => {
       return {
         borderWidth: 2,
         borderStyle: 'solid',
-        borderColor: theme.palette.primary.main,
+        borderColor: (tone ?? theme.palette.primary).main,
         '&:hover': {
           borderWidth: 2,
-          backgroundColor: theme.palette.primary.hover,
-          borderColor: theme.palette.primary.light,
-          color: theme.palette.primary.light,
+          ...(!tone && {
+            backgroundColor: theme.palette.primary.hover,
+            borderColor: theme.palette.primary.light,
+            color: theme.palette.primary.light,
+          }),
         },
         // Ripples are off, so keyboard focus needs a look of its own.
         '&.Mui-focusVisible': {
-          backgroundColor: theme.palette.primary.focusVisible,
+          backgroundColor: focusVisible,
         },
         '&.Mui-disabled': {
           borderWidth: 2,
@@ -606,12 +623,14 @@ const buttonVariantStyles = (variant: string, theme: Theme): CSSObject => {
     default:
       return {
         border: 'none',
-        '&:hover': {
-          backgroundColor: theme.palette.primary.hover,
-          color: theme.palette.primary.light,
-        },
+        ...(!tone && {
+          '&:hover': {
+            backgroundColor: theme.palette.primary.hover,
+            color: theme.palette.primary.light,
+          },
+        }),
         '&.Mui-focusVisible': {
-          backgroundColor: theme.palette.primary.focusVisible,
+          backgroundColor: focusVisible,
         },
         '&.Mui-disabled': {
           color: theme.palette.text.disabled,
@@ -911,19 +930,19 @@ const baseThemeOptions = (mode: PaletteMode): ThemeOptions => {
     },
     components: {
       MuiCssBaseline: {
-        styleOverrides: {
+        styleOverrides: (theme) => ({
           'code:not(pre code)': {
             ...codeTypography,
             fontSize: '0.875em',
-            color: tokens.text.secondary,
-            backgroundColor: tokens.action.hover,
-            border: `1px solid ${tokens.lines.contour}`,
+            color: theme.palette.text.secondary,
+            backgroundColor: theme.palette.action.hover,
+            border: `1px solid ${theme.palette.dividers?.contour}`,
             borderRadius: `${shape.borderRadiusXs}px`,
             padding: '0 0.125em 0.0625em',
             whiteSpace: 'break-spaces' as const,
             wordBreak: 'break-word' as const,
           },
-        },
+        }),
       },
       MuiInputBase: {
         styleOverrides: {
@@ -1083,7 +1102,7 @@ const baseThemeOptions = (mode: PaletteMode): ThemeOptions => {
                 marginRight: iconEdgePull ? -iconEdgePull : 0,
               },
 
-              ...buttonVariantStyles(variant, theme),
+              ...buttonVariantStyles(variant, theme, ownerState.color),
             };
           },
         },
@@ -1443,7 +1462,7 @@ const baseThemeOptions = (mode: PaletteMode): ThemeOptions => {
           root: ({ theme }) => ({
             borderWidth: '1px',
             borderStyle: 'solid',
-            borderColor: 'rgba(44, 50, 62, 0.25)', // TODO move into pallet =#2C323E 25%
+            borderColor: theme.palette.divider,
             borderRadius: theme.shape.borderRadiusMd,
             backgroundColor: theme.palette.action.hover,
             boxShadow: 'none',

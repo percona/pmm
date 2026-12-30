@@ -41,7 +41,7 @@ export const Unavailable = ({ reason }: UnavailableProps) => {
       <Box
         component="span"
         aria-label={phrase}
-        sx={{ color: 'text.disabled', cursor: 'help' }}
+        sx={{ color: 'text.secondary', cursor: 'help' }}
       >
         —
       </Box>

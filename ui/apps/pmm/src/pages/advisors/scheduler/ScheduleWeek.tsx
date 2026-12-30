@@ -98,7 +98,7 @@ export const ScheduleWeek: FC<ScheduleWeekProps> = ({
               height: 18,
               fontFamily: MONO_FONT,
               fontSize: 11,
-              color: 'text.disabled',
+              color: 'text.secondary',
             }}
           >
             {AXIS_HOURS.map((hour, i) => (

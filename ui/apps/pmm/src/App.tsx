@@ -1,5 +1,3 @@
-import type { PaletteMode } from '@mui/material';
-import type { ThemeOptions } from '@mui/material/styles';
 import { LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFnsV3';
 import {
@@ -23,33 +21,9 @@ const queryClient = new QueryClient({
   },
 });
 
-const DARK_BACKGROUND_COLOR = 'rgb(17, 18, 23)';
-
-// pmmThemeOptions with the dark background overridden; `paper` is included
-// because most page surfaces (RTA, Grafana frame, settings) paint with it
-const themeOptions = (mode: PaletteMode): ThemeOptions => {
-  const options = pmmThemeOptions(mode);
-
-  if (mode !== 'dark') {
-    return options;
-  }
-
-  return {
-    ...options,
-    palette: {
-      ...options.palette,
-      background: {
-        ...options.palette?.background,
-        default: DARK_BACKGROUND_COLOR,
-        paper: DARK_BACKGROUND_COLOR,
-      },
-    },
-  };
-};
-
 const App = () => {
   return (
-    <ThemeContextProvider themeOptions={themeOptions}>
+    <ThemeContextProvider themeOptions={pmmThemeOptions}>
       <ThemeClass />
       <LocalizationProvider dateAdapter={AdapterDateFns}>
         <SnackbarProvider

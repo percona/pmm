@@ -8,11 +8,8 @@ import { listItemIconClasses } from '@mui/material/ListItemIcon';
 import { listItemButtonClasses } from '@mui/material/ListItemButton';
 import { outlinedInputClasses } from '@mui/material/OutlinedInput';
 import { tableCellClasses } from '@mui/material/TableCell';
-import baseThemeOptions, {
-  primitives,
-  semanticTokensLight,
-  semanticTokensDark,
-} from '../base';
+import baseThemeOptions, { primitives } from '../base';
+import { pmmColorTokens } from './pmm-color-tokens';
 
 // PMM Primary color tokens
 export const pmmPrimaryLight = {
@@ -37,10 +34,6 @@ export const pmmPrimaryDark = {
   focusVisible: 'rgba(182, 178, 255, 0.5)',
   outlinedBorder: 'rgba(182, 178, 255, 0.75)',
 };
-
-// PMM semantic color tokens
-const pmmTokensLight = { ...semanticTokensLight };
-const pmmTokensDark = { ...semanticTokensDark };
 
 const fontBody =
   "'Inter', 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif";
@@ -67,15 +60,37 @@ const FLOATING_SHADOW = {
 };
 
 const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
-  const tokens = mode === 'light' ? pmmTokensLight : pmmTokensDark;
+  const tokens = pmmColorTokens[mode];
   const primary = mode === 'light' ? pmmPrimaryLight : pmmPrimaryDark;
   const baseOptions = baseThemeOptions(mode);
 
   const newOptions: ThemeOptions = {
     palette: {
       mode,
-      surfaces: tokens.surfaces,
+      // Button labels pick black or white at WCAG AA.
+      contrastThreshold: 4.5,
       primary,
+      background: { default: tokens.canvas, paper: tokens.surface },
+      surfaces: { low: tokens.canvas, high: tokens.surface },
+      text: {
+        primary: tokens.text,
+        secondary: tokens.textSecondary,
+        disabled: tokens.textDisabled,
+      },
+      divider: tokens.border,
+      dividers: {
+        divider: tokens.border,
+        dividerStrong: tokens.borderStrong,
+        dividerStronger: tokens.text,
+        contour: tokens.border,
+      },
+      action: {
+        active: tokens.text,
+        hover: tokens.hover,
+        selected: tokens.selected,
+      },
+      // The base red is below 4.5:1 as text on the charcoal surface.
+      ...(mode === 'dark' && { error: { main: primitives.tech.redis[400] } }),
     },
     // Sm rounds menu items, Md buttons, inputs and papers, Lg cards, dialogs and tables.
     // borderRadius keeps the base 5px, since it scales every numeric sx borderRadius.
@@ -132,6 +147,12 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
             fontSize: theme.typography.inputText.fontSize,
             lineHeight: theme.typography.inputText.lineHeight,
           }),
+          input: ({ theme }) => ({
+            '&::placeholder': {
+              color: theme.palette.text.secondary,
+              opacity: 1,
+            },
+          }),
         },
       },
       MuiButton: {
@@ -152,7 +173,14 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
                     '&.Mui-disabled': { borderWidth: 1 },
                   }
                 : {};
+            const color = ownerState.color ?? 'primary';
             return {
+              ...(variant === 'contained' &&
+                color !== 'inherit' && {
+                  color: theme.palette.getContrastText(
+                    theme.palette[color].main
+                  ),
+                }),
               borderRadius: theme.shape.borderRadiusMd,
               minHeight: { large: 40, medium: 36, small: 30 }[size],
               padding: `4px ${sidePadding[size]}px`,
@@ -162,7 +190,10 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
                 : { fontSize: 13 }),
               ...hairline,
               boxShadow: 'none',
-              '&:hover': { ...hairline['&:hover'], boxShadow: 'none' },
+              '&:hover': {
+                ...hairline['&:hover'],
+                boxShadow: 'none',
+              },
               // MUI raises contained buttons when pressed or focused; focus gets an outline instead.
               '&:active': { boxShadow: 'none' },
               '&.Mui-focusVisible': {
@@ -199,9 +230,13 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
           root: ({ theme, ownerState }) => ({
             borderRadius: theme.shape.borderRadiusMd,
             // Focus keeps its 2px outline so it stays easy to spot.
-            [`& .${outlinedInputClasses.notchedOutline}`]: { borderWidth: 1 },
+            [`& .${outlinedInputClasses.notchedOutline}`]: {
+              borderWidth: 1,
+              borderColor: tokens.controlBorder,
+            },
             [`&:hover .${outlinedInputClasses.notchedOutline}`]: {
               borderWidth: 1,
+              borderColor: tokens.textSecondary,
             },
             [`&.Mui-disabled .${outlinedInputClasses.notchedOutline}`]: {
               borderWidth: 1,
@@ -307,17 +342,15 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
             },
           }),
           // Nested under the head so it outranks material-react-table's own sx on header cells.
-          head: ({ theme }) => ({
+          head: {
             '.MuiTableHead-root &': {
               fontSize: '0.75rem',
               fontWeight: 500,
               paddingLeft: 12,
               paddingRight: 12,
-              // A tint over the paper, since PMM's dark pages paint both backgrounds alike.
-              backgroundColor: theme.palette.background.paper,
-              backgroundImage: `linear-gradient(${theme.palette.action.hover}, ${theme.palette.action.hover})`,
+              backgroundColor: tokens.surfaceSubtle,
             },
-          }),
+          },
         },
       },
       // Framed like a card; the frame closes the table, so its last row needs no line of its own.
@@ -329,6 +362,23 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
             [`& tr:last-child > .${tableCellClasses.body}`]: {
               borderBottom: 0,
             },
+          }),
+        },
+      },
+      MuiTableRow: {
+        styleOverrides: {
+          root: ({ theme }) => ({
+            // Nested under the body so it outranks the row tints material-react-table sets through sx;
+            // data-index marks its rows, so plain tables get no hover tint.
+            '.MuiTableBody-root &[data-index]:hover > td': {
+              backgroundColor: theme.palette.action.hover,
+              '&::after': { backgroundColor: 'transparent' },
+            },
+            '.MuiTableBody-root &.Mui-selected > td, .MuiTableBody-root &.Mui-selected:hover > td':
+              {
+                backgroundColor: theme.palette.action.selected,
+                '&::after': { backgroundColor: 'transparent' },
+              },
           }),
         },
       },
@@ -366,6 +416,42 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
               border: 0,
             },
           }),
+        },
+      },
+      // The base link blue is below 4.5:1 on the light canvas.
+      ...(mode === 'light' && {
+        MuiLink: {
+          styleOverrides: {
+            root: {
+              color: primitives.tech.kubernetes[700],
+              textDecorationColor: primitives.tech.kubernetes[700],
+            },
+          },
+        },
+      }),
+      // The base's lighter outlined tones are below 4.5:1 on light surfaces.
+      ...(mode === 'light' && {
+        MuiChip: {
+          styleOverrides: {
+            outlined: ({ theme, ownerState: { color } }) => {
+              if (!color || color === 'default') {
+                return {};
+              }
+              const tone =
+                color === 'warning'
+                  ? theme.palette.warning.dark
+                  : theme.palette[color].main;
+              return { color: tone, borderColor: tone };
+            },
+          },
+        },
+      }),
+      MuiToggleButton: {
+        styleOverrides: { root: { borderColor: tokens.controlBorder } },
+      },
+      MuiSwitch: {
+        styleOverrides: {
+          track: { backgroundColor: tokens.controlBorder, opacity: 1 },
         },
       },
       MuiAppBar: {

@@ -72,7 +72,7 @@ export const TwoLine: FC<TwoLineProps> = ({
     <Typography
       variant="body2"
       component="span"
-      color={muted ? 'text.disabled' : undefined}
+      color={muted ? 'text.secondary' : undefined}
       sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}
     >
       {primary}

@@ -18,6 +18,13 @@ export const renderInPmm = (node: ReactNode, mode: PaletteMode = 'light') => {
   };
 };
 
+// A color as computed styles report it.
+export const colorOf = (color: string) => {
+  const probe = document.createElement('div');
+  probe.style.color = color;
+  return probe.style.color;
+};
+
 // The smallest peak-ui Table, for specs about how a theme draws one.
 export type NameRow = { name: string };
 export const nameColumns: MRT_ColumnDef<NameRow>[] = [

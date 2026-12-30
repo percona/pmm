@@ -26,6 +26,7 @@ import {
   LastRunStatus,
   type PeriodicTaskResponse,
 } from '../ScheduledTasksPanel';
+import { mutedChipSx } from '../ScheduledTasksPanel/LastRunStatus';
 import { formatTimestamp } from '../../utils/formatTimestamp';
 
 export interface ScheduleCellProps {
@@ -68,7 +69,7 @@ export function ScheduleCell({ task, isLoading = false }: ScheduleCellProps) {
         size="small"
         variant="outlined"
         data-testid="schedule-cell-unscheduled"
-        sx={{ color: 'text.disabled', borderColor: 'divider' }}
+        sx={mutedChipSx}
       />
     );
   }

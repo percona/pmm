@@ -8,5 +8,6 @@ export {
   type SemanticTokens,
 } from './base';
 export { default as pmmThemeOptions } from './pmm';
+export { pmmColorTokens, type PmmColorTokens } from './pmm';
 export { default as sepThemeOptions } from './sep';
 export { sepPrimaryLight, sepPrimaryDark, sepTechnologyColors } from './sep';
