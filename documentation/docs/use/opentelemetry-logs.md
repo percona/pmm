@@ -98,7 +98,7 @@ curl -X POST https://<pmm-server-address>/v1/otel:purge \
   -H "Authorization: Bearer glsa_xxxxx" -d '{}'
 ```
 
-This doesn't change metrics or QAN data. The collector stores the logs that are still in its queue afterwards. To delete those too, turn log storage off, purge the logs, and delete the directory `/srv/otelcol/server-queue` on each PMM Server.
+This doesn't change metrics or QAN data. The collector stores the logs that are still in its queue afterwards. To delete those too, turn log storage off and wait until `supervisorctl status otel-collector` shows `STOPPED` on each PMM Server, which can take up to a minute. Then purge the logs, and delete the directory `/srv/otelcol/server-queue` on each PMM Server.
 
 ## Masked secrets
 
