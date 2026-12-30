@@ -224,12 +224,17 @@ func TestRedactions(t *testing.T) {
 	t.Parallel()
 
 	for line, want := range map[string]string{
-		"Authorization: Bearer hunter2 password=hunter2 glsa_abc_123 ok": "Authorization: [REDACTED] password=[REDACTED] [REDACTED] ok",
-		"Authorization: glsa_abc_123":                                    "Authorization: [REDACTED]",
-		`{"token":"hunter2","user":"bob"}`:                               `{"token":"[REDACTED]","user":"bob"}`,
-		"password => 'hunter2'":                                          "password => '[REDACTED]'",
-		"root:hunter2@tcp(db1:3306)/app":                                 "root:[REDACTED]@tcp(db1:3306)/app",
-		"ALTER ROLE a PASSWORD $t$hunter2$t$ VALID UNTIL 'infinity'":     "ALTER ROLE a PASSWORD $t$[REDACTED]$t$ VALID UNTIL 'infinity'",
+		"Authorization: Bearer hunter2 password=hunter2 glsa_abc_123 ok":  "Authorization: [REDACTED] password=[REDACTED] [REDACTED] ok",
+		"Authorization: glsa_abc_123":                                     "Authorization: [REDACTED]",
+		`{"token":"hunter2","user":"bob"}`:                                `{"token":"[REDACTED]","user":"bob"}`,
+		"password => 'hunter2'":                                           "password => '[REDACTED]'",
+		"root:hunter2@tcp(db1:3306)/app":                                  "root:[REDACTED]@tcp(db1:3306)/app",
+		`{"cmd":"mysql --password \"alpha hunter2\" -h db","user":"bob"}`: `{"cmd":"mysql --password [REDACTED] -h db","user":"bob"}`,
+		`{"cmd":"mysql --password hunter2","user":"bob"}`:                 `{"cmd":"mysql --password [REDACTED]","user":"bob"}`,
+		`{"msg":"ran \"mysql --password hunter2\" twice"}`:                `{"msg":"ran \"mysql --password [REDACTED]\" twice"}`,
+		`mysql --password " hunter2" -h db`:                               "mysql --password [REDACTED] -h db",
+		`AUTH "default" "alpha hunter2" ok`:                               "AUTH [REDACTED] ok",
+		"ALTER ROLE a PASSWORD $t$hunter2$t$ VALID UNTIL 'infinity'":      "ALTER ROLE a PASSWORD $t$[REDACTED]$t$ VALID UNTIL 'infinity'",
 	} {
 		assert.Equal(t, want, redact(line))
 	}

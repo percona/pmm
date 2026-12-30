@@ -50,6 +50,24 @@ password => 'hunter2'
 secretAccessKey: hunter2
 --password hunter2
 --secret-key hunter2
+mysql --password "alpha hunter2"
+mysql --password " hunter2" -h db
+mysql --password 'alpha hunter2'
+mysql --password "it\"s hunter2"
+mysql --password "alpha hunter2
+{"cmd":"mysql --password \"hunter2\" -h db"}
+{"cmd":"mysql --password \"alpha hunter2\" -h db"}
+{"cmd":"mysql --password \"it\\\"s hunter2\" -h db"}
+--password \hunter2
+CONFIG SET requirepass "alpha hunter2"
+CONFIG SET requirepass 'alpha hunter2'
+{"cmd":"CONFIG SET requirepass \" hunter2\""}
+AUTH "alpha hunter2"
+AUTH default "alpha hunter2"
+AUTH pa'hunter2
+AUTH default 'it'hunter2
+requirepass pa'hunter2
+"AUTH" "it\"s hunter2"
 pmm-admin config --server-url=https://admin:hunter2@pmm:443
 
 # must-keep

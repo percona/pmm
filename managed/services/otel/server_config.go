@@ -59,6 +59,12 @@ const (
 	// A quoted value up to its closing quote, with escaped quotes in it.
 	inSingleQuotes = `(?:[^'\\]|\\.|'')*`
 	inDoubleQuotes = `(?:[^"\\]|\\.)*`
+	// A quoted value with its quotes, even when it isn't closed. The quotes can be escaped themselves, as in a JSON text.
+	singleQuoted = `(?:\\'(?:[^'\\]|\\[^'\\]|\\\\\\?.)*(?:\\')?|'` + inSingleQuotes + `'?)`
+	doubleQuoted = `(?:\\"(?:[^"\\]|\\[^"\\]|\\\\\\?.)*(?:\\")?|"` + inDoubleQuotes + `"?)`
+	// The value after a command line flag, and after a Redis command, where a word can have a single quote in it.
+	flagValue  = `(?:` + doubleQuoted + `|` + singleQuoted + `|[^\s"']*[^\s"'\\])`
+	redisValue = `(?:` + doubleQuoted + `|` + singleQuoted + `[^\s"]*|[^\s"]*[^\s"\\])`
 
 	// The name of an attribute whose whole value is a secret. A name can have anything in front of these words, such as
 	// "PGPASSWORD", but no lower case letter behind them, so that "tokenizer" doesn't match.
@@ -93,10 +99,10 @@ var redactions = []struct{ pattern, replacement string }{
 	{`(?i)(\bpassword\s+E?')` + inSingleQuotes, `$1[REDACTED]`},
 	{`(?i)(\bpassword\s+\$[A-Za-z0-9_]*\$)[^$]*`, `$1[REDACTED]`},
 	{`(?i)(\bset\s+password\s+for\s[^=]*=\s*(?:password\s*\(\s*)?')` + inSingleQuotes, `$1[REDACTED]`},
-	{`(?i)(\b(?:requirepass|masterauth)\\?"?\s+\\?"?)[^\s"\\]+`, `$1[REDACTED]`},
-	{`(?i)("auth"\s+)"[^"]*"(?:\s+"[^"]*")?`, `$1[REDACTED]`},
-	{`(\bAUTH\s+)(?:\[REDACTED\][^\s"]*|[^\s"]+(?:\s+[^\s"]+)?)`, `$1[REDACTED]`},
-	{`(?i)(--?` + secretKey + `\s+["']?)[^\s"']+`, `$1[REDACTED]`},
+	{`(?i)(\b(?:requirepass|masterauth)\\?"?\s+)` + redisValue, `$1[REDACTED]`},
+	{`(?i)("auth"\s+)` + doubleQuoted + `(?:\s+` + doubleQuoted + `)?`, `$1[REDACTED]`},
+	{`(\bAUTH\s+(?:\\+\s+)?)(?:\[REDACTED\](?:[^\s"]*[^\s"\\])?|` + redisValue + `(?:\\*\s+` + redisValue + `)?)`, `$1[REDACTED]`},
+	{`(?i)(--?` + secretKey + `\s+)` + flagValue, `$1[REDACTED]`},
 }
 
 // ServerConfigParams are the values that the config of the server collector depends on.
