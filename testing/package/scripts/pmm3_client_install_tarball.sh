@@ -109,7 +109,11 @@ fi
 ### Main program
 echo "Downloading ${tarball_url}"
 mkdir -p ./tmp/
-wget -O ./tmp/pmm-client.tar.gz --progress=dot:giga "${tarball_url}" || exit 1
+# One S3 connection can crawl at ~100 KB/s while a new one is fast, so S3 is first held to 1 MB/s.
+if [[ "${tarball_url}" != https://*.amazonaws.com/* ]] ||
+  ! curl -fsSL --connect-timeout 30 --speed-limit 1048576 --speed-time 30 --retry 3 -o ./tmp/pmm-client.tar.gz "${tarball_url}"; then
+  wget -O ./tmp/pmm-client.tar.gz --progress=dot:giga "${tarball_url}" || exit 1
+fi
 tar -xvf "./tmp/pmm-client.tar.gz" -C ./tmp/
 cd ./tmp || exit 1
 extracted_folder_name=$(ls -1td pmm-client*/ 2>/dev/null | head -n1)
