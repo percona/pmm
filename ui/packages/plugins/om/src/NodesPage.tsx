@@ -1005,6 +1005,20 @@ export const NodesPage = () => {
     }
     return pending;
   }, [operations.data]);
+  // Clusters whose release is open: waiting for a person, or failed until someone resumes or abandons it.
+  const openReleaseClusterIds = useMemo(() => {
+    const open = new Set<string>();
+    for (const op of operations.data ?? []) {
+      if (
+        op.cluster_id &&
+        op.kind === 'release' &&
+        (isOperationPending(op) || op.status === 'failed')
+      ) {
+        open.add(op.cluster_id);
+      }
+    }
+    return open;
+  }, [operations.data]);
   const isHostBusy = (row: OmHostRow) =>
     Boolean(row.executor_host && busyExecutorHosts.has(row.executor_host));
   const rows = useMemo(() => toHostRows(data), [data]);
@@ -1268,7 +1282,9 @@ export const NodesPage = () => {
                           close();
                         }}
                       >
-                        {clusterPending ? 'Resume release' : 'Stop managing'}{' '}
+                        {openReleaseClusterIds.has(cluster.cluster_id)
+                          ? 'Resume release'
+                          : 'Stop managing'}{' '}
                         {cluster.name}
                       </MenuItem>
                     </Box>

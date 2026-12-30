@@ -94,10 +94,16 @@ type OperationKind struct {
 	CheckSet              func(op *models.OmOperation) CheckSet
 	Subjects              func(op *models.OmOperation) []CheckSubject
 	// AgentNodes returns, by check subject, the nodes whose pmm-agent the check cannot do without; it ends early without one.
-	AgentNodes      func(op *models.OmOperation) map[string]string
-	RequiresVerify  func(op *models.OmOperation) bool
-	SealPlan        SealPlanHook
-	Deadline        time.Duration
+	AgentNodes     func(op *models.OmOperation) map[string]string
+	RequiresVerify func(op *models.OmOperation) bool
+	SealPlan       SealPlanHook
+	// Replan returns the current plan before each judgement of the check, or nil when it stays as it is.
+	Replan func(ctx context.Context, op *models.OmOperation) ([]byte, error)
+	// PlanStale reports, under the locks as the operation starts, that the plan has to be made again.
+	PlanStale func(ctx context.Context, tx *reform.TX, op *models.OmOperation) (bool, error)
+	Deadline  time.Duration
+	// DeadlineOf returns an operation's deadline where it depends on its plan, in place of Deadline.
+	DeadlineOf      func(op *models.OmOperation) time.Duration
 	ApprovalWindow  time.Duration
 	Attention       AttentionPolicy
 	AuthMethods     []string
@@ -121,6 +127,14 @@ func (k OperationKind) Confirms(trigger models.OmOperationTrigger) bool {
 		return false
 	}
 	return k.ConfirmsFor(trigger)
+}
+
+// deadline returns how long an operation of this kind may run.
+func (k OperationKind) deadline(op *models.OmOperation) time.Duration {
+	if k.DeadlineOf == nil {
+		return k.Deadline
+	}
+	return k.DeadlineOf(op)
 }
 
 // beforeResolve runs the kind's hook of a person's action, if it has one.
@@ -151,6 +165,20 @@ func (k OperationKind) confirmPhrase(op *models.OmOperation) string {
 		return ""
 	}
 	return k.ConfirmPhrase(op)
+}
+
+// checkProfile returns the scan profile an operation's readiness facts are collected under.
+func checkProfile(op *models.OmOperation) string {
+	switch op.Kind {
+	case allowWritesKind:
+		return restoreRunProfile
+	case releaseKind:
+		if releaseParamsOf(op).KeepStorageKey {
+			return scanProfileManaged
+		}
+		return pbmUninstallKind + "_check"
+	}
+	return op.Kind + "_check"
 }
 
 // OperationRegistry is the set of known operation kinds; a feature registers its kind here.

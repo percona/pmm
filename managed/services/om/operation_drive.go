@@ -49,6 +49,15 @@ func driveChecking(
 			return resealPlan(ctx, db, op, outcome.Params)
 		}
 	}
+	if kind.Replan != nil {
+		params, err := kind.Replan(ctx, op)
+		if err != nil {
+			return "", fmt.Errorf("failed to plan again: %w", err)
+		}
+		if params != nil {
+			return resealPlan(ctx, db, op, params)
+		}
+	}
 	if op.RescanRequestedAt != nil {
 		if awaitingFreshReport(checkSet, facts, ages, time.Since(*op.RescanRequestedAt)) {
 			return requestRescan(op, scanRequester)
@@ -100,7 +109,13 @@ func driveChecking(
 // recheckReadiness re-reads the operation's check inputs and reports whether readiness has drifted,
 // gone missing or aged out since it was judged, so the start gate returns a stale plan to checking.
 func recheckReadiness(ctx context.Context, checks CheckProvider, op *models.OmOperation, kind OperationKind) Recheck {
-	return func(*reform.TX) (bool, error) {
+	return func(tx *reform.TX) (bool, error) {
+		if kind.PlanStale != nil {
+			stale, err := kind.PlanStale(ctx, tx, op)
+			if err != nil || stale {
+				return stale, err
+			}
+		}
 		set, facts, ages, subjectFacts, err := checks.CheckInputs(ctx, op, kind)
 		if err != nil {
 			return false, err
@@ -176,7 +191,7 @@ func clearRescanRequestedAt(ctx context.Context, db *reform.DB, operationID stri
 // key names the operation version, and checkScans paces the requests made under it.
 func requestRescan(op *models.OmOperation, scanRequester ScanRequester) (StartOutcome, error) {
 	key := op.ID + ":" + strconv.Itoa(int(op.Version))
-	err := scanRequester.RequestScan(op.ID, op.Kind+"_check", key)
+	err := scanRequester.RequestScan(op.ID, checkProfile(op), key)
 	if err != nil {
 		return "", fmt.Errorf("failed to request rescan: %w", err)
 	}
@@ -303,7 +318,7 @@ func failChecking(ctx context.Context, db *reform.DB, op *models.OmOperation, bl
 		_, err := tx.Exec(
 			"UPDATE om_operations SET status = 'failed', error_code = $1, version = version + 1, finished_at = now(), "+
 				"error_fields = $5 WHERE id = $2 AND status = $3 AND version = $4",
-			block.Reason, op.ID, string(op.Status), op.Version, encodeJSON(checkFailureFields{Path: block.Path, Versions: block.Versions}))
+			block.Reason, op.ID, string(op.Status), op.Version, encodeJSON(checkFailureFields{Path: block.Path, Versions: block.Versions, Wait: block.Wait}))
 		return err
 	})
 	if err != nil {

@@ -142,7 +142,7 @@ func (s *Service) enactBackupStorage(
 ) ([]models.OmEffectiveSetting, string, error) {
 	clusterID := target.ClusterID()
 	if clusterID != "" {
-		operationID, settings, err := s.triggerPbmConfigure(ctx, clusterID, &change)
+		operationID, settings, err := s.triggerPbmConfigure(ctx, clusterID, &change, false)
 		if err != nil {
 			return nil, "", enactError(err)
 		}

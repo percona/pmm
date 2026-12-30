@@ -30,16 +30,25 @@ func releaseOnEnterRunning(tx *reform.TX, op *models.OmOperation) error {
 	if err != nil {
 		return err
 	}
-	return restartDeadline(tx, op.ID, releaseDeadline)
+	return restartDeadline(tx, op.ID, releaseDeadlineOf(op))
 }
 
 // refuseClusterPbmWork row-locks the cluster, which a backup-agent trigger also locks, then refuses open backup-agent work.
 func refuseClusterPbmWork(tx *reform.TX, clusterID string) error {
+	err := lockReleasedCluster(tx, clusterID)
+	if err != nil {
+		return err
+	}
+	return refusePbmWork(tx, clusterID)
+}
+
+// lockReleasedCluster row-locks the cluster a release is about.
+func lockReleasedCluster(tx *reform.TX, clusterID string) error {
 	_, err := tx.Exec("SELECT 1 FROM om_clusters WHERE id = $1 FOR UPDATE", clusterID)
 	if err != nil {
 		return fmt.Errorf("failed to lock cluster %s: %w", clusterID, err)
 	}
-	return refusePbmWork(tx, clusterID)
+	return nil
 }
 
 // releaseOnSucceeded finalises a release once its steps have dropped PMM's automation user: it settles the cluster's
@@ -47,9 +56,9 @@ func refuseClusterPbmWork(tx *reform.TX, clusterID string) error {
 func releaseOnSucceeded(tx *reform.TX, op *models.OmOperation) error {
 	params := releaseParamsOf(op)
 	// A backup storage change row-locks the cluster too, so none lands between the settings delete and the hand-back.
-	_, err := tx.Exec("SELECT 1 FROM om_clusters WHERE id = $1 FOR UPDATE", params.ClusterID)
+	err := lockReleasedCluster(tx, params.ClusterID)
 	if err != nil {
-		return fmt.Errorf("failed to lock cluster %s: %w", params.ClusterID, err)
+		return err
 	}
 	err = settleReleasedItems(tx, op, params.ClusterID)
 	if err != nil {

@@ -368,13 +368,33 @@ describe('storageInput', () => {
 
   it('round-trips a stored storage through the form', () => {
     expect(
-      formFromStorage({
-        type: 's3_compatible',
-        s3: { endpoint: 'https://m', bucket: 'pmm' },
-        credential_source: 'pmm',
-      })
+      formFromStorage(
+        {
+          type: 's3_compatible',
+          s3: { endpoint: 'https://m', bucket: 'pmm' },
+          credential_source: 'pmm',
+        },
+        { typedKeysOpen: true }
+      )
     ).toEqual(compatible({ endpoint: 'https://m', credentialSource: 'pmm' }));
-    expect(formFromStorage(null)).toEqual(EMPTY_STORAGE_FORM);
+    expect(formFromStorage(null, { typedKeysOpen: false })).toEqual(
+      EMPTY_STORAGE_FORM
+    );
+  });
+
+  it('takes typed keys for a storage without a choice of its own while they are offered', () => {
+    const shared = {
+      type: 'filesystem' as const,
+      filesystem: { path: '/mnt/pbm' },
+    };
+    const sourceOf = (
+      storage: Parameters<typeof formFromStorage>[0],
+      open: boolean
+    ) => formFromStorage(storage, { typedKeysOpen: open }).credentialSource;
+    expect(sourceOf(null, true)).toBe('pmm');
+    expect(sourceOf(shared, true)).toBe('pmm');
+    expect(sourceOf(shared, false)).toBe('host');
+    expect(sourceOf({ type: 's3', s3: { bucket: 'pmm' } }, true)).toBe('host');
   });
 });
 

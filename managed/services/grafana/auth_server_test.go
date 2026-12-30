@@ -94,7 +94,10 @@ func TestOmServiceAuthDefaultDeny(t *testing.T) {
 	// TriggerTopologyCollection only recomputes from data PMM already holds, so it stays viewer.
 	deliberateViewer := map[string]struct{}{"TriggerTopologyCollection": {}}
 	// Reads that return admin-only values; the Get/List skip below would otherwise leave them unchecked.
-	adminReads := map[string]struct{}{"GetAdminSettings": {}, "GetBackupConfigurePlan": {}}
+	adminReads := map[string]struct{}{
+		"GetAdminSettings": {}, "GetBackupConfigurePlan": {}, "GetReleasePlan": {}, "GetReleaseReport": {},
+		"ListStorageKeys": {},
+	}
 	for name := range adminReads {
 		m := service.Methods().ByName(protoreflect.Name(name))
 		require.NotNil(t, m, "admin read %s is missing from OmService", name)
@@ -300,6 +303,11 @@ func TestResolveRule(t *testing.T) {
 		// Configuring the backup agent writes the storage onto the cluster, and its plan shows the storage, so both are admin.
 		{http.MethodPost, "/v1/om/clusters/cluster-1:configurePbm", admin},
 		{http.MethodGet, "/v1/om/backupConfigurePlans/op-1", admin},
+		// The plan and the report of a release name the hosts that hold a storage key.
+		{http.MethodGet, "/v1/om/releasePlans/cluster-1", admin},
+		{http.MethodGet, "/v1/om/releaseReports/op-1", admin},
+		{http.MethodGet, "/v1/om/storageKeys", admin},
+		{http.MethodPost, "/v1/om/storageKeys/key-1:confirmReplaced", admin},
 		// Taking and deleting a backup are admin; the list of backups is a read and stays viewer.
 		{http.MethodPost, "/v1/om/clusters/cluster-1:runBackup", admin},
 		{http.MethodDelete, "/v1/om/backups/backup-1", admin},
@@ -346,6 +354,8 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodPost, "/om.v1.OmService/UninstallPbm", admin},
 		{http.MethodPost, "/om.v1.OmService/ConfigurePbm", admin},
 		{http.MethodPost, "/om.v1.OmService/GetBackupConfigurePlan", admin},
+		{http.MethodPost, "/om.v1.OmService/GetReleasePlan", admin},
+		{http.MethodPost, "/om.v1.OmService/GetReleaseReport", admin},
 		{http.MethodPost, "/om.v1.OmService/RunBackup", admin},
 		{http.MethodPost, "/om.v1.OmService/ListBackups", viewer},
 		{http.MethodPost, "/om.v1.OmService/DeleteBackup", admin},

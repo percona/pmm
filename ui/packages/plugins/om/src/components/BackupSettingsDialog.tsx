@@ -35,6 +35,7 @@ import { useAuth } from '@pmm-extensions/api';
 import { OmError } from './OmError';
 import { ConfigurePbmDialog, ConfigurePbmProgress } from './ConfigurePbmDialog';
 import { PbmConfigureNotice } from './PbmNotices';
+import { ClusterStorageKeys } from './StorageKeyNotices';
 import { useRowDialog } from './RowDialogHost';
 import {
   BackupStorageForm,
@@ -44,14 +45,15 @@ import {
 import {
   BACKUP_ENABLED_KEY,
   BACKUP_STORAGE_KEY,
-  EMPTY_STORAGE_FORM,
   effectiveBackupEnabled,
   fieldOfServerError,
   findSetting,
   formFromStorage,
   isSettingSet,
   keysBound,
+  keysReach,
   keysTargetChanged,
+  newStorageForm,
   overlaySettings,
   scopeName,
   scopeWord,
@@ -140,6 +142,7 @@ export const BackupSettingsDialog = ({
   // The configure shown in place of the settings; a null id starts one.
   const [configuring, setConfiguring] = useState<{
     operationId: string | null;
+    cleanUpStorageKeys?: boolean;
   } | null>(null);
 
   if (configuring && canMutate) {
@@ -148,6 +151,7 @@ export const BackupSettingsDialog = ({
         clusterId={clusterId}
         clusterName={clusterName}
         operationId={configuring.operationId}
+        cleanUpStorageKeys={configuring.cleanUpStorageKeys}
         onClose={onClose}
         onCancelled={() => setConfiguring(null)}
       />
@@ -193,6 +197,9 @@ export const BackupSettingsDialog = ({
           canMutate={canMutate}
           onSaving={setSaving}
           onConfigure={(operationId) => setConfiguring({ operationId })}
+          onCleanUp={() =>
+            setConfiguring({ operationId: null, cleanUpStorageKeys: true })
+          }
           onClose={onClose}
         />
       </Dialog>
@@ -308,6 +315,7 @@ const AdminBackupSettings = ({
   canMutate,
   onSaving,
   onConfigure,
+  onCleanUp,
   onClose,
 }: {
   clusterId: string;
@@ -318,6 +326,8 @@ const AdminBackupSettings = ({
   /** Told whether a write is on its way, during which the dialog stays open. */
   onSaving: (saving: boolean) => void;
   onConfigure: (operationId: string | null) => void;
+  /** Starts the configure that only removes what an earlier change of the storage key left. */
+  onCleanUp: () => void;
   onClose: () => void;
 }) => {
   const updateSettings = useUpdateSettings();
@@ -338,12 +348,12 @@ const AdminBackupSettings = ({
   const stored = storageValue(storageSetting);
   const keysOpen = typedKeysOpen(settings);
   const pbmByOperations = backupOwner === BACKUP_OWNER_OPERATIONS;
+  const storedForm = formFromStorage(stored, { typedKeysOpen: keysOpen });
+  const baseline = ownStorage ? storedForm : newStorageForm(keysOpen);
 
   const [enabledDraft, setEnabledDraft] = useState<boolean | null>(null);
   const [overriding, setOverriding] = useState(false);
-  const [form, setForm] = useState<StorageForm>(() =>
-    ownStorage ? formFromStorage(stored) : EMPTY_STORAGE_FORM
-  );
+  const [form, setForm] = useState<StorageForm>(baseline);
   const [keys, setKeys] = useState<TypedKeys>(NO_KEYS);
   const [replacingKeys, setReplacingKeys] = useState(false);
   const [errors, setErrors] = useState<BackupFieldErrors>({});
@@ -353,7 +363,6 @@ const AdminBackupSettings = ({
   const editable =
     canMutate && pbmByOperations && (ownStorage || !storageSet || overriding);
   const keysHere = ownStorage && keysBound(settings);
-  const baseline = ownStorage ? formFromStorage(stored) : EMPTY_STORAGE_FORM;
   const storageDirty =
     editable &&
     (overriding ||
@@ -509,7 +518,7 @@ const AdminBackupSettings = ({
       {
         onSuccess: (write) => {
           afterStorageSaved(write);
-          setForm(EMPTY_STORAGE_FORM);
+          setForm(newStorageForm(keysOpen));
         },
       }
     );
@@ -517,7 +526,7 @@ const AdminBackupSettings = ({
 
   const onOverride = () => {
     changed();
-    setForm(formFromStorage(stored));
+    setForm(storedForm);
     setKeys(NO_KEYS);
     setOverriding(true);
   };
@@ -638,7 +647,7 @@ const AdminBackupSettings = ({
           )}
           {(editable || storageSet) && (
             <BackupStorageForm
-              form={editable ? form : formFromStorage(stored)}
+              form={editable ? form : storedForm}
               onChange={(next) => {
                 changed();
                 setForm(next);
@@ -656,8 +665,27 @@ const AdminBackupSettings = ({
               keysForOtherStorage={editable && keysForOtherStorage}
               onReplaceKeys={() => setReplacingKeys(true)}
               keysWillBeDeleted={keysWillBeDeleted}
+              sharedBy={
+                editable || !storageSet
+                  ? null
+                  : keysReach(storageSetting?.source)
+              }
             />
           )}
+          <ClusterStorageKeys
+            clusterId={clusterId}
+            onConfigure={
+              canMutate &&
+              pbmByOperations &&
+              !busy &&
+              configure?.state === 'applied'
+                ? () => onConfigure(null)
+                : undefined
+            }
+            onCleanUp={
+              canMutate && pbmByOperations && !busy ? onCleanUp : undefined
+            }
+          />
           {saved === 'all' &&
             !busy &&
             !updateStorage.isError &&

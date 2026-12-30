@@ -79,7 +79,7 @@ const backupDeleteReached = "(s.result->>'send_lost' = 'true' OR (s.result->'sen
 	"AND (s.status <> 'failed' OR COALESCE(s.result->>'reason', '') = '' OR COALESCE(s.result->>'submission_id', '') = '')))"
 
 // ownStalledDelete reports whether a stalled delete on a cluster can be one PMM sent: PMM did not see that one end, and nothing
-// since proves that PBM dropped its lock, as a finished backup or restore, a configure or another delete does.
+// since proves that PBM dropped its lock, as a finished backup or restore, an applied configuration or another delete does.
 func ownStalledDelete(q *reform.Querier, clusterID string) (bool, error) {
 	var own bool
 	err := q.QueryRow("SELECT EXISTS (SELECT 1 FROM om_operations o JOIN om_operation_steps s ON s.operation_id = o.id AND s.step = $2 "+
@@ -94,9 +94,11 @@ func ownStalledDelete(q *reform.Querier, clusterID string) (bool, error) {
 		"AND NOT EXISTS (SELECT 1 FROM om_restores r WHERE r.cluster_id = $1 AND r.state = $8 "+
 		"AND r.finished_at > COALESCE(s.finished_at, s.dispatched_at)) "+
 		"AND NOT EXISTS (SELECT 1 FROM om_operations l WHERE l.cluster_id = $1 AND l.id <> o.id AND l.kind = ANY($5) "+
-		"AND l.status = 'succeeded' AND l.finished_at > COALESCE(s.finished_at, s.dispatched_at)))",
+		"AND l.status = 'succeeded' AND l.finished_at > COALESCE(s.finished_at, s.dispatched_at) "+
+		"AND (l.kind <> $9 OR EXISTS (SELECT 1 FROM om_operation_steps a WHERE a.operation_id = l.id AND a.step = $10 "+
+		"AND a.status = 'succeeded'))))",
 		clusterID, backupDeleteStep, backupDeleteKind, backupDeleteVerifyStep, pq.Array([]string{pbmConfigureKind, backupDeleteKind}),
-		models.OmBackupFound, backupClockSkew.Seconds(), models.OmRestoreDone).Scan(&own)
+		models.OmBackupFound, backupClockSkew.Seconds(), models.OmRestoreDone, pbmConfigureKind, pbmConfigApplyStep).Scan(&own)
 	if err != nil {
 		return false, fmt.Errorf("failed to read whether a delete of cluster %s stalled: %w", clusterID, err)
 	}

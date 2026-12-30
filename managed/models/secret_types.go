@@ -331,6 +331,28 @@ func (OmSecretPayload) GoString() string { return redacted }
 // Reveal returns the plaintext; safe to call on nil, which yields "".
 func (s *OmSecretPayload) Reveal() string { return reveal(s) }
 
+// OmStorageAccessKeyID is om_storage_key_ids.access_key_id, encrypted at rest.
+type OmStorageAccessKeyID string
+
+// Value implements database/sql/driver.Valuer interface.
+func (s OmStorageAccessKeyID) Value() (driver.Value, error) {
+	return encryptedValue(string(s), "om_storage_key_ids.access_key_id")
+}
+
+// Scan implements database/sql.Scanner interface.
+func (s *OmStorageAccessKeyID) Scan(src any) error {
+	return scanEncrypted((*string)(s), src, "om_storage_key_ids.access_key_id")
+}
+
+// String implements fmt.Stringer; the secret is redacted.
+func (OmStorageAccessKeyID) String() string { return redacted }
+
+// GoString implements fmt.GoStringer; the secret is redacted.
+func (OmStorageAccessKeyID) GoString() string { return redacted }
+
+// Reveal returns the plaintext; safe to call on nil, which yields "".
+func (s *OmStorageAccessKeyID) Reveal() string { return reveal(s) }
+
 // optionAssociatedData binds a secret field of an options blob to its column and JSON key.
 func optionAssociatedData(column, field string) []byte {
 	return []byte(column + "." + field)

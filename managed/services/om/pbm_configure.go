@@ -66,7 +66,7 @@ const (
 	pbmConfigureFailed           = "failed"
 )
 
-// pbmReasonMembersUnread is why a checking or applied configure state names members PMM has not read.
+// pbmReasonMembersUnread is why a checking operation or an applied configure state names members PMM has not read.
 const pbmReasonMembersUnread = "members_unread"
 
 // pbmReasonConfigUnknown is why settings wait to be applied though they may be the ones PMM applied last.
@@ -98,13 +98,24 @@ func (r *pbmRefusalError) GRPCStatus() *status.Status {
 
 // Impact lines the plan of a configure shows.
 const (
-	pbmImpactFsCheck = "Before PBM gets the new configuration, PMM checks that the backup agents on all members share one " +
+	pbmImpactFsCheck = "Before PBM gets the configuration, PMM checks that the backup agents on all members share one " +
 		"storage directory and can write in what the others create there, making and removing small files and directories " +
 		"named .pmm-storage-check.* in it."
-	pbmImpactCheck    = "PBM stores the new configuration and then checks the storage from every backup agent."
-	pbmImpactLocation = "Backups in the previous storage stay there; PMM lists them again only when that storage is configured again."
-	pbmImpactPrefix   = "The storage path of this cluster was fixed at its first backup; the path template and a rename do not change it."
-	pbmImpactKeys     = "PBM keeps the storage keys in its configuration in the cluster's admin database."
+	pbmImpactCheck     = "PBM stores the new configuration and then checks the storage from every backup agent."
+	pbmImpactCheckOnly = "PMM applies the same configuration again, and PBM checks the storage from every backup agent."
+	pbmImpactLocation  = "Backups in the previous storage stay there; PMM lists them again only when that storage is configured again."
+	pbmImpactPrefix    = "The storage path of this cluster was fixed at its first backup; the path template and a rename do not change it."
+	pbmImpactKeys      = "PMM stores the keys on each member for pbm-agent and restarts pbm-agent there, one member at a time. They " +
+		"are not written to PBM's configuration."
+	pbmImpactKeysOnHosts = "PMM stores the keys on %s for pbm-agent and restarts pbm-agent there, one member at a time. They are not " +
+		"written to PBM's configuration."
+	pbmImpactKeysUnsure = "PMM does not know whether the keys are in place on %s. Where they are not, it stores them again and restarts " +
+		"pbm-agent."
+	pbmImpactKeysOnly = "PBM's configuration stays as it is. Each backup agent checks the storage as it starts, and PMM stops at the " +
+		"first member the storage refuses."
+	pbmImpactKeysCleanedUp = "PMM removes what an earlier change of the storage key left on the members, one at a time. pbm-agent restarts " +
+		"only on a member whose earlier key has to be used again. The backup settings and MongoDB stay as they are."
+	pbmImpactKeysRemoved = "PMM removes its storage keys from each member and restarts pbm-agent there, one member at a time."
 )
 
 // Secret states the plan of a configure gives a storage key, never its value.
@@ -128,6 +139,7 @@ func PbmConfigureKind(reg *models.OmSettingsRegistry) OperationKind {
 		Kind:           pbmConfigureKind,
 		Resumable:      true,
 		Deadline:       pbmDeadline,
+		DeadlineOf:     pbmConfigureDeadline,
 		ApprovalWindow: pbmApprovalWindow,
 		Attention:      AttentionPolicy{ExemptAll: true},
 		AuthMethods:    []string{"admin"},
@@ -149,10 +161,23 @@ func PbmConfigureKind(reg *models.OmSettingsRegistry) OperationKind {
 			if err != nil {
 				return err
 			}
-			return models.UnjudgeOmBackupSchedulesOf(tx, pbmParamsOf(op).ClusterID)
+			params := pbmParamsOf(op)
+			if !pbmAppliesConfig(params) {
+				return nil
+			}
+			return models.UnjudgeOmBackupSchedulesOf(tx, params.ClusterID)
 		},
 		OnTerminal: pbmConfigureOnTerminal,
 	}
+}
+
+// pbmConfigureDeadline bounds a backup-agent operation's running, with the time of a storage key step added for each member that has one.
+func pbmConfigureDeadline(op *models.OmOperation) time.Duration {
+	keys := pbmParamsOf(op).Keys
+	if keys == nil {
+		return pbmDeadline
+	}
+	return pbmDeadline + time.Duration(len(keys.Members))*pbmStorageKeyStepLimit
 }
 
 // pbmConfigureReopenOnResume reopens the apply when the refresh failed on the storage, so PBM reads it anew, and for a
@@ -188,26 +213,32 @@ func pbmConfigureReopenOnResume(q *reform.Querier, op *models.OmOperation) ([]St
 
 // pbmRefreshFailedOnStorage reports whether a configure's newest refresh failed with storage_unreachable.
 func pbmRefreshFailedOnStorage(q *reform.Querier, op *models.OmOperation) (bool, error) {
+	stepStatus, ref, err := pbmLatestRefresh(q, op)
+	return stepStatus == models.OmStepFailed && ref.Reason == pbmReasonStorageUnreachable, err
+}
+
+// pbmLatestRefresh returns the status and the reference of a configure's newest refresh, or empty values when none began.
+func pbmLatestRefresh(q *reform.Querier, op *models.OmOperation) (models.OmStepStatus, pbmStepRef, error) {
 	var stepStatus models.OmStepStatus
 	var result []byte
 	err := q.QueryRow(
 		"SELECT status, result FROM om_operation_steps WHERE operation_id = $1 AND step = $2 ORDER BY attempt DESC LIMIT 1",
 		op.ID, pbmRefreshStep).Scan(&stepStatus, &result)
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
+		return "", pbmStepRef{}, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("%s %s: failed to read the refresh step: %w", op.Kind, op.ID, err)
-	}
-	if stepStatus != models.OmStepFailed || len(result) == 0 {
-		return false, nil
+		return "", pbmStepRef{}, fmt.Errorf("%s %s: failed to read the refresh step: %w", op.Kind, op.ID, err)
 	}
 	var ref pbmStepRef
+	if len(result) == 0 {
+		return stepStatus, ref, nil
+	}
 	err = json.Unmarshal(result, &ref)
 	if err != nil {
-		return false, fmt.Errorf("%s %s: failed to read the refresh step: %w", op.Kind, op.ID, err)
+		return "", pbmStepRef{}, fmt.Errorf("%s %s: failed to read the refresh step: %w", op.Kind, op.ID, err)
 	}
-	return ref.Reason == pbmReasonStorageUnreachable, nil
+	return stepStatus, ref, nil
 }
 
 // pbmLatestStepSucceeded reports whether the newest attempt of an operation's step succeeded.
@@ -225,23 +256,23 @@ func pbmLatestStepSucceeded(q *reform.Querier, op *models.OmOperation, step stri
 }
 
 // ConfigurePbm records a checking operation that, once confirmed, applies a managed cluster's backup settings to the
-// backup agents PMM installed on it, or returns the open one; it is admin-only.
+// backup agents PMM installed on it, or only cleans up after a change of its storage key, or returns the open one.
 func (s *Service) ConfigurePbm(ctx context.Context, req *omv1.ConfigurePbmRequest) (*omv1.ConfigurePbmResponse, error) {
 	clusterID := req.GetClusterId()
 	if clusterID == "" {
 		return nil, status.Error(codes.InvalidArgument, "cluster_id is required")
 	}
-	operationID, _, err := s.triggerPbmConfigure(ctx, clusterID, nil)
+	operationID, _, err := s.triggerPbmConfigure(ctx, clusterID, nil, req.GetCleanUpStorageKeys())
 	if err != nil {
 		return nil, enactError(err)
 	}
 	return &omv1.ConfigurePbmResponse{OperationId: operationID}, nil
 }
 
-// triggerPbmConfigure seals a configure of the cluster, with the storage change it proposes when change is set, and
-// returns the operation and the cluster's settings as they stand; a change that changes nothing records none.
+// triggerPbmConfigure seals a configure of the cluster, with the storage change it proposes or as a clean-up of its storage keys,
+// and returns the operation and the settings as they stand; a change that changes nothing records none.
 func (s *Service) triggerPbmConfigure(
-	ctx context.Context, clusterID string, change *backupStorageChange,
+	ctx context.Context, clusterID string, change *backupStorageChange, cleanUp bool,
 ) (string, []models.OmEffectiveSetting, error) {
 	reuseOpen := change == nil
 	var existing string
@@ -250,7 +281,7 @@ func (s *Service) triggerPbmConfigure(
 		if err != nil {
 			return err
 		}
-		existing, err = refusePbmConfigure(tx, s.settingsRegistry, clusterID, reuseOpen)
+		existing, err = refusePbmConfigure(tx, s.settingsRegistry, clusterID, reuseOpen, cleanUp)
 		return err
 	})
 	if err != nil || existing != "" {
@@ -260,6 +291,18 @@ func (s *Service) triggerPbmConfigure(
 	if err != nil {
 		return "", nil, err
 	}
+	reads := s.readPbmConfigure(ctx, clusterID)
+	if cleanUp {
+		reads.cleanUp = true
+		store, err := readStorageKeyStore(s.db.Querier)
+		if err != nil {
+			return "", nil, enactError(err)
+		}
+		reads.scans, err = s.memberKeyScans(ctx, store, clusterID)
+		if err != nil {
+			return "", nil, enactError(err)
+		}
+	}
 	var operationID string
 	var settings []models.OmEffectiveSetting
 	err = s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
@@ -267,7 +310,7 @@ func (s *Service) triggerPbmConfigure(
 		if err != nil {
 			return err
 		}
-		operationID, err = refusePbmConfigure(tx, s.settingsRegistry, clusterID, reuseOpen)
+		operationID, err = refusePbmConfigure(tx, s.settingsRegistry, clusterID, reuseOpen, cleanUp)
 		if err != nil || operationID != "" {
 			return err
 		}
@@ -297,7 +340,7 @@ func (s *Service) triggerPbmConfigure(
 		if err != nil {
 			return err
 		}
-		operationID, err = insertPbmConfigure(tx, s.settingsRegistry, params, proposal, credentials)
+		operationID, err = insertPbmConfigure(tx, s.settingsRegistry, params, proposal, credentials, reads)
 		if err != nil {
 			return err
 		}
@@ -311,8 +354,8 @@ func (s *Service) triggerPbmConfigure(
 }
 
 // refusePbmConfigure refuses a configure on a cluster whose backup agent is not PMM's, while backup is switched off,
-// or while another backup-agent operation or the backup lock is busy; with reuseOpen it returns the open configure.
-func refusePbmConfigure(tx *reform.TX, reg *models.OmSettingsRegistry, clusterID string, reuseOpen bool) (string, error) {
+// or while another backup-agent operation or the backup lock is busy; with reuseOpen it returns the open configure of the same sort.
+func refusePbmConfigure(tx *reform.TX, reg *models.OmSettingsRegistry, clusterID string, reuseOpen, cleanUp bool) (string, error) {
 	err := refusePbmConfigureGate(tx.Querier, reg, clusterID)
 	if err != nil {
 		return "", err
@@ -322,10 +365,20 @@ func refusePbmConfigure(tx *reform.TX, reg *models.OmSettingsRegistry, clusterID
 		kind = pbmConfigureKind
 	}
 	existing, err := openPbmOperation(tx, clusterID, kind)
-	if err != nil || existing != "" {
-		return existing, err
+	if err != nil {
+		return "", err
 	}
-	return "", refusePbmBusyCluster(tx, clusterID)
+	if existing == "" {
+		return "", refusePbmBusyCluster(tx, clusterID)
+	}
+	op, _, err := getOperation(tx.Querier, existing)
+	if err != nil {
+		return "", err
+	}
+	if pbmCleansUpKeys(pbmParamsOf(op)) != cleanUp {
+		return "", busyClusterError(clusterID, pbmConfigureKind+" operation", op.ID, op.Status)
+	}
+	return existing, nil
 }
 
 // refusePbmConfigureGate refuses a configure unless PMM owns the cluster's backup agent and backup is allowed.
@@ -406,7 +459,7 @@ func sealPbmAgents(
 	if err != nil {
 		return params, err
 	}
-	withItems, err := pbmItemMembers(tx.Querier, cluster.ID)
+	withItems, err := pbmItemMembers(tx.Querier, cluster.ID, pbmItemPurpose)
 	if err != nil {
 		return params, err
 	}
@@ -431,10 +484,10 @@ func encodeJSON(v any) []byte {
 }
 
 // insertPbmConfigure records the configure checking on a scan requested as it begins, holding sent keys as its pending
-// secret, and seals the configuration the proposal makes the cluster's.
+// secret, and seals the configuration the proposal makes the cluster's with what it does to the storage keys on the members.
 func insertPbmConfigure(
 	tx *reform.TX, reg *models.OmSettingsRegistry, params pbmParams, proposal *backupStorageProposal,
-	credentials *backupStorageCredentials,
+	credentials *backupStorageCredentials, reads pbmConfigureReads,
 ) (string, error) {
 	params.Configure = &pbmConfigureParams{Proposal: proposal}
 	operationID, err := recordPbmOperation(tx, pbmConfigureKind, models.OmTriggerUser, params, pbmDeadline)
@@ -453,6 +506,10 @@ func insertPbmConfigure(
 		return "", err
 	}
 	params.Configure.Desired, err = pbmConfigOf(rendered)
+	if err != nil {
+		return "", err
+	}
+	params.Keys, err = planStorageKeys(tx, params, rendered, res.scope, reads)
 	if err != nil {
 		return "", err
 	}
@@ -707,8 +764,8 @@ func pbmPathVarsOf(q *reform.Querier, clusterID string) (pbmPathVars, error) {
 	return vars, nil
 }
 
-// pbmConfigOf returns a rendered configuration as PMM records it: the document without storage keys, the key
-// references and both digests.
+// pbmConfigOf returns a rendered configuration as PMM records it: the document, which holds no storage key, the id of the typed
+// key and both digests.
 func pbmConfigOf(r pbmRendered) (models.AcceptedBackupConfig, error) {
 	version, err := r.version()
 	if err != nil {
@@ -718,30 +775,38 @@ func pbmConfigOf(r pbmRendered) (models.AcceptedBackupConfig, error) {
 	if err != nil {
 		return models.AcceptedBackupConfig{}, err
 	}
-	config := models.AcceptedBackupConfig{Version: version, Observable: observable, Document: pbmPublicDocument(r.Document, "")}
-	for _, ref := range r.Refs {
-		if config.SecretIDs == nil {
-			config.SecretIDs = map[string]string{}
-		}
-		config.SecretIDs[ref.Path] = ref.SecretID
-	}
-	return config, nil
+	return models.AcceptedBackupConfig{
+		Version: version, Observable: observable, Document: pbmPublicDocument(r.Document, ""), KeyRef: r.KeyRef,
+	}, nil
 }
 
 // pbmConfigCatalogue returns the PBM keys a recorded configuration writes, sorted.
 func pbmConfigCatalogue(config models.AcceptedBackupConfig) []string {
 	keys := pbmLeafKeys("", config.Document)
-	for path := range config.SecretIDs {
-		keys = append(keys, path)
-	}
 	slices.Sort(keys)
 	return keys
 }
 
+// pbmTypedKeyPaths are the configuration keys that stand for the two halves of a typed storage key in what a configure changes.
+var pbmTypedKeyPaths = []string{"storage.s3.credentials.access-key-id", "storage.s3.credentials.secret-access-key"}
+
+// pbmConfigSecretIDs returns the id of the storage key of a recorded configuration by configuration key, whether the members or
+// PBM hold it.
+func pbmConfigSecretIDs(config models.AcceptedBackupConfig) map[string]string {
+	if config.KeyRef == "" {
+		return config.SecretIDs
+	}
+	ids := make(map[string]string, len(pbmTypedKeyPaths))
+	for _, path := range pbmTypedKeyPaths {
+		ids[path] = config.KeyRef
+	}
+	return ids
+}
+
 // pbmConfigureOnEnterRunning restarts the deadline, re-runs the refusals, refuses a plan whose inputs changed since it
-// was proposed, and writes the proposal, promoting the keys it holds.
+// was proposed, writes the proposal, promoting the keys it holds, and keeps the access key id of the key that hosts get.
 func pbmConfigureOnEnterRunning(tx *reform.TX, reg *models.OmSettingsRegistry, op *models.OmOperation) error {
-	err := restartDeadline(tx, op.ID, pbmDeadline)
+	err := restartDeadline(tx, op.ID, pbmConfigureDeadline(op))
 	if err != nil {
 		return err
 	}
@@ -773,7 +838,11 @@ func pbmConfigureOnEnterRunning(tx *reform.TX, reg *models.OmSettingsRegistry, o
 		return status.Error(codes.FailedPrecondition,
 			"the backup settings changed since this was proposed; cancel it, then configure PBM again")
 	}
-	return writeBackupStorageProposal(tx, reg, target, op.ID, params.Configure.Proposal)
+	err = writeBackupStorageProposal(tx, reg, target, op.ID, params.Configure.Proposal)
+	if err != nil || params.Keys == nil || params.Keys.Action != storageKeyPut {
+		return err
+	}
+	return keepStorageKeyID(tx.Querier, params.Keys.KeyRef)
 }
 
 // pbmConfigureStale reports whether the configuration the settings give differs from the sealed one or cannot be
@@ -844,6 +913,15 @@ func pbmConfigureOnSucceeded(tx *reform.TX, op *models.OmOperation) error {
 	config := params.Configure.Desired
 	now := time.Now().UTC()
 	config.AppliedAt, config.OperationID = &now, op.ID
+	if !pbmAppliesConfig(params) {
+		state, err := currentAcceptedState(tx.Querier, params.ClusterID)
+		if err != nil {
+			return err
+		}
+		if state != nil && state.Backup.Config != nil {
+			config.AppliedAt = state.Backup.Config.AppliedAt
+		}
+	}
 	return setBackupConfig(tx, params.ClusterID, &config, op.ID)
 }
 
@@ -883,6 +961,8 @@ func (s *Service) GetBackupConfigurePlan(
 		return nil, notFound
 	}
 	var resp *omv1.GetBackupConfigurePlanResponse
+	var params pbmParams
+	var keyKnown bool
 	err := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		op, _, err := getOperation(tx.Querier, operationID)
 		if errors.Is(err, models.ErrNotFound) {
@@ -891,7 +971,7 @@ func (s *Service) GetBackupConfigurePlan(
 		if err != nil {
 			return err
 		}
-		params := pbmParamsOf(op)
+		params = pbmParamsOf(op)
 		if op.Kind != pbmConfigureKind || params.Configure == nil {
 			return notFound
 		}
@@ -920,13 +1000,16 @@ func (s *Service) GetBackupConfigurePlan(
 		if len(unsettled) > 0 && known != nil {
 			known, possible = nil, append(possible, *known)
 		}
+		hasKey := func(config models.AcceptedBackupConfig) bool { return config.KeyRef == desired.KeyRef }
+		keyKnown = slices.ContainsFunc(unsettled, hasKey) || (backup.Config != nil && hasKey(*backup.Config))
+		changes := pbmConfigChanges(known, possible, desired)
 		resp = &omv1.GetBackupConfigurePlanResponse{
 			OperationId:      op.ID,
 			ClusterId:        params.ClusterID,
 			ConfiguredBefore: backup.Config != nil,
-			Changes:          pbmConfigChanges(known, possible, desired),
+			Changes:          changes,
 			CurrentUnknown:   len(unsettled) > 0,
-			Impact:           pbmConfigureImpact(backup, unsettled, desired),
+			Impact:           pbmConfigureImpact(backup, unsettled, desired, params, pbmNothingChanges(changes)),
 			PbmVersion:       params.PbmVersion,
 			Stale:            stale,
 		}
@@ -935,7 +1018,60 @@ func (s *Service) GetBackupConfigurePlan(
 	if err != nil {
 		return nil, enactError(err)
 	}
+	if !pbmPutsKey(params) {
+		return resp, nil
+	}
+	if !keyKnown {
+		resp.Impact = append(resp.Impact, pbmImpactKeys)
+		return resp, nil
+	}
+	impact, err := s.storedKeyImpact(ctx, params, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	resp.Impact = append(resp.Impact, impact...)
 	return resp, nil
+}
+
+// storedKeyImpact returns what a configure does on the members with a storage key PMM applied before: the hosts that get it
+// again and those where only the step can tell.
+func (s *Service) storedKeyImpact(ctx context.Context, params pbmParams, now time.Time) ([]string, error) {
+	store, err := readStorageKeyStore(s.db.Querier)
+	if err != nil {
+		return nil, err
+	}
+	readCtx, cancel := context.WithTimeout(ctx, pbmWaitingReadWait)
+	defer cancel()
+	scans, err := s.memberKeyScans(readCtx, store, params.ClusterID)
+	if err != nil {
+		return nil, err
+	}
+	key, err := readClusterStorageKey(s.db.Querier, store, params.ClusterID, &models.AcceptedBackupConfig{KeyRef: params.Keys.KeyRef}, scans, now)
+	if err != nil {
+		return nil, err
+	}
+	var again, unsure []string
+	for _, member := range params.Members {
+		if !slices.Contains(params.Keys.Members, member.MemberID) {
+			continue
+		}
+		i := slices.IndexFunc(key.members, func(m memberStorageKey) bool { return m.member.ID == member.MemberID })
+		switch {
+		case i < 0 || key.members[i].state == omv1.MemberStorageKeyState_MEMBER_STORAGE_KEY_STATE_NOT_KNOWN || key.members[i].unknownSince != nil:
+			unsure = append(unsure, member.Host)
+		case key.members[i].state != omv1.MemberStorageKeyState_MEMBER_STORAGE_KEY_STATE_IN_PLACE || key.members[i].replacedLeft ||
+			key.members[i].noDropIn:
+			again = append(again, member.Host)
+		}
+	}
+	var impact []string
+	if len(again) > 0 {
+		impact = append(impact, fmt.Sprintf(pbmImpactKeysOnHosts, pbmNamedHosts(again)))
+	}
+	if len(unsure) > 0 {
+		impact = append(impact, fmt.Sprintf(pbmImpactKeysUnsure, pbmNamedHosts(unsure)))
+	}
+	return impact, nil
 }
 
 // pbmConfigChanges lists each configuration key whose value changes and each storage key's state, sorted by key; a key only
@@ -948,15 +1084,17 @@ func pbmConfigChanges(
 		before = *applied
 	}
 	paths := map[string]bool{}
-	for _, key := range pbmConfigCatalogue(before) {
-		paths[key] = true
-	}
-	for _, key := range pbmConfigCatalogue(desired) {
-		paths[key] = true
+	wasIDs, willIDs := pbmConfigSecretIDs(before), pbmConfigSecretIDs(desired)
+	for _, keys := range [][]string{
+		pbmConfigCatalogue(before), pbmConfigCatalogue(desired), slices.Collect(maps.Keys(wasIDs)), slices.Collect(maps.Keys(willIDs)),
+	} {
+		for _, key := range keys {
+			paths[key] = true
+		}
 	}
 	removed := map[string]bool{}
 	for _, config := range possible {
-		for _, key := range pbmConfigCatalogue(config) {
+		for _, key := range slices.AppendSeq(pbmConfigCatalogue(config), maps.Keys(pbmConfigSecretIDs(config))) {
 			if !paths[key] {
 				paths[key], removed[key] = true, true
 			}
@@ -974,7 +1112,7 @@ func pbmConfigChanges(
 		}
 		if pbmSecretKey(path) {
 			changes = append(changes, &omv1.BackupConfigureChange{
-				Path: path, SecretState: pbmSecretState(before.SecretIDs[path], desired.SecretIDs[path]),
+				Path: path, SecretState: pbmSecretState(wasIDs[path], willIDs[path]),
 			})
 			continue
 		}
@@ -984,6 +1122,11 @@ func pbmConfigChanges(
 		}
 	}
 	return changes
+}
+
+// pbmNothingChanges reports whether a plan lists nothing but storage keys that stay, for which the dialog shows no table.
+func pbmNothingChanges(changes []*omv1.BackupConfigureChange) bool {
+	return !slices.ContainsFunc(changes, func(change *omv1.BackupConfigureChange) bool { return change.SecretState != pbmSecretStateUnchanged })
 }
 
 // pbmSecretState names how a storage key changes between two secret ids.
@@ -1010,13 +1153,26 @@ func pbmLeafJSON(document map[string]any, key string) string {
 }
 
 // pbmConfigureImpact returns what applying a configuration over the cluster's accepted backup, or over one PBM may hold
-// instead, does, one sentence each.
-func pbmConfigureImpact(accepted models.AcceptedBackup, unsettled []models.AcceptedBackupConfig, desired models.AcceptedBackupConfig) []string {
+// instead, does, one sentence each; what storing a storage key does is left out, as that depends on the members.
+func pbmConfigureImpact(
+	accepted models.AcceptedBackup, unsettled []models.AcceptedBackupConfig, desired models.AcceptedBackupConfig, params pbmParams,
+	nothingChanges bool,
+) []string {
+	if pbmCleansUpKeys(params) {
+		return []string{pbmImpactKeysCleanedUp}
+	}
 	var impact []string
 	if pbmLeaf(desired.Document, "storage.type") == storageTypeFilesystem {
 		impact = append(impact, pbmImpactFsCheck)
 	}
-	impact = append(impact, pbmImpactCheck)
+	switch {
+	case !pbmAppliesConfig(params):
+		impact = append(impact, pbmImpactKeysOnly)
+	case nothingChanges:
+		impact = append(impact, pbmImpactCheckOnly)
+	default:
+		impact = append(impact, pbmImpactCheck)
+	}
 	before := slices.Clone(unsettled)
 	if accepted.Config != nil {
 		before = append(before, *accepted.Config)
@@ -1027,8 +1183,8 @@ func pbmConfigureImpact(accepted models.AcceptedBackup, unsettled []models.Accep
 	if accepted.Prefix != nil {
 		impact = append(impact, pbmImpactPrefix)
 	}
-	if len(desired.SecretIDs) > 0 {
-		impact = append(impact, pbmImpactKeys)
+	if params.Keys != nil && !pbmPutsKey(params) {
+		impact = append(impact, pbmImpactKeysRemoved)
 	}
 	return impact
 }
@@ -1044,10 +1200,10 @@ func pbmLocationChanges(applied, desired models.AcceptedBackupConfig) bool {
 }
 
 // pbmConfigureState returns how far a cluster's backup settings are applied: from its open configure, else by
-// what PMM applied, what PBM may hold instead, what the settings give, the member reads and all locations; it takes no locks.
+// what PMM applied, what PBM may hold instead, what the settings give, the member reads, all locations and the storage keys on all hosts; it takes no locks.
 func pbmConfigureState(
 	ctx context.Context, q *reform.Querier, l *logrus.Entry, reg *models.OmSettingsRegistry, reader factObservationReader,
-	clusterID string, reads pbmMemberReads, locations []backupLocation,
+	clusterID string, reads pbmMemberReads, locations []backupLocation, keys storageKeyStore,
 ) (*omv1.PbmConfigureState, error) {
 	var operationID string
 	err := q.QueryRow(
@@ -1094,13 +1250,23 @@ func pbmConfigureState(
 	if err != nil {
 		return nil, err
 	}
+	key, err := readClusterStorageKey(q, keys, clusterID, applied, reads.keys, time.Now())
+	if err != nil {
+		return nil, err
+	}
 	switch {
 	case refusal != nil && (applied != nil || refusal.reason != backupStorageNotSet):
 		out.State, out.Reason, out.Detail = pbmConfigureCannotApply, refusal.reason, refusal.text
 	case version != "" && len(unsettled) > 0:
 		out.State, out.Reason, out.Detail = pbmConfigurePendingApply, pbmReasonConfigUnknown, pbmConfigUnknownText
+	case version != "" && applied != nil && key.changeUnfinished():
+		out.State, out.Reason, out.Detail = pbmConfigurePendingApply, pbmReasonKeyChangeUnfinished, pbmKeyChangeUnfinishedText
 	case applied != nil && version == applied.Version:
 		out.State = pbmConfigureApplied
+		out.Reason, out.Detail = key.gap()
+		if out.Reason != "" {
+			break
+		}
 		hosts, err := pbmAppliedUnread(q, reads, applied.OperationID)
 		if err != nil {
 			l.WithField("operation_id", applied.OperationID).WithError(err).Warn("failed to read the members the backup configure left unread")
@@ -1112,12 +1278,21 @@ func pbmConfigureState(
 		}
 	case version != "":
 		out.State = pbmConfigurePendingApply
+		if key.want == "" {
+			break
+		}
+		exists, err := storageKeyExists(q, key.want)
+		if err != nil {
+			return nil, err
+		}
+		if !exists {
+			out.Reason, out.Detail = pbmReasonKeyReplaced, pbmKeyReplacedText
+		}
 	}
 	return out, nil
 }
 
-// pbmOpenConfigureCause sets why an open configure is where it is: the members its check has not read while checking,
-// and the code and text it failed with.
+// pbmOpenConfigureCause sets why an open configure is where it is: what it waits for, or the code and text it failed with.
 func pbmOpenConfigureCause(
 	ctx context.Context, q *reform.Querier, l *logrus.Entry, reader factObservationReader, op *models.OmOperation,
 	out *omv1.PbmConfigureState,
@@ -1130,54 +1305,88 @@ func pbmOpenConfigureCause(
 		}
 		return nil
 	}
-	if op.Status != models.OmOperationChecking {
-		return nil
-	}
-	hosts, err := pbmCheckUnread(ctx, reader, op, time.Now())
+	wait, err := pbmWaitingOf(ctx, q, reader, op, time.Now())
 	if err != nil {
 		return err
 	}
-	if len(hosts) > 0 {
+	out.Reason, out.Detail = wait.Reason, wait.text(op.Kind)
+	if wait.Reason == waitReasonUnanswered {
 		out.Reason = pbmReasonMembersUnread
-		out.Detail = fmt.Sprintf("PMM has not read the members on %s yet; check that their pmm-agents are connected",
-			pbmNamedHosts(hosts))
 	}
 	return nil
 }
 
-// pbmCheckUnread returns the hosts of a checking configure's members with no reading within its facts' max age and
-// since the check began, resumed or returned to checking, once a check scan begun since then has ended.
-func pbmCheckUnread(ctx context.Context, reader factObservationReader, op *models.OmOperation, now time.Time) ([]string, error) {
-	since := op.CreatedAt
-	if op.RescanRequestedAt != nil {
-		since = *op.RescanRequestedAt
+// pbmCheckUnread returns what checkUnread finds for the members a backup-agent operation's check asks.
+func pbmCheckUnread(ctx context.Context, reader factObservationReader, op *models.OmOperation, now time.Time) ([]string, bool, error) {
+	var members []pbmMember
+	for _, member := range pbmParamsOf(op).Members {
+		if member.HostStep {
+			members = append(members, member)
+		}
 	}
+	return checkUnread(ctx, reader, op, members, nil, now)
+}
+
+// checkingSince returns when an operation's check began, resumed or was asked for again.
+func checkingSince(op *models.OmOperation) time.Time {
+	if op.RescanRequestedAt != nil {
+		return *op.RescanRequestedAt
+	}
+	return op.CreatedAt
+}
+
+// checkWaitsLong reports whether an operation's check has waited long enough to say what it waits for.
+func checkWaitsLong(op *models.OmOperation, now time.Time) bool {
+	return now.Sub(checkingSince(op)) >= pbmCheckSilentWait
+}
+
+// checkUnread returns the hosts of the asked members with no reading within the facts' max age and since the check began, and
+// whether they can be named: a member, one of the others its scans cover too, has answered since, or only one is asked.
+func checkUnread(
+	ctx context.Context, reader factObservationReader, op *models.OmOperation, asked []pbmMember, others []string, now time.Time,
+) ([]string, bool, error) {
+	since := checkingSince(op)
 	oldest := now.Add(-pbmFactMaxAge)
 	if since.After(oldest) {
 		oldest = since
 	}
-	var hosts []string
-	scanned := false
-	for _, member := range pbmParamsOf(op).Members {
-		if !member.HostStep {
-			continue
-		}
-		facts, collectedAt, err := reader.Observation(ctx, subjectKindMember, member.MemberID, op.Kind+"_check")
+	// A scan stores every member it read at its end, dated when it began; one that read none leaves no mark.
+	answeredAt := func(memberID string) (time.Time, error) {
+		facts, collectedAt, err := reader.Observation(ctx, subjectKindMember, memberID, checkProfile(op))
 		if err != nil {
-			return nil, fmt.Errorf("failed to read the check of member %s: %w", member.MemberID, err)
+			return time.Time{}, fmt.Errorf("failed to read the check of member %s: %w", memberID, err)
 		}
-		if len(facts) > 0 && !collectedAt.Before(since) {
-			scanned = true
+		if len(facts) == 0 || collectedAt.Before(since) {
+			return time.Time{}, nil
 		}
-		if len(facts) == 0 || collectedAt.Before(oldest) {
+		return collectedAt, nil
+	}
+	var hosts []string
+	answered := len(asked) == 1
+	for _, member := range asked {
+		at, err := answeredAt(member.MemberID)
+		if err != nil {
+			return nil, false, err
+		}
+		answered = answered || !at.IsZero()
+		if at.Before(oldest) {
 			hosts = append(hosts, member.Host)
 		}
 	}
-	// A scan stores every member it read at its end, dated when it began; one that read none leaves no mark.
-	if !scanned && now.Sub(since) < pbmCheckSilentWait {
-		return nil, nil
+	for _, memberID := range others {
+		if answered {
+			break
+		}
+		at, err := answeredAt(memberID)
+		if err != nil {
+			return nil, false, err
+		}
+		answered = !at.IsZero()
 	}
-	return hosts, nil
+	if !answered {
+		return nil, false, nil
+	}
+	return hosts, true, nil
 }
 
 // pbmAppliedUnread returns the hosts of the members the configure that applied the settings could not read, that are

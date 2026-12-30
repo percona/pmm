@@ -185,6 +185,43 @@ func (o *TriggerReleaseDefault) readResponse(response runtime.ClientResponse, co
 }
 
 /*
+TriggerReleaseBody TriggerReleaseRequest asks to release one managed cluster back to monitored.
+swagger:model TriggerReleaseBody
+*/
+type TriggerReleaseBody struct {
+	// Leave the backup storage key that PMM placed on the members there; PMM removes it otherwise.
+	KeepStorageKey bool `json:"keep_storage_key,omitempty"`
+}
+
+// Validate validates this trigger release body
+func (o *TriggerReleaseBody) Validate(formats strfmt.Registry) error {
+	return nil
+}
+
+// ContextValidate validates this trigger release body based on context it is used
+func (o *TriggerReleaseBody) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *TriggerReleaseBody) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *TriggerReleaseBody) UnmarshalBinary(b []byte) error {
+	var res TriggerReleaseBody
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
 TriggerReleaseDefaultBody trigger release default body
 swagger:model TriggerReleaseDefaultBody
 */

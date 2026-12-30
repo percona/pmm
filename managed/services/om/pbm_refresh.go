@@ -214,7 +214,7 @@ func (e *pbmStepExecutor) refreshSubjects(params pbmParams) ([]CheckSubject, str
 
 // resumedSince reports whether the operation was resumed after at, from the deadline a resume restarts.
 func (e *pbmStepExecutor) resumedSince(at time.Time) bool {
-	return e.op.DeadlineAt != nil && e.op.DeadlineAt.Add(-pbmDeadline).After(at)
+	return e.op.DeadlineAt != nil && e.op.DeadlineAt.Add(-pbmConfigureDeadline(e.op)).After(at)
 }
 
 // refreshPending keeps the refresh step waiting on cause, or fails it once the wait is over.
@@ -232,6 +232,8 @@ func (e *pbmStepExecutor) refreshFailed(ref pbmStepRef, cause error) (StepResult
 	ref.Reason = pbmReasonStateNotRefreshed
 	if ref.Resync {
 		ref.Reason = pbmReasonResyncNotFinished
+	} else if len(ref.Nodes) > 0 {
+		ref.Reason = pbmReasonAgentsNotOk
 	}
 	return pbmStepResult(StepResultFailed, ref)
 }

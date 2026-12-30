@@ -2182,6 +2182,25 @@ END $$`,
 		`ALTER TABLE om_restores ADD COLUMN resume_schedules BOOLEAN NOT NULL DEFAULT false`,
 		`ALTER TABLE om_restores ALTER COLUMN resume_schedules DROP DEFAULT`,
 	},
+	{
+		// Operations for MongoDB: the storage keys an admin replaced at the storage provider while hosts may still hold them.
+		`CREATE TABLE om_storage_key_answers (
+  key_ref UUID PRIMARY KEY,
+  answered_by TEXT NOT NULL,
+  answered_at TIMESTAMPTZ NOT NULL
+)`,
+	},
+	{
+		// Operations for MongoDB: the encrypted access key ids of storage keys on hosts, to find one key typed more than once, and
+		// whether an admin replaced a key's secret alone.
+		`CREATE TABLE om_storage_key_ids (
+  key_ref UUID PRIMARY KEY,
+  access_key_id TEXT NOT NULL,
+  endpoint TEXT
+)`,
+		`ALTER TABLE om_storage_key_answers ADD COLUMN secret_changed BOOLEAN NOT NULL DEFAULT false`,
+		`ALTER TABLE om_storage_key_answers ALTER COLUMN secret_changed DROP DEFAULT`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

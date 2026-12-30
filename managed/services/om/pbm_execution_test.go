@@ -16,6 +16,7 @@
 package om
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -87,7 +88,7 @@ func newPbmRun(t *testing.T, db *reform.DB, kind string) pbmRun {
 	run := pbmRun{
 		pbmCluster: fixture, op: op, dbops: newMockServiceUserRunner(t), backup: newMockPbmHostStepRunner(t),
 		scans:    newMockBackupStateScanner(t),
-		reader:   &fakeFactReader{facts: map[string]map[string]any{}, at: map[string]time.Time{}},
+		reader:   &fakeFactReader{check: checkProfile(op), facts: map[string]map[string]any{}, at: map[string]time.Time{}},
 		password: string(secret.Payload),
 	}
 	for _, memberID := range fixture.memberIDs {
@@ -1496,6 +1497,19 @@ func TestScrubSecrets(t *testing.T) {
 	} {
 		assert.Equal(t, "echo [redacted].", scrubSecrets("echo "+form+".", key), form)
 	}
+
+	const secret = "wJalr/UtnFEMI+K7MDENG"
+	for _, encoding := range []*base64.Encoding{base64.StdEncoding, base64.URLEncoding} {
+		for _, before := range []string{"", "a", "ab", "abc"} {
+			for _, after := range []string{"", "x", "xy", "xyz"} {
+				encoded := encoding.EncodeToString([]byte(before + secret + after))
+				scrubbed := scrubSecrets("echo "+encoded+".", secret)
+				assert.Contains(t, scrubbed, "[redacted]", encoded)
+				assert.Less(t, len(scrubbed), len("echo [redacted].")+12, "what is left around it names no part of the key: %s", scrubbed)
+			}
+		}
+	}
+	assert.Equal(t, "echo YWJj.", scrubSecrets("echo YWJj.", "abc"), "a short secret has no base64 form")
 }
 
 func TestPbmUninstallSteps(t *testing.T) {

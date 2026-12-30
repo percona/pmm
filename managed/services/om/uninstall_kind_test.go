@@ -38,7 +38,7 @@ func uninstallOp(t *testing.T, params uninstallParams) *models.OmOperation {
 	t.Helper()
 	raw, err := json.Marshal(params)
 	require.NoError(t, err)
-	return &models.OmOperation{ID: "0123456789abcdef", Params: raw}
+	return &models.OmOperation{ID: "0123456789abcdef", Kind: uninstallKind, Params: raw}
 }
 
 func sampleUninstallParams() uninstallParams {

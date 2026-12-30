@@ -82,7 +82,7 @@ func resumeOperation(ctx context.Context, db *reform.DB, op *models.OmOperation,
 		// Re-stamp the deadline from now so a resume after a timeout is not re-failed on the next tick
 		// by the deadline sweep reading the old, already-past deadline.
 		_, err = tx.Exec("UPDATE om_operations SET deadline_at = $1 WHERE id = $2",
-			deadlineFromNow(kind.Deadline), op.ID)
+			deadlineFromNow(kind.deadline(op)), op.ID)
 		if err != nil {
 			return err
 		}

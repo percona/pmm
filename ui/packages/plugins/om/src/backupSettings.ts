@@ -115,6 +115,18 @@ export function scopeName(source: OmSettingSource | undefined): string {
   }
 }
 
+/** Whose clusters a storage key typed at a scope reaches, or null for a cluster's own. */
+export function keysReach(source: OmSettingSource | undefined): string | null {
+  switch (source) {
+    case 'OM_SETTING_SOURCE_PROJECT':
+      return 'the project';
+    case 'OM_SETTING_SOURCE_GLOBAL':
+      return 'all clusters';
+    default:
+      return null;
+  }
+}
+
 /** The scope a setting comes from, in one word. */
 export function scopeWord(source: OmSettingSource | undefined): string {
   switch (source) {
@@ -150,11 +162,19 @@ export const EMPTY_STORAGE_FORM: BackupStorageForm = {
   credentialSource: 'host',
 };
 
+/** The form of a storage nobody chose yet: its keys are typed into PMM where that is offered. */
+export const newStorageForm = (keysOpen: boolean): BackupStorageForm => ({
+  ...EMPTY_STORAGE_FORM,
+  credentialSource: keysOpen ? 'pmm' : 'host',
+});
+
 export function formFromStorage(
-  storage: OmBackupStorage | null
+  storage: OmBackupStorage | null,
+  { typedKeysOpen: keysOpen }: { typedKeysOpen: boolean }
 ): BackupStorageForm {
+  const empty = newStorageForm(keysOpen);
   if (!storage) {
-    return EMPTY_STORAGE_FORM;
+    return empty;
   }
   return {
     type: storage.type,
@@ -163,7 +183,9 @@ export function formFromStorage(
     bucket: storage.s3?.bucket ?? '',
     path: storage.filesystem?.path ?? '',
     pathTemplate: storage.path_template ?? '',
-    credentialSource: storage.credential_source ?? 'host',
+    credentialSource:
+      storage.credential_source ||
+      (storage.type === 'filesystem' ? empty.credentialSource : 'host'),
   };
 }
 

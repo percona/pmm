@@ -83,6 +83,9 @@ const dialog = (props: Partial<Parameters<typeof RestoreDialog>[0]> = {}) =>
     </StrictMode>
   );
 
+const WAITING =
+  'PMM has not read the members on node02 yet; check that their pmm-agents are connected';
+
 /** Answers a check with an operation in the given state, and its report. */
 const checkAnswers = (
   status: OmOperation['status'],
@@ -125,6 +128,14 @@ describe('the check before a restore', () => {
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Close',
     ]);
+  });
+
+  it('says what the check waits for', async () => {
+    checkAnswers('checking', undefined, { waiting_detail: WAITING });
+    dialog({ backup: aBackup() });
+    expect(await screen.findByTestId('om-restore-waiting')).toHaveTextContent(
+      WAITING
+    );
   });
 
   it('shows an open check by its id and starts none', async () => {
@@ -699,6 +710,23 @@ describe('the confirmation', () => {
 });
 
 describe('a restore for a viewer', () => {
+  it('says what the check of the members waits for', async () => {
+    asReadOnlyReader();
+    server.operations = [
+      anOperation({
+        id: RESTORE,
+        kind: 'restore.run',
+        status: 'checking',
+        waiting_detail: WAITING,
+      }),
+    ];
+    dialog({ operationId: RESTORE });
+    expect(await screen.findByTestId('om-restore-waiting')).toHaveTextContent(
+      WAITING
+    );
+    expect(screen.getByText(/PMM checks every member/)).toBeVisible();
+  });
+
   it('shows its state, asks nothing of the admin API and offers no action', async () => {
     asReadOnlyReader();
     server.operations = [awaiting()];

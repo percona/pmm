@@ -1023,9 +1023,9 @@ func TestPbmConfigureResumeRepeatsTheFsCheck(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, RunStepSucceeded, outcome)
 
-	document := run.filled(t, db)
+	document := run.document()
 	req := run.hostStep(apply.idempotencyKey(run.op.ID, 2)+"/0", 0, pbmHostStepConfigApply,
-		extensionsPbmHostStepParams{OS: "ubuntu", ConfigVersion: pbmParamsOf(run.op).Configure.Desired.Version}, &document)
+		extensionsPbmHostStepParams{OS: "ubuntu", ConfigVersion: pbmParamsOf(run.op).Configure.Desired.Version, StorageKeysOnMembers: true}, &document)
 	req.Epoch = epoch
 	run.backup.On("dispatchHostStep", mock.Anything, req).Return(accepted("sub-2"), nil).Once()
 	outcome, err = driveRunning(t.Context(), db, run.op.ID, kind, run.executor, epoch)
@@ -1131,9 +1131,9 @@ func TestPbmConfigureResumeAfterALeaderChange(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, RunStepSucceeded, outcome)
 
-	document := run.filled(t, db)
+	document := run.document()
 	req := run.hostStep(apply.idempotencyKey(run.op.ID, 1)+"/0", 1, pbmHostStepConfigApply,
-		extensionsPbmHostStepParams{OS: "ubuntu", ConfigVersion: pbmParamsOf(run.op).Configure.Desired.Version}, &document)
+		extensionsPbmHostStepParams{OS: "ubuntu", ConfigVersion: pbmParamsOf(run.op).Configure.Desired.Version, StorageKeysOnMembers: true}, &document)
 	req.Epoch = epoch
 	run.backup.On("dispatchHostStep", mock.Anything, req).Return(accepted("sub-1"), nil).Once()
 	outcome, err = driveRunning(t.Context(), db, run.op.ID, kind, run.executor, epoch)

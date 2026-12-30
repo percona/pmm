@@ -29,8 +29,8 @@ import (
 	"github.com/percona/pmm/managed/models"
 )
 
-// TriggerRelease seals a managed cluster's release plan and records a checking release operation the driver
-// gates on confirmation; it is idempotent per cluster and admin-only.
+// TriggerRelease records a checking release of a managed cluster, whose check finds the members with a typed storage key and which
+// waits for confirmation, or returns the one already open unless it does the other with that key; it is admin-only.
 func (s *Service) TriggerRelease(ctx context.Context, req *omv1.TriggerReleaseRequest) (*omv1.TriggerReleaseResponse, error) {
 	clusterID := req.GetClusterId()
 	if clusterID == "" {
@@ -47,32 +47,35 @@ func (s *Service) TriggerRelease(ctx context.Context, req *omv1.TriggerReleaseRe
 		if txErr != nil {
 			return txErr
 		}
-		if existing != "" {
-			operationID = existing
-			return nil
+		if existing != nil {
+			operationID = existing.ID
+			return refuseOtherKeyChoice(existing, req.GetKeepStorageKey())
 		}
 		txErr = refuseLockedCluster(tx, clusterID)
 		if txErr != nil {
 			return txErr
 		}
-		params, txErr := sealReleasePlan(tx, cluster)
+		params, txErr := sealReleasePlan(tx, cluster, req.GetKeepStorageKey())
 		if txErr != nil {
 			return txErr
 		}
 		operationID = uuid.New().String()
+		now := models.Now()
 		op := &models.OmOperation{
-			ID:             operationID,
-			Kind:           releaseKind,
-			KindVersion:    1,
-			ClusterID:      &clusterID,
-			Status:         models.OmOperationChecking,
-			DeadlineAt:     deadlineFromNow(releaseDeadline),
-			Version:        1,
-			ParamsRevision: 1,
-			Trigger:        models.OmTriggerUser,
-			Principal:      []byte(`{"actor":"operator"}`),
-			Params:         params,
-			ErrorFields:    []byte("{}"),
+			ID:                operationID,
+			Kind:              releaseKind,
+			KindVersion:       1,
+			ClusterID:         &clusterID,
+			Status:            models.OmOperationChecking,
+			DeadlineAt:        deadlineFromNow(releaseDeadline),
+			Version:           1,
+			ParamsRevision:    1,
+			Trigger:           models.OmTriggerUser,
+			Principal:         []byte(`{"actor":"operator"}`),
+			Params:            params,
+			ErrorFields:       []byte("{}"),
+			CreatedAt:         now,
+			RescanRequestedAt: &now,
 		}
 		insertErr := tx.Insert(op)
 		if insertErr != nil {
@@ -110,28 +113,37 @@ func findReleasableCluster(tx *reform.TX, clusterID string) (*models.OmCluster, 
 	return cluster, nil
 }
 
-// openReleaseOperation returns the id of a non-terminal release operation already open for the cluster so a
-// repeated trigger returns it, or an empty string when none is open.
-func openReleaseOperation(tx *reform.TX, clusterID string) (string, error) {
-	var id string
-	err := tx.QueryRow(
-		"SELECT id FROM om_operations "+
-			"WHERE kind = $1 AND cluster_id = $2 "+
-			"AND status NOT IN ('succeeded', 'cancelled', 'rolled_back', 'abandoned', 'external') "+
-			"ORDER BY created_at DESC LIMIT 1",
-		releaseKind, clusterID).Scan(&id)
-	if err != nil {
-		if errors.Is(err, reform.ErrNoRows) {
-			return "", nil
-		}
-		return "", status.Errorf(codes.Internal, "failed to check for an open release: %s", err)
+// refuseOtherKeyChoice refuses a release that would do the other with the storage key than the open one does.
+func refuseOtherKeyChoice(open *models.OmOperation, keep bool) error {
+	kept := releaseParamsOf(open).KeepStorageKey
+	if kept == keep {
+		return nil
 	}
-	return id, nil
+	does := "removes"
+	if kept {
+		does = "keeps"
+	}
+	return status.Errorf(codes.FailedPrecondition, "A release that %s the storage key is already open", does)
+}
+
+// openReleaseOperation returns the non-terminal release operation already open for the cluster, or nil when none is.
+func openReleaseOperation(tx *reform.TX, clusterID string) (*models.OmOperation, error) {
+	op := &models.OmOperation{}
+	err := tx.SelectOneTo(op,
+		"WHERE kind = $1 AND cluster_id = $2 AND status NOT IN ('succeeded', 'cancelled', 'rolled_back', 'abandoned', 'external') "+
+			"ORDER BY created_at DESC LIMIT 1", releaseKind, clusterID)
+	if errors.Is(err, reform.ErrNoRows) {
+		return nil, nil //nolint:nilnil
+	}
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to check for an open release: %s", err)
+	}
+	return op, nil
 }
 
 // sealReleasePlan reads the cluster's live replica set, its members and its automation user, and marshals
 // the plan the lock set, the drop-user step and the finalize hook read back.
-func sealReleasePlan(tx *reform.TX, cluster *models.OmCluster) ([]byte, error) {
+func sealReleasePlan(tx *reform.TX, cluster *models.OmCluster, keepStorageKey bool) ([]byte, error) {
 	replicaSetID, replicaSetName, err := clusterLiveReplicaSet(tx, cluster.ID)
 	if err != nil {
 		return nil, err
@@ -163,6 +175,7 @@ func sealReleasePlan(tx *reform.TX, cluster *models.OmCluster) ([]byte, error) {
 		AutomationSecretID: secretID,
 		AutomationItemID:   itemID,
 		Members:            members,
+		KeepStorageKey:     keepStorageKey,
 	})
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to seal the release plan: %s", err)

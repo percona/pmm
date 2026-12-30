@@ -36,7 +36,9 @@ export const PBM_STEP_ROWS: Record<string, StepMatrixRow[]> = {
     { step: 'refresh_backup_state', perMember: false },
   ],
   'pbm.uninstall': [
+    { step: 'pbm_records_check', perMember: false },
     { step: 'pbm_uninstall', perMember: true },
+    { step: 'pbm_records_clean', perMember: false },
     { step: 'drop_pbm_user', perMember: false },
     { step: 'refresh_backup_state', perMember: false },
   ],

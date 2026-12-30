@@ -355,6 +355,7 @@ describe('BackupSettingsDialog for an admin who cannot change settings', () => {
     expect(calls.map((call) => call.url).sort()).toEqual([
       '/v1/om/adminSettings?cluster_id=c-alpha',
       '/v1/om/clusters/pbmSummaries',
+      '/v1/om/storageKeys?cluster_id=c-alpha',
     ]);
     expect(screen.getByLabelText('Bucket')).toHaveValue('own');
     expect(screen.getByLabelText('Bucket')).toBeDisabled();
@@ -403,6 +404,7 @@ describe('BackupSettingsDialog for an admin', () => {
     expect(calls.map((call) => call.url).sort()).toEqual([
       '/v1/om/adminSettings?cluster_id=c-alpha',
       '/v1/om/clusters/pbmSummaries',
+      '/v1/om/storageKeys?cluster_id=c-alpha',
     ]);
     expect(screen.getByLabelText('Region')).toBeInTheDocument();
     expect(screen.getByLabelText('Bucket')).toBeInTheDocument();
@@ -444,6 +446,97 @@ describe('BackupSettingsDialog for an admin', () => {
     ).toBeChecked();
     expect(screen.queryByLabelText('Keys typed into PMM')).toBeNull();
     expect(screen.queryByLabelText('Access key ID')).toBeNull();
+  });
+
+  it('starts a new S3 storage with typed keys while they are offered', async () => {
+    fixture = { keysListed: true };
+    renderDialog();
+    await screen.findByText('Storage: not set');
+
+    expect(
+      screen
+        .getAllByRole('radio')
+        .map((radio) => [
+          radio.getAttribute('value'),
+          (radio as HTMLInputElement).checked,
+        ])
+    ).toEqual([
+      ['pmm', true],
+      ['host', false],
+    ]);
+    expect(saveButton()).toBeDisabled();
+    const text = screen.getByTestId('om-backup-typed-keys');
+    expect(text).toHaveTextContent('needs systemd 247 or newer');
+    expect(text).toHaveTextContent('Use one key for each cluster');
+    expect(screen.queryByTestId('om-backup-host-keys')).toBeNull();
+    expect(screen.queryByTestId('om-backup-key-change')).toBeNull();
+    fireEvent.click(
+      screen.getByLabelText('Keys on the hosts or an instance role')
+    );
+    expect(screen.getByTestId('om-backup-host-keys')).toBeInTheDocument();
+    expect(screen.queryByTestId('om-backup-typed-keys')).toBeNull();
+  });
+
+  it('leaves a stored storage on the keys of its hosts while typed keys are offered', async () => {
+    fixture = { keysListed: true, storage: OWN_S3 };
+    renderDialog();
+    expect(
+      await screen.findByLabelText('Keys on the hosts or an instance role')
+    ).toBeChecked();
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it.each([
+    ['OM_SETTING_SOURCE_PROJECT', 'the project'],
+    ['OM_SETTING_SOURCE_GLOBAL', 'all clusters'],
+  ] as const)(
+    'warns that a key typed at %s is on the hosts of every cluster that uses it',
+    async (source, reach) => {
+      fixture = {
+        keysListed: true,
+        keysAt: source,
+        storage: {
+          value: { ...S3_STORAGE, credential_source: 'pmm' },
+          source,
+        },
+      };
+      renderDialog();
+      const warning = await screen.findByTestId('om-backup-shared-key');
+      expect(warning).toHaveTextContent(`This key is typed for ${reach},`);
+      expect(warning).toHaveTextContent('Use one key for each cluster');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Override for this cluster' })
+      );
+      expect(screen.queryByTestId('om-backup-shared-key')).toBeNull();
+      expect(screen.getByTestId('om-backup-typed-keys')).toHaveTextContent(
+        'Use one key for each cluster'
+      );
+    }
+  );
+
+  it("offers to apply the settings again for a key in PBM's configuration only once they are applied", async () => {
+    fixture = { storage: OWN_S3 };
+    serve = ({ url }) =>
+      url.includes('/storageKeys')
+        ? new Response(JSON.stringify({ keys_in_pbm_config: true }), {
+            status: 200,
+          })
+        : null;
+    const { unmount } = renderDialog('operations', {
+      state: 'pending_apply',
+      operation_id: '',
+      reason: '',
+    });
+    await screen.findByTestId('om-keys-in-pbm-config');
+    expect(screen.queryByRole('button', { name: 'Configure' })).toBeNull();
+    unmount();
+    renderDialog('operations', {
+      state: 'applied',
+      operation_id: '',
+      reason: '',
+    });
+    await screen.findByTestId('om-keys-in-pbm-config');
+    expect(screen.getByRole('button', { name: 'Configure' })).toBeEnabled();
   });
 
   it('says where keys on the hosts go, and only for an S3 storage', async () => {
@@ -684,6 +777,9 @@ describe('BackupSettingsDialog for an admin', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Replace keys' }));
     expect(screen.getByLabelText('Access key ID')).toHaveValue('');
     expect(screen.getByLabelText('Secret access key')).toHaveValue('');
+    expect(screen.getByTestId('om-backup-key-change')).toHaveTextContent(
+      'one member at a time and restarts pbm-agent there, never MongoDB. Keep the old key until PMM says that you can revoke it.'
+    );
 
     await waitFor(() =>
       expect(queryClient.getMutationCache().getAll()).toEqual([])
@@ -1475,6 +1571,14 @@ const CONFIGURE_PLAN = {
   stale: false,
 };
 
+const ROTATED_MEMBER = {
+  member_id: 'm-1',
+  host: 'node-a',
+  state: 'MEMBER_STORAGE_KEY_STATE_IN_PLACE',
+  replaced_key_left: true,
+  host_key_file_ignored: false,
+};
+
 /** A configure the server opens on a cluster save, at the stage the test moves it to. */
 const serveConfigure = () => {
   const state = { stage: 'awaiting_confirmation' };
@@ -1777,6 +1881,54 @@ describe('BackupSettingsDialog for an admin, with a configure', () => {
     ).toHaveLength(1);
   });
 
+  it('starts a clean-up of replaced keys as a configure of its own', async () => {
+    fixture = { storage: OWN_S3 };
+    serveConfigure();
+    const configures = serve;
+    serve = (call) =>
+      call.url.includes('/storageKeys?')
+        ? json({ can_clean_up: true, members: [ROTATED_MEMBER] })
+        : (configures?.(call) ?? null);
+    renderDialog('operations', { state: 'applied', operation_id: '' });
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Clean up replaced keys' })
+    );
+    await screen.findByTestId('om-pbm-configure-diff');
+    expect(
+      calls
+        .filter((call) => call.url.endsWith(':configurePbm'))
+        .map((call) => call.body)
+    ).toEqual([{ clean_up_storage_keys: true }]);
+  });
+
+  it.each([
+    [
+      'storage_key_missing',
+      'Some members of this cluster do not have the storage key.',
+    ],
+    [
+      'storage_key_not_running',
+      'pbm-agent does not use the storage key on every member.',
+    ],
+  ])(
+    'offers to configure applied settings again for %s',
+    async (reason, text) => {
+      fixture = { storage: OWN_S3 };
+      renderDialog('operations', {
+        state: 'applied',
+        operation_id: '',
+        reason,
+        detail: 'the reason from the server',
+      });
+
+      const notice = await screen.findByTestId('om-pbm-configure-notice');
+      expect(notice).toHaveTextContent(text);
+      expect(notice).toHaveTextContent('the reason from the server');
+      expect(screen.getByRole('button', { name: 'Configure' })).toBeEnabled();
+    }
+  );
+
   it('offers to apply the settings again while it is not known which ones PBM has', async () => {
     fixture = { storage: OWN_S3 };
     renderDialog('operations', {
@@ -1827,6 +1979,24 @@ describe('BackupSettingsDialog for an admin, with a configure', () => {
       'PMM has not read the members on node02 yet; check that their pmm-agents are connected'
     );
     expect(within(notice).getByRole('button', { name: 'Show' })).toBeEnabled();
+  });
+
+  it('names the hosts whose backup agents hold a running configure back', async () => {
+    const detail =
+      'PBM last reported that pbm-agent is not ok on node02:27017; check that mongod and pbm-agent run there or, if a host is gone for good, remove that host from the replica set';
+    fixture = { storage: OWN_S3 };
+    renderDialog('operations', {
+      state: 'applying',
+      operation_id: 'op-cfg',
+      reason: 'agents_not_ok',
+      detail,
+    });
+
+    const notice = await screen.findByTestId('om-pbm-configure-notice');
+    expect(notice).toHaveClass('MuiAlert-standardWarning');
+    expect(screen.getByTestId('om-pbm-configure-reason')).toHaveTextContent(
+      detail
+    );
   });
 
   it('says applied settings are not yet read on some members, as no failure', async () => {

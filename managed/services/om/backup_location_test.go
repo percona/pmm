@@ -330,9 +330,9 @@ func TestConfigureReservesLocationOnceSent(t *testing.T) {
 					sendErr = errConnectionReset
 				}
 				if send != settingsChanged {
-					document := run.filled(t, db)
+					document := run.document()
 					run.backup.On("dispatchHostStep", mock.Anything, run.hostStep(key+"/0", 1, pbmHostStepConfigApply, extensionsPbmHostStepParams{
-						OS: "ubuntu", ConfigVersion: pbmParamsOf(run.op).Configure.Desired.Version,
+						OS: "ubuntu", ConfigVersion: pbmParamsOf(run.op).Configure.Desired.Version, StorageKeysOnMembers: true,
 					}, &document)).Return(resp, sendErr).Once()
 				}
 				_, result, err := run.executor.Run(t.Context(), plan, key)
@@ -372,10 +372,10 @@ func TestConfigureReservesLocationOnceSent(t *testing.T) {
 		run := newConfigureRun(t, db, canarySecretAccessKey)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
 		key := run.step(t, db, plan, nil)
-		document := run.filled(t, db)
+		document := run.document()
 		theirs := pbmStepRef{Targets: []int{1, 0}, MemberIndex: 1, MayHaveReached: true, SendLost: true}
 		run.backup.On("dispatchHostStep", mock.Anything, run.hostStep(key+"/0", 1, pbmHostStepConfigApply, extensionsPbmHostStepParams{
-			OS: "ubuntu", ConfigVersion: pbmParamsOf(run.op).Configure.Desired.Version,
+			OS: "ubuntu", ConfigVersion: pbmParamsOf(run.op).Configure.Desired.Version, StorageKeysOnMembers: true,
 		}, &document)).
 			Run(func(mock.Arguments) { storeResult(t, db, key, encodeJSON(theirs)) }).
 			Return(nil, &unsentError{err: errConnectionReset}).Once()
@@ -405,11 +405,13 @@ func TestConfigureReservesLocationOnceSent(t *testing.T) {
 		t.Parallel()
 		db := parallelTestDB(t)
 		run := newConfigureRun(t, db, canarySecretAccessKey)
-		params := extensionsPbmHostStepParams{OS: "ubuntu", ConfigVersion: pbmParamsOf(run.op).Configure.Desired.Version}
+		params := extensionsPbmHostStepParams{
+			OS: "ubuntu", ConfigVersion: pbmParamsOf(run.op).Configure.Desired.Version, StorageKeysOnMembers: true,
+		}
 		target := models.ClusterSettingTarget(run.clusterID)
 		plan := run.runPlan(-1, pbmConfigApplyStep)
 		key := run.step(t, db, plan, pbmStepRef{Targets: []int{1, 0}, Dispatch: 1})
-		document := run.filled(t, db)
+		document := run.document()
 		run.backup.On("dispatchHostStep", mock.Anything, run.hostStep(key+"/1", 0, pbmHostStepConfigApply, params, &document)).
 			Return(nil, errConnectionReset).Once()
 		_, _, err := run.executor.Run(t.Context(), plan, key)
@@ -430,7 +432,7 @@ func TestConfigureReservesLocationOnceSent(t *testing.T) {
 			ID: uuid.NewString(), OperationID: run.op.ID, TargetKind: plan.TargetKind, TargetID: plan.TargetID,
 			Phase: plan.Phase, Step: plan.Step, Attempt: 2, IdempotencyKey: resumed, Status: models.OmStepUnknown, Epoch: 3,
 		}))
-		document = run.filled(t, db)
+		document = run.document()
 		run.backup.On("dispatchHostStep", mock.Anything, run.hostStep(resumed+"/0", 0, pbmHostStepConfigApply, params, &document)).
 			Return(accepted("sub-1"), nil).Once()
 		_, encoded, err = run.executor.Run(t.Context(), plan, resumed)
@@ -472,7 +474,7 @@ func TestConfigureRefusesSharedLocation(t *testing.T) {
 		assertStatus(t, err, codes.FailedPrecondition, refusal(f, otherID, template))
 		locations, err := readBackupLocations(db.Querier)
 		require.NoError(t, err)
-		state, err := pbmConfigureState(t.Context(), db.Querier, f.svc.l, f.svc.settingsRegistry, nil, f.clusterID, pbmMemberReads{}, locations)
+		state, err := pbmConfigureState(t.Context(), db.Querier, f.svc.l, f.svc.settingsRegistry, nil, f.clusterID, pbmMemberReads{}, locations, storageKeyStore{})
 		require.NoError(t, err)
 		assert.Equal(t, pbmConfigureCannotApply, state.State)
 		assert.Equal(t, "storage_path_shared", state.Reason)
@@ -537,7 +539,7 @@ func TestConfigureRefusesSharedLocation(t *testing.T) {
 		op, _, err := getOperation(db.Querier, resp.OperationId)
 		require.NoError(t, err)
 		executor := &pbmStepExecutor{db: db, settings: f.svc.settingsRegistry, op: op, l: f.svc.l}
-		document, _, reason, err := executor.fillApplyDocument(t.Context(), pbmParamsOf(op))
+		document, reason, err := executor.applyDocument(t.Context(), pbmParamsOf(op))
 		require.NoError(t, err)
 		assert.Empty(t, document)
 		assert.Equal(t, "storage_path_shared", reason)

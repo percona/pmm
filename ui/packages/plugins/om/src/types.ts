@@ -949,6 +949,8 @@ export interface OmOperation {
   failure_reason?: string | null;
   /** The operation that replaced this abandoned one. */
   superseded_by?: string | null;
+  /** What an unfinished operation waits for and what to do about it; a release names no host here, its report does in `unread_hosts`. */
+  waiting_detail?: string | null;
 }
 
 /** One dispatch within an operation, from `GET /v1/om/operations/{id}`. */
@@ -1026,6 +1028,106 @@ export interface OmUninstallReport {
 /** A checking uninstall operation, from `POST /v1/om/clusters/{id}:uninstall`. */
 export interface OmTriggerUninstallResponse {
   operation_id: string;
+}
+
+/** What a release sends, to `POST /v1/om/clusters/{id}:release`; without a choice it removes the typed storage key. */
+export interface OmTriggerReleaseRequest {
+  cluster_id: string;
+  keep_storage_key: boolean;
+}
+
+/** The typed storage key a release removes from the hosts or leaves there. */
+export interface OmReleaseStorageKey {
+  hosts: string[];
+  scope: OmSettingSource;
+  project_names: string[];
+  /** Whether every data-bearing member is known to use the key. */
+  on_every_member: boolean;
+}
+
+/** What a person decides before a release starts, from `GET /v1/om/releasePlans/{cluster_id}`. */
+export interface OmReleasePlan {
+  storage_key?: OmReleaseStorageKey | null;
+  operation_id?: string | null;
+}
+
+/** What a release does, or did, with the storage key, from `GET /v1/om/releaseReports/{operation_id}`. */
+export interface OmReleaseReport {
+  operation_id: string;
+  cluster_id: string;
+  keep_storage_key: boolean;
+  storage_key?: OmReleaseStorageKey | null;
+  uncleaned_hosts: string[];
+  /** The hosts the release removed the key from. */
+  removed_hosts: string[];
+  /** The hosts from which the release could not remove the key, or for which its check did not pass. */
+  failed_hosts?: string[];
+  /** The hosts that hold the key and whose members have not answered the check, or had not when it ended. */
+  unread_hosts?: string[];
+}
+
+/** What can be done with a storage key PMM placed on hosts. */
+export type OmStorageKeyStatus =
+  | 'STORAGE_KEY_STATUS_UNSPECIFIED'
+  | 'STORAGE_KEY_STATUS_KEPT'
+  | 'STORAGE_KEY_STATUS_DO_NOT_REVOKE'
+  | 'STORAGE_KEY_STATUS_REVOKE'
+  | 'STORAGE_KEY_STATUS_CANNOT_TELL';
+
+/** A cluster with a storage key on its hosts. */
+export interface OmStorageKeyCluster {
+  cluster_id: string;
+  name: string;
+  managed: boolean;
+  hosts: { host: string; not_known_since?: string | null }[];
+  /** Who chose to keep the key when the cluster was released, unset when nobody did. */
+  kept_by?: string | null;
+  kept_at?: string | null;
+}
+
+/** A storage key PMM placed on hosts and what is known of it since; never the key itself. */
+export interface OmStorageKeyNotice {
+  key_ref: string;
+  scope: OmSettingSource;
+  project_name: string;
+  status: OmStorageKeyStatus;
+  /** Whether PMM still has the key and may put it on hosts. */
+  in_use: boolean;
+  /** Whether the key, which PMM does not have any more under this id, is still used under another one. */
+  same_key_in_use?: boolean;
+  /** Whether the storage provider may have changed the key's secret alone. */
+  secret_can_change?: boolean;
+  clusters: OmStorageKeyCluster[];
+  answered_by?: string | null;
+  answered_at?: string | null;
+}
+
+/** How a member's storage key compares to the one PMM applied. */
+export type OmMemberStorageKeyState =
+  | 'MEMBER_STORAGE_KEY_STATE_UNSPECIFIED'
+  | 'MEMBER_STORAGE_KEY_STATE_IN_PLACE'
+  | 'MEMBER_STORAGE_KEY_STATE_OTHER_KEY'
+  | 'MEMBER_STORAGE_KEY_STATE_MISSING'
+  | 'MEMBER_STORAGE_KEY_STATE_OVERRIDDEN'
+  | 'MEMBER_STORAGE_KEY_STATE_NOT_KNOWN';
+
+/** The storage key on one member. */
+export interface OmMemberStorageKey {
+  member_id: string;
+  host: string;
+  state: OmMemberStorageKeyState;
+  /** Whether the host also has a key that was replaced. */
+  replaced_key_left: boolean;
+  /** Whether the host has a storage key file of its own that is not used. */
+  host_key_file_ignored: boolean;
+}
+
+/** From `GET /v1/om/storageKeys`; the members are only those of the cluster asked for. */
+export interface OmListStorageKeysResponse {
+  notices?: OmStorageKeyNotice[] | null;
+  members?: OmMemberStorageKey[] | null;
+  can_clean_up?: boolean;
+  keys_in_pbm_config?: boolean;
 }
 
 /** A checking release operation, from `POST /v1/om/clusters/{id}:release`. */
@@ -1717,6 +1819,10 @@ export type OmPbmConfigureStateName =
 export type OmPbmConfigureReason =
   | 'members_unread'
   | 'config_unknown'
+  | 'storage_change_unfinished'
+  | 'storage_key_replaced'
+  | 'storage_key_missing'
+  | 'storage_key_not_running'
   | 'storage_not_set'
   | 'credentials_not_set'
   | 'typed_keys_closed'
@@ -1753,6 +1859,7 @@ export type OmPbmConfigureReason =
   | 'storage_unreachable'
   | 'resync_not_finished'
   | 'config_not_applied'
+  | 'agents_not_ok'
   | 'state_not_refreshed'
   | 'agent_not_running'
   | 'agent_context_unsupported'

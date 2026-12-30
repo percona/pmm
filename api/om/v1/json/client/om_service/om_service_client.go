@@ -67,6 +67,8 @@ type ClientService interface {
 
 	ConfirmOperation(params *ConfirmOperationParams, opts ...ClientOption) (*ConfirmOperationOK, error)
 
+	ConfirmStorageKeyReplaced(params *ConfirmStorageKeyReplacedParams, opts ...ClientOption) (*ConfirmStorageKeyReplacedOK, error)
+
 	ConfirmUninstallLivePlan(params *ConfirmUninstallLivePlanParams, opts ...ClientOption) (*ConfirmUninstallLivePlanOK, error)
 
 	CreateBackupPolicy(params *CreateBackupPolicyParams, opts ...ClientOption) (*CreateBackupPolicyOK, error)
@@ -113,6 +115,10 @@ type ClientService interface {
 
 	GetProject(params *GetProjectParams, opts ...ClientOption) (*GetProjectOK, error)
 
+	GetReleasePlan(params *GetReleasePlanParams, opts ...ClientOption) (*GetReleasePlanOK, error)
+
+	GetReleaseReport(params *GetReleaseReportParams, opts ...ClientOption) (*GetReleaseReportOK, error)
+
 	GetRestore(params *GetRestoreParams, opts ...ClientOption) (*GetRestoreOK, error)
 
 	GetRestoreCheck(params *GetRestoreCheckParams, opts ...ClientOption) (*GetRestoreCheckOK, error)
@@ -146,6 +152,8 @@ type ClientService interface {
 	ListProjects(params *ListProjectsParams, opts ...ClientOption) (*ListProjectsOK, error)
 
 	ListScheduledBackups(params *ListScheduledBackupsParams, opts ...ClientOption) (*ListScheduledBackupsOK, error)
+
+	ListStorageKeys(params *ListStorageKeysParams, opts ...ClientOption) (*ListStorageKeysOK, error)
 
 	ListTopologyRuns(params *ListTopologyRunsParams, opts ...ClientOption) (*ListTopologyRunsOK, error)
 
@@ -540,6 +548,50 @@ func (a *Client) ConfirmOperation(params *ConfirmOperationParams, opts ...Client
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*ConfirmOperationDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+ConfirmStorageKeyReplaced confirms that a storage key is replaced
+
+Records that a key PMM no longer has is replaced at the storage provider; PMM still knows the hosts that may hold it.
+*/
+func (a *Client) ConfirmStorageKeyReplaced(params *ConfirmStorageKeyReplacedParams, opts ...ClientOption) (*ConfirmStorageKeyReplacedOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewConfirmStorageKeyReplacedParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ConfirmStorageKeyReplaced",
+		Method:             "POST",
+		PathPattern:        "/v1/om/storageKeys/{key_ref}:confirmReplaced",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ConfirmStorageKeyReplacedReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ConfirmStorageKeyReplacedOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ConfirmStorageKeyReplacedDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -1557,6 +1609,94 @@ func (a *Client) GetProject(params *GetProjectParams, opts ...ClientOption) (*Ge
 }
 
 /*
+GetReleasePlan gets what a release has to decide
+
+Returns, to admins only, which members of a managed cluster hold a backup storage key that PMM placed there, and the cluster's open release, if any.
+*/
+func (a *Client) GetReleasePlan(params *GetReleasePlanParams, opts ...ClientOption) (*GetReleasePlanOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewGetReleasePlanParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "GetReleasePlan",
+		Method:             "GET",
+		PathPattern:        "/v1/om/releasePlans/{cluster_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &GetReleasePlanReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*GetReleasePlanOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*GetReleasePlanDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+GetReleaseReport gets a release s report
+
+Returns, to admins only, whether a release removes or keeps the storage key on the members, and which members PMM could not clean up.
+*/
+func (a *Client) GetReleaseReport(params *GetReleaseReportParams, opts ...ClientOption) (*GetReleaseReportOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewGetReleaseReportParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "GetReleaseReport",
+		Method:             "GET",
+		PathPattern:        "/v1/om/releaseReports/{operation_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &GetReleaseReportReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*GetReleaseReportOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*GetReleaseReportDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 GetRestore gets a restore
 
 Returns, to admins only, what a restore drops, how it stands and how the cluster differs from the backup after it.
@@ -2305,6 +2445,50 @@ func (a *Client) ListScheduledBackups(params *ListScheduledBackupsParams, opts .
 }
 
 /*
+ListStorageKeys lists the storage keys on hosts
+
+Returns, to admins only, which hosts still hold a replaced backup storage key and whether it can be revoked, never the key.
+*/
+func (a *Client) ListStorageKeys(params *ListStorageKeysParams, opts ...ClientOption) (*ListStorageKeysOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewListStorageKeysParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ListStorageKeys",
+		Method:             "GET",
+		PathPattern:        "/v1/om/storageKeys",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ListStorageKeysReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ListStorageKeysOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ListStorageKeysDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 ListTopologyRuns lists collection runs
 
 Returns the recorded collection runs, newest first, with what each one saw and any errors it hit.
@@ -2835,7 +3019,7 @@ func (a *Client) TriggerInventoryRefresh(params *TriggerInventoryRefreshParams, 
 /*
 TriggerRelease releases a managed cluster
 
-Records a checking release operation that stops PMM managing a cluster and hands it back to monitored, undoing what PMM created to manage it: it drops PMM's automation user and deletes its stored secrets. It changes no data and restarts no member; the cluster keeps running. Returns as soon as the operation is recorded; the operator confirms it before anything is removed. Poll GetOperation for progress.
+Hands a managed cluster back to monitored once confirmed, and removes the storage key PMM placed on its members unless keep_storage_key is set.
 */
 func (a *Client) TriggerRelease(params *TriggerReleaseParams, opts ...ClientOption) (*TriggerReleaseOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -2967,7 +3151,7 @@ func (a *Client) TriggerUninstall(params *TriggerUninstallParams, opts ...Client
 /*
 UninstallPbm uninstalls percona backup for mongo DB
 
-Records a checking operation that, once confirmed, removes the backup agent PMM installed and its user, or returns the open one.
+Records a checking operation that, once confirmed, removes the backup agent, its user and all keys in PBM's records, or returns the open one.
 */
 func (a *Client) UninstallPbm(params *UninstallPbmParams, opts ...ClientOption) (*UninstallPbmOK, error) {
 	// NOTE: parameters are not validated before sending

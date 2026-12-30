@@ -244,7 +244,7 @@ func TestRunBackup(t *testing.T) {
 		f, _ := readyFixture(t, db)
 		_, err := db.Exec("DELETE FROM om_settings WHERE key = $1", backupStorageKey)
 		require.NoError(t, err)
-		state, _ := pbmConfigureState(t.Context(), db.Querier, f.svc.l, f.svc.settingsRegistry, nil, f.clusterID, pbmMemberReads{}, nil)
+		state, _ := pbmConfigureState(t.Context(), db.Querier, f.svc.l, f.svc.settingsRegistry, nil, f.clusterID, pbmMemberReads{}, nil, storageKeyStore{})
 		require.Equal(t, pbmConfigureCannotApply, state.State)
 		_, err = f.runBackup(t)
 		assertStatus(t, err, codes.FailedPrecondition, "the backup settings of cluster "+f.clusterID+" cannot be applied: "+state.Detail)

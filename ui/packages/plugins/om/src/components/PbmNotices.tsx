@@ -21,6 +21,7 @@ import { clusterBlockedHosts, ElevationFix } from './ElevationFix';
 import {
   ownValue,
   PBM_REASON_CONFIG_UNKNOWN,
+  PBM_REASON_AGENTS_NOT_OK,
   PBM_REASON_MEMBERS_UNREAD,
   pbmConfigureAbandonOnly,
 } from '../constants';
@@ -186,7 +187,25 @@ const CONFIGURE_NOTICE: Partial<
   },
 };
 
-/** The notice for a configure state: applied says so only while PMM has not read every member since. */
+const applyAgain = (text: string): ConfigureNotice => ({
+  severity: 'warning',
+  text,
+  hint: '',
+  action: 'Configure',
+  opens: 'new',
+});
+
+/** What an applied configure state's reason says of the storage keys. */
+const APPLIED_KEY_NOTICE: Partial<Record<string, ConfigureNotice>> = {
+  storage_key_missing: applyAgain(
+    'Some members of this cluster do not have the storage key.'
+  ),
+  storage_key_not_running: applyAgain(
+    'pbm-agent does not use the storage key on every member.'
+  ),
+};
+
+/** The notice for a configure state: applied says so only while PMM has not read every member since, or a key is not in place. */
 const configureNotice = (
   configure: OmPbmConfigureState
 ): ConfigureNotice | undefined => {
@@ -200,7 +219,7 @@ const configureNotice = (
           action: '',
           opens: null,
         }
-      : undefined;
+      : ownValue(APPLIED_KEY_NOTICE, configure.reason ?? '');
   }
   const notice = ownValue(CONFIGURE_NOTICE, configure.state);
   if (
@@ -220,9 +239,11 @@ const configureNotice = (
   ) {
     return { ...notice, hint: 'Abandon it, then configure PBM again.' };
   }
-  return notice && configure.state === 'checking' && unread
-    ? { ...notice, severity: 'warning' }
-    : notice;
+  const waits =
+    (configure.state === 'checking' && unread) ||
+    (configure.state === 'applying' &&
+      configure.reason === PBM_REASON_AGENTS_NOT_OK);
+  return notice && waits ? { ...notice, severity: 'warning' } : notice;
 };
 
 /** How far a cluster's backup settings are applied, with the control that opens its configure when it has one. */

@@ -19,6 +19,7 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -49,6 +50,9 @@ const (
 	pbmHostStepUninstall   = "pbm_uninstall_member"
 	pbmHostStepAgents      = "pbm_agents"
 	pbmHostStepConfigApply = "pbm_config_apply"
+	pbmHostStepStorageKey  = "pbm_storage_key"
+	// It counts or clears the keys in PBM's records, as PMM's automation user.
+	pbmHostStepCleanRecords = "clean_pbm_records"
 
 	pbmHostStepStatus         = "pbm_status"
 	pbmHostStepBackupStart    = "pbm_backup_start"
@@ -70,6 +74,7 @@ const (
 var pbmAnyMemberSteps = []string{
 	pbmHostStepAgents, pbmHostStepStatus, pbmHostStepBackupStart, pbmHostStepDescribeBackup, pbmHostStepManifest,
 	pbmHostStepDeleteBackup, pbmHostStepInventory, pbmHostStepWriteBlock, pbmHostStepRestoreState, pbmHostStepRestoreWithdraw,
+	pbmHostStepCleanRecords,
 }
 
 // hostStepRefusalTargetUnavailable is the refusal reason om_backup gives when the member's pmm-agent is not connected.
@@ -106,7 +111,11 @@ const (
 	pbmReasonStepLost         = "step_lost"
 	pbmReasonNoOutcome        = "no_outcome"
 	pbmReasonInvalidResult    = "invalid_result"
+	pbmReasonExtensionsTooOld = "extensions_too_old"
 )
+
+// extensionsTooOldText is the text of a step that PMM Extensions does not know.
+const extensionsTooOldText = "PMM Extensions is older than this PMM; update it, then resume"
 
 // pbmReasonTexts is pmm-managed's own text for each reason a backup-agent step ends with that names no field.
 var pbmReasonTexts = map[string]string{
@@ -117,12 +126,16 @@ var pbmReasonTexts = map[string]string{
 	"no_tmpfs":                       "the member has no tmpfs at /run for the step's temporary files",
 	"no_mongosh":                     "mongosh is not installed on the member",
 	"agents_unread":                  "mongosh could not read the backup agents on the member",
-	"no_credentials":                 "systemd on the member did not load the connection string as a unit credential",
+	pbmReasonNoCredentials:           "systemd on the member did not load the connection string as a unit credential",
 	pbmReasonNoOutcome:               "the step ended without reporting an outcome",
 	pbmReasonInvalidResult:           "the step reported a result that is not in the expected form",
+	pbmReasonExtensionsTooOld:        extensionsTooOldText,
 	"privilege":                      "pmm-agent cannot run the step as root",
 	hostStepRefusalTargetUnavailable: "pmm-agent is not connected",
 	"not_primary":                    "no member was the primary when the step ran",
+	pbmReasonClusterUnreadable:       "PMM could not reach the cluster's primary; check that mongod runs on the members, then resume",
+	restoreFindingNoPrimary:          "the replica set has no primary; check that mongod runs on the members, then resume",
+	pbmReasonLoginFailed:             "the backup agent's user could not log in to the cluster",
 	"unauthorized":                   "the automation user lacks the privilege to manage users",
 	pbmReasonAgentsNotReady:          "not every backup agent reported healthy",
 	pbmReasonNoAgentConnected:        "no member's pmm-agent is connected",
@@ -135,11 +148,27 @@ var pbmReasonTexts = map[string]string{
 	"resync_unknown":                 "PBM took the configuration, but whether it was asked to read the storage again is unknown; resume to apply it again",
 	pbmReasonSettingsChanged:         "the backup settings changed after this was approved; abandon this operation, then configure PBM again",
 	backupTypedKeysClosed:            "typed storage keys are not available yet",
-	pbmReasonLocationShared:          "the storage path overlaps a path of another cluster; choose a storage path no other cluster uses",
-	pbmReasonResyncNotFinished:       "PBM did not finish reading the storage within 10 minutes",
-	pbmReasonConfigNotApplied:        "PBM's configuration on the cluster does not match what PMM applied",
-	pbmReasonAgentMissing:            "a member has no running backup agent installed by PMM",
-	pbmReasonVersionMismatch:         "a member runs another PBM release than the one PMM installed",
+	pbmReasonKeyRefMissing:           "the storage key confirmed for this change is no longer in PMM; abandon the change and configure again",
+	pbmReasonKeyInvalid:              "the storage key in PMM is not in a form pbm-agent takes; abandon the change and type the key again",
+	pbmReasonKeyRefused:              "the storage refused the key",
+	pbmReasonKeyOverridden: "a systemd setting on the member that PMM did not make gives pbm-agent another storage key; remove it, " +
+		"then resume",
+	pbmReasonKeyLeftover:    "the new key works, but an older copy of a storage key could not be removed from the member; resume to remove it",
+	pbmReasonPutBackFailed:  "PMM could not put the previous storage key back on the member; resume to try again",
+	pbmReasonWriteFailed:    "PMM could not write the storage key's files on the member",
+	pbmReasonSystemdTooOld:  pbmSystemdTooOldText,
+	pbmReasonRestoreWaiting: "PBM still holds a restore command that a backup agent may take when it starts; restart pbm-agent on every member, then resume",
+	pbmReasonStepRunning:    "another step still works on the member's storage key, so this one changed nothing; resume to try again",
+	pbmReasonSuperseded: "a later change of the storage key already ran on the member, or the clock of the PMM Extensions server or of the " +
+		"member is wrong, so this one changed nothing; check both clocks, abandon this operation, then configure PBM again",
+	pbmReasonKeyUnproven:       "PMM cannot tell which storage key pbm-agent runs with on the member, so it removed nothing there",
+	pbmReasonKeyUndecided:      "PMM cannot tell which of two storage keys on the member works; make the storage reachable, or type a key again",
+	pbmReasonAgentNotNew:       "systemd did not start a new pbm-agent on the member",
+	pbmReasonLocationShared:    "the storage path overlaps a path of another cluster; choose a storage path no other cluster uses",
+	pbmReasonResyncNotFinished: "PBM did not finish reading the storage within 10 minutes",
+	pbmReasonConfigNotApplied:  "PBM's configuration on the cluster does not match what PMM applied",
+	pbmReasonAgentMissing:      "a member has no running backup agent installed by PMM",
+	pbmReasonVersionMismatch:   "a member runs another PBM release than the one PMM installed",
 }
 
 // pbmReasonCode matches a reason code, a bare lowercase identifier that carries no host output.
@@ -169,6 +198,15 @@ type extensionsPbmHostStepParams struct {
 	Login  *writeBlockLogin `json:"login,omitempty"`
 	// SettledCommands are the restore commands that wait in PBM and that no agent can take any more.
 	SettledCommands []string `json:"settled_commands,omitempty"`
+	// KeyRef, StorageID, ExpectedRef, OperationID and Check are a storage key step's: the key to put, the storage it is for, the
+	// key last proven on the member, the operation that asks and whether pbm-agent's access is checked as it starts.
+	KeyRef      string `json:"key_ref,omitempty"`
+	StorageID   string `json:"storage_id,omitempty"`
+	ExpectedRef string `json:"expected_ref,omitempty"`
+	OperationID string `json:"operation_id,omitempty"`
+	Check       bool   `json:"check,omitempty"`
+	// StorageKeysOnMembers says that an apply's configuration holds no storage key, so one that does is refused.
+	StorageKeysOnMembers bool `json:"storage_keys_on_members,omitempty"`
 	// SendBefore is the time from which on a restore's start sends nothing, by the clock of the host it runs on.
 	SendBefore int64 `json:"send_before,omitempty"`
 	// Username is the user a users_upsert step writes or a user_login step tries, whose password is the request's secret.
@@ -177,8 +215,8 @@ type extensionsPbmHostStepParams struct {
 	RolesMode string               `json:"roles_mode,omitempty"`
 }
 
-// extensionsPbmHostStepRequest submits one backup-agent host step; the secret is the agent user's password to an
-// install step and the filled configuration to an apply step, which om_backup never echoes or logs.
+// extensionsPbmHostStepRequest submits one backup-agent host step; the secret, which om_backup never echoes or logs, is the
+// agent user's password to an install step, the configuration to an apply step and the typed key to a storage key step.
 type extensionsPbmHostStepRequest struct {
 	RunID            string                      `json:"run_id"`
 	Kind             string                      `json:"kind"`
@@ -223,6 +261,11 @@ type pbmHostStepResult struct {
 	RestoreState *restoreState `json:"-"`
 	AgentProcess *agentProcess `json:"-"`
 
+	// StorageKey is what a pbm_storage_key step did.
+	StorageKey *storageKeyResult `json:"-"`
+	// Records is what a clean_pbm_records step counted.
+	Records *cleanedRecords `json:"-"`
+
 	// Username is the user of a users_upsert or user_login step.
 	Username string `json:"username,omitempty"`
 	// LoggedIn says whether MongoDB let the user of a user_login step in, and Primary whether the member was the primary then.
@@ -252,6 +295,12 @@ func (r *pbmHostStepResult) UnmarshalJSON(data []byte) error {
 	case pbmHostStepAgentRestart:
 		r.Kind, r.AgentProcess = tag.Kind, &agentProcess{}
 		return json.Unmarshal(data, r.AgentProcess)
+	case pbmHostStepStorageKey:
+		r.Kind, r.StorageKey = tag.Kind, &storageKeyResult{}
+		return json.Unmarshal(data, r.StorageKey)
+	case pbmHostStepCleanRecords:
+		r.Kind, r.Records = tag.Kind, &cleanedRecords{}
+		return json.Unmarshal(data, r.Records)
 	}
 	type plain pbmHostStepResult
 	return json.Unmarshal(data, (*plain)(r))
@@ -332,6 +381,10 @@ type pbmStepRef struct {
 	// SendLost says that the answer to an earlier send of an apply, or of a delete under an earlier key, was lost, whatever
 	// came of later sends.
 	SendLost bool `json:"send_lost,omitempty"`
+	// PreviousKey is what became of the storage key a failed storage key step was to replace.
+	PreviousKey string `json:"previous_key,omitempty"`
+	// KeyGone says that a failed removal of a storage key deleted its files and that pbm-agent does not run after it.
+	KeyGone bool `json:"key_gone,omitempty"`
 	// Backup is the backup a backup step started or adopted, Names the backups its failure names or its read listed, and
 	// Missing how many namespaces the backup lacks.
 	Backup  string   `json:"backup,omitempty"`
@@ -411,6 +464,15 @@ func pbmFailureOf(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) pb
 		cause.detail = &detail
 		return cause
 	}
+	wait := checkTimeoutWait(op)
+	if wait != nil && slices.Contains(pbmAgentKinds, op.Kind) {
+		detail := wait.pbmCheckTimeoutText()
+		if op.Kind == restoreRunKind {
+			detail = "nothing was restored: " + detail
+		}
+		cause.detail = &detail
+		return cause
+	}
 	if *op.ErrorCode == reasonOperationTimedOut && op.Kind == backupRunKind {
 		cause.detail = backupTimeoutFailure(q, l, op)
 		return cause
@@ -420,9 +482,9 @@ func pbmFailureOf(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) pb
 		return cause
 	}
 	if *op.ErrorCode == reasonOperationTimedOut {
-		cause.detail = pbmTimeoutFailure(q, l, op)
-		if cause.detail != nil {
-			cause.reason = pbmReasonStateNotRefreshed
+		reason, detail := pbmTimeoutFailure(q, l, op)
+		if detail != nil {
+			cause.reason, cause.detail = reason, detail
 		}
 		return cause
 	}
@@ -445,6 +507,18 @@ func pbmFailureOf(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) pb
 	}
 	backupDetail := backupReasonDetail(step, ref)
 	detail := cmp.Or(backupDetail, pbmReasonDetail(ref, op.Kind, params))
+	if step == pbmStorageKeyStep {
+		if params.Keys == nil {
+			return cause
+		}
+		use, err := readStorageKeyUse(q, params)
+		if err != nil {
+			l.WithField("operation_id", op.ID).WithError(err).Warn("failed to read which storage key the members use")
+			return cause
+		}
+		member, _ := pbmMemberByID(params, targetID)
+		detail = storageKeyFailure(ref, op.Kind, params, member.Host, use)
+	}
 	if step == backupObserveStep {
 		detail = backupObserveDetail(ref.Reason, detail)
 	}
@@ -474,10 +548,10 @@ var pbmAgentKinds = []string{pbmConfigureKind, backupRunKind, backupDeleteKind, 
 // pbmConfigureCheckReasons are the readiness blocks of those kinds that pmm-managed has a text for.
 var pbmConfigureCheckReasons = []string{
 	pbmReasonAgentMissing, pbmReasonVersionMismatch, pbmReasonKeyFileTooOpen, pbmReasonNoAgentConnected, hostStepRefusalTargetUnavailable,
+	pbmReasonSystemdTooOld, pbmReasonSystemdUnknown,
 }
 
-// pbmCheckFailureDetail returns the text of such a readiness block, naming the member a storage key file check
-// failed on or whose pmm-agent is not connected.
+// pbmCheckFailureDetail returns the text of such a readiness block, naming the member it is about.
 func pbmCheckFailureDetail(op *models.OmOperation, params pbmParams) string {
 	var fields checkFailureFields
 	err := json.Unmarshal(op.ErrorFields, &fields)
@@ -485,7 +559,7 @@ func pbmCheckFailureDetail(op *models.OmOperation, params pbmParams) string {
 		fields = checkFailureFields{}
 	}
 	switch *op.ErrorCode {
-	case pbmReasonKeyFileTooOpen, hostStepRefusalTargetUnavailable:
+	case pbmReasonAgentMissing, pbmReasonKeyFileTooOpen, hostStepRefusalTargetUnavailable, pbmReasonSystemdTooOld, pbmReasonSystemdUnknown:
 	case pbmReasonVersionMismatch:
 		return pbmVersionMismatchDetail(params, fields.Versions)
 	case pbmReasonNoAgentConnected:
@@ -497,6 +571,18 @@ func pbmCheckFailureDetail(op *models.OmOperation, params pbmParams) string {
 	member, ok := pbmMemberByID(params, fields.Path)
 	if ok {
 		where = member.Host
+	}
+	if *op.ErrorCode == pbmReasonAgentMissing {
+		if !ok {
+			return pbmReasonTexts[pbmReasonAgentMissing]
+		}
+		return fmt.Sprintf("the member on %s has no running backup agent installed by PMM; start pbm-agent there, then try again", where)
+	}
+	if *op.ErrorCode == pbmReasonSystemdTooOld {
+		return "on " + where + ", " + pbmSystemdTooOldText
+	}
+	if *op.ErrorCode == pbmReasonSystemdUnknown {
+		return "on " + where + ", " + pbmSystemdUnknownText
 	}
 	if *op.ErrorCode == hostStepRefusalTargetUnavailable {
 		return fmt.Sprintf("the pmm-agent of %s is not connected; check that it runs and reaches PMM, then try again", where)
@@ -527,30 +613,37 @@ func pbmKnownReason(reason string) bool {
 	_, ok := pbmReasonTexts[reason]
 	return ok || slices.Contains(pbmFsCheckReasons, reason) || slices.Contains([]string{
 		pbmReasonAgentStale, pbmReasonAgentUnconnected, pbmReasonAgentVersion, pbmReasonAgentsMissing,
-		pbmReasonStateNotRefreshed, pbmReasonStorageUnreachable, pbmReasonVersionTooOld,
+		pbmReasonStateNotRefreshed, pbmReasonStorageUnreachable, pbmReasonVersionTooOld, pbmReasonAgentsNotOk,
 	}, reason)
 }
 
-// pbmTimeoutFailure returns the refresh step's text for an operation that timed out while that step had not
-// succeeded after the newest apply did; nil when it timed out in an earlier step or the steps cannot be read.
-func pbmTimeoutFailure(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) *string {
+// pbmTimeoutFailure returns the refresh step's reason and text for an operation that timed out while that step had not
+// succeeded after the newest step that changes PBM's settings did; no text when it timed out in an earlier step or the steps cannot be read.
+func pbmTimeoutFailure(q *reform.Querier, l *logrus.Entry, op *models.OmOperation) (string, *string) {
 	var refresh, apply sql.NullString
+	var result []byte
 	err := q.QueryRow(
 		"SELECT (SELECT status FROM om_operation_steps WHERE operation_id = $1 AND step = $2 ORDER BY attempt DESC LIMIT 1), "+
-			"(SELECT status FROM om_operation_steps WHERE operation_id = $1 AND step = $3 ORDER BY attempt DESC LIMIT 1)",
-		op.ID, pbmRefreshStep, pbmConfigApplyStep).Scan(&refresh, &apply)
+			"(SELECT result FROM om_operation_steps WHERE operation_id = $1 AND step = $2 ORDER BY attempt DESC LIMIT 1), "+
+			"(SELECT status FROM om_operation_steps WHERE operation_id = $1 AND step = $3 ORDER BY dispatched_at DESC NULLS LAST, attempt DESC LIMIT 1)",
+		op.ID, pbmRefreshStep, pbmChangeStep(pbmParamsOf(op))).Scan(&refresh, &result, &apply)
 	if err != nil {
 		l.WithField("operation_id", op.ID).WithError(err).Warn("failed to read the refresh step of a timed-out operation")
-		return nil
+		return "", nil
 	}
 	if !refresh.Valid || refresh.String == string(models.OmStepSucceeded) {
-		return nil
+		return "", nil
 	}
 	if apply.Valid && apply.String != string(models.OmStepSucceeded) {
-		return nil
+		return "", nil
 	}
-	detail := pbmReasonDetail(pbmStepRef{Reason: pbmReasonStateNotRefreshed}, op.Kind, pbmParams{})
-	return &detail
+	ref := pbmStepRef{Reason: pbmReasonStateNotRefreshed}
+	nodes := pbmNotOkNodes(op, result)
+	if len(nodes) > 0 {
+		ref = pbmStepRef{Reason: pbmReasonAgentsNotOk, Nodes: nodes}
+	}
+	detail := pbmReasonDetail(ref, op.Kind, pbmParams{})
+	return ref.Reason, &detail
 }
 
 // pbmReasonDetail returns pmm-managed's text for a step's reason, naming only the fields the reason carries and the
@@ -593,6 +686,13 @@ func pbmReasonDetail(ref pbmStepRef, kind string, params pbmParams) string {
 			return pbmStorageNotInitializedText
 		}
 		return pbmStorageUnreachable(ref.Nodes)
+	case pbmReasonAgentsNotOk:
+		return "PBM was configured, but " + pbmAgentsNotOkText(ref.Nodes) + ", then resume"
+	case pbmReasonConfigNotApplied:
+		if !pbmAppliesConfig(params) {
+			return "PBM's configuration on the cluster is not the one PMM applied, and a change of the storage key alone does not write it; " +
+				"abandon this operation, then configure PBM again"
+		}
 	case pbmReasonStorageMembersUnchecked:
 		return pbmMembersUncheckedText(ref.Nodes)
 	case pbmReasonStorageAgentUnmatched:
@@ -639,15 +739,18 @@ type pbmStepExecutor struct {
 func (e *pbmStepExecutor) Run(ctx context.Context, plan StepPlan, idempotencyKey string) (StepResultKind, []byte, error) {
 	ctx = asService(ctx)
 	params := pbmParamsOf(e.op)
-	step, err := e.dispatchStep(idempotencyKey)
+	step, ref, err := e.readDispatch(idempotencyKey)
 	if err != nil {
 		return "", nil, err
 	}
-	ref := pbmStepRef{}
-	if len(step.Result) > 0 {
-		err = json.Unmarshal(step.Result, &ref)
+	if pbmPutsKey(params) && ref.SubmissionID == "" && slices.Contains([]string{pbmVerifyStep, pbmConfigApplyStep}, plan.Step) {
+		_, reason, err := e.confirmedStorageKey(ctx, params)
 		if err != nil {
-			return "", nil, fmt.Errorf("%s %s: failed to read the step reference: %w", e.op.Kind, e.op.ID, err)
+			return "", nil, fmt.Errorf("%s %s: %w", e.op.Kind, e.op.ID, err)
+		}
+		if reason != "" {
+			ref.Reason = reason
+			return pbmStepResult(StepResultFailed, ref)
 		}
 	}
 	switch plan.Step {
@@ -664,7 +767,11 @@ func (e *pbmStepExecutor) Run(ctx context.Context, plan StepPlan, idempotencyKey
 		if !ok {
 			return "", nil, fmt.Errorf("%s %s: no sealed plan for member %s", e.op.Kind, e.op.ID, plan.TargetID)
 		}
-		return e.runMemberStep(ctx, plan.Step, idempotencyKey, step.Epoch, params, member, ref)
+		return e.runMemberStep(ctx, plan.Step, step, params, member, ref)
+	case pbmStorageKeyStep:
+		return e.runMemberStorageKeyStep(ctx, step, params, plan.TargetID, ref)
+	case pbmRecordsCheckStep, pbmRecordsCleanStep:
+		return e.runRecordsStep(ctx, plan.Step, idempotencyKey, step.Epoch, params, ref)
 	case pbmVerifyStep:
 		return e.runVerifyStep(ctx, idempotencyKey, step.Epoch, params, ref)
 	case pbmFsCheckStep:
@@ -774,7 +881,11 @@ func (e *pbmStepExecutor) runUserStep(ctx context.Context, stepName, idempotency
 			if err != nil {
 				return err
 			}
-			return setBackupOwner(tx, params.ClusterID, "", e.op.ID)
+			err = setBackupOwner(tx, params.ClusterID, "", e.op.ID)
+			if err != nil {
+				return err
+			}
+			return deleteClusterStorageKey(tx, params.ClusterID)
 		})
 		if err != nil {
 			return "", nil, err
@@ -870,7 +981,7 @@ func (e *pbmStepExecutor) dispatchUser(
 
 // runMemberStep installs or removes the agent on one member's host, recording the items it puts there.
 func (e *pbmStepExecutor) runMemberStep(
-	ctx context.Context, stepName, idempotencyKey string, epoch int64, params pbmParams, member pbmMember, ref pbmStepRef,
+	ctx context.Context, stepName string, step *models.OmOperationStep, params pbmParams, member pbmMember, ref pbmStepRef,
 ) (StepResultKind, []byte, error) {
 	install := stepName == pbmInstallStep
 	var secret string
@@ -888,9 +999,18 @@ func (e *pbmStepExecutor) runMemberStep(
 		if err != nil || result != StepResultOk {
 			return result, encoded, err
 		}
-		err = e.inTransaction(ctx, func(tx *reform.TX) error {
+		err = e.inLiveStep(ctx, step, func(tx *reform.TX) error {
 			if !install {
-				return removePbmItems(tx, e.op, params.ClusterID, member.MemberID, false)
+				err := removePbmItems(tx, e.op, params.ClusterID, member.MemberID, false)
+				if err != nil {
+					return err
+				}
+				// The step removes every file a typed storage key may be in.
+				err = closeStorageKeyItems(tx, e.op, params.ClusterID, member.NodeID, "")
+				if err != nil {
+					return err
+				}
+				return dropStorageKeyIDs(tx.Querier)
 			}
 			err := markPbmItemsPresent(tx, params, pbmMemberItems(member.MemberID))
 			if err != nil || finished == nil {
@@ -924,7 +1044,7 @@ func (e *pbmStepExecutor) runMemberStep(
 		req.Params.MongodPort = memberServicePort(e.db.Querier, e.l, &member.ServiceID)
 		req.Secret = &secret
 	}
-	return e.submit(ctx, req, idempotencyKey, epoch, member, ref, 1, secret)
+	return e.submit(ctx, req, step.IdempotencyKey, step.Epoch, member, ref, 1, secret)
 }
 
 // runVerifyStep reads the agents' heartbeats through one member at a time, a secondary first, and succeeds once
@@ -1279,8 +1399,8 @@ func refusedTarget(ref pbmStepRef, targets int, anyMember bool, now time.Time) (
 
 // observe reads a submission's outcome and maps it: ok succeeds, blocked blocks, in-flight re-probes, and failed
 // or gone fails; it also returns the step's finished result, when om_backup sent one.
-func (e *pbmStepExecutor) observe(ctx context.Context, ref pbmStepRef, secret string) (StepResultKind, []byte, *pbmHostStepResult, error) {
-	result, reason, finished, err := e.observeSubmission(ctx, ref.SubmissionID, secret)
+func (e *pbmStepExecutor) observe(ctx context.Context, ref pbmStepRef, secrets ...string) (StepResultKind, []byte, *pbmHostStepResult, error) {
+	result, reason, finished, err := e.observeSubmission(ctx, ref.SubmissionID, secrets...)
 	if err != nil {
 		return "", nil, nil, err
 	}
@@ -1291,9 +1411,9 @@ func (e *pbmStepExecutor) observe(ctx context.Context, ref pbmStepRef, secret st
 
 // observeSubmission reads a submission's outcome, its reason and its finished result, when om_backup sent one.
 func (e *pbmStepExecutor) observeSubmission(
-	ctx context.Context, submissionID, secret string,
+	ctx context.Context, submissionID string, secrets ...string,
 ) (StepResultKind, string, *pbmHostStepResult, error) {
-	kind, reason, obs, err := e.readSubmission(ctx, submissionID, secret)
+	kind, reason, obs, err := e.readSubmission(ctx, submissionID, secrets...)
 	if err != nil {
 		return "", "", nil, err
 	}
@@ -1302,11 +1422,11 @@ func (e *pbmStepExecutor) observeSubmission(
 
 // readSubmission reads a submission's outcome, its reason and all that om_backup says of it.
 func (e *pbmStepExecutor) readSubmission(
-	ctx context.Context, submissionID, secret string,
+	ctx context.Context, submissionID string, secrets ...string,
 ) (StepResultKind, string, *extensionsPbmHostStepObservation, error) {
 	obs, err := e.backup.observeHostStep(ctx, submissionID)
 	if err != nil {
-		return "", "", nil, withoutSecrets(err, secret)
+		return "", "", nil, withoutSecrets(err, secrets...)
 	}
 	reason := reasonCode(obs.Reason)
 	switch obs.Status {
@@ -1329,6 +1449,20 @@ func pbmStepResult(kind StepResultKind, ref pbmStepRef) (StepResultKind, []byte,
 		return "", nil, fmt.Errorf("failed to encode the step reference: %w", err)
 	}
 	return kind, encoded, nil
+}
+
+// readDispatch returns this dispatch's step row and the reference in it.
+func (e *pbmStepExecutor) readDispatch(idempotencyKey string) (*models.OmOperationStep, pbmStepRef, error) {
+	var ref pbmStepRef
+	step, err := e.dispatchStep(idempotencyKey)
+	if err != nil || len(step.Result) == 0 {
+		return step, ref, err
+	}
+	err = json.Unmarshal(step.Result, &ref)
+	if err != nil {
+		return nil, ref, fmt.Errorf("%s %s: failed to read the step reference: %w", e.op.Kind, e.op.ID, err)
+	}
+	return step, ref, nil
 }
 
 // dispatchStep reads this dispatch's step row, which holds the leader epoch and the reference a prior probe stored.
@@ -1378,9 +1512,13 @@ func (e *pbmStepExecutor) secretPayload(secretID string) (string, error) {
 // measuredElevation reads the member's current elevation from the operation's readiness scan, or none when no
 // fact is present, so om_backup's privilege gate refuses rather than assumes root.
 func (e *pbmStepExecutor) measuredElevation(ctx context.Context, memberID string) (string, error) {
-	profile := e.op.Kind + "_check"
-	if e.op.Kind == allowWritesKind {
-		profile = restoreRunProfile
+	profile := checkProfile(e.op)
+	if e.op.Kind == pbmUninstallKind {
+		// The check covers the members the uninstall steps on, while PBM's records are cleaned through any.
+		member, _ := pbmMemberByID(pbmParamsOf(e.op), memberID)
+		if !member.HostStep {
+			profile = scanProfileManaged
+		}
 	}
 	facts, _, err := e.reader.Observation(ctx, subjectKindMember, memberID, profile)
 	if err != nil {
@@ -1414,7 +1552,7 @@ var connectionStringCredentials = regexp.MustCompile(`(?i)(mongodb(?:\+srv)?://)
 // truncatedConnectionString matches a connection string the text ends in before its user part closes.
 var truncatedConnectionString = regexp.MustCompile(`(?i)(mongodb(?:\+srv)?://)[^@/\s]*$`)
 
-// scrubSecrets removes the given secrets, as written and as JSON escapes them, and any connection-string credentials
+// scrubSecrets removes the given secrets, as written, as JSON escapes them and in base64, and any connection-string credentials
 // from text a host step returned.
 func scrubSecrets(text string, secrets ...string) string {
 	forms := make([]string, 0, len(secrets))
@@ -1431,12 +1569,13 @@ func scrubSecrets(text string, secrets ...string) string {
 	return truncatedConnectionString.ReplaceAllString(text, "${1}[redacted]")
 }
 
-// secretForms returns a secret as written and as JSON encoders escape it: with or without HTML and non-ASCII
+// secretForms returns a secret as written, in base64 and as JSON encoders escape it: with or without HTML and non-ASCII
 // escapes, an escaped slash, and lower or upper case hex.
 func secretForms(secret string) []string {
 	choices, hexes := []bool{false, true}, []string{`\u%04x`, `\u%04X`}
 	forms := make([]string, 0, 1+len(choices)*len(choices)*len(choices)*len(hexes))
 	forms = append(forms, secret)
+	forms = append(forms, base64Forms(secret)...)
 	for _, html := range choices {
 		for _, ascii := range choices {
 			for _, slash := range choices {
@@ -1448,6 +1587,24 @@ func secretForms(secret string) []string {
 	}
 	slices.Sort(forms)
 	return slices.Compact(forms)
+}
+
+// base64Forms returns what base64 of any text that holds the secret has of it, whichever of the three positions it starts at;
+// the characters shared with its neighbors are left out, and a secret too short to be told from other text has no form.
+func base64Forms(secret string) []string {
+	const shortest = 8
+	if len(secret) < shortest {
+		return nil
+	}
+	var forms []string
+	for _, encoding := range []*base64.Encoding{base64.RawStdEncoding, base64.RawURLEncoding} {
+		for offset, first := range []int{0, 2, 3} {
+			encoded := encoding.EncodeToString(append(make([]byte, offset), secret...))
+			// From the first character that only the secret decides to the last one.
+			forms = append(forms, encoded[first:(offset+len(secret))*8/6])
+		}
+	}
+	return forms
 }
 
 // jsonEscaped returns s as it reads inside a JSON string with the given escapes.

@@ -158,7 +158,7 @@ func (s *Service) ConfirmUninstallLivePlan(ctx context.Context, req *omv1.Confir
 // a member with no owned-package fact as the plan sealed it.
 func (s *Service) resealLivePackages(ctx context.Context, params uninstallParams) (uninstallParams, error) {
 	for i, member := range params.Members {
-		facts, _, err := s.uninstallFactReader.Observation(ctx, subjectKindMember, member.MemberID, uninstallKind+"_check")
+		facts, _, err := s.uninstallFactReader.Observation(ctx, subjectKindMember, member.MemberID, scanProfileUninstallCheck)
 		if err != nil {
 			return uninstallParams{}, status.Errorf(codes.Internal, "failed to read the live facts of member %s: %s", member.MemberID, err)
 		}
@@ -259,7 +259,7 @@ func refusePbmWork(tx *reform.TX, clusterID string) error {
 	return refuseWriteBlocked(tx, clusterID)
 }
 
-// refuseInstalledPbm refuses a cluster uninstall, which leaves the backup agent, while PMM's agent items are live on
+// refuseInstalledPbm refuses a cluster uninstall, which leaves the backup agent, while PMM's agent or storage key is on
 // a managed cluster, where UninstallPbm can remove them; a released cluster's agent belongs to its new owner.
 func refuseInstalledPbm(tx *reform.TX, clusterID string) error {
 	var clusterStatus models.OmClusterStatus
@@ -270,7 +270,7 @@ func refuseInstalledPbm(tx *reform.TX, clusterID string) error {
 	if clusterStatus != models.OmClusterManaged {
 		return nil
 	}
-	live, err := livePbmItems(tx.Querier, clusterID)
+	live, err := livePbmItems(tx.Querier, clusterID, pbmItemPurpose)
 	if err != nil {
 		return status.Error(codes.Internal, err.Error())
 	}
@@ -278,7 +278,7 @@ func refuseInstalledPbm(tx *reform.TX, clusterID string) error {
 		return status.Errorf(codes.FailedPrecondition,
 			"PMM installed Percona Backup for MongoDB on cluster %s; uninstall PBM first", clusterID)
 	}
-	return nil
+	return enactError(refuseKeyLeftBehind(tx.Querier, clusterID))
 }
 
 // sealUninstallPlan reads the cluster's live members, its install marker run id and its accepted-state

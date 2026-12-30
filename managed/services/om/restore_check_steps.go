@@ -21,6 +21,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -849,10 +850,7 @@ func restoreTime(at time.Time) string {
 
 // sameStorage reports whether a scan's reduced configuration has the storage of the applied one.
 func sameStorage(applied models.AcceptedBackupConfig, reduced map[string]any) (bool, error) {
-	want := pbmRendered{Document: applied.Document}
-	for path := range applied.SecretIDs {
-		want.Refs = append(want.Refs, pbmSecretRef{Path: path})
-	}
+	want := pbmRendered{Document: applied.Document, SetSecrets: slices.Collect(maps.Keys(applied.SecretIDs))}
 	storage, _ := reduced["storage"].(map[string]any)
 	storageType, _ := storage["type"].(string)
 	fields, _ := storage["fields"].(map[string]any)

@@ -41,7 +41,9 @@ import {
   useTriggerUninstallPbm,
 } from '../operationHooks';
 import { useOperationActions } from '../operationActions';
+import { BACKUP_CREDENTIALS_KEY } from '../backupSettings';
 import { useRefreshPbmAfterOperation } from '../pbmHooks';
+import { useOmSettings } from '../settingsHooks';
 
 /** The dialog that removes the Percona Backup for MongoDB PMM installed, once confirmed, and watches the removal to a result. */
 export const UninstallPbmDialog = ({
@@ -73,6 +75,13 @@ export const UninstallPbmDialog = ({
   const operation = opData?.operation;
   const steps = opData?.steps ?? [];
   useRefreshPbmAfterOperation(operation);
+  const settings = useOmSettings({ cluster_id: clusterId });
+  const ownKey = settings.data?.some(
+    (setting) =>
+      setting.key === BACKUP_CREDENTIALS_KEY &&
+      setting.source === 'OM_SETTING_SOURCE_CLUSTER' &&
+      setting.is_set
+  );
   const confirm = useConfirmOperation();
   const cancel = useCancelOperation();
   const resume = useResumeOperation();
@@ -230,6 +239,19 @@ export const UninstallPbmDialog = ({
               Without it, {name} cannot be backed up or restored until PBM is
               installed again. Backups already in storage are not deleted.
             </Alert>
+            <Alert severity="warning">
+              PMM also removes storage keys and encryption keys from PBM's
+              records in this cluster's database, including keys that you set
+              yourself. If you encrypt backups with your own key, save it first:
+              those backups cannot be read without it.
+            </Alert>
+            {(ownKey || settings.isError) && (
+              <Alert severity="warning">
+                {ownKey
+                  ? 'PMM also deletes the storage key typed for this cluster. Type it again before you back up this cluster with PMM.'
+                  : 'If a storage key was typed for this cluster, PMM also deletes it.'}
+              </Alert>
+            )}
           </Stack>
         )}
         {refused && (
@@ -248,7 +270,7 @@ export const UninstallPbmDialog = ({
           <Button
             variant="contained"
             color="error"
-            disabled={busy}
+            disabled={busy || settings.isLoading}
             onClick={onConfirm}
           >
             Uninstall PBM

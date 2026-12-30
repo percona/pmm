@@ -412,4 +412,5 @@ func TestTheRunnerReadsTheServicesAgents(t *testing.T) {
 	connected, err := svc.operationRunner.agents()
 	require.NoError(t, err)
 	assert.Equal(t, map[string]bool{node.NodeID: true}, connected)
+	assert.NotNil(t, svc.operationRunner.waits, "a check that runs out of time says what it waited for")
 }

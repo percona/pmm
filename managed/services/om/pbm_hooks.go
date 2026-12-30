@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/lib/pq"
 	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/managed/models"
@@ -211,12 +212,12 @@ func removePbmItems(tx *reform.TX, op *models.OmOperation, clusterID, memberID s
 	return nil
 }
 
-// livePbmItems counts the cluster's backup-agent items that are planned or present.
-func livePbmItems(q *reform.Querier, clusterID string) (int, error) {
+// livePbmItems counts the cluster's items of the purposes that are planned or present.
+func livePbmItems(q *reform.Querier, clusterID string, purposes ...string) (int, error) {
 	var count int
 	err := q.QueryRow(
-		"SELECT count(*) FROM om_owned_items WHERE cluster_id = $1 AND purpose = $2 AND state <> $3",
-		clusterID, pbmItemPurpose, models.OmOwnedRemoved).Scan(&count)
+		"SELECT count(*) FROM om_owned_items WHERE cluster_id = $1 AND purpose = ANY($2) AND state <> $3",
+		clusterID, pq.Array(purposes), models.OmOwnedRemoved).Scan(&count)
 	if err != nil {
 		return 0, fmt.Errorf("failed to count the backup agent's items: %w", err)
 	}
@@ -267,8 +268,8 @@ func pbmUninstallOnEnterRunning(tx *reform.TX, op *models.OmOperation) error {
 	return restartDeadline(tx, op.ID, pbmDeadline)
 }
 
-// pbmUninstallOnSucceeded settles the items of the members the plan stepped on and of the replica set, deletes
-// the user's secret and clears the cluster's backup owner.
+// pbmUninstallOnSucceeded settles the items of the members the plan stepped on and of the replica set, deletes the user's secret
+// and the storage key typed for the cluster, and clears the cluster's backup owner.
 func pbmUninstallOnSucceeded(tx *reform.TX, op *models.OmOperation) error {
 	params := pbmParamsOf(op)
 	for _, member := range params.Members {
@@ -288,7 +289,11 @@ func pbmUninstallOnSucceeded(tx *reform.TX, op *models.OmOperation) error {
 	if err != nil {
 		return err
 	}
-	return setBackupOwner(tx, params.ClusterID, "", op.ID)
+	err = setBackupOwner(tx, params.ClusterID, "", op.ID)
+	if err != nil {
+		return err
+	}
+	return deleteClusterStorageKey(tx, params.ClusterID)
 }
 
 // setBackupOwner appends an accepted-state version with backup.owner set, or cleared when owner is empty, keeping the

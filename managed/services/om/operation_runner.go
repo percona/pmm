@@ -63,6 +63,8 @@ type Runner struct {
 	// operation that waits for a scan lacks one.
 	agents     func() (map[string]bool, error)
 	agentsGone map[string]map[string]time.Time
+	// waits returns what an operation waits for, which a check that runs out of time is failed with; nil leaves it out.
+	waits func(ctx context.Context, op *models.OmOperation) operationWait
 }
 
 // NewRunner builds a Runner that drives operations on a default two-second tick under a thirty-second
@@ -90,6 +92,12 @@ func NewRunner(
 // WithAgents lets the Runner end the check of a kind with AgentNodes that waits for a pmm-agent that is not connected.
 func (r *Runner) WithAgents(agents func() (map[string]bool, error)) *Runner {
 	r.agents = agents
+	return r
+}
+
+// WithWaits lets the Runner record what a check that ran out of time waited for.
+func (r *Runner) WithWaits(waits func(ctx context.Context, op *models.OmOperation) operationWait) *Runner {
+	r.waits = waits
 	return r
 }
 
@@ -231,7 +239,11 @@ func (r *Runner) cancelUnconfirmed(ctx context.Context) {
 func (r *Runner) failOneExpired(ctx context.Context, op *models.OmOperation, epoch int64) error {
 	switch op.Status {
 	case models.OmOperationChecking:
-		_, err := failChecking(ctx, r.db, op, RuleResult{Reason: reasonOperationTimedOut})
+		block := RuleResult{Reason: reasonOperationTimedOut}
+		if r.waits != nil {
+			block.Wait = new(r.waits(ctx, op))
+		}
+		_, err := failChecking(ctx, r.db, op, block)
 		return err
 	case models.OmOperationRunning:
 		return r.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {

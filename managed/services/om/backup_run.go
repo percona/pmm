@@ -363,7 +363,11 @@ func (s *Service) refuseUnappliedSettings(ctx context.Context, clusterID string,
 	if err != nil {
 		return status.Error(codes.Internal, err.Error())
 	}
-	configure, err := pbmConfigureState(ctx, s.db.Querier, s.l, s.settingsRegistry, s.pbmFactReader, clusterID, reads, locations)
+	keys, err := readStorageKeyStore(s.db.Querier)
+	if err != nil {
+		return status.Error(codes.Internal, err.Error())
+	}
+	configure, err := pbmConfigureState(ctx, s.db.Querier, s.l, s.settingsRegistry, s.pbmFactReader, clusterID, reads, locations, keys)
 	if err != nil {
 		return enactError(err)
 	}
@@ -379,8 +383,18 @@ func (s *Service) refuseUnappliedSettings(ctx context.Context, clusterID string,
 		}
 		return refusal
 	default:
-		if configure.Reason == pbmReasonConfigUnknown {
+		if configure.Reason == pbmReasonConfigUnknown || configure.Reason == pbmReasonKeyChangeUnfinished {
 			return status.Errorf(codes.FailedPrecondition, "cluster %s cannot be %s: %s", clusterID, done, configure.Detail)
+		}
+		if configure.State != pbmConfigurePendingApply {
+			op, _, err := getOperation(s.db.Querier, configure.OperationId)
+			if err != nil {
+				return operationReadError(err)
+			}
+			if pbmCleansUpKeys(pbmParamsOf(op)) {
+				return status.Errorf(codes.FailedPrecondition, "cluster %s cannot be %s: the removal of a replaced storage key has not ended; "+
+					"finish or abandon operation %s first", clusterID, done, op.ID)
+			}
 		}
 		return status.Errorf(codes.FailedPrecondition,
 			"the backup settings of cluster %s are not applied to PBM yet; apply them first", clusterID)

@@ -44,6 +44,7 @@ const (
 	pbmReasonStorageUnreachable = "storage_unreachable"
 	pbmReasonResyncNotFinished  = "resync_not_finished"
 	pbmReasonConfigNotApplied   = "config_not_applied"
+	pbmReasonAgentsNotOk        = "agents_not_ok"
 )
 
 // pbmSettleDelay is how long after the apply the first scan waits, a little over PBM's 15 s storage check.
@@ -69,7 +70,7 @@ const pbmDirectoryNotInitializedText = "PBM could not initialize the storage (th
 // pbmRunningResync is the running operation type PBM reports while it reads the storage.
 const pbmRunningResync = "resync"
 
-// runApplyStep fills the configuration the operation sealed under the scope lock and applies it through one member,
+// runApplyStep renders the configuration the operation sealed under the scope lock and applies it through one member,
 // a secondary first, moving on while om_backup finds a member's pmm-agent not connected, until one accepts it.
 func (e *pbmStepExecutor) runApplyStep(
 	ctx context.Context, stepID, idempotencyKey string, epoch int64, params pbmParams, ref pbmStepRef,
@@ -83,10 +84,11 @@ func (e *pbmStepExecutor) runApplyStep(
 	}
 	if ref.SubmissionID != "" {
 		result, encoded, _, err := e.observe(ctx, ref, scrub)
-		if err != nil {
-			return "", nil, e.withoutKeys(ctx, params, err)
+		if err != nil && len(params.Configure.Desired.SecretIDs) > 0 {
+			// The configuration in flight holds storage keys PMM does not read again, so no text can be cleared of them.
+			return "", nil, status.Errorf(status.Code(err), "%s %s: the apply step could not be observed", e.op.Kind, e.op.ID)
 		}
-		return result, encoded, nil
+		return result, encoded, err
 	}
 	if len(ref.Targets) == 0 {
 		ref.Targets, ref.Sealed, err = e.applyTargets(ctx, params)
@@ -98,9 +100,9 @@ func (e *pbmStepExecutor) runApplyStep(
 		return "", nil, fmt.Errorf("%s %s: no member to apply the configuration through", e.op.Kind, e.op.ID)
 	}
 	ref.MemberIndex = ref.Targets[ref.Dispatch%len(ref.Targets)]
-	document, keys, reason, err := e.fillApplyDocument(ctx, params)
+	document, reason, err := e.applyDocument(ctx, params)
 	if err != nil {
-		return "", nil, withoutSecrets(err, append(keys, scrub)...)
+		return "", nil, err
 	}
 	if reason != "" {
 		ref.Reason = reason
@@ -126,11 +128,13 @@ func (e *pbmStepExecutor) runApplyStep(
 	req := extensionsPbmHostStepRequest{
 		StepKind: pbmHostStepConfigApply,
 		Measured: measured,
-		Params:   extensionsPbmHostStepParams{OS: member.OS, ConfigVersion: params.Configure.Desired.Version},
-		Secret:   &document,
+		Params: extensionsPbmHostStepParams{
+			OS: member.OS, ConfigVersion: params.Configure.Desired.Version, StorageKeysOnMembers: true,
+		},
+		Secret: &document,
 	}
 	key := fmt.Sprintf("%s/%d", idempotencyKey, ref.Dispatch)
-	kind, encoded, err := e.submit(ctx, req, key, epoch, member, ref, len(ref.Targets), append(keys, document, scrub)...)
+	kind, encoded, err := e.submit(ctx, req, key, epoch, member, ref, len(ref.Targets), document, scrub)
 	if err != nil {
 		return "", nil, e.forgetUnsent(stepID, sending, ref, err)
 	}
@@ -221,13 +225,12 @@ func (e *pbmStepExecutor) sealedApplyMember() (int, error) {
 	return ref.MemberIndex, nil
 }
 
-// fillApplyDocument renders and fills the configuration from one storage resolution under its scope's lock, returning
-// the keys to scrub, or the reason to fail with when the settings give another configuration than the sealed one.
-func (e *pbmStepExecutor) fillApplyDocument(ctx context.Context, params pbmParams) (string, []string, string, error) {
+// applyDocument renders the configuration from one storage resolution under its scope's lock, or returns the reason to fail with
+// when the settings give another configuration than the sealed one.
+func (e *pbmStepExecutor) applyDocument(ctx context.Context, params pbmParams) (string, string, error) {
 	var document, reason string
-	var keys []string
 	err := e.inTransaction(ctx, func(tx *reform.TX) error {
-		rendered, res, err := pbmRenderProposed(tx.Querier, e.settings, params, nil, withScopeLock)
+		rendered, _, err := pbmRenderProposed(tx.Querier, e.settings, params, nil, withScopeLock)
 		if refusal, refused := errors.AsType[*pbmRefusalError](err); refused {
 			reason = pbmReasonSettingsChanged
 			if refusal.reason == backupTypedKeysClosed || refusal.reason == pbmReasonLocationShared {
@@ -246,50 +249,14 @@ func (e *pbmStepExecutor) fillApplyDocument(ctx context.Context, params pbmParam
 			reason = pbmReasonSettingsChanged
 			return nil
 		}
-		document, err = fillPbmConfigDocument(rendered, func(secretID string) (backupStorageCredentials, error) {
-			creds, err := readBackupStorageCredentials(tx.Querier, e.settings, res.credentialsTarget, secretID)
-			values := creds.keyValues()
-			keys = append(keys, values.accessKeyID, values.secretAccessKey)
-			return creds, err
-		})
-		switch {
-		case errors.Is(err, errStoredKeysClosed):
-			reason = backupTypedKeysClosed
-			return nil
-		case errors.Is(err, errMaskedValue):
-			reason = pbmReasonMaskedValue
-			return nil
-		}
-		return err
-	})
-	if err != nil || reason != "" {
-		return "", keys, reason, err
-	}
-	return document, keys, "", nil
-}
-
-// withoutKeys scrubs the sealed configuration's storage keys from an error, or drops its text when they cannot be read.
-func (e *pbmStepExecutor) withoutKeys(ctx context.Context, params pbmParams, err error) error {
-	var keys []string
-	readErr := e.inTransaction(ctx, func(tx *reform.TX) error {
-		res, err := resolveBackupStorage(tx.Querier, e.settings, params.ClusterID, withoutScopeLock)
+		encoded, err := json.Marshal(rendered.Document)
 		if err != nil {
-			return err
+			return fmt.Errorf("failed to encode the PBM configuration: %w", err)
 		}
-		for _, secretID := range params.Configure.Desired.SecretIDs {
-			creds, err := readBackupStorageCredentials(tx.Querier, e.settings, res.credentialsTarget, secretID)
-			if err != nil {
-				return err
-			}
-			values := creds.keyValues()
-			keys = append(keys, values.accessKeyID, values.secretAccessKey)
-		}
+		document = string(encoded)
 		return nil
 	})
-	if readErr != nil {
-		return status.Errorf(status.Code(err), "%s %s: the apply step could not be observed", e.op.Kind, e.op.ID)
-	}
-	return withoutSecrets(err, keys...)
+	return document, reason, err
 }
 
 // pbmStorageUnreachable names the nodes whose backup agents cannot reach the storage.
@@ -309,20 +276,21 @@ func pbmNamedHosts(hosts []string) string {
 	return named
 }
 
-// applyFinished returns the host of the member the apply step ran through and when it succeeded, or zero values
-// when it has not.
+// applyFinished returns the host of the member the last step that changed PBM's settings ran through and when it succeeded, or
+// zero values when none has: the apply, or the storage key step of the last member when the configuration stays.
 func (e *pbmStepExecutor) applyFinished(params pbmParams) (string, time.Time, error) {
+	step := pbmChangeStep(params)
 	var result []byte
 	var finishedAt *time.Time
 	err := e.db.QueryRow(
 		"SELECT result, finished_at FROM om_operation_steps WHERE operation_id = $1 AND step = $2 AND status = $3 "+
-			"ORDER BY attempt DESC LIMIT 1",
-		e.op.ID, pbmConfigApplyStep, models.OmStepSucceeded).Scan(&result, &finishedAt)
+			"ORDER BY finished_at DESC NULLS LAST, attempt DESC LIMIT 1",
+		e.op.ID, step, models.OmStepSucceeded).Scan(&result, &finishedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", time.Time{}, nil
 	}
 	if err != nil {
-		return "", time.Time{}, fmt.Errorf("%s %s: failed to read the apply step: %w", e.op.Kind, e.op.ID, err)
+		return "", time.Time{}, fmt.Errorf("%s %s: failed to read the %s step: %w", e.op.Kind, e.op.ID, step, err)
 	}
 	var applied time.Time
 	if finishedAt != nil {
@@ -331,7 +299,7 @@ func (e *pbmStepExecutor) applyFinished(params pbmParams) (string, time.Time, er
 	var ref pbmStepRef
 	err = json.Unmarshal(result, &ref)
 	if err != nil {
-		return "", time.Time{}, fmt.Errorf("%s %s: failed to read the apply step: %w", e.op.Kind, e.op.ID, err)
+		return "", time.Time{}, fmt.Errorf("%s %s: failed to read the %s step: %w", e.op.Kind, e.op.ID, step, err)
 	}
 	if ref.MemberIndex < 0 || ref.MemberIndex >= len(params.Members) {
 		return "", applied, nil
@@ -355,6 +323,7 @@ type pbmSettlement struct {
 	resync               bool
 	storageNodes         []string
 	storageError         bool
+	notOkNodes           []string
 	notInitialized       bool
 	initializationUnread bool
 	unread               []string
@@ -408,6 +377,8 @@ func pbmSettled(facts map[string]any, applied models.AcceptedBackupConfig) pbmSe
 			if node := agentNode(agent.Host); node != "" {
 				out.storageNodes = append(out.storageNodes, node)
 			}
+		} else if node := agentNode(agent.Host); !agent.Ok && node != "" {
+			out.notOkNodes = append(out.notOkNodes, node)
 		}
 		healthy = healthy && agent.Ok && !agent.StorageError
 	}
@@ -431,6 +402,9 @@ func (e *pbmStepExecutor) settle(
 	}
 	reading.ended = ended
 	why := pbmConfigureSettled(reading, params.Configure.Desired)
+	if factString(reading.cluster, factPbmClusterState) == pbmStateRead {
+		ref.Nodes = why.notOkNodes
+	}
 	switch {
 	case why.settled:
 		ref.Unread = pbmHostsOf(params, why.unread)

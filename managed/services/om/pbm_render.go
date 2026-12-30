@@ -22,7 +22,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -61,9 +60,6 @@ const (
 // pbmPathSegmentRE is what a path template variable may fill a segment with.
 var pbmPathSegmentRE = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
-// errMaskedValue refuses a filled PBM configuration that holds PBM's mask instead of a value.
-var errMaskedValue = errors.New("the configuration holds a masked value")
-
 // pbmCatalogueKey is a PBM configuration key PMM renders.
 type pbmCatalogueKey struct {
 	// since is the oldest PBM release known to accept the key.
@@ -72,17 +68,15 @@ type pbmCatalogueKey struct {
 
 // pbmCatalogue lists every PBM configuration key PMM renders; PBM fills every other key with its default.
 var pbmCatalogue = map[string]pbmCatalogueKey{
-	"storage.type":                             {since: pbmOldestConfigured},
-	"storage.s3.region":                        {since: pbmOldestConfigured},
-	"storage.s3.bucket":                        {since: pbmOldestConfigured},
-	"storage.s3.prefix":                        {since: pbmOldestConfigured},
-	"storage.s3.endpointUrl":                   {since: pbmOldestConfigured},
-	"storage.s3.forcePathStyle":                {since: pbmOldestConfigured},
-	"storage.s3.credentials.access-key-id":     {since: pbmOldestConfigured},
-	"storage.s3.credentials.secret-access-key": {since: pbmOldestConfigured},
-	"storage.filesystem.path":                  {since: pbmOldestConfigured},
-	"pitr.enabled":                             {since: pbmOldestConfigured},
-	"backup.oplogSpanMin":                      {since: pbmOplogSpanFrom},
+	"storage.type":              {since: pbmOldestConfigured},
+	"storage.s3.region":         {since: pbmOldestConfigured},
+	"storage.s3.bucket":         {since: pbmOldestConfigured},
+	"storage.s3.prefix":         {since: pbmOldestConfigured},
+	"storage.s3.endpointUrl":    {since: pbmOldestConfigured},
+	"storage.s3.forcePathStyle": {since: pbmOldestConfigured},
+	"storage.filesystem.path":   {since: pbmOldestConfigured},
+	"pitr.enabled":              {since: pbmOldestConfigured},
+	"backup.oplogSpanMin":       {since: pbmOplogSpanFrom},
 }
 
 // pbmConfigSecrets are each storage type's secret keys, dotted under storage.<type>: a scan reports each as set or not
@@ -103,12 +97,6 @@ func pbmSecretKey(path string) bool {
 	}
 	storageType, key, ok := strings.Cut(rest, ".")
 	return ok && slices.Contains(pbmConfigSecrets[storageType], key)
-}
-
-// pbmKeyFields maps each rendered key reference to the typed storage key that fills it.
-var pbmKeyFields = map[string]string{
-	"storage.s3.credentials.access-key-id":     "access_key_id",
-	"storage.s3.credentials.secret-access-key": "secret_access_key",
 }
 
 // pbmPathVars are the values a path template's variables fill.
@@ -138,25 +126,20 @@ type pbmRenderInput struct {
 	FixedPrefix         string
 }
 
-// pbmSecretRef names the om_secrets row and the typed key that fill one secret PBM key, never the key itself.
-type pbmSecretRef struct {
-	Path     string `json:"path"`
-	SecretID string `json:"secret_id"`
-	Field    string `json:"-"`
-}
-
-// pbmRendered is a rendered PBM configuration: the document without its secrets, the references that fill them and
-// the dotted keys both write.
+// pbmRendered is a rendered PBM configuration, which holds no storage key: the document, the dotted keys it writes and the
+// id of the typed key the members get.
 type pbmRendered struct {
 	Document  map[string]any
-	Refs      []pbmSecretRef
+	KeyRef    string
 	Catalogue []string
+	// SetSecrets are the secret keys PBM holds of a configuration that was applied with them.
+	SetSecrets []string
 }
 
 // pbmCanonical is the form a PBM configuration version hashes.
 type pbmCanonical struct {
 	Document map[string]any `json:"document"`
-	Secrets  []pbmSecretRef `json:"secrets"`
+	Secrets  []string       `json:"secrets"`
 }
 
 // renderPbmConfig renders the PBM configuration PMM owns for a cluster, refusing what it cannot render rather than
@@ -187,7 +170,6 @@ func renderPbmConfig(in pbmRenderInput) (pbmRendered, error) {
 		target.LessThan(goversion.Must(goversion.NewVersion(pbmOplogSpanUntil))) {
 		document["backup"] = map[string]any{"oplogSpanMin": pbmBackupOplogSpanMin}
 	}
-	var refs []pbmSecretRef
 	switch in.Storage.Type {
 	case storageTypeS3, storageTypeS3Compatible:
 		storage["type"] = "s3"
@@ -198,7 +180,7 @@ func renderPbmConfig(in pbmRenderInput) (pbmRendered, error) {
 			s3["region"] = cmp.Or(in.Storage.S3.Region, pbmCompatibleRegion)
 		}
 		storage["s3"] = s3
-		refs, err = pbmKeyRefs(in)
+		err = pbmCheckKeySource(in)
 		if err != nil {
 			return pbmRendered{}, err
 		}
@@ -211,24 +193,21 @@ func renderPbmConfig(in pbmRenderInput) (pbmRendered, error) {
 	default:
 		return pbmRendered{}, errors.New("type must be s3, s3_compatible or filesystem")
 	}
-	catalogue, err := pbmCheckCatalogue(document, refs, target, in.PbmVersion)
+	catalogue, err := pbmCheckCatalogue(document, target, in.PbmVersion)
 	if err != nil {
 		return pbmRendered{}, err
 	}
-	return pbmRendered{Document: document, Refs: refs, Catalogue: catalogue}, nil
+	return pbmRendered{Document: document, KeyRef: in.CredentialsSecretID, Catalogue: catalogue}, nil
 }
 
 // pbmCheckCatalogue returns the sorted keys a render writes, refusing a key outside the catalogue or newer than the
-// target release, and a storage key the document holds instead of a reference.
-func pbmCheckCatalogue(document map[string]any, refs []pbmSecretRef, target *goversion.Version, release string) ([]string, error) {
+// target release, and a storage key.
+func pbmCheckCatalogue(document map[string]any, target *goversion.Version, release string) ([]string, error) {
 	catalogue := pbmLeafKeys("", document)
 	for _, key := range catalogue {
 		if pbmSecretKey(key) {
-			return nil, fmt.Errorf("PBM key %s is a storage key and renders only as a reference", key)
+			return nil, fmt.Errorf("PBM key %s is a storage key, which PMM never writes to PBM's configuration", key)
 		}
-	}
-	for _, ref := range refs {
-		catalogue = append(catalogue, ref.Path)
 	}
 	slices.Sort(catalogue)
 	for _, key := range catalogue {
@@ -243,22 +222,16 @@ func pbmCheckCatalogue(document map[string]any, refs []pbmSecretRef, target *gov
 	return catalogue, nil
 }
 
-// pbmKeyRefs returns the references an S3 storage's credential source renders: none for host, the typed keys for pmm.
-func pbmKeyRefs(in pbmRenderInput) ([]pbmSecretRef, error) {
-	if in.Storage.CredentialSource != credentialSourcePMM {
-		if in.CredentialsSecretID != "" {
-			return nil, errors.New("credential source host takes no storage keys")
-		}
-		return nil, nil
+// pbmCheckKeySource refuses an S3 storage whose credential source does not match whether it has typed keys.
+func pbmCheckKeySource(in pbmRenderInput) error {
+	typed := in.Storage.CredentialSource == credentialSourcePMM
+	if typed && in.CredentialsSecretID == "" {
+		return errors.New("the storage keys are not set")
 	}
-	if in.CredentialsSecretID == "" {
-		return nil, errors.New("the storage keys are not set")
+	if !typed && in.CredentialsSecretID != "" {
+		return errors.New("credential source host takes no storage keys")
 	}
-	refs := make([]pbmSecretRef, 0, len(pbmKeyFields))
-	for _, key := range slices.Sorted(maps.Keys(pbmKeyFields)) {
-		refs = append(refs, pbmSecretRef{Path: key, SecretID: in.CredentialsSecretID, Field: pbmKeyFields[key]})
-	}
-	return refs, nil
+	return nil
 }
 
 // expandPathTemplate fills a validated path template's variables, refusing a value that would not stay one path segment.
@@ -315,14 +288,13 @@ func pbmLeafKeys(prefix string, document map[string]any) []string {
 	return keys
 }
 
-// version returns the desired version of a render: a hash of its non-secret keys and the secret ids, never a secret
-// value.
+// version returns the desired version of a render: a hash of its keys and the typed key's id, never of a key's value.
 func (r pbmRendered) version() (string, error) {
-	refs := r.Refs
-	if refs == nil {
-		refs = []pbmSecretRef{}
+	secrets := []string{}
+	if r.KeyRef != "" {
+		secrets = append(secrets, r.KeyRef)
 	}
-	return pbmDigest(pbmCanonical{Document: pbmPublicDocument(r.Document, ""), Secrets: refs})
+	return pbmDigest(pbmCanonical{Document: pbmPublicDocument(r.Document, ""), Secrets: secrets})
 }
 
 // pbmPublicDocument returns a copy of a document holding only its catalogued non-secret keys, the only form PMM hashes
@@ -364,7 +336,7 @@ func (r pbmRendered) reduced() map[string]any {
 	secrets := map[string]any{}
 	for _, key := range pbmConfigSecrets[storageType] {
 		secrets[key] = pbmSecretNotSet
-		if slices.ContainsFunc(r.Refs, func(ref pbmSecretRef) bool { return ref.Path == "storage."+storageType+"."+key }) {
+		if slices.Contains(r.SetSecrets, "storage."+storageType+"."+key) {
 			secrets[key] = pbmSecretSet
 		}
 	}
@@ -431,75 +403,4 @@ func pbmLeaf(document map[string]any, key string) any {
 	}
 	child, _ := document[head].(map[string]any)
 	return pbmLeaf(child, rest)
-}
-
-// fillPbmConfigDocument returns a render's document with its secret keys read through read, as the JSON the apply
-// step sends as its secret alone; it is never stored or logged.
-func fillPbmConfigDocument(r pbmRendered, read func(secretID string) (backupStorageCredentials, error)) (string, error) {
-	encoded, err := json.Marshal(r.Document)
-	if err != nil {
-		return "", fmt.Errorf("failed to encode the PBM configuration: %w", err)
-	}
-	var filled map[string]any
-	err = json.Unmarshal(encoded, &filled)
-	if err != nil {
-		return "", fmt.Errorf("failed to copy the PBM configuration: %w", err)
-	}
-	keys := map[string]storageKeys{}
-	for _, ref := range r.Refs {
-		k, ok := keys[ref.SecretID]
-		if !ok {
-			creds, readErr := read(ref.SecretID)
-			if readErr != nil {
-				return "", readErr
-			}
-			k = creds.keyValues()
-			keys[ref.SecretID] = k
-		}
-		value := map[string]string{"access_key_id": k.accessKeyID, "secret_access_key": k.secretAccessKey}[ref.Field]
-		if value == "" {
-			return "", fmt.Errorf("the typed storage keys have no %s", ref.Field)
-		}
-		pbmSetLeaf(filled, ref.Path, value)
-	}
-	if pbmHoldsMask(filled) {
-		return "", errMaskedValue
-	}
-	out, err := json.Marshal(filled)
-	if err != nil {
-		return "", fmt.Errorf("failed to encode the PBM configuration: %w", err)
-	}
-	return string(out), nil
-}
-
-// pbmSetLeaf sets the value at a dotted key of a document, making the maps on its way.
-func pbmSetLeaf(document map[string]any, key string, value string) {
-	head, rest, nested := strings.Cut(key, ".")
-	if !nested {
-		document[head] = value
-		return
-	}
-	child, ok := document[head].(map[string]any)
-	if !ok {
-		child = map[string]any{}
-		document[head] = child
-	}
-	pbmSetLeaf(child, rest, value)
-}
-
-// pbmHoldsMask reports whether any string leaf of a document is PBM's mask.
-func pbmHoldsMask(document map[string]any) bool {
-	for _, value := range document {
-		switch v := value.(type) {
-		case string:
-			if v == pbmMaskedValue {
-				return true
-			}
-		case map[string]any:
-			if pbmHoldsMask(v) {
-				return true
-			}
-		}
-	}
-	return false
 }

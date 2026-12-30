@@ -1317,6 +1317,24 @@ describe('NodesPage', () => {
     });
   });
 
+  describe('the per-cluster Release action', () => {
+    it.each([
+      ['release', 'failed', 'Resume release rs-a'],
+      ['release', 'awaiting_confirmation', 'Resume release rs-a'],
+      ['release', 'abandoned', 'Stop managing rs-a'],
+      ['pbm.configure', 'failed', 'Stop managing rs-a'],
+    ])('for a %s operation that is %s says %s', (kind, status, name) => {
+      useOmOperations.mockReturnValue({
+        data: [{ cluster_id: 'cluster-a', kind, status } as OmOperation],
+      });
+      renderPage([
+        host({ services: [managedService({ cluster_status: 'managed' })] }),
+      ]);
+      openRowMenu('node00');
+      expect(screen.getByRole('menuitem', { name })).toBeInTheDocument();
+    });
+  });
+
   describe('the per-cluster Fix elevation action', () => {
     it('offers Fix agent elevation for a managed replica-set cluster', () => {
       renderPage([

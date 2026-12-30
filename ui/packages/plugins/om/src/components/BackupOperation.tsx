@@ -192,6 +192,11 @@ export const BackupOperationView = ({
         <Stack sx={{ gap: 1 }}>
           <Typography variant="body2">Checking the members…</Typography>
           <LinearProgress />
+          {operation.waiting_detail && (
+            <Alert severity="warning" data-testid="om-backup-waiting">
+              {operation.waiting_detail}
+            </Alert>
+          )}
         </Stack>
       )}
       {running && (

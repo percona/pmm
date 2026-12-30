@@ -227,13 +227,18 @@ func (p installStepExecutorProvider) Executor(op *models.OmOperation, kind Opera
 	case importKind:
 		return &importStepExecutor{db: p.db, dbops: p.dbops, op: op, l: p.l}, nil
 	case releaseKind:
-		return &releaseStepExecutor{db: p.db, dbops: p.dbops, op: op, l: p.l}, nil
+		return &releaseStepExecutor{db: p.db, dbops: p.dbops, keys: p.pbmExecutor(op), op: op, l: p.l}, nil
 	}
 	if slices.Contains(pbmKinds, kind.Kind) {
-		return &pbmStepExecutor{
-			db: p.db, settings: p.settings, dbops: p.dbops, backup: p.backup, scans: p.scans, reader: p.reader,
-			metrics: p.metrics, random: rand.Reader, stateUpdater: p.stateUpdater, op: op, l: p.l,
-		}, nil
+		return p.pbmExecutor(op), nil
 	}
 	return pendingStepExecutor{}, nil
+}
+
+// pbmExecutor returns the executor of an operation's backup-agent steps.
+func (p installStepExecutorProvider) pbmExecutor(op *models.OmOperation) *pbmStepExecutor {
+	return &pbmStepExecutor{
+		db: p.db, settings: p.settings, dbops: p.dbops, backup: p.backup, scans: p.scans, reader: p.reader,
+		metrics: p.metrics, random: rand.Reader, stateUpdater: p.stateUpdater, op: op, l: p.l,
+	}
 }

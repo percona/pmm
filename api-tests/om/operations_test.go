@@ -84,7 +84,7 @@ func TestConfigurePbm(t *testing.T) {
 
 	params := &omservice.ConfigurePbmParams{
 		ClusterID: "00000000-0000-0000-0000-000000000000",
-		Body:      struct{}{},
+		Body:      omservice.ConfigurePbmBody{},
 		Context:   pmmapitests.Context,
 	}
 	_, err := omClient.Default.OMService.ConfigurePbm(params)
@@ -178,6 +178,47 @@ func TestGetRestoreCheck(t *testing.T) {
 		Context:     pmmapitests.Context,
 	}
 	_, err := omClient.Default.OMService.GetRestoreCheck(params)
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}
+
+func TestGetReleasePlan(t *testing.T) {
+	t.Parallel()
+
+	params := &omservice.GetReleasePlanParams{
+		ClusterID: "00000000-0000-0000-0000-000000000000",
+		Context:   pmmapitests.Context,
+	}
+	_, err := omClient.Default.OMService.GetReleasePlan(params)
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}
+
+func TestGetReleaseReport(t *testing.T) {
+	t.Parallel()
+
+	params := &omservice.GetReleaseReportParams{
+		OperationID: "00000000-0000-0000-0000-000000000000",
+		Context:     pmmapitests.Context,
+	}
+	_, err := omClient.Default.OMService.GetReleaseReport(params)
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}
+
+func TestListStorageKeys(t *testing.T) {
+	t.Parallel()
+
+	_, err := omClient.Default.OMService.ListStorageKeys(&omservice.ListStorageKeysParams{Context: pmmapitests.Context})
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
+}
+
+func TestConfirmStorageKeyReplaced(t *testing.T) {
+	t.Parallel()
+
+	params := &omservice.ConfirmStorageKeyReplacedParams{
+		KeyRef:  "00000000-0000-0000-0000-000000000000",
+		Body:    omservice.ConfirmStorageKeyReplacedBody{},
+		Context: pmmapitests.Context,
+	}
+	_, err := omClient.Default.OMService.ConfirmStorageKeyReplaced(params)
 	pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, omDisabled)
 }
 

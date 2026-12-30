@@ -58,7 +58,7 @@ ConfigurePbmParams contains all the parameters to send to the API endpoint
 */
 type ConfigurePbmParams struct {
 	// Body.
-	Body any
+	Body ConfigurePbmBody
 
 	/* ClusterID.
 
@@ -120,13 +120,13 @@ func (o *ConfigurePbmParams) SetHTTPClient(client *http.Client) {
 }
 
 // WithBody adds the body to the configure pbm params
-func (o *ConfigurePbmParams) WithBody(body any) *ConfigurePbmParams {
+func (o *ConfigurePbmParams) WithBody(body ConfigurePbmBody) *ConfigurePbmParams {
 	o.SetBody(body)
 	return o
 }
 
 // SetBody adds the body to the configure pbm params
-func (o *ConfigurePbmParams) SetBody(body any) {
+func (o *ConfigurePbmParams) SetBody(body ConfigurePbmBody) {
 	o.Body = body
 }
 
@@ -147,10 +147,8 @@ func (o *ConfigurePbmParams) WriteToRequest(r runtime.ClientRequest, reg strfmt.
 		return err
 	}
 	var res []error
-	if o.Body != nil {
-		if err := r.SetBodyParam(o.Body); err != nil {
-			return err
-		}
+	if err := r.SetBodyParam(o.Body); err != nil {
+		return err
 	}
 
 	// path param cluster_id

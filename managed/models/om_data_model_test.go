@@ -16,6 +16,7 @@
 package models_test
 
 import (
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -207,6 +208,25 @@ func TestOmSecretEncryptedAtRest(t *testing.T) {
 	back, err := models.FindOmSecretByID(db.Querier, secret.ID)
 	require.NoError(t, err)
 	assert.Equal(t, sentinel, string(back.Payload))
+}
+
+func TestOmStorageKeyIDEncryptedAtRest(t *testing.T) {
+	db := omTestDB(t)
+	const sentinel = "AKIAS3NTINEL"
+	kept := &models.OmStorageKeyID{KeyRef: uuid.NewString(), AccessKeyID: sentinel}
+	require.NoError(t, db.Insert(kept))
+	for _, format := range []string{"%v", "%+v", "%#v"} {
+		assert.NotContains(t, fmt.Sprintf(format, *kept), sentinel)
+	}
+	assert.NotContains(t, kept.String(), sentinel)
+
+	var raw string
+	require.NoError(t, db.QueryRow("SELECT access_key_id FROM om_storage_key_ids WHERE key_ref = $1", kept.KeyRef).Scan(&raw))
+	assert.NotContains(t, raw, sentinel)
+
+	back := &models.OmStorageKeyID{KeyRef: kept.KeyRef}
+	require.NoError(t, db.Reload(back))
+	assert.Equal(t, sentinel, back.AccessKeyID.Reveal())
 }
 
 func TestOmOwnedItemSecretClearedOnSecretDelete(t *testing.T) {

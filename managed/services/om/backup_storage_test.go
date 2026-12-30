@@ -359,7 +359,7 @@ func TestUpdateBackupStorage(t *testing.T) {
 		spaced := &omv1.BackupStorageCredentials{AccessKeyId: "AKIA CANARY", SecretAccessKey: canarySecretAccessKey}
 		_, err = update(forProject(projectID, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto, Credentials: spaced}))
 		refused(t, err, codes.InvalidArgument, "settings: value for 'backup.storage.credentials' is invalid: "+
-			"access_key_id must be 1-128 printable ASCII characters without spaces")
+			"access_key_id must be 1-128 printable ASCII characters without spaces, double quotes or backslashes, and not start with a single quote")
 	})
 
 	t.Run("the cluster must be managed", func(t *testing.T) {

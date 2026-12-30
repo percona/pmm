@@ -59,7 +59,7 @@ func (s *Service) GetUninstallReport(ctx context.Context, req *omv1.GetUninstall
 	now := time.Now()
 	report.Members = make([]*omv1.UninstallReportMember, 0, len(params.Members))
 	for _, member := range params.Members {
-		facts, collectedAt, obsErr := s.uninstallFactReader.Observation(ctx, subjectKindMember, member.MemberID, uninstallKind+"_check")
+		facts, collectedAt, obsErr := s.uninstallFactReader.Observation(ctx, subjectKindMember, member.MemberID, scanProfileUninstallCheck)
 		if obsErr != nil {
 			return nil, status.Errorf(codes.Internal, "failed to read member %s readiness: %s", member.MemberID, obsErr)
 		}

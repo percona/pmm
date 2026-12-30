@@ -136,13 +136,13 @@ func deregisterClusterServices(tx *reform.TX, clusterID string) error {
 	return nil
 }
 
-// settleClusterRecords settles the cluster's owned items (clearing before_secret_id to lift the RESTRICT) and
-// deletes its own non-owner-scoped secrets and its backup settings; owner_kind secrets survive.
+// settleClusterRecords settles the cluster's owned items (clearing before_secret_id to lift the RESTRICT) but those of a typed
+// storage key, and deletes its own non-owner-scoped secrets and its backup settings; owner_kind secrets survive.
 func settleClusterRecords(tx *reform.TX, op *models.OmOperation, clusterID string) error {
 	_, err := tx.Exec(
 		"UPDATE om_owned_items SET state = $1, before_secret_id = NULL, removed_by_operation = $2, updated_at = now() "+
-			"WHERE cluster_id = $3 AND state <> $1",
-		models.OmOwnedRemoved, op.ID, clusterID)
+			"WHERE cluster_id = $3 AND state <> $1 AND purpose <> $4",
+		models.OmOwnedRemoved, op.ID, clusterID, storageKeyItemPurpose)
 	if err != nil {
 		return err
 	}

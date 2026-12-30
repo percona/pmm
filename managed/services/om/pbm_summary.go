@@ -80,6 +80,7 @@ const (
 	factPbmHostURIOnCommandLine = "pbm.host.uri_on_command_line"
 	factPbmHostURINamesDatabase = "pbm.host.uri_names_database"
 	factPbmHostStorageKeyFile   = "pbm.host.storage_key_file"
+	factPbmHostSystemdVersion   = "pbm.host.systemd_version"
 )
 
 // buildPbmSummary reads a cluster's PBM cluster observation and each member's host facts and returns the
@@ -101,7 +102,7 @@ func buildPbmSummary(
 		return nil, pbmMemberReads{}, fmt.Errorf("failed to read the cluster backup observation of '%s': %w", clusterID, err)
 	}
 
-	live, err := livePbmItems(q, clusterID)
+	live, err := livePbmItems(q, clusterID, pbmItemPurpose)
 	if err != nil {
 		return nil, pbmMemberReads{}, err
 	}
@@ -218,6 +219,8 @@ type pbmMemberReads struct {
 	dataMembers     int
 	allNotInstalled bool
 	readAt          map[string]time.Time
+	// keys are the typed storage keys found on the members' hosts, by member id.
+	keys map[string]hostStorageKey
 }
 
 // pbmMemberHosts folds each data-bearing member's host facts into the summary.
@@ -227,6 +230,7 @@ func pbmMemberHosts(ctx context.Context, reader factObservationReader, members [
 		memberIDs:       make([]string, 0, len(members)),
 		allNotInstalled: true,
 		readAt:          make(map[string]time.Time, len(members)),
+		keys:            make(map[string]hostStorageKey, len(members)),
 	}
 	for _, member := range members {
 		if member.IsArbiter {
@@ -245,6 +249,7 @@ func pbmMemberHosts(ctx context.Context, reader factObservationReader, members [
 			continue
 		}
 		reads.readAt[member.ID] = collectedAt
+		reads.keys[member.ID] = hostStorageKeyOf(facts, collectedAt)
 		installed, reported := facts[factPbmHostInstalled].(bool)
 		if !reported || installed {
 			reads.allNotInstalled = false

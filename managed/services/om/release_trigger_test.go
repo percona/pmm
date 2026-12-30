@@ -81,7 +81,7 @@ func TestConfirmReleaseRefusesDuringPbmWork(t *testing.T) {
 	t.Parallel()
 	db := parallelTestDB(t)
 	reg := NewOperationRegistry()
-	require.NoError(t, reg.Register(ReleaseKind()))
+	require.NoError(t, reg.Register(ReleaseKind(&Service{db: db})))
 	svc := &Service{db: db, l: logrus.WithField("test", t.Name()), operationRegistry: reg}
 	fixture := newManagedCluster(t, db, models.OmClusterImported)
 	op := insertReleaseOp(t, db, models.OmClusterImported, fixture.clusterID)

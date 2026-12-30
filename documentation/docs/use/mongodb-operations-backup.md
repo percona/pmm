@@ -82,6 +82,13 @@ PMM doesn't delete these backups:
 
 After you change the cluster's storage settings, you can delete a backup only after a scan has listed it again.
 
+## Uninstall PBM
+
+To uninstall PBM from a cluster, open the actions menu in the cluster's **Backup** column and click **Uninstall PBM**. The backups in the storage and the cluster's backup settings are kept.
+
+!!! warning "Save your own encryption key first"
+    PMM also removes every storage key and encryption key from PBM's records in the cluster's database, including keys that you set yourself. If PBM encrypts your backups with a key that you set, save that key before you uninstall. You can't read those backups without it.
+
 ## When PMM loses contact with a host
 
 PBM runs on the cluster's hosts, so a backup can go on while PMM can't reach them. PMM reads PBM through the other members where it can, and keeps the backup operation open until it knows how the backup ended or stops waiting.

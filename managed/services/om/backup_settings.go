@@ -89,6 +89,9 @@ var (
 // errStoredKeysClosed refuses to read stored typed keys while typed keys are closed.
 var errStoredKeysClosed = errors.New("typed storage keys are closed")
 
+// errStoredKeysInvalid refuses stored typed keys that break the rules a typed key must keep.
+var errStoredKeysInvalid = errors.New("the stored typed storage keys are invalid")
+
 // errBackupStorageChanged refuses a resolution whose source scope changed while it was read.
 var errBackupStorageChanged = errors.New("the backup storage changed while it was read")
 
@@ -512,24 +515,24 @@ func (c backupStorageCredentials) validate() error {
 	switch {
 	case k.accessKeyID == "":
 		return errors.New("access_key_id is required")
-	case len(k.accessKeyID) > maxAccessKeyIDLen || strings.IndexFunc(k.accessKeyID, notPrintableASCII) >= 0:
-		return fmt.Errorf("access_key_id must be 1-%d printable ASCII characters without spaces", maxAccessKeyIDLen)
+	case k.accessKeyID == pbmMaskedValue || k.secretAccessKey == pbmMaskedValue:
+		return errors.New("the storage keys hold a masked value")
+	case !validStorageKey(k.accessKeyID, maxAccessKeyIDLen):
+		return fmt.Errorf("access_key_id must be 1-%d printable ASCII characters without spaces, double quotes or backslashes, "+
+			"and not start with a single quote", maxAccessKeyIDLen)
 	case k.secretAccessKey == "":
 		return errors.New("secret_access_key is required")
-	case len(k.secretAccessKey) > maxSecretAccessKeyLen || strings.IndexFunc(k.secretAccessKey, notSecretKeyChar) >= 0:
-		return fmt.Errorf("secret_access_key must be 1-%d printable ASCII characters without spaces, quotes or backslashes",
-			maxSecretAccessKeyLen)
+	case !validStorageKey(k.secretAccessKey, maxSecretAccessKeyLen):
+		return fmt.Errorf("secret_access_key must be 1-%d printable ASCII characters without spaces, double quotes or backslashes, "+
+			"and not start with a single quote", maxSecretAccessKeyLen)
 	}
 	return nil
 }
 
-func notPrintableASCII(r rune) bool {
-	return r <= ' ' || r > '~'
-}
-
-// notSecretKeyChar refuses what a secret access key may not hold, so its JSON form is the key as typed.
-func notSecretKeyChar(r rune) bool {
-	return notPrintableASCII(r) || r == '"' || r == '\\'
+// validStorageKey reports whether half of a typed key fits, as it is, on one line of the credentials file of a host.
+func validStorageKey(key string, maxLen int) bool {
+	bad := func(r rune) bool { return r <= ' ' || r > '~' || r == '"' || r == '\\' }
+	return len(key) <= maxLen && !strings.HasPrefix(key, "'") && strings.IndexFunc(key, bad) < 0
 }
 
 // readBackupStorageCredentials decodes the typed storage keys a secret id names at one scope while typed keys are
@@ -552,7 +555,7 @@ func readBackupStorageCredentials(
 	creds := newBackupStorageCredentials(keys.AccessKeyID, keys.SecretAccessKey)
 	err = creds.validate()
 	if err != nil {
-		return backupStorageCredentials{}, fmt.Errorf("the stored typed storage keys are invalid: %w", err)
+		return backupStorageCredentials{}, fmt.Errorf("%w: %w", errStoredKeysInvalid, err)
 	}
 	return creds, nil
 }

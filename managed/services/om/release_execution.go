@@ -41,19 +41,26 @@ type dropRunner interface {
 	getRun(ctx context.Context, runID string) (*extensionsDbopsRun, error)
 }
 
-// releaseStepExecutor runs a release's drop-user step, dispatching the automation user's removal to a
-// candidate member and advancing to the next when a target was not the primary.
+// releaseStepExecutor runs a release's steps: it dispatches the automation user's removal to a candidate member, advancing to the
+// next when a target was not the primary, and has the storage key steps run as a backup-agent operation's.
 type releaseStepExecutor struct {
 	db    *reform.DB
 	dbops dropRunner
+	keys  *pbmStepExecutor
 	op    *models.OmOperation
 	l     *logrus.Entry
 }
 
 // Run maps om_dbops's outcome onto the step: dropped or already-absent is ok, unauthorized blocks, a
 // non-primary target advances to the next member, a vanished dispatch re-sends, a running run is pending.
-func (e *releaseStepExecutor) Run(ctx context.Context, _ StepPlan, idempotencyKey string) (StepResultKind, []byte, error) {
+func (e *releaseStepExecutor) Run(ctx context.Context, plan StepPlan, idempotencyKey string) (StepResultKind, []byte, error) {
 	ctx = asService(ctx)
+	switch plan.Step {
+	case pbmStorageKeyStep:
+		return e.runKeyStep(ctx, plan, idempotencyKey)
+	case releaseKeyCheckStep:
+		return e.runKeyCheckStep()
+	}
 	candidates := releaseCandidateMembers(releaseParamsOf(e.op))
 	if len(candidates) == 0 {
 		return StepResultOk, nil, nil

@@ -175,10 +175,9 @@ func TestUpdateBackupStorageProposesAConfigure(t *testing.T) {
 	desired := params.Configure.Desired
 	assert.Regexp(t, `^v1:[0-9a-f]{64}$`, desired.Version)
 	assert.Regexp(t, `^v1:[0-9a-f]{64}$`, desired.Observable)
-	assert.Equal(t, map[string]string{
-		"storage.s3.credentials.access-key-id":     held[0],
-		"storage.s3.credentials.secret-access-key": held[0],
-	}, desired.SecretIDs)
+	assert.Equal(t, held[0], desired.KeyRef)
+	assert.Empty(t, desired.SecretIDs)
+	assert.Nil(t, pbmLeaf(desired.Document, "storage.s3.credentials"), "PBM's configuration gets no storage key")
 	assert.Equal(t, defaultPBMVersion, params.PbmVersion)
 	require.Len(t, params.Members, 2)
 	for _, member := range params.Members {
@@ -359,7 +358,8 @@ func TestConfigurePbmWithNothingPending(t *testing.T) {
 	params := pbmParamsOf(op)
 	require.NotNil(t, params.Configure)
 	assert.Nil(t, params.Configure.Proposal, "applying the settings as they stand proposes no change")
-	assert.Empty(t, params.Configure.Desired.SecretIDs)
+	assert.Empty(t, params.Configure.Desired.KeyRef)
+	assert.Nil(t, params.Keys)
 	assert.Equal(t, "s3", pbmLeaf(params.Configure.Desired.Document, "storage.type"))
 	assert.Equal(t, "pmm", pbmLeaf(params.Configure.Desired.Document, "storage.s3.bucket"))
 	assert.NoError(t, f.confirm(t, op), "a configure with no proposal writes no setting")
@@ -401,7 +401,8 @@ func TestPbmConfigureOnEnterRunning(t *testing.T) {
 
 		var deadline time.Time
 		require.NoError(t, db.QueryRow("SELECT deadline_at FROM om_operations WHERE id = $1", op.ID).Scan(&deadline))
-		assert.WithinDuration(t, time.Now().Add(pbmDeadline), deadline, time.Minute)
+		assert.WithinDuration(t, time.Now().Add(pbmDeadline+2*pbmStorageKeyStepLimit), deadline, time.Minute,
+			"each member's change of the storage key adds its time")
 	})
 
 	t.Run("refuses inputs changed since the proposal and writes nothing", func(t *testing.T) {
@@ -828,6 +829,22 @@ func TestPbmConfigureOnSucceededAndOnTerminal(t *testing.T) {
 		})
 	})
 
+	t.Run("success of a change of the storage key alone keeps when the configuration was applied", func(t *testing.T) {
+		t.Parallel()
+		db := parallelTestDB(t)
+		f, _, first := newKeyFixture(t, db)
+		applied := acceptedConfig(t, db, f.clusterID)
+		op := f.configure(t, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto, Credentials: otherCredentials("ROTATED")})
+		require.False(t, pbmAppliesConfig(pbmParamsOf(op)))
+
+		runHook(t, db, pbmConfigureOnSucceeded, op)
+		config := acceptedConfig(t, db, f.clusterID)
+		assert.Equal(t, pbmParamsOf(op).Configure.Desired.KeyRef, config.KeyRef)
+		assert.NotEqual(t, pbmParamsOf(first).Configure.Desired.KeyRef, config.KeyRef)
+		assert.Equal(t, op.ID, config.OperationID)
+		assert.Equal(t, applied.AppliedAt, config.AppliedAt)
+	})
+
 	t.Run("success records nothing once PMM no longer owns the agent", func(t *testing.T) {
 		t.Parallel()
 		db := parallelTestDB(t)
@@ -962,7 +979,7 @@ func TestPbmConfigureState(t *testing.T) {
 	logger, hook := logrustest.NewNullLogger()
 	state := func() *omv1.PbmConfigureState {
 		t.Helper()
-		out, err := pbmConfigureState(t.Context(), db.Querier, logrus.NewEntry(logger), f.svc.settingsRegistry, reader, f.clusterID, reads, nil)
+		out, err := pbmConfigureState(t.Context(), db.Querier, logrus.NewEntry(logger), f.svc.settingsRegistry, reader, f.clusterID, reads, nil, storageKeyStore{})
 		require.NoError(t, err)
 		return out
 	}
@@ -992,12 +1009,20 @@ func TestPbmConfigureState(t *testing.T) {
 	assert.Equal(t, op.ID, got.OperationId)
 	assert.Empty(t, got.Reason, "no scan has ended yet")
 
-	_, err := db.Exec("UPDATE om_operations SET created_at = now() - interval '1 minute', "+
-		"rescan_requested_at = now() - interval '1 minute' WHERE id = $1", op.ID)
+	_, err := db.Exec("UPDATE om_operations SET created_at = now() - interval '50 seconds', "+
+		"rescan_requested_at = now() - interval '50 seconds' WHERE id = $1", op.ID)
 	require.NoError(t, err)
 	reader.facts[f.memberIDs[0]], reader.at[f.memberIDs[0]] = map[string]any{factAgentElevation: elevationRoot}, time.Now().Add(-2*time.Minute)
 	reader.facts[f.memberIDs[1]], reader.at[f.memberIDs[1]] = map[string]any{factAgentElevation: elevationRoot}, time.Now().Add(-time.Hour)
-	assert.Empty(t, state().Reason, "a scan still running names nobody")
+	reader.errs[f.memberIDs[0]] = errors.New("extensions unavailable")
+	assert.Empty(t, state().Reason, "nothing is read during the first minute")
+	delete(reader.errs, f.memberIDs[0])
+	_, err = db.Exec("UPDATE om_operations SET created_at = now() - interval '61 seconds', "+
+		"rescan_requested_at = now() - interval '61 seconds' WHERE id = $1", op.ID)
+	require.NoError(t, err)
+	got = state()
+	assert.Equal(t, pbmReasonMembersUnread, got.Reason)
+	assert.Equal(t, checkUnanswered+".", got.Detail, "a scan still running names nobody")
 	reader.at[f.memberIDs[0]] = time.Now()
 	got = state()
 	assert.Equal(t, pbmReasonMembersUnread, got.Reason)
@@ -1012,14 +1037,16 @@ func TestPbmConfigureState(t *testing.T) {
 	assert.Equal(t, "PMM has not read the members on "+unread.Host+" yet; check that their pmm-agents are connected", got.Detail,
 		"a reading from before the check began does not count")
 
-	_, err = db.Exec("UPDATE om_operations SET created_at = now() - interval '3 minutes' WHERE id = $1", op.ID)
+	_, err = db.Exec("UPDATE om_operations SET created_at = now() - interval '10 minutes' WHERE id = $1", op.ID)
 	require.NoError(t, err)
 	reader.at[f.memberIDs[0]] = time.Now().Add(-time.Hour)
 	reader.at[f.memberIDs[1]] = time.Now().Add(-time.Hour)
+	assert.Equal(t, checkUnanswered+".", state().Detail, "a check that nobody answered names nobody")
+	reader.at[f.memberIDs[0]] = time.Now().Add(-6 * time.Minute)
 	got = state()
 	assert.Equal(t, pbmReasonMembersUnread, got.Reason)
 	assert.Equal(t, "PMM has not read the members on "+pbmNamedHosts(hosts)+" yet; check that their pmm-agents are connected",
-		got.Detail, "a check no scan has read a member for names them all")
+		got.Detail, "a check whose readings are all too old names every member")
 	reader.at[f.memberIDs[0]] = time.Now()
 
 	assert.Empty(t, hook.AllEntries())
@@ -1038,11 +1065,11 @@ func TestPbmConfigureState(t *testing.T) {
 	}))
 	got = state()
 	assert.Empty(t, got.Reason, "a return to checking waits for a new scan")
-	_, err = db.Exec("UPDATE om_operations SET rescan_requested_at = now() - interval '1 minute' WHERE id = $1", op.ID)
+	_, err = db.Exec("UPDATE om_operations SET rescan_requested_at = now() - interval '61 seconds' WHERE id = $1", op.ID)
 	require.NoError(t, err)
 	reader.at[f.memberIDs[0]] = time.Now().Add(-90 * time.Second)
 	reader.at[f.memberIDs[1]] = time.Now().Add(-2 * time.Minute)
-	assert.Empty(t, state().Reason, "a scan from before the return does not end the new one")
+	assert.Equal(t, checkUnanswered+".", state().Detail, "a scan from before the return does not end the new one")
 	reader.at[f.memberIDs[0]] = time.Now()
 	got = state()
 	assert.Equal(t, pbmReasonMembersUnread, got.Reason)
@@ -1126,7 +1153,7 @@ func TestPbmConfigureState(t *testing.T) {
 	})
 	closed := models.NewOmSettingsRegistry()
 	require.NoError(t, registerBackupSettings(closed, false))
-	got, err = pbmConfigureState(t.Context(), db.Querier, f.svc.l, closed, reader, f.clusterID, reads, nil)
+	got, err = pbmConfigureState(t.Context(), db.Querier, f.svc.l, closed, reader, f.clusterID, reads, nil, storageKeyStore{})
 	require.NoError(t, err)
 	assert.Equal(t, pbmConfigureCannotApply, got.State)
 	assert.Equal(t, backupTypedKeysClosed, got.Reason)
@@ -1166,7 +1193,7 @@ func (f configureFixture) abandoned(t *testing.T, storage *omv1.BackupStorage, r
 // configureStateOf returns the cluster's configure state, with no member read.
 func (f configureFixture) configureStateOf(t *testing.T) *omv1.PbmConfigureState {
 	t.Helper()
-	state, err := pbmConfigureState(t.Context(), f.svc.db.Querier, f.svc.l, f.svc.settingsRegistry, nil, f.clusterID, pbmMemberReads{}, nil)
+	state, err := pbmConfigureState(t.Context(), f.svc.db.Querier, f.svc.l, f.svc.settingsRegistry, nil, f.clusterID, pbmMemberReads{}, nil, storageKeyStore{})
 	require.NoError(t, err)
 	return state
 }
@@ -1307,6 +1334,14 @@ func TestGetBackupConfigurePlanAfterAnAbandonedApply(t *testing.T) {
 	require.Contains(t, changes, "storage.type")
 }
 
+func TestConfigNotAppliedAfterAChangeOfTheKeyAlone(t *testing.T) {
+	ref := pbmStepRef{Reason: pbmReasonConfigNotApplied}
+	assert.Equal(t, "PBM's configuration on the cluster is not the one PMM applied, and a change of the storage key alone does not write it; "+
+		"abandon this operation, then configure PBM again", pbmReasonDetail(ref, pbmConfigureKind, pbmParams{Keys: &pbmKeyPlan{Check: true}}))
+	assert.Equal(t, "PBM's configuration on the cluster does not match what PMM applied",
+		pbmReasonDetail(ref, pbmConfigureKind, pbmParams{Keys: &pbmKeyPlan{}}))
+}
+
 func TestPbmConfigChangesWithTheAppliedConfigurationUnknown(t *testing.T) {
 	config := func(s3 map[string]any, secrets map[string]string) models.AcceptedBackupConfig {
 		return models.AcceptedBackupConfig{
@@ -1351,6 +1386,29 @@ func TestGetBackupConfigurePlanNamesWhatAnUnknownConfigurationLoses(t *testing.T
 			assert.Empty(t, plan.Changes[i].OldValue)
 			assert.Empty(t, plan.Changes[i].NewValue)
 		})
+	}
+}
+
+func TestGetBackupConfigurePlanWithoutAChange(t *testing.T) {
+	t.Parallel()
+	f := newConfigureFixture(t, parallelTestDB(t), defaultPBMVersion)
+	f.setStorage(t, hostStorageProto)
+	f.applied(t)
+	resp, err := f.svc.ConfigurePbm(callerContext(t), &omv1.ConfigurePbmRequest{ClusterId: f.clusterID})
+	require.NoError(t, err)
+	plan, err := f.svc.GetBackupConfigurePlan(t.Context(), &omv1.GetBackupConfigurePlanRequest{OperationId: resp.OperationId})
+	require.NoError(t, err)
+	assert.Empty(t, plan.Changes)
+	assert.Equal(t, []string{"PMM applies the same configuration again, and PBM checks the storage from every backup agent."}, plan.Impact)
+}
+
+func TestNothingChangesWithStorageKeysThatStayOnly(t *testing.T) {
+	unchanged := &omv1.BackupConfigureChange{Path: "storage.s3.credentials.access-key-id", SecretState: pbmSecretStateUnchanged}
+	assert.True(t, pbmNothingChanges(nil))
+	assert.True(t, pbmNothingChanges([]*omv1.BackupConfigureChange{unchanged}))
+	assert.False(t, pbmNothingChanges([]*omv1.BackupConfigureChange{unchanged, {Path: "storage.s3.bucket", NewValue: `"new"`}}))
+	for _, state := range []string{pbmSecretStateSet, pbmSecretStateChanged, pbmSecretStateRemoved} {
+		assert.False(t, pbmNothingChanges([]*omv1.BackupConfigureChange{unchanged, {Path: "storage.s3.credentials.session-token", SecretState: state}}), state)
 	}
 }
 
@@ -1497,7 +1555,7 @@ func TestPbmConfigureFailsOnDatabaseErrors(t *testing.T) {
 	require.EqualError(t, err, "failed to read the names of cluster "+clusterID+": sql: database is closed")
 
 	_, err = pbmConfigureState(t.Context(), q, logrus.WithField("test", t.Name()), models.NewOmSettingsRegistry(), nil, clusterID,
-		pbmMemberReads{}, nil)
+		pbmMemberReads{}, nil, storageKeyStore{})
 	require.EqualError(t, err, "failed to read the cluster's configure operation: sql: database is closed")
 
 	_, err = pbmConfigureReopenOnResume(q, &models.OmOperation{ID: clusterID, Kind: pbmConfigureKind})
@@ -1508,7 +1566,7 @@ func TestPbmConfigureFailsOnDatabaseErrors(t *testing.T) {
 
 	executor := &pbmStepExecutor{db: closedOmDB(t), op: &models.OmOperation{ID: clusterID, Kind: pbmConfigureKind}}
 	_, _, err = executor.applyFinished(pbmParams{})
-	require.EqualError(t, err, "pbm.configure "+clusterID+": failed to read the apply step: sql: database is closed")
+	require.EqualError(t, err, "pbm.configure "+clusterID+": failed to read the pbm_config_apply step: sql: database is closed")
 	_, err = executor.sealedApplyMember()
 	require.EqualError(t, err, "pbm.configure "+clusterID+": failed to read the apply step: sql: database is closed")
 }
@@ -1571,7 +1629,7 @@ func TestPbmConfigureReadErrors(t *testing.T) {
 	run.op.CreatedAt = time.Now().Add(-time.Hour)
 	memberID := pbmParamsOf(run.op).Members[0].MemberID
 	reader := &fakeFactReader{errs: map[string]error{memberID: errors.New("extensions unavailable")}}
-	_, err := pbmCheckUnread(t.Context(), reader, run.op, time.Now())
+	_, _, err := pbmCheckUnread(t.Context(), reader, run.op, time.Now())
 	require.EqualError(t, err, "failed to read the check of member "+memberID+": extensions unavailable")
 
 	plan := pbmConfigureSteps(run.op)[2]
@@ -1591,7 +1649,7 @@ func TestPbmConfigureFailsOnBrokenRecords(t *testing.T) {
 	f := newConfigureFixture(t, db, defaultPBMVersion)
 
 	t.Run("a proposal that does not encode", func(t *testing.T) {
-		_, err := insertPbmConfigure(nil, f.svc.settingsRegistry, pbmParams{}, &backupStorageProposal{Storage: json.RawMessage("{")}, nil)
+		_, err := insertPbmConfigure(nil, f.svc.settingsRegistry, pbmParams{}, &backupStorageProposal{Storage: json.RawMessage("{")}, nil, pbmConfigureReads{})
 		assertStatus(t, err, codes.Internal, "failed to seal the backup-agent plan: json: error calling MarshalJSON for type *jsontext.Value: "+
 			"unexpected end of JSON input")
 	})
@@ -1760,6 +1818,8 @@ func TestPbmFailureConfigureTexts(t *testing.T) {
 		pbmReasonConfigNotApplied:   "PBM's configuration on the cluster does not match what PMM applied",
 		pbmReasonStateNotRefreshed:  "PBM was configured, but the backup state could not be refreshed",
 		pbmReasonStorageUnreachable: "the backup agents on node-a:27018 cannot reach the storage",
+		pbmReasonAgentsNotOk: "PBM was configured, but PBM last reported that pbm-agent is not ok on node-a:27018; check that mongod and pbm-agent run there or, " +
+			"if a host is gone for good, remove that host from the replica set, then resume",
 	} {
 		t.Run(code, func(t *testing.T) {
 			ref := pbmStepRef{Reason: code, Nodes: []string{"node-a:27018"}, NotInitialized: true}
@@ -1779,6 +1839,19 @@ func TestPbmFailureConfigureTexts(t *testing.T) {
 		assert.Equal(t, bucket, pbmReasonDetail(ref, pbmConfigureKind, storage(storageTypeS3Compatible)))
 		assert.Equal(t, "PBM could not initialize the storage (the directory may be missing or not writable); fix the storage, then resume",
 			pbmReasonDetail(ref, pbmConfigureKind, storage(storageTypeFilesystem)), "filesystem storage has no bucket")
+	})
+
+	t.Run("a member without a running backup agent is named", func(t *testing.T) {
+		t.Parallel()
+		db := parallelTestDB(t)
+		f := newConfigureFixture(t, db, defaultPBMVersion)
+		op := f.configure(t, &omv1.UpdateBackupStorageRequest{Storage: pmmStorageProto, Credentials: canaryCredentials})
+		member := pbmParamsOf(op).Members[0]
+		op.Status, op.ErrorCode = models.OmOperationFailed, new(pbmReasonAgentMissing)
+		op.ErrorFields = encodeJSON(checkFailureFields{Path: member.MemberID})
+		detail, _ := pbmFailure(db.Querier, f.svc.l, op)
+		require.NotNil(t, detail)
+		assert.Equal(t, "the member on "+member.Host+" has no running backup agent installed by PMM; start pbm-agent there, then try again", *detail)
 	})
 
 	t.Run("checking codes", func(t *testing.T) {

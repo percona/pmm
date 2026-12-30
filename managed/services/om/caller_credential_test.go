@@ -340,3 +340,39 @@ func TestInventoryEnabledSyncUsesTheSharedTokenInsideARequest(t *testing.T) {
 	assert.Equal(t, "/api/apps/om_inventory/enabled", stub.calls[0].path)
 	assert.Equal(t, "Bearer test-token", stub.calls[0].authorization)
 }
+
+func TestOperationStepsUseTheSharedToken(t *testing.T) {
+	t.Parallel()
+	for kind, step := range map[string]string{
+		installKind: "install", importKind: "import", uninstallKind: "stop_mongod", releaseKind: "drop_automation_user", pbmInstallKind: pbmInstallStep,
+	} {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			db := parallelTestDB(t)
+			run := newPbmRun(t, db, kind)
+			plan := run.runPlan(0, step)
+			key := run.step(t, db, plan, map[string]string{"run_id": "run-1", "submission_id": "sub-1"})
+			stub := newSEPStub(t, http.StatusBadGateway, `{}`)
+			svc := stub.service(t)
+			executor, err := installStepExecutorProvider{
+				db: db, bootstrap: svc.bootstrap, dbops: svc.dbops, backup: svc.backup, l: svc.l,
+			}.Executor(run.op, OperationKind{Kind: kind})
+			require.NoError(t, err)
+
+			_, _, err = executor.Run(t.Context(), plan, key)
+			require.Error(t, err)
+			require.Len(t, stub.calls, 1)
+			assert.Equal(t, "Bearer test-token", stub.calls[0].authorization)
+		})
+	}
+}
+
+func TestSettleRemovedNodesUsesTheSharedToken(t *testing.T) {
+	t.Parallel()
+	stub := newSEPStub(t, http.StatusOK, `{}`)
+	stub.service(t).SettleRemovedNodes(t.Context(), []string{"node-1"})
+	require.NotEmpty(t, stub.calls)
+	for _, call := range stub.calls {
+		assert.Equal(t, "Bearer test-token", call.authorization)
+	}
+}

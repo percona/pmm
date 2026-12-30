@@ -114,6 +114,7 @@ describe('BackupBadge', () => {
     ['settings_changed', 'Apply failed', 'MuiChip-colorError'],
     ['storage_unreachable', 'Storage error', 'MuiChip-colorError'],
     ['state_not_refreshed', 'Not verified', 'MuiChip-colorWarning'],
+    ['agents_not_ok', 'Not verified', 'MuiChip-colorWarning'],
     ['resync_not_finished', 'Not verified', 'MuiChip-colorWarning'],
     ['resync_refused', 'Not verified', 'MuiChip-colorWarning'],
     ['resync_unknown', 'Not verified', 'MuiChip-colorWarning'],
@@ -263,6 +264,20 @@ describe('BackupBadge', () => {
     expect(chip).toHaveClass('MuiChip-colorWarning');
     fireEvent.mouseOver(chip);
     expect(await screen.findByText(detail)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['storage_key_missing', 'Storage key missing'],
+    ['storage_key_not_running', 'Storage key not used'],
+  ])('warns of %s beside applied settings', (reason, label) => {
+    render(
+      <BackupBadge
+        summary={summary({
+          configure: { state: 'applied', operation_id: '', reason },
+        })}
+      />
+    );
+    expect(screen.getByTestId('om-pbm-configure')).toHaveTextContent(label);
   });
 
   it('shows applied settings some members have not been read with as not yet read, not as a failure', async () => {

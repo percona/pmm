@@ -27,6 +27,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigurePbmDialog } from '../src/components/ConfigurePbmDialog';
 import type {
+  OmBackupConfigureChange,
   OmBackupConfigurePlan,
   OmGetOperationResponse,
   OmOperationStatus,
@@ -276,7 +277,10 @@ describe('ConfigurePbmDialog', () => {
   it('starts a configure once when it is given none', () => {
     render(<StrictMode>{dialog()}</StrictMode>);
     expect(triggerMutate).toHaveBeenCalledTimes(1);
-    expect(triggerMutate).toHaveBeenCalledWith('cluster-1', expect.anything());
+    expect(triggerMutate).toHaveBeenCalledWith(
+      { clusterId: 'cluster-1', cleanUpStorageKeys: false },
+      expect.anything()
+    );
     expect(useOmOperation).toHaveBeenLastCalledWith('op-cfg', {
       pollAwaiting: true,
     });
@@ -318,7 +322,7 @@ describe('ConfigurePbmDialog', () => {
       'SettingNowAfter',
       'Bucketold-bucketnew-bucket',
       'EndpointNot sethttps://minio.lab:9000',
-      'Storage keysChanged',
+      'Storage keysSetChanged',
     ]);
     expect(
       screen.getByText(/checks the storage from every backup agent/)
@@ -406,36 +410,51 @@ describe('ConfigurePbmDialog', () => {
     expect(document.body.textContent).not.toContain(SECRET_KEY);
   });
 
+  const keyChanges = (state: OmBackupConfigureChange['secret_state']) =>
+    ['access-key-id', 'secret-access-key'].map((key) => ({
+      path: `storage.s3.credentials.${key}`,
+      old_value: '',
+      new_value: '',
+      secret_state: state,
+    }));
+
   it.each([
-    ['set', 'Set'],
-    ['unchanged', 'Unchanged'],
-    ['removed', 'Removed'],
-  ] as const)('names storage keys %s as "%s"', (state, label) => {
-    useBackupConfigurePlan.mockReturnValue(
-      planQuery({
-        ...PLAN,
-        changes: [
-          {
-            path: 'storage.s3.credentials.access-key-id',
-            old_value: '',
-            new_value: '',
-            secret_state: state,
-          },
-          {
-            path: 'storage.s3.credentials.secret-access-key',
-            old_value: '',
-            new_value: '',
-            secret_state: state,
-          },
-        ],
-      })
-    );
+    ['set', false, 'Not setSet'],
+    ['set', true, 'Not knownSet'],
+    ['changed', false, 'SetChanged'],
+    ['unchanged', false, 'SetUnchanged'],
+    ['removed', false, 'SetRemoved'],
+  ] as const)(
+    'shows storage keys %s beside another change, current unknown: %s',
+    (state, current_unknown, cells) => {
+      useBackupConfigurePlan.mockReturnValue(
+        planQuery({
+          ...PLAN,
+          current_unknown,
+          changes: [PLAN.changes![0], ...keyChanges(state)],
+        })
+      );
+      open('op-cfg');
+      expect(
+        within(screen.getByTestId('om-pbm-configure-diff'))
+          .getAllByRole('row')
+          .map((row) => row.textContent)
+          .at(-1)
+      ).toBe(`Storage keys${cells}`);
+    }
+  );
+
+  it.each([
+    ['only keys that stay', keyChanges('unchanged')],
+    ['no entry', []],
+  ])('says that nothing changes for a plan with %s', (_, changes) => {
+    useBackupConfigurePlan.mockReturnValue(planQuery({ ...PLAN, changes }));
     open('op-cfg');
-    expect(
-      within(screen.getByTestId('om-pbm-configure-diff'))
-        .getAllByRole('row')
-        .map((row) => row.textContent)
-    ).toEqual(['SettingNowAfter', `Storage keys${label}`]);
+    expect(screen.getByTestId('om-pbm-configure-no-change')).toHaveTextContent(
+      "PBM's configuration stays the same."
+    );
+    expect(screen.queryByTestId('om-pbm-configure-diff')).toBeNull();
+    expect(screen.getByTestId('om-pbm-configure-impact')).toBeInTheDocument();
   });
 
   it('refuses to approve a stale plan and says how to go on', () => {
@@ -1261,7 +1280,7 @@ describe('ConfigurePbmDialog', () => {
       planQuery({
         ...PLAN,
         impact: [
-          'Before PBM gets the new configuration, PMM checks that the backup agents on all members share one storage directory and can write in what the others create there, making and removing small files and directories named .pmm-storage-check.* in it.',
+          'Before PBM gets the configuration, PMM checks that the backup agents on all members share one storage directory and can write in what the others create there, making and removing small files and directories named .pmm-storage-check.* in it.',
           ...(PLAN.impact ?? []),
         ],
       })
@@ -1271,7 +1290,7 @@ describe('ConfigurePbmDialog', () => {
       .getAllByText(/./)
       .map((line) => line.textContent);
     expect(lines).toEqual([
-      'Before PBM gets the new configuration, PMM checks that the backup agents on all members share one storage directory and can write in what the others create there, making and removing small files and directories named .pmm-storage-check.* in it.',
+      'Before PBM gets the configuration, PMM checks that the backup agents on all members share one storage directory and can write in what the others create there, making and removing small files and directories named .pmm-storage-check.* in it.',
       'PBM stores the new configuration and then checks the storage from every backup agent.',
       'Backups in the previous storage stay there; PMM lists them again only when that storage is configured again.',
     ]);
@@ -1373,33 +1392,44 @@ describe('ConfigurePbmDialog', () => {
   });
 
   it('names the members the check has not read while it checks', () => {
-    const detail =
+    const waiting_detail =
       'PMM has not read the members on node02 yet; check that their pmm-agents are connected';
     useOmOperation.mockReturnValue({
-      data: operation({ status: 'checking', version: 1 }),
+      data: operation({ status: 'checking', version: 1, waiting_detail }),
     });
+    // A summary whose last read failed carries no text.
     useClusterPbmSummaries.mockReturnValue({
       ...READ,
       data: [
         {
           ...summary,
-          configure: {
-            state: 'checking',
-            operation_id: 'op-cfg',
-            reason: 'members_unread',
-            detail,
-          },
+          configure: { state: 'checking', operation_id: 'op-cfg' },
         },
       ],
     });
     open('op-cfg');
     expect(screen.getByText('Checking the members…')).toBeInTheDocument();
-    expect(screen.getByTestId('om-pbm-configure-unread')).toHaveTextContent(
-      detail
+    expect(screen.getByTestId('om-pbm-configure-waiting')).toHaveTextContent(
+      waiting_detail
     );
     expect(
       screen.getByRole('button', { name: 'Cancel change' })
     ).toBeInTheDocument();
+  });
+
+  it('names the hosts whose backup agents hold it back while it runs', () => {
+    const waiting_detail =
+      'PBM last reported that pbm-agent is not ok on node02:27017; check that mongod and pbm-agent run there or, if a host is gone for good, remove that host from the replica set';
+    useOmOperation.mockReturnValue({
+      data: operation({ status: 'running', version: 5, waiting_detail }, [
+        step('pbm_config_apply', 'succeeded'),
+        step('refresh_backup_state', 'unknown'),
+      ]),
+    });
+    open('op-cfg');
+    expect(screen.getByTestId('om-pbm-configure-waiting')).toHaveTextContent(
+      waiting_detail
+    );
   });
 
   it("says nothing of another configure's unread members", () => {
@@ -1422,6 +1452,7 @@ describe('ConfigurePbmDialog', () => {
     });
     open('op-cfg');
     expect(screen.queryByTestId('om-pbm-configure-unread')).toBeNull();
+    expect(screen.queryByTestId('om-pbm-configure-waiting')).toBeNull();
   });
 
   it('says which members a configure that succeeded could not read, as no failure', () => {
