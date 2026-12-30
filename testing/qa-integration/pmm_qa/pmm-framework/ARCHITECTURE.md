@@ -74,6 +74,7 @@ flowchart TB
 | `pgsql/` | `PGSQL` | `pmm-qa/pgsql`, for both topologies |
 | `haproxy/`, `external/`, `valkey/` | `HAPROXY`, `EXTERNAL`, `VALKEY` | one image each |
 | `pcsm/` | `PCSM` | `pmm-qa/pcsm`, the official PCSM image with PMM Client installed at run time; its source and target replica sets run `pmm-qa/psmdb` and reuse `images/psmdb/setup.sh`'s `psmdb_*` helpers |
+| `operations-node/` | `OPERATIONS_NODES` | `pmm-qa/operations-node`, an empty host tagged `rocky9` or `ubuntu24.04`; its `db-` fault nodes run `pmm-qa/psmdb` and reuse `images/psmdb/setup.sh`'s `psmdb_*` helpers |
 
 Source order matters only because `lib/config.sh` runs `register_database`
 calls at source time, and they validate themselves with `lib/common.sh`'s
@@ -82,10 +83,11 @@ calls at source time, and they validate themselves with `lib/common.sh`'s
 `.github/workflows/qa-build-prebaked-images.yml` builds, starts and checks
 each image and publishes it to `ghcr.io/percona/pmm/qa/<engine>:<version>`,
 labelled `pmm-qa.upstream-version` with what `upstream_version` reported. A
-pull request builds and checks the images whose baked-in files changed
-without publishing them. Publishing is by hand, from `main`: with `engines`
-it builds those, without it everything. The daily rebuild and the build on a
-push to `main` still run in percona/pmm-qa, for its own copies.
+push to `main` rebuilds and publishes only the images whose baked-in files
+changed; a pull request builds and checks them without publishing. Daily at
+00:00 UTC it rebuilds the engines whose label no longer matches
+`upstream_version`, so a new database patch is baked within a day; on Sundays
+that run, like a manual one without `engines`, rebuilds everything, for base-image OS updates.
 
 ### One base: Oracle Linux 9 and systemd
 
@@ -100,12 +102,13 @@ why:
 | `psmdb` | `oraclelinux:$OL_VERSION` (8 or 9) | GSSAPI tests the OS-specific dynamic client |
 | `kerberos` | `alpine` | A KDC; nothing is installed into it |
 | `valkey` | `$BASE_OS` plus Valkey's own binaries from `valkey/valkey:<v>-bookworm` | Valkey's own releases; AppStream has only an older 8.0 and no 7 |
+| `operations-node` | `rockylinux/rockylinux:9` (`rocky9`) or `ubuntu:24.04` (`ubuntu24.04`) | Operations for MongoDB installs only on Rocky Linux and Ubuntu, and its tests need both; PMM Client installs from a tarball, since the Ubuntu one has no dnf |
 | `pcsm` | `percona/percona-clustersync-mongodb:<v>` | The official PCSM image, without systemd: `sleep infinity` is its entrypoint, `docker exec` starts PCSM and `pmm-agent`, and PMM Client installs from a tarball |
 
 Setups start containers with `SYSTEMD_RUN` (`lib/run_helpers.sh`): systemd
 runs unprivileged with the host cgroup namespace, `/sys/fs/cgroup` mounted
 read-write and `/run` on tmpfs; a private cgroup namespace does not boot.
-HAProxy and External add `--privileged` for the Nomad agent their `pmm-agent`
+HAProxy, External and OPERATIONS_NODES add `--privileged` for the Nomad agent their `pmm-agent`
 runs. `mysqld` (`mariadb` on MariaDB), `postgresql` and `valkey` run as units, and so does
 `pmm-agent`, from `/etc/systemd/system/pmm-agent.service`, so a package
 upgrade's own `systemctl restart pmm-agent` reaches the running agent; PXC
@@ -113,7 +116,7 @@ upgrade's own `systemctl restart pmm-agent` reaches the running agent; PXC
 An RPM that enables its own unit at boot (`mysqld`, PXC's `mysql`, `proxysql`,
 `percona-telemetry-agent`) is disabled in its Dockerfile.
 
-Every image but MySQL 5.7 (EL7, yum), the Alpine KDC and PCSM has dnf and runs systemd:
+Every image but MySQL 5.7 (EL7, yum), the Alpine KDC, PCSM and `operations-node:ubuntu24.04` has dnf and runs systemd:
 install PMM Client with `install_pmm_client` and upgrade it with
 `scripts/upgrade_clients.sh`. `BASE_OS` must be Oracle Linux 9: EPEL,
 Oracle MySQL, HAProxy and PGDG are EL9 repositories, `upstream_version` reads
