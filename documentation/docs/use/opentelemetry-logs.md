@@ -47,7 +47,7 @@ Set `max_disk_gb` to a value that fits the volume, and leave space for metrics a
 
 ### Disk usage limit
 
-When a disk that stores the logs is 80% full, PMM stops the collector. The collector starts again when the usage is below 75%. The limit counts all data on the disk, not only logs.
+When a disk that stores the logs is 80% full, PMM stops the collector. The collector starts again when the usage is below 75%. In a PMM HA Cluster, it starts again only when all ClickHouse replicas answer. The limit counts all data on the disk, not only logs.
 
 If the logs take at least half of the used space, PMM also deletes the oldest days until the usage is below 75%. It never deletes the logs of today for this.
 

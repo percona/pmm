@@ -350,6 +350,47 @@ func TestCleanerKeepsTheStateWithoutDisks(t *testing.T) {
 	assert.InDelta(t, 1, testutil.ToFloat64(tc.ingestPaused), 0)
 }
 
+func TestCleanerKeepsTheDiskPauseWithoutAllReplicas(t *testing.T) {
+	t.Parallel()
+
+	noAnswer := func(tc *testCleaner) {
+		tc.storage.hosts[1].ExpectQuery(queryParts).WithArgs("otel").WillReturnError(errors.New("i/o timeout"))
+	}
+	for name, c := range map[string]struct {
+		settings, before string
+		full             func(tc *testCleaner)
+		after            string
+		used             int
+		err              string
+	}{
+		"Paused": {
+			settings: enabledRow, before: "disk", full: noAnswer, after: "disk", used: 42,
+			err: "ingest stays paused until all ClickHouse replicas answer: 1 of 2 did not",
+		},
+		"Answers":   {settings: enabledRow, before: "disk", full: func(tc *testCleaner) { tc.expectHost(1, 60) }, used: 60},
+		"NotPaused": {settings: enabledRow, full: noAnswer, used: 40},
+		"SwitchOff": {settings: pauseOffRow, before: "disk", full: noAnswer, used: 40},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			tc := newTestCleaner(t, 2)
+			tc.expectStart(c.settings, c.before, true)
+			tc.expectRead(errNoRight)
+			tc.expectHost(0, 40, part{id: "20261010", size: 1})
+			c.full(tc)
+			tc.expectToday()
+			tc.expectState(c.after, c.used)
+			_, err := tc.pass(t.Context())
+			if c.err == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.EqualError(t, err, c.err)
+		})
+	}
+}
+
 func TestCleanerMakesRoomOnlyWithSwitchOn(t *testing.T) {
 	t.Parallel()
 

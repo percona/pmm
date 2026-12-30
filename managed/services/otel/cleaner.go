@@ -279,14 +279,23 @@ func (c *Cleaner) clean(ctx context.Context, settings *models.Settings, state *m
 	if disksErr != nil {
 		return paused, errors.Join(dropErr, fmt.Errorf("failed to read the disks: %w", disksErr))
 	}
-	state.DiskUsedPercent = 0
+	// A replica without an answer can be the one with the full disk.
+	missing := len(c.storage.hosts) - len(hosts)
+	keep := paused && missing > 0
+	if !keep {
+		state.DiskUsedPercent = 0
+	}
 	for _, d := range disks {
 		state.DiskUsedPercent = max(state.DiskUsedPercent, uint32(percent(d.used(), d.Total)))
 	}
 
-	paused = PlanPause(disks, paused, settings.IsOtelDiskPauseEnabled())
+	paused = keep || PlanPause(disks, paused, settings.IsOtelDiskPauseEnabled())
 	if paused && dropErr == nil {
 		dropErr = c.drop(ctx, planRoom(hosts, today), hosts)
+	}
+	if keep {
+		dropErr = errors.Join(dropErr, fmt.Errorf("ingest stays paused until all ClickHouse replicas answer: %d of %d did not",
+			missing, len(c.storage.hosts)))
 	}
 	return paused, dropErr
 }
