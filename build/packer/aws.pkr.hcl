@@ -288,16 +288,19 @@ build {
       # The controller needs a newer python than the AlmaLinux 9 default, the
       # modules keep running under the system python. The builder IS the image,
       # so the controller lives in a throwaway venv under /tmp and its
-      # collections next to it: nothing of it may shadow the AppStream
-      # ansible-core the playbook installs for the jobs.
-      "sudo dnf install -y -q python3.12",
+      # collections next to it: the image carries no Ansible, and nothing of
+      # the controller may stay on it. git fetches the collections, the
+      # playbook installs it for the jobs as well.
+      "sudo dnf install -y -q python3.12 git",
       "python3.12 -m venv /tmp/factory-ansible",
-      "/tmp/factory-ansible/bin/pip install --quiet \"ansible-core==$${ANSIBLE_CORE_VERSION}\"",
+      "/tmp/factory-ansible/bin/pip install --quiet --no-cache-dir \"ansible-core==$${ANSIBLE_CORE_VERSION}\"",
       # No pipe here: `head` closing the pipe early makes ansible-playbook die
       # of a broken pipe, and under pipefail that fails the build.
       "/tmp/factory-ansible/bin/ansible-playbook --version > /tmp/ansible-version.txt",
       "grep -F \"core $${ANSIBLE_CORE_VERSION}\" /tmp/ansible-version.txt",
-      "cd /tmp/ansible && /tmp/factory-ansible/bin/ansible-galaxy collection install -r requirements.yml",
+      # --offline: nothing is looked up on Ansible Galaxy, and a collection or
+      # dependency that requirements.yml does not list as a git repository fails.
+      "cd /tmp/ansible && /tmp/factory-ansible/bin/ansible-galaxy collection install --offline -r requirements.yml",
       # The playbook targets `hosts: default`, and the modules must keep running
       # under the system python: it owns the dnf, selinux and libselinux
       # bindings, and installing a newer python for the controller would
@@ -306,10 +309,11 @@ build {
       "echo 'default ansible_connection=local ansible_python_interpreter=/usr/bin/python3' > /tmp/ansible/local-inventory",
       "cd /tmp/ansible && /tmp/factory-ansible/bin/ansible-playbook -i local-inventory agent-aws.yml",
       # Leave no factory residue and no builder identity in the image: the
-      # controller venv and python go, cloud-init forgets this instance so the
+      # controller venv and python go, and so do the Ansible homes of ec2-user
+      # and root (galaxy_cache, tmp), cloud-init forgets this instance so the
       # first boot of every agent re-runs it (fresh SSH host keys, launch key),
       # and an empty machine-id makes systemd mint a new one per agent.
-      "cd / && sudo rm -rf /tmp/factory-ansible /tmp/ansible /tmp/ansible-version.txt ~/.ansible/tmp",
+      "cd / && sudo rm -rf /tmp/factory-ansible /tmp/ansible /tmp/ansible-version.txt ~/.ansible /root/.ansible",
       "sudo dnf remove -y -q python3.12",
       "sudo cloud-init clean --logs",
       "sudo truncate -s 0 /etc/machine-id",

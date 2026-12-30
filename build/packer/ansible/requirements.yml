@@ -1,12 +1,20 @@
 ---
-# Collections the agent-aws.yml playbook needs on the CONTROL node: the
-# builder's throwaway venv during a bake, the GitHub runner for the syntax
-# check. The playbook's own ansible-galaxy task installs collections on the
-# baked image for jobs that run Ansible there, not here. Pinned exact.
+# Collections the agent-aws.yml playbook runs with: in the builder's throwaway
+# venv during a bake, on the GitHub runner for the syntax check. None stays on
+# the baked image. Each is its GitHub repository at the full commit SHA of a
+# release tag, dependencies included: nothing is resolved on Ansible Galaxy.
+# Bumping one is described in ../README.md.
 collections:
-  - name: community.docker
-    version: "5.3.0"
-  - name: community.general
-    version: "13.4.0"
-  - name: ansible.posix
-    version: "2.2.2"
+  - name: https://github.com/ansible-collections/community.docker.git
+    type: git
+    version: 96c41f8afac51d3d5aa8238eea6adae320809ebf  # 5.3.0
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: 049524674b13ad9782849c427266935c8ec61954  # 13.4.0
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
+    version: e98d9a0756458be1ac710988498000973889075c  # 2.2.2
+  # community.docker and community.general depend on it.
+  - name: https://github.com/ansible-collections/community.library_inventory_filtering.git
+    type: git
+    version: 5f70dd8678885157cb186e8b64382a30cab3e12f  # 1.1.5

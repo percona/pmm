@@ -24,5 +24,5 @@ for arch in x86_64 arm64; do
   packer validate -var "arch=${arch}" smoke/smoke.pkr.hcl
 done
 
-ansible-galaxy collection install -r ansible/requirements.yml >/dev/null
+ansible-galaxy collection install --offline -r ansible/requirements.yml >/dev/null
 ansible-playbook --syntax-check -i default, ansible/agent-aws.yml

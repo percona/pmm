@@ -111,24 +111,12 @@
       changed_when: false
       failed_when: "'java-21-openjdk' not in java_default.stdout"
 
-    - name: Install pip3 and ansible
+    - name: Install pip3
       dnf:
         name:
           - python3-pip
-          - ansible-core
           - glibc-langpack-en
         state: latest
-
-    - name: Install ansible collections
-      shell: "ansible-galaxy collection install {{ item }}"
-      loop:
-        - ansible.posix
-        - community.general
-        - community.postgresql
-      register: result
-      retries: 2
-      delay: 10
-      until: result is not failed
 
     - name: Install bats
       shell: "npm install -g bats"

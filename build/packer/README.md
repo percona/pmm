@@ -12,7 +12,9 @@ The AWS AMIs are built by GitHub Actions, not by hand:
 
 1. `check`: `scripts/check.sh` (fmt, validate both templates, playbook syntax with
    the runner collections from `ansible/requirements.yml`). Runs on every PR that
-   touches this directory. No AWS access.
+   touches this directory. No AWS access. The collections are git repositories on
+   GitHub pinned to a commit; nothing is downloaded from Ansible Galaxy, in the
+   check or in the bake.
 2. `bake` (one job per architecture): assumes the bake role
    `percona-ci-platform-gha-pmm-agent-ami-bake` (Terraform in
    `percona-cd-platform`, `terraform/iam-gha-pmm-agent-ami-factory.tf`), prunes
@@ -20,12 +22,13 @@ The AWS AMIs are built by GitHub Actions, not by hand:
    `packer build -only=jenkins-farm.amazon-ebs.<arch>-agent aws.pkr.hcl` over AWS
    Session Manager (no inbound SSH, egress-only security group, builder instance
    profile). The playbook runs on the builder itself: Packer uploads `ansible/`,
-   installs the pinned `ansible-core` there and runs it with a local connection.
+   installs the pinned `ansible-core` and the collections there, runs the playbook
+   with a local connection and removes both again: the image carries no Ansible.
    Ansible through Packer's SSH proxy adapter was tried first and is not usable
    here, the adapter connection dies part way through the playbook and the build
    then hangs until the Session Manager idle timeout tears the tunnel down.
    Then `smoke/smoke.pkr.hcl` boots the candidate on a fresh instance and
-   asserts Java 21 as the only JVM, the AppStream `ansible-playbook` on PATH,
+   asserts Java 21 as the only JVM, no Ansible and no collections on the image,
    Docker usable by `ec2-user`, Podman and Buildah installed, rootless Podman
    for `ec2-user`, sshd and the cloud-init launch key (the consumers
    connect over SSH), SSM agent enabled, the dnf-makecache timer disabled, the
@@ -125,6 +128,10 @@ packer build -only=jenkins-farm.amazon-ebs.amd64-agent -var env=test aws.pkr.hcl
   dependency.
 - Dependabot covers the workflow's actions but not the Packer plugin pins in
   `aws.pkr.hcl` and `smoke/smoke.pkr.hcl`. Bump them by hand.
+- Nothing bumps the collection pins in `ansible/requirements.yml` either.
+  `git ls-remote <url> 'refs/tags/<version>^{}'` prints the commit of an annotated
+  tag (without `^{}` for a lightweight one). A dependency the new version adds has
+  to be listed in the file as well, the install fails on it otherwise.
 - Every job calling `java` on these agents now gets Java 21. Java 17 is removed
   from the image, no pmm.cd job addresses it by path.
 - `do.pkr.hcl` (DigitalOcean) and `ansible/agent-do.yml` still install Java 17. The
