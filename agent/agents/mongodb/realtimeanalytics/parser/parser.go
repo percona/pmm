@@ -147,7 +147,8 @@ func truncateQueryText(text string) string {
 		return text
 	}
 
-	text = cutText(text, maxCommandLength-1) // leaves room for the quote
+	// One byte is left for the closing quote.
+	text = cutText(text, maxCommandLength-1)
 
 	var inString, escaped bool
 
@@ -160,12 +161,14 @@ func truncateQueryText(text string) string {
 		case text[i] == '\\':
 			escaped = inString
 		case text[i] == '\n':
-			inString = false // no string spans lines, so this was a quote in the name of a collection
+			// No string spans lines, so this was a quote in the name of a collection.
+			inString = false
 		}
 	}
 
 	if escaped {
-		text = text[:len(text)-1] // or it would escape the quote
+		// The backslash would escape the closing quote.
+		text = text[:len(text)-1]
 	}
 
 	if inString {

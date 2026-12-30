@@ -193,7 +193,8 @@ func (c *RTAChannel) Send(msg *rtav1.CollectRequest) {
 // The caller must hold sendM.
 func (c *RTAChannel) limitSize(msg *rtav1.CollectRequest) {
 	if len(msg.Queries) == 0 {
-		return // a health ping
+		// A health ping has no queries.
+		return
 	}
 
 	// All queries of a message belong to the same service.
