@@ -242,6 +242,7 @@ export default class LeftNavigation extends BasePage {
           if (childLocator && !(await childLocator.isVisible())) {
             await expandButton?.click({ timeout: Timeouts.TEN_SECONDS });
             await childLocator.waitFor({ state: 'visible', timeout: Timeouts.TEN_SECONDS });
+            await this.waitForSubmenuExpanded(childLocator);
           }
         }
         if (part === 'ha' || part === 'org') {
@@ -269,7 +270,10 @@ export default class LeftNavigation extends BasePage {
       // The left-nav auto-collapses a submenu after a route change, hiding a
       // just-verified nested item before the click lands (PMM-T2202 flake).
       await expect(async () => {
-        if (!(await locator.isVisible())) await expandButton?.click({ timeout: Timeouts.TEN_SECONDS });
+        if (expandButton && !(await locator.isVisible())) {
+          await expandButton.click({ timeout: Timeouts.TEN_SECONDS });
+          await this.waitForSubmenuExpanded(locator);
+        }
 
         await locator.click({ timeout: Timeouts.TEN_SECONDS });
       }).toPass({ timeout: Timeouts.THIRTY_SECONDS });
@@ -361,6 +365,15 @@ export default class LeftNavigation extends BasePage {
         timeout: Timeouts.TWO_MINUTES,
       });
     });
+
+  /** Playwright scrolls a still expanding submenu to reach an item, and its growth shifts the item between mousedown and mouseup. */
+  waitForSubmenuExpanded = async (item: Locator): Promise<void> => {
+    const expandingSubmenus = item.locator(
+      'xpath=ancestor::*[contains(@class, "MuiCollapse-root") and not(contains(@class, "MuiCollapse-entered"))]',
+    );
+
+    await expect(expandingSubmenus).toHaveCount(0, { timeout: Timeouts.TEN_SECONDS });
+  };
 
   dashboardsToVerifyTimeRange(): string[] {
     const dashboards: string[] = [];
