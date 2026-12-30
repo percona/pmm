@@ -9,6 +9,8 @@ import { HelpCenter } from 'pages/help-center';
 import { RealtimeSelection } from 'pages/rta/selection';
 import Providers from 'Providers';
 import {
+  ASSISTANT_PATH,
+  INVESTIGATIONS_PATH,
   PMM_NEW_NAV_PATH,
   PMM_SERVICENOW_SETTINGS_PATH,
   EXTENSIONS_ATW_PATH,
@@ -44,6 +46,9 @@ import { AdvisorRuns } from 'pages/advisors/runs';
 import { RUN_FILTER_PARAMS } from 'pages/advisors/runs/AdvisorRuns.filters';
 import { AdvisorScheduler } from 'pages/advisors/scheduler';
 import { AlertsPage } from 'pages/alerting/status';
+import { AssistantPage } from 'pages/assistant';
+import { InvestigationPage } from 'pages/investigation';
+import { InvestigationsPage } from 'pages/investigations';
 import { AtwApp } from '@pmm-extensions/plugins-atw';
 import { OmApp } from '@pmm/plugins-om';
 import { OmPage } from 'om/OmPage';
@@ -86,6 +91,18 @@ const router = createBrowserRouter(
             {
               path: 'help',
               element: <HelpCenter />,
+            },
+            {
+              path: relativeToNav(ASSISTANT_PATH),
+              element: <AssistantPage />,
+            },
+            {
+              path: relativeToNav(INVESTIGATIONS_PATH),
+              element: <InvestigationsPage />,
+            },
+            {
+              path: `${relativeToNav(INVESTIGATIONS_PATH)}/:id`,
+              element: <InvestigationPage />,
             },
             {
               path: 'pmm-dump',

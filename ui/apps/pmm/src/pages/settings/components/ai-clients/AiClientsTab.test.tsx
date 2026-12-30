@@ -7,6 +7,9 @@ import { TestWrapper } from 'utils/testWrapper';
 import { wrapWithQueryProvider } from 'utils/testUtils';
 import { AiClientsTab } from './AiClientsTab';
 
+vi.mock('./AssistantSection', () => ({
+  AssistantSection: () => <div data-testid="assistant-section" />,
+}));
 vi.mock('api/settings');
 vi.mock('api/serviceAccounts');
 
@@ -41,6 +44,7 @@ describe('AiClientsTab', () => {
 
     expect(screen.getByTestId('mcp-off-hint')).toBeInTheDocument();
     expect(screen.queryByTestId('mcp-endpoint')).not.toBeInTheDocument();
+    expect(screen.getByTestId('assistant-section')).toBeInTheDocument();
   });
 
   it('turns the endpoint on through the settings API', async () => {

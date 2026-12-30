@@ -27,7 +27,9 @@ import { NavigationProvider } from './navigation.provider';
 import { useNavigation } from './navigation.hooks';
 import {
   NAV_ALERTS,
+  NAV_ASSISTANT,
   NAV_HELP,
+  NAV_HOME_PAGE,
   NAV_INVENTORY,
   NAV_MONGO,
   NAV_MYSQL,
@@ -52,6 +54,11 @@ vi.mock('hooks/api/useHA', () => ({
 
 vi.mock('hooks/theme', () => ({
   useColorMode: () => ({ colorMode: 'light', toggleColorMode: () => {} }),
+}));
+
+const assistant = vi.hoisted(() => ({ available: false }));
+vi.mock('webmcp/assistant/useAssistantAvailable', () => ({
+  useAssistantAvailable: () => assistant.available,
 }));
 
 // The list is fetched from the side-car; these tests decide what it returned.
@@ -79,6 +86,7 @@ const listedApp = (overrides: Partial<ExtensionsApp>): ExtensionsApp => ({
 });
 
 beforeEach(() => {
+  assistant.available = false;
   extensionsApps.mockReturnValue({ data: undefined } as ReturnType<
     typeof useExtensionsApps
   >);
@@ -169,6 +177,22 @@ describe('NavigationProvider', () => {
 
       expect(ids).toContain(NAV_QAN.id);
       expect(ids).not.toContain(NAV_SIGN_IN.id);
+    });
+  });
+
+  describe('PMM Assistant', () => {
+    it('follows Home where the assistant can be used', () => {
+      assistant.available = true;
+
+      const ids = renderNavTree(TEST_USER_VIEWER).map((item) => item.id);
+
+      expect(ids.slice(0, 2)).toEqual([NAV_HOME_PAGE.id, NAV_ASSISTANT.id]);
+    });
+
+    it('is left out elsewhere', () => {
+      expect(
+        findById(renderNavTree(TEST_USER_ADMIN), NAV_ASSISTANT.id)
+      ).toBeUndefined();
     });
   });
 

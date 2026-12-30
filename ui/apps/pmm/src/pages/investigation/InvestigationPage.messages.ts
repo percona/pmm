@@ -1,0 +1,32 @@
+export const Messages = {
+  title: 'Investigation',
+  back: 'Investigations',
+  loading: 'Loading the investigation',
+  notFound: 'Investigation not found',
+  notFoundReason: 'It was deleted, or its author does not share it with you.',
+  failed: 'PMM could not load this investigation.',
+  times: (created: string, updated: string) =>
+    created === updated ? created : `${created}, updated ${updated}`,
+  noText: 'Nothing written yet.',
+  noEvidence: 'No evidence was saved.',
+  evidenceNote:
+    'As it was when the investigation was saved. The links open the same data in PMM as it is now, with your permissions.',
+  resolve: 'Mark as resolved',
+  reopen: 'Reopen',
+  edit: 'Edit',
+  copy: 'Copy as Markdown',
+  copied: 'Copied',
+  copyFailed: 'Could not copy',
+  delete: 'Delete',
+  deleteTitle: 'Delete investigation',
+  deleteMessage: (title: string) => `Delete "${title}"? This can't be undone.`,
+  deleteOfOtherMessage: (title: string, author: string) =>
+    `Delete "${title}", which ${author} saved and shares? It goes away for ${author} too. This can't be undone.`,
+  becamePrivate:
+    'This investigation is private now. Your permissions changed since you saved it, so your new text can hold data that its readers may not see.',
+  deleted: 'Investigation deleted',
+  continueInChat: 'Continue in chat',
+  ask: 'Ask about this',
+  askPrompt: (title: string, summary: string) =>
+    `Look at the saved investigation "${title}" and tell me whether this still happens.${summary && ` Its summary: "${summary}"`}`,
+};

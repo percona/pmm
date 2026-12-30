@@ -1,48 +1,66 @@
 export const Messages = {
   title: 'PMM Assistant',
+  you: 'You',
   subtitle: 'Uses the PMM tools of this tab',
   open: 'Open PMM Assistant',
   close: 'Close',
   settings: 'Assistant settings',
-  newChat: 'New conversation',
-  setupTitle: 'Connect a model',
-  setupBody:
-    'The assistant calls a model from this browser through any OpenAI-compatible API, such as OpenRouter, OpenAI or a local Ollama. Its settings are stored in this browser only.',
-  setupAction: 'Set up',
-  notConfigured: 'Set a base URL and a model in the assistant settings.',
+  newChat: 'New chat',
+  stop: 'Stop this answer',
+  history: 'History',
+  name: 'Name',
+  save: 'Save',
+  cancel: 'Cancel',
+  retry: 'Try again',
+  cantShow: 'PMM could not show this item.',
+  dataNotice:
+    "Your questions, and the PMM data needed to answer them, go to your organization's model provider.",
   noTools: 'PMM tools are not available in this page. Turn on MCP in Settings.',
-  badApiKey: (status: number) =>
-    `The provider rejected the API key (HTTP ${status}). Check it in the assistant settings.`,
-  apiError: (status: number | undefined, message: string) =>
-    `Model provider error${status ? ` ${status}` : ''}: ${message}`,
-  unreachable: (baseUrl: string) =>
-    `Could not reach ${baseUrl}. Check the base URL, and that the provider accepts requests from browsers (CORS).`,
+  sessionEnded: 'Your PMM session has ended. Reload the page to sign in again.',
+  unreachable:
+    'Could not reach PMM Server. Check your connection and try again.',
+  serverError: (status: number) =>
+    `PMM Server answered with an error (HTTP ${status}). Try again.`,
+  streamError: (message: string) => `Model provider error: ${message}`,
   refused: 'The provider filtered this answer.',
   maxTokens: 'The answer hit the length limit and was cut off.',
   tooManySteps: (steps: number) =>
     `Stopped after ${steps} tool calls. Ask again to continue.`,
-  suggestions: [
-    'What am I looking at?',
-    'Which queries ran most often in this time range?',
-    'Is anything alerting right now?',
-  ],
-  dialog: {
-    title: 'Assistant settings',
-    warning:
-      'Test feature: the API key is stored unencrypted in this browser and sent directly to the provider.',
-    baseUrl: 'Base URL',
-    baseUrlHelp:
-      'OpenAI-compatible API root, without /chat/completions. For example https://openrouter.ai/api/v1, https://api.openai.com/v1 or http://localhost:11434/v1.',
-    baseUrlInvalid: 'Enter an http or https URL.',
-    apiKey: 'API key',
-    apiKeyHelp: 'Sent as a bearer token. Leave empty for a local server.',
-    model: 'Model',
-    modelHelp:
-      "The provider's model id, such as a vendor/model slug on OpenRouter. Pick one that supports tool calling.",
-    effort: 'Reasoning effort',
-    effortDefault: 'Provider default',
-    cancel: 'Cancel',
-    save: 'Save',
-    clear: 'Remove key',
+  askedNext: (prompt: string) => `Next: ${prompt}`,
+  askAbout: {
+    query: 'Ask about this query',
+    alert: 'Ask about this alert',
+  },
+  explainQuery: (queryid: string, service?: string) =>
+    `Explain the query ${queryid} ${service ? `on ${service}` : 'selected in Query Analytics'}: what it does, why it is slow and how to fix it.`,
+  explainAlert: (ruleUid: string) =>
+    `Explain the alert rule on this page (UID ${ruleUid}): what it checks, why it fires if it does, and how to fix it.`,
+  startersTitle: 'Ask PMM',
+  starters: {
+    query: [
+      'Show the execution plan of this query and what it means.',
+      'Would an index help this query?',
+      'How did this query change over this time range?',
+    ],
+    qan: [
+      'Which queries take the most time here, and why?',
+      'Which queries ran most often in this time range?',
+      'Which queries examine many more rows than they return?',
+    ],
+    dashboard: [
+      'What stands out on this dashboard?',
+      'Which queries took the most time in this time range?',
+      'How does this compare with the same time yesterday?',
+    ],
+    alert: [
+      'Is this alert firing, and since when?',
+      'What else is wrong on the same service?',
+      'Is anything else alerting right now?',
+    ],
+    pmm: [
+      'How are my databases doing?',
+      'Which queries took the most time in the last hour?',
+      'Is anything alerting right now?',
+    ],
   },
 };

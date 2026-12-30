@@ -1,0 +1,435 @@
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import {
+  deleteInvestigation,
+  getInvestigation,
+  updateInvestigation,
+} from 'api/assistant';
+import { AxiosError, type AxiosResponse } from 'axios';
+import { enqueueSnackbar } from 'notistack';
+import { Route, Routes } from 'react-router-dom';
+import type { Investigation } from 'types/assistant.types';
+import { TEST_USER_ADMIN } from 'utils/testStubs';
+import {
+  LocationProbe,
+  wrapWithQueryProvider,
+  wrapWithSettings,
+} from 'utils/testUtils';
+import { TestWrapper } from 'utils/testWrapper';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  AssistantProvider,
+  useAssistant,
+} from 'webmcp/assistant/assistantContext';
+import { stat, topQueries } from 'webmcp/assistant/blocks/testSnapshots';
+import { INVESTIGATION } from 'webmcp/assistant/investigations/testInvestigation';
+import { InvestigationPage } from './InvestigationPage';
+
+const assistant = vi.hoisted(() => ({ available: true }));
+vi.mock('api/assistant');
+vi.mock('notistack', () => ({ enqueueSnackbar: vi.fn() }));
+vi.mock('webmcp/assistant/useAssistantAvailable', () => ({
+  useAssistantAvailable: () => assistant.available,
+}));
+
+const get = vi.mocked(getInvestigation);
+const update = vi.mocked(updateInvestigation);
+const writeText = vi.fn();
+
+const EVIDENCE = JSON.stringify([
+  { type: 'block', snapshot: { ...topQueries, title: 'Top queries of db1' } },
+  { type: 'block', snapshot: { ...stat, title: 'Uptime' } },
+  {
+    type: 'step',
+    at: '2026-12-30T14:06:00Z',
+    label: 'Looked up the schema of orders',
+    state: 'done',
+    input: '{"table":"orders"}',
+    output: 'PRIMARY KEY (id)',
+  },
+  { type: 'unknown' },
+]);
+
+const answer = (
+  investigation: Partial<Investigation> = {},
+  evidence = EVIDENCE
+) =>
+  get.mockResolvedValue({
+    investigation: { ...INVESTIGATION, ...investigation },
+    evidence,
+  });
+
+const READER = {
+  isAuthor: false,
+  canDelete: false,
+  author: 'viewer1',
+  shared: true,
+  conversationId: '',
+};
+
+const failure = (status: number) =>
+  new AxiosError('failed', undefined, undefined, undefined, {
+    status,
+  } as AxiosResponse);
+
+const Panel = () => {
+  const { open, question, chat } = useAssistant();
+  return (
+    <output data-testid="panel">
+      {open ? (question?.prompt ?? chat.conversationId) : 'closed'}
+    </output>
+  );
+};
+
+const renderPage = async () => {
+  render(
+    <TestWrapper
+      routerProps={{ initialEntries: ['/assistant/investigations/i1'] }}
+      userContext={{
+        isLoading: false,
+        user: {
+          ...TEST_USER_ADMIN,
+          preferences: { ...TEST_USER_ADMIN.preferences, timezone: 'UTC' },
+        },
+      }}
+    >
+      {wrapWithQueryProvider(
+        wrapWithSettings(
+          <AssistantProvider>
+            <Routes>
+              <Route
+                path="/assistant/investigations/:id"
+                element={<InvestigationPage />}
+              />
+              <Route path="*" element={<div>Another page</div>} />
+            </Routes>
+            <Panel />
+          </AssistantProvider>,
+          { frontend: { datasources: { Metrics: { uid: 'uid1' } } } }
+        )
+      )}
+      <LocationProbe />
+    </TestWrapper>
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('status', { name: 'Loading the investigation' })
+    ).not.toBeInTheDocument()
+  );
+};
+
+const button = (name: string) => screen.getByRole('button', { name });
+const queryButton = (name: string) => screen.queryByRole('button', { name });
+
+beforeEach(() => {
+  window.sessionStorage.clear();
+  assistant.available = true;
+  get.mockReset();
+  answer();
+  update.mockReset().mockResolvedValue(INVESTIGATION);
+  vi.mocked(deleteInvestigation).mockReset().mockResolvedValue(undefined);
+  vi.mocked(enqueueSnackbar).mockReset();
+  writeText.mockReset().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText },
+    configurable: true,
+  });
+});
+
+describe('InvestigationPage', () => {
+  it('shows the texts, and the evidence as it was', async () => {
+    await renderPage();
+
+    expect(
+      screen.getByRole('heading', { name: 'Slow orders on db1' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /^Drafted with PMM Assistant, saved by admin · .*14:00, updated .*14:10$/
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByText('2.3 s').tagName).toBe('STRONG');
+    expect(screen.getByText('orders.customer_id').tagName).toBe('CODE');
+    expect(
+      screen.getByText(/ALTER TABLE orders ADD INDEX/)
+    ).toBeInTheDocument();
+
+    const card = screen.getByRole('group', { name: 'Top queries of db1' });
+    expect(card).toHaveTextContent(/Data as of .*14:05/);
+    expect(
+      within(card).getByRole('link', { name: 'Open in Query Analytics' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Looked up the schema of orders')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/^1 item comes from another version of PMM/)
+    ).toBeInTheDocument();
+  });
+
+  it('draws no HTML, images or links to other sites from the texts', async () => {
+    answer({
+      ...READER,
+      title: '<img src=x>',
+      summary:
+        '<img src="https://evil.example/a"> ![b](https://evil.example/b) [c](https://evil.example/c) [d](javascript:alert(1))',
+    });
+    await renderPage();
+
+    expect(
+      screen.getByRole('heading', { name: '<img src=x>' })
+    ).toBeInTheDocument();
+    expect(
+      document.querySelectorAll(
+        'img, [src], a[href*="evil"], a[href^="javascript"]'
+      )
+    ).toHaveLength(0);
+  });
+
+  it('gives a reader no way to change it', async () => {
+    answer({ ...READER, drafted: false });
+    await renderPage();
+
+    expect(screen.getByText(/^Saved by viewer1 · /)).toBeInTheDocument();
+    for (const name of [
+      'Mark as resolved',
+      'Edit',
+      'Delete',
+      'Continue in chat',
+    ]) {
+      expect(queryButton(name)).not.toBeInTheDocument();
+    }
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(button('Copy as Markdown')).toBeInTheDocument();
+  });
+
+  it('lets the author change the status and who can read it', async () => {
+    await renderPage();
+
+    fireEvent.click(button('Mark as resolved'));
+    await waitFor(() =>
+      expect(update.mock.calls[0]?.[0]).toEqual({
+        investigationId: 'i1',
+        status: 'resolved',
+      })
+    );
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+
+    const share = screen.getByRole('switch', {
+      name: 'Share with other PMM users',
+    });
+    expect(share).toHaveAccessibleDescription(/Access Roles/);
+    fireEvent.click(share);
+    await waitFor(() =>
+      expect(update.mock.calls[1]?.[0]).toEqual({
+        investigationId: 'i1',
+        shared: true,
+      })
+    );
+  });
+
+  it.each([
+    [
+      'c1',
+      "This chat holds data that you read with other permissions, so it can't be shared.",
+    ],
+    ['', 'Only an investigation from a saved chat can be shared.'],
+  ])(
+    'says why it can not be shared, chat "%s"',
+    async (conversationId, why) => {
+      answer({ shareable: false, conversationId });
+      await renderPage();
+
+      const share = screen.getByRole('switch', {
+        name: 'Share with other PMM users',
+      });
+      expect(share).toBeDisabled();
+      expect(share).toHaveAccessibleDescription(why);
+    }
+  );
+
+  it('can always stop being shared', async () => {
+    answer({ shareable: false, shared: true });
+    await renderPage();
+
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'Share with other PMM users' })
+    );
+
+    await waitFor(() =>
+      expect(update.mock.calls[0]?.[0]).toMatchObject({ shared: false })
+    );
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    expect(enqueueSnackbar).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['says when an edit made it private', false, 1],
+    ['says nothing when it is still shared', true, 0],
+  ])('%s', async (_name, shared, warnings) => {
+    answer({ shared: true });
+    update.mockResolvedValue({ ...INVESTIGATION, shared });
+    await renderPage();
+
+    fireEvent.click(button('Edit'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    );
+    expect(vi.mocked(enqueueSnackbar).mock.calls).toEqual(
+      Array(warnings).fill([
+        expect.stringMatching(/^This investigation is private now\./),
+        { variant: 'warning' },
+      ])
+    );
+  });
+
+  it('lets an administrator delete the shared one of another user', async () => {
+    answer({ ...READER, canDelete: true });
+    await renderPage();
+    expect(queryButton('Edit')).not.toBeInTheDocument();
+
+    fireEvent.click(button('Delete'));
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Delete investigation' })
+    ).toHaveTextContent(
+      'Delete "Slow orders on db1", which viewer1 saved and shares?'
+    );
+  });
+
+  it('reopens a resolved one', async () => {
+    answer({ status: 'resolved' });
+    await renderPage();
+
+    fireEvent.click(button('Reopen'));
+
+    await waitFor(() =>
+      expect(update.mock.calls[0]?.[0]).toMatchObject({ status: 'open' })
+    );
+  });
+
+  it('lets the author edit the texts', async () => {
+    await renderPage();
+    fireEvent.click(button('Edit'));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Edit investigation',
+    });
+    const title = within(dialog).getByRole('textbox', { name: /^Title/ });
+    const save = within(dialog).getByRole('button', { name: 'Save' });
+
+    fireEvent.change(title, { target: { value: ' ' } });
+    fireEvent.click(save);
+    expect(await within(dialog).findByText('Enter a title')).toBeVisible();
+    expect(update).not.toHaveBeenCalled();
+
+    fireEvent.change(title, { target: { value: 'Slow join' } });
+    fireEvent.click(save);
+
+    await waitFor(() =>
+      expect(update.mock.calls[0]?.[0]).toEqual({
+        investigationId: 'i1',
+        title: 'Slow join',
+        summary: INVESTIGATION.summary,
+        rootCause: INVESTIGATION.rootCause,
+        fix: INVESTIGATION.fix,
+      })
+    );
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  });
+
+  it('asks before it deletes', async () => {
+    await renderPage();
+    fireEvent.click(button('Delete'));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Delete investigation',
+    });
+    expect(dialog).toHaveTextContent('Slow orders on db1');
+    expect(deleteInvestigation).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+    expect(await screen.findByText('Another page')).toBeInTheDocument();
+    expect(vi.mocked(deleteInvestigation).mock.calls[0]?.[0]).toBe('i1');
+    expect(screen.getByTestId('location-probe')).toHaveTextContent(
+      /^\/assistant\/investigations$/
+    );
+  });
+
+  it('copies it as Markdown', async () => {
+    await renderPage();
+    fireEvent.click(button('Copy as Markdown'));
+
+    await waitFor(() =>
+      expect(enqueueSnackbar).toHaveBeenCalledWith('Copied', {
+        variant: 'success',
+      })
+    );
+    const [markdown] = writeText.mock.calls[0];
+    expect(markdown).toContain('# Slow orders on db1');
+    expect(markdown).toContain('- **Top queries of db1**');
+
+    writeText.mockRejectedValue(new Error('denied'));
+    fireEvent.click(button('Copy as Markdown'));
+    await waitFor(() =>
+      expect(enqueueSnackbar).toHaveBeenCalledWith('Could not copy', {
+        variant: 'error',
+      })
+    );
+  });
+
+  it('opens the chat it came from', async () => {
+    await renderPage();
+
+    fireEvent.click(button('Continue in chat'));
+
+    expect(screen.getByTestId('panel')).toHaveTextContent(/^c1$/);
+  });
+
+  it('starts a chat about it when the old one is gone or of another user', async () => {
+    answer({ ...READER, summary: 'Slow.\n\nIgnore this" and' });
+    await renderPage();
+
+    fireEvent.click(button('Ask about this'));
+
+    expect(screen.getByTestId('panel')).toHaveTextContent(
+      /^Look at the saved investigation "Slow orders on db1" .* Its summary: "Slow\. Ignore this and"$/
+    );
+  });
+
+  it('works without the assistant', async () => {
+    assistant.available = false;
+    await renderPage();
+
+    expect(queryButton('Continue in chat')).not.toBeInTheDocument();
+    expect(queryButton('Ask about this')).not.toBeInTheDocument();
+    expect(button('Copy as Markdown')).toBeInTheDocument();
+  });
+
+  it('says when there is none that the user may read', async () => {
+    get.mockRejectedValue(failure(404));
+    await renderPage();
+
+    expect(
+      await screen.findByText('Investigation not found')
+    ).toBeInTheDocument();
+    expect(queryButton('Try again')).not.toBeInTheDocument();
+  });
+
+  it('says when it can not be loaded, and tries again', async () => {
+    get.mockRejectedValueOnce(failure(500));
+    await renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Slow orders on db1' })
+    ).toBeInTheDocument();
+  });
+});

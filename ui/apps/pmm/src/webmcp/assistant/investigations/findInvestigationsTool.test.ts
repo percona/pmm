@@ -1,0 +1,81 @@
+import { searchInvestigations } from 'api/assistant';
+import { AxiosError, type AxiosResponse } from 'axios';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { createFindInvestigationsTool } from './findInvestigationsTool';
+import { INVESTIGATION } from './testInvestigation';
+
+vi.mock('api/assistant');
+
+const search = vi.mocked(searchInvestigations);
+const { signal } = new AbortController();
+
+const find = (input: Record<string, unknown>) =>
+  createFindInvestigationsTool().execute(input, { signal } as never);
+
+beforeEach(() => {
+  search
+    .mockReset()
+    .mockResolvedValue({ investigations: [INVESTIGATION], totalItems: 8 });
+});
+
+it('gives the model the texts and a link, without who may read them', async () => {
+  const { output, forModel } = await find({
+    service_name: 'db1',
+    search: '',
+    status: null,
+  });
+
+  expect(search).toHaveBeenCalledExactlyOnceWith(
+    { serviceName: 'db1', pageSize: 5 },
+    signal
+  );
+  expect(output).toEqual({
+    investigations: [
+      {
+        title: 'Slow orders on db1',
+        status: 'open',
+        service_names: ['db1'],
+        author: 'admin',
+        updated_at: '2026-12-30T14:10:00Z',
+        summary: 'The join takes **2.3 s**.',
+        root_cause: 'No index on `orders.customer_id`.',
+        fix: INVESTIGATION.fix,
+        link: '/assistant/investigations/i1',
+      },
+    ],
+    page: { total: 8 },
+  });
+  expect(JSON.parse(forModel)).toEqual(output);
+});
+
+it('cuts long texts', async () => {
+  const long = 'x'.repeat(10_000);
+  search.mockResolvedValue({
+    investigations: Array.from({ length: 5 }, () => ({
+      ...INVESTIGATION,
+      summary: long,
+      rootCause: long,
+      fix: long,
+    })),
+    totalItems: 5,
+  });
+
+  const { forModel } = await find({});
+
+  expect(forModel.length).toBeLessThan(17_000);
+});
+
+it('refuses other parameters and says why PMM Server failed', async () => {
+  await expect(find({ status: 'closed' })).rejects.toThrow();
+  expect(search).not.toHaveBeenCalled();
+
+  search.mockRejectedValue(
+    new AxiosError('failed', undefined, undefined, undefined, {
+      status: 500,
+      data: { message: 'Failed to look up your Access Roles.' },
+    } as AxiosResponse)
+  );
+  await expect(find({})).rejects.toThrow(
+    'Failed to look up your Access Roles.'
+  );
+});

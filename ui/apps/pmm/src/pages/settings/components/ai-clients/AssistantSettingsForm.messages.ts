@@ -1,0 +1,42 @@
+export const Messages = {
+  title: 'PMM Assistant',
+  intro:
+    'A chat panel in PMM that answers questions about your databases with the PMM tools of the open tab. It works with any OpenAI-compatible API, such as OpenAI, OpenRouter or a server of your own.',
+  dataNotice:
+    'Questions, and the PMM data needed to answer them, are sent to this provider. That data can include query texts and plans, table definitions, metrics, alerts, Advisor results, server configuration, names of services, nodes, databases, users and client hosts, the open page, and the texts of shared investigations.',
+  costNotice:
+    'Any signed-in user can use the model with this key. PMM limits the number of requests, not their cost, so set a spending limit at the provider.',
+  needsMcp: 'The assistant shows only while the MCP endpoint above is on.',
+  enabled: 'Turn on PMM Assistant for all users',
+  baseUrl: 'Base URL',
+  baseUrlHelp:
+    'The part of the API address before /chat/completions. For example https://api.openai.com/v1 or http://ollama.example.com:11434/v1.',
+  baseUrlInvalid: 'Enter an http or https URL.',
+  model: 'Model',
+  modelHelp: 'The model ID at the provider. The model has to support tools.',
+  requiredWhenOn: 'Required to turn on the assistant.',
+  reasoningEffort: 'Reasoning effort',
+  reasoningEfforts: {
+    default: 'Provider default',
+    low: 'Low',
+    medium: 'Medium',
+    high: 'High',
+  },
+  apiKey: 'API key',
+  apiKeyHelp: 'Leave it empty for a server that needs no key.',
+  apiKeyStored: 'A key is stored. Enter another one to replace it.',
+  apiKeyWillBeRemoved:
+    'The stored key belongs to the previous address and is removed when you save. Enter the key for this one.',
+  removeKey: 'Remove key',
+  keyRemoved: 'The API key was removed.',
+  save: 'Save',
+  saved: 'PMM Assistant settings were saved.',
+  test: 'Test connection',
+  testing: 'Testing…',
+  testSaveFirst: 'Save your changes to test them.',
+  testOk: 'The model answered.',
+  loadError: 'Could not load the PMM Assistant settings.',
+  docsLink: 'Read the PMM Assistant documentation',
+  docsUrl:
+    'https://docs.percona.com/percona-monitoring-and-management/3/use/pmm-assistant.html',
+};

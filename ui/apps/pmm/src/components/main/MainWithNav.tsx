@@ -11,6 +11,7 @@ import { DelayedRender } from 'components/delayed-render';
 import { SHOW_UPDATE_INFO_DELAY_MS } from 'lib/constants';
 import { isRenderingServer } from '@pmm/shared';
 import { Assistant } from 'webmcp/assistant/Assistant';
+import { AssistantProvider } from 'webmcp/assistant/assistantContext';
 import Header from './header/Header';
 
 const useMainNavVisible = () => {
@@ -42,12 +43,14 @@ export const MainWithNav = () => {
   return (
     <Stack direction="row" flex={1} sx={{ minWidth: 0 }}>
       {showNav && <Sidebar />}
-      <Stack flex={1} direction="column" sx={{ minWidth: 0 }}>
-        {showNav && <Header />}
-        <Outlet />
-        <GrafanaPage />
-      </Stack>
-      {showNav && <Assistant />}
+      <AssistantProvider>
+        <Stack flex={1} direction="column" sx={{ minWidth: 0 }}>
+          {showNav && <Header />}
+          <Outlet />
+          <GrafanaPage />
+        </Stack>
+        {showNav && <Assistant />}
+      </AssistantProvider>
       <DelayedRender delay={SHOW_UPDATE_INFO_DELAY_MS}>
         <UpdateModal />
       </DelayedRender>

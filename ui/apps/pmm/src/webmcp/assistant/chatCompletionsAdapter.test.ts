@@ -1,19 +1,12 @@
 import type { ChatMessage, ChatMessageChunk } from '@mui/x-chat/headless';
 import { describe, expect, it, vi } from 'vitest';
-import type { AssistantConfig } from './assistantConfig';
 import {
   createChatCompletionsAdapter,
+  type PanelTool,
   readEvents,
   SYSTEM_PROMPT,
   toOpenAiTool,
 } from './chatCompletionsAdapter';
-
-const config: AssistantConfig = {
-  baseUrl: 'https://llm.test/v1/',
-  apiKey: 'test-key',
-  model: 'vendor/model',
-  effort: 'medium',
-};
 
 const pageTool = (name: string, inputSchema: object | null = null) =>
   ({
@@ -102,7 +95,7 @@ const readAll = async (stream: ReadableStream<unknown>) => {
 const setup = (
   responses: (Response | Error)[],
   tools = [pageTool('pmm_ui_current_view')],
-  cfg = config
+  createPanelTools?: () => PanelTool[]
 ) => {
   const requests: {
     url: string;
@@ -125,8 +118,8 @@ const setup = (
     executeTool: vi.fn(async () => '{"page":"qan"}'),
   };
   const adapter = createChatCompletionsAdapter({
-    getConfig: () => cfg,
     getModelContext: () => context,
+    createPanelTools,
     fetch,
   });
   return { adapter, context, requests };
@@ -194,6 +187,7 @@ describe('createChatCompletionsAdapter', () => {
     );
     expect(chunks.map((c) => c.type)).toEqual([
       'start',
+      'message-metadata',
       'reasoning-start',
       'reasoning-delta',
       'reasoning-delta',
@@ -204,28 +198,53 @@ describe('createChatCompletionsAdapter', () => {
       'text-delta',
       'text-delta',
       'text-end',
+      'message-metadata',
       'finish',
     ]);
-    expect(chunks[5]).toMatchObject({
+    expect(chunks[1]).toMatchObject({ metadata: { questionId: 'u1' } });
+    expect(chunks[6]).toMatchObject({
       toolCallId: 'call-1',
       toolName: 'pmm_ui_current_view',
       input: { x: 1 },
     });
-    expect(chunks[6]).toMatchObject({
+    expect(chunks[7]).toMatchObject({
       toolCallId: 'call-1',
       output: { page: 'qan' },
     });
+    // The exchange as later questions send it: without the reasoning.
+    expect(chunks.at(-2)).toEqual({
+      type: 'message-metadata',
+      metadata: {
+        apiMessages: [
+          { role: 'user', content: 'What am I looking at?' },
+          {
+            role: 'assistant',
+            content: null,
+            tool_calls: [
+              {
+                id: 'call-1',
+                type: 'function',
+                function: {
+                  name: 'pmm_ui_current_view',
+                  arguments: '{"x":1}',
+                },
+              },
+            ],
+          },
+          { role: 'tool', tool_call_id: 'call-1', content: '{"page":"qan"}' },
+          { role: 'assistant', content: 'You are on QAN.' },
+        ],
+      },
+    });
 
     expect(requests).toHaveLength(2);
-    expect(requests[0].url).toBe('https://llm.test/v1/chat/completions');
+    expect(requests[0].url).toBe('/v1/assistant/chat/completions');
     expect(requests[0].init.headers).toEqual({
       'Content-Type': 'application/json',
-      Authorization: 'Bearer test-key',
     });
+    // PMM Server sets the model and the other provider settings.
+    expect(Object.keys(requests[0].body)).toEqual(['messages', 'tools']);
     expect(requests[0].body).toMatchObject({
-      model: 'vendor/model',
-      stream: true,
-      reasoning_effort: 'medium',
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
         { role: 'user', content: 'What am I looking at?' },
@@ -258,19 +277,114 @@ describe('createChatCompletionsAdapter', () => {
     ]);
   });
 
-  it('leaves out the key and effort when they are not set', async () => {
-    const { adapter, requests } = setup([textReply('hi')], [], {
-      ...config,
-      apiKey: '',
-      effort: '',
+  it('gives the output of a panel tool to the chat and its text to the model', async () => {
+    const output = { points: [1, 2, 3] };
+    const execute = vi.fn<PanelTool['execute']>(async () => ({
+      output,
+      forModel: 'Drew it.',
+    }));
+    const { adapter, context, requests } = setup(
+      [
+        toolReply('call-1', 'pmm_ui_draw', '{"x":1}'),
+        textReply('There you go.'),
+      ],
+      undefined,
+      () => [
+        {
+          name: 'pmm_ui_draw',
+          description: 'Draws',
+          inputSchema: { type: 'object', properties: { x: {} } },
+          execute,
+        },
+      ]
+    );
+
+    const chunks = await readAll(await send(adapter, 'draw'));
+
+    expect(requests[0].body.tools).toEqual([
+      expect.objectContaining({
+        function: expect.objectContaining({ name: 'pmm_ui_current_view' }),
+      }),
+      {
+        type: 'function',
+        function: {
+          name: 'pmm_ui_draw',
+          description: 'Draws',
+          parameters: { type: 'object', properties: { x: {} } },
+        },
+      },
+    ]);
+    expect(execute).toHaveBeenCalledExactlyOnceWith(
+      { x: 1 },
+      { signal: expect.any(AbortSignal) }
+    );
+    expect(context.executeTool).not.toHaveBeenCalled();
+    expect(chunks).toContainEqual({
+      type: 'tool-output-available',
+      toolCallId: 'call-1',
+      output,
     });
+    expect(requests[1].body.messages.at(-1)).toEqual({
+      role: 'tool',
+      tool_call_id: 'call-1',
+      content: 'Drew it.',
+    });
+  });
+
+  it('reports a failed panel tool to the chat and the model', async () => {
+    const { adapter, requests } = setup(
+      [toolReply('call-1', 'pmm_ui_draw', '{}'), textReply('Sorry.')],
+      undefined,
+      () => [
+        {
+          name: 'pmm_ui_draw',
+          description: 'Draws',
+          inputSchema: {},
+          execute: async () => {
+            throw new Error('no data');
+          },
+        },
+      ]
+    );
+
+    const chunks = await readAll(await send(adapter, 'draw'));
+
+    expect(chunks).toContainEqual({
+      type: 'tool-output-error',
+      toolCallId: 'call-1',
+      errorText: 'Error: no data',
+    });
+    expect(requests[1].body.messages.at(-1)).toEqual({
+      role: 'tool',
+      tool_call_id: 'call-1',
+      content: 'Error: no data',
+    });
+  });
+
+  it('creates the panel tools once per answer', async () => {
+    const createPanelTools = vi.fn(() => []);
+    const { adapter } = setup(
+      [
+        toolReply('call-1', 'pmm_ui_current_view', '{}'),
+        textReply('one'),
+        textReply('two'),
+      ],
+      undefined,
+      createPanelTools
+    );
+
+    await readAll(await send(adapter, 'first'));
+    expect(createPanelTools).toHaveBeenCalledTimes(1);
+
+    await readAll(await send(adapter, 'second'));
+    expect(createPanelTools).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves out the tools when the page has none', async () => {
+    const { adapter, requests } = setup([textReply('hi')], []);
 
     await readAll(await send(adapter, 'hi'));
 
-    expect(requests[0].init.headers).toEqual({
-      'Content-Type': 'application/json',
-    });
-    expect(requests[0].body).not.toHaveProperty('reasoning_effort');
     expect(requests[0].body).not.toHaveProperty('tools');
   });
 
@@ -341,41 +455,123 @@ describe('createChatCompletionsAdapter', () => {
     );
   });
 
-  it('drops a failed turn from the history', async () => {
-    const { adapter, requests } = setup([
-      reply(event({ error: { message: 'Provider disconnected' } })),
-      textReply('ok'),
-    ]);
+  it('sends the finished exchanges of the chat before the question', async () => {
+    const { adapter, requests } = setup([textReply('ok')]);
+    const apiMessages = [
+      { role: 'user', content: 'first' },
+      { role: 'assistant', content: 'one' },
+    ];
+    const question = userMessage('second');
 
-    await expect(readAll(await send(adapter, 'first'))).rejects.toThrow(
-      'Model provider error: Provider disconnected'
+    await readAll(
+      await adapter.sendMessage({
+        message: question,
+        messages: [
+          { id: 'a', role: 'user', parts: [] },
+          { id: 'b', role: 'assistant', parts: [], metadata: { apiMessages } },
+          question,
+        ] as ChatMessage[],
+        signal: new AbortController().signal,
+      })
     );
-    await readAll(await send(adapter, 'second'));
 
-    expect(requests[1].body.messages.slice(1)).toEqual([
+    expect(requests[0].body.messages.slice(1)).toEqual([
+      ...apiMessages,
       { role: 'user', content: 'second' },
     ]);
   });
 
-  it('explains rejected keys, API errors and unreachable providers', async () => {
+  it('keeps nothing of a failed answer for the model', async () => {
     const { adapter } = setup([
-      new Response('{"error":{"message":"No auth"}}', { status: 401 }),
-      new Response('{"error":{"message":"slow down"}}', { status: 429 }),
-      new Response('Bad Gateway', { status: 502 }),
-      new TypeError('Failed to fetch'),
+      reply(event({ error: { message: 'Provider disconnected' } })),
+    ]);
+    const chunks: ChatMessageChunk[] = [];
+    const reader = (
+      (await send(adapter, 'first')) as ReadableStream<ChatMessageChunk>
+    ).getReader();
+
+    await expect(async () => {
+      for (;;) {
+        const { value } = await reader.read();
+        chunks.push(value as ChatMessageChunk);
+      }
+    }).rejects.toThrow('Model provider error: Provider disconnected');
+
+    expect(chunks.filter(({ type }) => type === 'message-metadata')).toEqual([
+      { type: 'message-metadata', metadata: { questionId: 'u1' } },
+    ]);
+  });
+
+  it('leaves out the tool calls of an answer that was cut off', async () => {
+    const { adapter, context } = setup([
+      reply(
+        delta({ content: 'Part' }),
+        delta(
+          {
+            tool_calls: [
+              {
+                index: 0,
+                id: 'a',
+                function: { name: 'pmm_ui_current_view', arguments: '{"x"' },
+              },
+            ],
+          },
+          'length'
+        )
+      ),
     ]);
 
+    const chunks = await readAll(await send(adapter, 'hi'));
+
+    expect(context.executeTool).not.toHaveBeenCalled();
+    expect(chunks.at(-2)).toEqual({
+      type: 'message-metadata',
+      metadata: {
+        apiMessages: [
+          { role: 'user', content: 'hi' },
+          { role: 'assistant', content: 'Part' },
+        ],
+      },
+    });
+  });
+
+  it.each([
+    [
+      'the message of the relay',
+      new Response(
+        '{"error":{"message":"The model provider refused the key."}}',
+        { status: 502 }
+      ),
+      'The model provider refused the key.',
+    ],
+    [
+      "PMM's own access error",
+      new Response(
+        '{"code":7,"error":"Access denied","message":"Access denied"}',
+        { status: 403 }
+      ),
+      'Access denied',
+    ],
+    [
+      'an ended session',
+      new Response('{"message":"Unauthorized"}', { status: 401 }),
+      'Your PMM session has ended. Reload the page to sign in again.',
+    ],
+    [
+      'an error page',
+      new Response('<html>Bad Gateway</html>', { status: 502 }),
+      'PMM Server answered with an error (HTTP 502). Try again.',
+    ],
+    [
+      'a failed connection',
+      new TypeError('Failed to fetch'),
+      'Could not reach PMM Server. Check your connection and try again.',
+    ],
+  ])('shows %s', async (_name, response, message) => {
+    const { adapter } = setup([response]);
+
     await expect(readAll(await send(adapter, 'a'))).rejects.toThrow(
-      'The provider rejected the API key (HTTP 401).'
-    );
-    await expect(readAll(await send(adapter, 'b'))).rejects.toThrow(
-      'Model provider error 429: slow down'
-    );
-    await expect(readAll(await send(adapter, 'c'))).rejects.toThrow(
-      'Model provider error 502: Bad Gateway'
-    );
-    await expect(readAll(await send(adapter, 'd'))).rejects.toThrow(
-      'Could not reach https://llm.test/v1/.'
+      new Error(message)
     );
   });
 
@@ -396,14 +592,34 @@ describe('createChatCompletionsAdapter', () => {
     expect(chunks.at(-1)).toMatchObject({ type: 'abort' });
   });
 
-  it('requires a model', async () => {
+  it('is quiet after the chat has cancelled the stream', async () => {
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    const controller = new AbortController();
+    const { adapter } = setup([]);
+    const stream = await adapter.sendMessage({
+      conversationId: 'c1',
+      message: userMessage('hi'),
+      messages: [],
+      signal: controller.signal,
+    });
+
+    // As the chat does on Stop.
+    controller.abort();
+    await stream.cancel();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    process.off('unhandledRejection', unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
+  it('needs the tools of the page', async () => {
     const adapter = createChatCompletionsAdapter({
-      getConfig: () => ({ ...config, model: '' }),
       getModelContext: () => undefined,
     });
 
     await expect(send(adapter, 'hi')).rejects.toThrow(
-      'Set a base URL and a model in the assistant settings.'
+      'PMM tools are not available in this page. Turn on MCP in Settings.'
     );
   });
 });

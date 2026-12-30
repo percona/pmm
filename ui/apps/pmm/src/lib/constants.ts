@@ -21,6 +21,8 @@ export const GRAFANA_HOME_PATHS: string[] = [
   `${GRAFANA_SUB_PATH}/`,
 ];
 export const PMM_SETTINGS_URL = `${PMM_BASE_PATH}/settings`;
+export const ASSISTANT_PATH = `${PMM_NEW_NAV_PATH}/assistant`;
+export const INVESTIGATIONS_PATH = `${ASSISTANT_PATH}/investigations`;
 export const PMM_HELP_PATH = `${PMM_NEW_NAV_PATH}/help`;
 export const PMM_DUMP_PATH = `${PMM_NEW_NAV_PATH}/pmm-dump`;
 export const PMM_DUMP_NEW_PATH = `${PMM_DUMP_PATH}/new`;

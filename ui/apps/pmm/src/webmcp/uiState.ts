@@ -1,13 +1,15 @@
 import { GRAFANA_SUB_PATH, PMM_BASE_PATH, PMM_LOGOUT_URL } from 'lib/constants';
 
 const DASHBOARD_PATH = /^\/graph\/d\/([^/]+)/;
+const ALERT_RULE_PATH = /^\/graph\/alerting\/grafana\/([^/]+)\/view/;
 const QAN_UID = 'pmm-qan';
 
 export interface UiView {
   path: string;
   title: string;
-  page: 'qan' | 'dashboard' | 'pmm';
+  page: 'qan' | 'dashboard' | 'alert' | 'pmm';
   dashboard_uid?: string;
+  alert_rule_uid?: string;
   time_range?: { from: string; to: string };
   variables: Record<string, string[]>;
   qan?: {
@@ -18,6 +20,16 @@ export interface UiView {
   };
 }
 
+const pageOf = (dashboardUid?: string, alertRuleUid?: string) => {
+  if (alertRuleUid) {
+    return 'alert';
+  }
+  if (!dashboardUid) {
+    return 'pmm';
+  }
+  return dashboardUid === QAN_UID ? 'qan' : 'dashboard';
+};
+
 // Describes the view from the router location, which mirrors the Grafana iframe's URL.
 export const describeView = (
   pathname: string,
@@ -26,6 +38,7 @@ export const describeView = (
 ): UiView => {
   const params = new URLSearchParams(search);
   const dashboardUid = DASHBOARD_PATH.exec(pathname)?.[1];
+  const alertRuleUid = ALERT_RULE_PATH.exec(pathname)?.[1];
 
   const variables: Record<string, string[]> = {};
   params.forEach((value, key) => {
@@ -40,8 +53,9 @@ export const describeView = (
   const view: UiView = {
     path: pathname + search,
     title,
-    page: dashboardUid === QAN_UID ? 'qan' : dashboardUid ? 'dashboard' : 'pmm',
+    page: pageOf(dashboardUid, alertRuleUid),
     dashboard_uid: dashboardUid,
+    alert_rule_uid: alertRuleUid,
     time_range: from && to ? { from, to } : undefined,
     variables,
   };
@@ -49,7 +63,9 @@ export const describeView = (
   if (view.page === 'qan') {
     view.qan = {
       selected_queryid:
-        params.get('query_selected') === 'true'
+        // The row with the totals is selected like a query.
+        params.get('query_selected') === 'true' &&
+        params.get('totals') !== 'true'
           ? (params.get('filter_by') ?? undefined)
           : undefined,
       details_tab: params.get('details_tab') ?? undefined,
@@ -62,14 +78,15 @@ export const describeView = (
 };
 
 export interface QanQueryTarget {
-  queryid: string;
+  // Left out, QAN opens on the ranking of the service.
+  queryid?: string;
   from: string;
   to: string;
   serviceName?: string;
   detailsTab?: string;
 }
 
-// The QAN path with one query selected, built as pmm-managed's MCP links build it.
+// A QAN path, built as pmm-managed's MCP links build it.
 export const qanQueryPath = ({
   queryid,
   from,
@@ -81,12 +98,54 @@ export const qanQueryPath = ({
   if (serviceName) {
     params.set('var-service_name', serviceName);
   }
-  params.set('filter_by', queryid);
-  params.set('query_selected', 'true');
+  if (queryid) {
+    params.set('filter_by', queryid);
+    params.set('query_selected', 'true');
+  }
   if (detailsTab) {
     params.set('details_tab', detailsTab);
   }
   return `${GRAFANA_SUB_PATH}/d/${QAN_UID}/pmm-query-analytics?${params.toString()}`;
+};
+
+export interface ExploreTarget {
+  datasourceUid: string;
+  // MetricsQL expressions.
+  exprs: string[];
+  // RFC 3339.
+  from: string;
+  to: string;
+  // Reads the values at the end of the period instead of over it.
+  instant?: boolean;
+}
+
+// The path of Grafana Explore with the queries on the metrics data source.
+export const explorePath = ({
+  datasourceUid,
+  exprs,
+  from,
+  to,
+  instant = false,
+}: ExploreTarget): string => {
+  const panes = {
+    a: {
+      datasource: datasourceUid,
+      queries: exprs.map((expr, i) => ({
+        refId: String.fromCharCode(65 + i),
+        datasource: { type: 'prometheus', uid: datasourceUid },
+        editorMode: 'code',
+        expr,
+        instant,
+        range: !instant,
+      })),
+      range: { from: String(Date.parse(from)), to: String(Date.parse(to)) },
+    },
+  };
+  const params = new URLSearchParams({
+    schemaVersion: '1',
+    panes: JSON.stringify(panes),
+  });
+  return `${GRAFANA_SUB_PATH}/explore?${params.toString()}`;
 };
 
 // A pmm_url carries the public address, which can differ from this tab's host behind a proxy.
@@ -111,7 +170,12 @@ export const toRouterPath = (target: string): string | null => {
     path = path.slice(PMM_BASE_PATH.length) || '/';
   }
 
-  if (path === PMM_LOGOUT_URL || path.startsWith(`${PMM_LOGOUT_URL}/`)) {
+  if (
+    path === PMM_LOGOUT_URL ||
+    path.startsWith(`${PMM_LOGOUT_URL}/`) ||
+    // A browser reads what follows as another host.
+    path.startsWith('//')
+  ) {
     return null;
   }
 

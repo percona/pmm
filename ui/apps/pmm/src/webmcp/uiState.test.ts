@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   describeView,
+  explorePath,
   isGrafanaPath,
   qanQueryPath,
   toRouterPath,
@@ -54,6 +55,25 @@ describe('describeView', () => {
     expect(view.qan).toBeUndefined();
   });
 
+  it('reports no selected query for the row with the totals', () => {
+    const view = describeView(
+      '/graph/d/pmm-qan/pmm-query-analytics',
+      '?filter_by=TOTAL&query_selected=true&totals=true',
+      ''
+    );
+    expect(view.qan?.selected_queryid).toBeUndefined();
+  });
+
+  it("reads the rule on an alert rule's page", () => {
+    expect(
+      describeView('/graph/alerting/grafana/u1/view', '?tab=query', '')
+    ).toMatchObject({ page: 'alert', alert_rule_uid: 'u1' });
+    expect(describeView('/graph/alerting/list', '', '')).toMatchObject({
+      page: 'pmm',
+      alert_rule_uid: undefined,
+    });
+  });
+
   it('describes a native PMM page', () => {
     expect(describeView('/inventory/services', '', 'Inventory')).toMatchObject({
       page: 'pmm',
@@ -88,6 +108,12 @@ describe('toRouterPath', () => {
     expect(toRouterPath('https://evil.example/graph/logout?x=1')).toBeNull();
   });
 
+  it('refuses a path that a browser reads as another host', () => {
+    expect(toRouterPath('/.//evil.example/x')).toBeNull();
+    expect(toRouterPath('/pmm-ui//evil.example/x')).toBeNull();
+    expect(toRouterPath('https://pmm.example.com//evil.example/x')).toBeNull();
+  });
+
   it('refuses other schemes', () => {
     expect(toRouterPath('javascript:alert(1)')).toBeNull();
     expect(toRouterPath('data:text/html,hi')).toBeNull();
@@ -119,9 +145,34 @@ describe('qanQueryPath', () => {
   });
 
   it('leaves out the optional service and tab', () => {
+    expect(qanQueryPath({ serviceName: 'db1', from: '1', to: '2' })).toBe(
+      '/graph/d/pmm-qan/pmm-query-analytics?from=1&to=2&var-service_name=db1'
+    );
     expect(qanQueryPath({ queryid: '7', from: '1', to: '2' })).toBe(
       '/graph/d/pmm-qan/pmm-query-analytics?from=1&to=2&filter_by=7&query_selected=true'
     );
+  });
+});
+
+describe('explorePath', () => {
+  it('opens every query on the data source, over the given period', () => {
+    const path = explorePath({
+      datasourceUid: 'uid1',
+      exprs: ['up{job="a"}', 'rate(x[5m])'],
+      from: '2026-12-30T06:00:00.000Z',
+      to: '2026-12-30T12:00:00.000Z',
+    });
+    const url = new URL(path, 'http://pmm.test');
+    const { a } = JSON.parse(url.searchParams.get('panes') ?? '');
+
+    expect(url.pathname).toBe('/graph/explore');
+    expect(url.searchParams.get('schemaVersion')).toBe('1');
+    expect(a.datasource).toBe('uid1');
+    expect(a.range).toEqual({ from: '1798610400000', to: '1798632000000' });
+    expect(a.queries).toMatchObject([
+      { refId: 'A', expr: 'up{job="a"}', instant: false, range: true },
+      { refId: 'B', expr: 'rate(x[5m])', instant: false, range: true },
+    ]);
   });
 });
 

@@ -77,6 +77,7 @@ export interface GetFrontendSettingsResponse {
   appSubUrl: string;
   apps: Record<string, GrafanaApp>;
   buildInfo: GrafanaBuildInfo;
+  datasources?: Record<string, { uid?: string }>;
   exploreEnabled: boolean;
   featureToggles: {
     exploreMetrics: boolean;

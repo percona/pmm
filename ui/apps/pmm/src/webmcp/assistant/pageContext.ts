@@ -1,0 +1,61 @@
+import { useMemo } from 'react';
+import { useLocation } from 'react-router-dom';
+import { describeView, type UiView } from '../uiState';
+import { Messages } from './Assistant.messages';
+
+export interface Subject {
+  // "Ask about this query".
+  label: string;
+  prompt: string;
+}
+
+interface PageContext {
+  // The one thing that the open page is about.
+  subject?: Subject;
+  // Questions that fit the open page.
+  starters: string[];
+  // The service that the open page is filtered to.
+  serviceName?: string;
+}
+
+const ALL_SERVICES = new Set(['All', '$__all', '']);
+
+const onlyService = ({ variables: { service_name = [] } }: UiView) =>
+  service_name.length === 1 && !ALL_SERVICES.has(service_name[0])
+    ? service_name[0]
+    : undefined;
+
+export const pageContextOf = (view: UiView): PageContext => {
+  const serviceName = onlyService(view);
+  const queryid = view.qan?.selected_queryid;
+  // Query Analytics can also group by service, user and other dimensions, and select one of those.
+  if (queryid && (view.qan?.group_by ?? 'queryid') === 'queryid') {
+    return {
+      subject: {
+        label: Messages.askAbout.query,
+        prompt: Messages.explainQuery(queryid, serviceName),
+      },
+      starters: Messages.starters.query,
+      serviceName,
+    };
+  }
+  if (view.alert_rule_uid) {
+    return {
+      subject: {
+        label: Messages.askAbout.alert,
+        prompt: Messages.explainAlert(view.alert_rule_uid),
+      },
+      starters: Messages.starters.alert,
+    };
+  }
+  return { starters: Messages.starters[view.page], serviceName };
+};
+
+// What the assistant can offer to ask on the page that is open.
+export const usePageContext = (): PageContext => {
+  const { pathname, search } = useLocation();
+  return useMemo(
+    () => pageContextOf(describeView(pathname, search, '')),
+    [pathname, search]
+  );
+};

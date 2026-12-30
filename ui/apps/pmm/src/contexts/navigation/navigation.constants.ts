@@ -1,4 +1,5 @@
 import {
+  ASSISTANT_PATH,
   PMM_LOGIN_URL,
   PMM_LOGOUT_URL,
   PMM_NEW_NAV_GRAFANA_PATH,
@@ -14,6 +15,7 @@ import { clearReturnTo, saveReturnTo } from 'contexts/auth/auth.returnTo';
 import LoginOutlinedIcon from '@mui/icons-material/LoginOutlined';
 import AccountCircleOutlined from '@mui/icons-material/AccountCircleOutlined';
 import AppsRounded from '@mui/icons-material/AppsRounded';
+import AutoAwesome from '@mui/icons-material/AutoAwesome';
 import DashboardOutlined from '@mui/icons-material/DashboardOutlined';
 import ExploreOutlined from '@mui/icons-material/ExploreOutlined';
 import Groups from '@mui/icons-material/Groups';
@@ -444,6 +446,17 @@ export const NAV_VALKEY: NavItem = {
       url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/valkey-slowlog/valkey-redis-slowlog`,
     },
   ],
+};
+
+//
+// PMM Assistant
+//
+export const NAV_ASSISTANT: NavItem = {
+  id: 'assistant',
+  icon: AutoAwesome,
+  text: 'PMM Assistant',
+  url: ASSISTANT_PATH,
+  matches: ['*'],
 };
 
 //

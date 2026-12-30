@@ -1,5 +1,6 @@
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
+import Divider from '@mui/material/Divider';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Link from '@mui/material/Link';
 import Stack from '@mui/material/Stack';
@@ -22,6 +23,7 @@ import {
   type McpCredential,
   newServiceAccountName,
 } from './AiClients.utils';
+import { AssistantSection } from './AssistantSection';
 
 type ClientTab = keyof McpClientSnippets;
 
@@ -176,6 +178,9 @@ export const AiClientsTab: FC<{ settings: Settings }> = ({ settings }) => {
           </Link>
         </>
       )}
+
+      <Divider />
+      <AssistantSection mcpEnabled={enabled} />
     </Stack>
   );
 };

@@ -63,6 +63,9 @@ Routes are defined in `ui/apps/pmm/src/router.tsx` using React Router's `createB
 | `/updates`                                | PMM Server updates                                               |
 | `/updates/clients`                        | Client updates                                                   |
 | `/help`                                   | Help center                                                      |
+| `/assistant`                              | PMM Assistant: ask, start from a problem, a pin or a recent chat |
+| `/assistant/investigations`               | Saved investigations: own and shared ones                        |
+| `/assistant/investigations/:id`           | One investigation: texts, evidence, edit and share               |
 | `/pmm-dump`                               | PMM Dump datasets                                                |
 | `/pmm-dump/new`                           | Create a PMM Dump dataset                                        |
 | `/alerting/status`                        | Fired alerts                                                     |

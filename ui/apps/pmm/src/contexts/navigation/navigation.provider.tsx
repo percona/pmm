@@ -20,6 +20,7 @@ import { useColorMode } from 'hooks/theme';
 import { INTERVALS_MS } from 'lib/constants';
 import { useSettings } from 'contexts/settings';
 import {
+  NAV_ASSISTANT,
   NAV_BACKUPS,
   NAV_DIVIDERS,
   NAV_HELP,
@@ -34,6 +35,7 @@ import { useHaInfo } from 'hooks/api/useHA';
 import { useAuth } from 'contexts/auth';
 import { ServiceType } from 'types/services.types';
 import { useExtensionsApps } from 'hooks/api/useExtensionsApps';
+import { useAssistantAvailable } from 'webmcp/assistant/useAssistantAvailable';
 
 export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
   const { user } = useUser();
@@ -54,6 +56,7 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
     enabled: !!user,
   });
   const { data: extensionsApps } = useExtensionsApps();
+  const assistantAvailable = useAssistantAvailable();
 
   const navTree = useMemo<NavItem[]>(() => {
     const items: NavItem[] = [];
@@ -64,6 +67,10 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
       : serviceTypes?.serviceTypes || [];
 
     items.push(addHomePage(user?.preferences));
+
+    if (assistantAvailable) {
+      items.push(NAV_ASSISTANT);
+    }
 
     if (haInfo.enabled) {
       items.push(addHighAvailability(haInfo));
@@ -158,6 +165,7 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
     isLoggedIn,
     isAnonymous,
     extensionsApps,
+    assistantAvailable,
   ]);
 
   return (
