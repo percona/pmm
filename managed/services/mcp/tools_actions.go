@@ -144,7 +144,7 @@ type schemaResult struct {
 
 	// definitions and indexes are the parts info_types asked for.
 	definitions, indexes bool
-	// service names the resolved service of a query form in the text, as engine and name.
+	// service is the tables' service; the text names it when they come from a query.
 	service serviceInfo
 }
 
@@ -172,7 +172,12 @@ func (r schemaResult) render() string {
 		}
 	}
 	for _, t := range r.Tables {
-		block := "### " + oneLine(t.Database) + "." + oneLine(t.Name)
+		heading := oneLine(t.Database) + "." + oneLine(t.Name)
+		if r.service.Engine == enginePostgreSQL {
+			// PostgreSQL reads database.table as schema.table, so statements copied from such a heading would fail.
+			heading = oneLine(t.Name) + " (database " + oneLine(t.Database) + ")"
+		}
+		block := "### " + heading
 		if r.definitions {
 			block += "\n" + schemaPart(false, t.Definition, t.definitionCut, t.DefinitionError)
 		}
@@ -355,9 +360,10 @@ func (s *Service) storedPlan(
 	}
 	if plan == nil || plan.QueryPlan == "" {
 		return explainResult{}, newToolError(codeNotFound,
-			"no stored plan for this query. PMM has no live EXPLAIN action for PostgreSQL, so plans come only from "+
-				"pg_stat_monitor: monitor the service with pg_stat_monitor and pg_stat_monitor.pgsm_enable_query_plan=on, "+
-				"then retry once the query has run again")
+			"no stored plan for this query. PMM has no live EXPLAIN action for PostgreSQL, so plans come only from the "+
+				"pg_stat_monitor extension: a service monitored with pg_stat_statements has none. To get plans, install "+
+				"pg_stat_monitor, monitor the service with it and pg_stat_monitor.pgsm_enable_query_plan=on, then retry once "+
+				"the query has run again")
 	}
 
 	body := plan.QueryPlan
@@ -654,6 +660,7 @@ func (s *Service) tableInfo(ctx context.Context, auth callerAuth, svc serviceInf
 		Partial:     slices.ContainsFunc(errs, func(err error) bool { return err != nil }),
 		definitions: infoTypes != infoIndexes,
 		indexes:     infoTypes != infoDefinition,
+		service:     svc,
 	}
 	for i, t := range tables {
 		r.Tables[i] = tableResult{Database: t.database, Name: t.name}

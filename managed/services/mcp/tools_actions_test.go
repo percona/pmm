@@ -209,6 +209,7 @@ func TestExplainTool(t *testing.T) {
 		assert.True(t, isError)
 		assertToolError(t, text, codeNotFound, "no stored plan for this query. ")
 		assert.NotContains(t, text, "QID-AAA")
+		assert.Contains(t, text, "a service monitored with pg_stat_statements has none")
 		assert.Contains(t, text, "pgsm_enable_query_plan=on")
 	})
 
@@ -935,7 +936,7 @@ func TestSchemaTool(t *testing.T) {
 		res := callTool(t, session, "pmm_get_schema", map[string]any{"service_id": "svc-2", "database": "shop", "tables": []string{"customers"}, "info_types": "all"})
 		text, isError := textOf(t, res), res.IsError
 		assert.False(t, isError)
-		assert.Equal(t, "### shop.customers\n```sql\nCREATE TABLE `customers` (`id` int)\n```\nindexes:\n```\nindex of customers\n```", text)
+		assert.Equal(t, "### customers (database shop)\n```sql\nCREATE TABLE `customers` (`id` int)\n```\nindexes:\n```\nindex of customers\n```", text)
 		assert.Equal(t, schemaResult{Tables: []tableResult{{
 			Database: "shop", Name: "customers", Definition: "CREATE TABLE `customers` (`id` int)", Indexes: "index of customers",
 		}}}, structured[schemaResult](t, res))
@@ -1020,8 +1021,8 @@ func TestSchemaTool(t *testing.T) {
 			QueryRef: &queryRef{QueryID: "QID-AAA", ServiceID: "svc-2", PeriodFrom: testNow.Add(-time.Hour), PeriodTo: testNow},
 		}, structured[schemaResult](t, res), "the example's tables, in its order, and no live-plan note")
 		assert.Equal(t, onPostgre+
-			"### shop_pg.orders\n```sql\nCREATE TABLE `orders` (`id` int)\n```\n\n"+
-			"### shop_pg.customers\n```sql\nCREATE TABLE `customers` (`id` int)\n```", textOf(t, res))
+			"### orders (database shop_pg)\n```sql\nCREATE TABLE `orders` (`id` int)\n```\n\n"+
+			"### customers (database shop_pg)\n```sql\nCREATE TABLE `customers` (`id` int)\n```", textOf(t, res))
 		assert.ElementsMatch(t, []string{"orders", "customers"}, ddlTables(t, stub.starts, "svc-2", "shop_pg"), "no EXPLAIN for PostgreSQL")
 	})
 
@@ -1069,11 +1070,13 @@ func TestSchemaTool(t *testing.T) {
 		// pmm_query_detail shows the name with its *.
 		fake, stub = newActionStub(t, 0)
 		session = connect(t, newQANService(t, fake, true))
-		got = structured[schemaResult](t, callTool(t, session, "pmm_get_schema", map[string]any{
+		res := callTool(t, session, "pmm_get_schema", map[string]any{
 			"service_id": "svc-2", "database": "shop_pg", "tables": []string{"public.v_orders*"},
-		}))
+		})
+		got = structured[schemaResult](t, res)
 		require.Len(t, got.Tables, 1)
 		assert.Equal(t, "public.v_orders", got.Tables[0].Name)
+		assert.Equal(t, []string{"### public.v_orders (database shop_pg)"}, headers(textOf(t, res)))
 		assert.Equal(t, []string{"public.v_orders"}, ddlTables(t, stub.starts, "svc-2", "shop_pg"))
 	})
 
@@ -2059,7 +2062,7 @@ func TestSchemaManyTables(t *testing.T) {
 	})
 }
 
-// headers returns the "### db.table" lines of a pmm_get_schema result.
+// headers returns the "### " heading lines of a pmm_get_schema result.
 func headers(text string) []string {
 	var out []string
 	for l := range strings.SplitSeq(text, "\n") {
