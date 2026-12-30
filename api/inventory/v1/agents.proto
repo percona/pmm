@@ -261,7 +261,7 @@ message PostgresExporter {
   string username = 5 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   // Use TLS for database connections.
   bool tls = 6;
-  // Skip TLS certificate and hostname validation. Uses sslmode=required instead of verify-full.
+  // Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
   bool tls_skip_verify = 7;
   // Custom user-assigned labels.
   map<string, string> custom_labels = 8;
@@ -620,7 +620,7 @@ message RTAPostgreSQLAgent {
   string username = 5 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   // Use TLS for database connections.
   bool tls = 6;
-  // Skip TLS certificate and hostname validation.
+  // Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
   bool tls_skip_verify = 7;
   // Custom user-assigned labels.
   map<string, string> custom_labels = 8;
@@ -650,7 +650,7 @@ message QANPostgreSQLPgStatementsAgent {
   int32 max_query_length = 7;
   // Use TLS for database connections.
   bool tls = 8;
-  // Skip TLS certificate and hostname validation.
+  // Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
   bool tls_skip_verify = 9;
   // Custom user-assigned labels.
   map<string, string> custom_labels = 10;
@@ -681,7 +681,7 @@ message QANPostgreSQLPgStatMonitorAgent {
   string username = 5 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   // Use TLS for database connections.
   bool tls = 6;
-  // Skip TLS certificate and hostname validation.
+  // Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
   bool tls_skip_verify = 7;
   // Disable parsing comments from queries and showing them in QAN.
   bool disable_comments_parsing = 8;
@@ -1282,7 +1282,7 @@ message AddPostgresExporterParams {
   string password = 4 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   // Use TLS for database connections.
   bool tls = 5;
-  // Skip TLS certificate and hostname validation. Uses sslmode=required instead of verify-full.
+  // Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
   bool tls_skip_verify = 6;
   // Custom user-assigned labels.
   map<string, string> custom_labels = 7;
@@ -1329,7 +1329,7 @@ message ChangePostgresExporterParams {
   optional string password = 6 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   // Use TLS for database connections.
   optional bool tls = 7;
-  // Skip TLS certificate and hostname validation.
+  // Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
   optional bool tls_skip_verify = 8;
   // Skip connection check.
   optional bool skip_connection_check = 9;
@@ -1743,7 +1743,7 @@ message AddQANPostgreSQLPgStatementsAgentParams {
   string password = 4 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   // Use TLS for database connections.
   bool tls = 5;
-  // Skip TLS certificate and hostname validation.
+  // Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
   bool tls_skip_verify = 6;
   // Custom user-assigned labels.
   map<string, string> custom_labels = 7;
@@ -1778,7 +1778,7 @@ message ChangeQANPostgreSQLPgStatementsAgentParams {
   optional string password = 6 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   // Use TLS for database connections.
   optional bool tls = 7;
-  // Skip TLS certificate and hostname validation.
+  // Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
   optional bool tls_skip_verify = 8;
   // Disable parsing comments from queries and showing them in QAN.
   optional bool disable_comments_parsing = 9;
@@ -1812,7 +1812,7 @@ message AddQANPostgreSQLPgStatMonitorAgentParams {
   string password = 4 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   // Use TLS for database connections.
   bool tls = 5;
-  // Skip TLS certificate and hostname validation.
+  // Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
   bool tls_skip_verify = 6;
   // Limit query length in QAN (default: server-defined; -1: no limit).
   int32 max_query_length = 7;
@@ -1849,7 +1849,7 @@ message ChangeQANPostgreSQLPgStatMonitorAgentParams {
   optional string password = 6 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   // Use TLS for database connections.
   optional bool tls = 7;
-  // Skip TLS certificate and hostname validation.
+  // Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
   optional bool tls_skip_verify = 8;
   // Limit query length in QAN (default: server-defined; -1: no limit).
   optional int32 max_query_length = 9;

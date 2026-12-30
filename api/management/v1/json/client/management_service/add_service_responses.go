@@ -5311,7 +5311,7 @@ type AddServiceOKBodyPostgresqlPostgresExporter struct {
 	// Use TLS for database connections.
 	TLS bool `json:"tls,omitempty"`
 
-	// Skip TLS certificate and hostname validation. Uses sslmode=required instead of verify-full.
+	// Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TLSSkipVerify bool `json:"tls_skip_verify,omitempty"`
 
 	// Custom user-assigned labels.
@@ -5653,7 +5653,7 @@ type AddServiceOKBodyPostgresqlQANPostgresqlPgstatementsAgent struct {
 	// Use TLS for database connections.
 	TLS bool `json:"tls,omitempty"`
 
-	// Skip TLS certificate and hostname validation.
+	// Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TLSSkipVerify bool `json:"tls_skip_verify,omitempty"`
 
 	// Custom user-assigned labels.
@@ -5859,7 +5859,7 @@ type AddServiceOKBodyPostgresqlQANPostgresqlPgstatmonitorAgent struct {
 	// Use TLS for database connections.
 	TLS bool `json:"tls,omitempty"`
 
-	// Skip TLS certificate and hostname validation.
+	// Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TLSSkipVerify bool `json:"tls_skip_verify,omitempty"`
 
 	// Disable parsing comments from queries and showing them in QAN.
@@ -7772,7 +7772,7 @@ type AddServiceOKBodyRDSPostgresqlExporter struct {
 	// Use TLS for database connections.
 	TLS bool `json:"tls,omitempty"`
 
-	// Skip TLS certificate and hostname validation. Uses sslmode=required instead of verify-full.
+	// Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TLSSkipVerify bool `json:"tls_skip_verify,omitempty"`
 
 	// Custom user-assigned labels.
@@ -8341,7 +8341,7 @@ type AddServiceOKBodyRDSQANPostgresqlPgstatements struct {
 	// Use TLS for database connections.
 	TLS bool `json:"tls,omitempty"`
 
-	// Skip TLS certificate and hostname validation.
+	// Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TLSSkipVerify bool `json:"tls_skip_verify,omitempty"`
 
 	// Custom user-assigned labels.
@@ -11003,7 +11003,7 @@ type AddServiceParamsBodyPostgresql struct {
 	// Use TLS for database connections.
 	TLS bool `json:"tls,omitempty"`
 
-	// Skip TLS certificate and hostname validation. Uses sslmode=required instead of verify-full.
+	// Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TLSSkipVerify bool `json:"tls_skip_verify,omitempty"`
 
 	// MetricsMode defines desired metrics mode for agent,
