@@ -20,31 +20,42 @@ import "strings"
 const (
 	defaultMaxQueryLength        = int32(2048)
 	defaultMongoDBMaxQueryLength = int32(4096)
+
+	// The ending of a truncated query. It counts towards the length, as in MySQL.
+	truncatedSuffix = " ..."
 )
 
 // Query truncate query to specific length of chars, if needed. -1: No limit, 0: Default (2048, Mongo 4096).
 // Also truncate all invalid UTF-8 chars.
 func Query(q string, maxQueryLength, defaultMaxQueryLength int32) (string, bool) {
 	if maxQueryLength < 0 {
-		return string([]rune(q)), false
+		return replaceInvalidUTF8(q), false
 	}
 
 	if maxQueryLength == 0 {
 		maxQueryLength = defaultMaxQueryLength
 	}
 
-	runes := []rune(q)
-	if int32(len(runes)) <= maxQueryLength { //nolint:gosec // len(runes) is not expected to overflow int32
-		return string(runes), strings.HasSuffix(string(runes), "...") || len(runes) != len(q)
+	// Count the characters without converting the query: it can be many times larger than the part that is kept.
+	limit := int(maxQueryLength)
+	var count, end int // end is the position in bytes of the cut; it stays 0 if there is only room for the suffix
+	for i := range q {
+		if count == limit {
+			return replaceInvalidUTF8(q[:end]) + truncatedSuffix, true
+		}
+		if count == limit-len(truncatedSuffix) {
+			end = i
+		}
+		count++
 	}
 
-	// for queries shorter than 4 chars
-	if maxQueryLength < 4 { //nolint:mnd
-		return " ...", true
-	}
+	return replaceInvalidUTF8(q), strings.HasSuffix(q, "...") || count != len(q)
+}
 
-	// copy MySQL behavior
-	return string(runes[:maxQueryLength-4]) + " ...", true
+// replaceInvalidUTF8 replaces each invalid byte with U+FFFD; strings.ToValidUTF8 would replace a run of them with one.
+// It does not copy a valid string.
+func replaceInvalidUTF8(s string) string {
+	return strings.Map(func(r rune) rune { return r }, s)
 }
 
 // GetDefaultMaxQueryLength returns default decimal value for query length.
