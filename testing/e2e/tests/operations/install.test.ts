@@ -18,6 +18,7 @@ for (const [fault, expected] of Object.entries(operationsInstallFaults)) {
   pmmTest(
     `PMM-T00008 - Verify an install on a fault node stops at the step the fault breaks and rolls back @operations | ${fault}`,
     async ({
+      operationsApi,
       operationsAutomationsPage,
       operationsFaultNodes,
       operationsInstallPage,
@@ -47,6 +48,20 @@ for (const [fault, expected] of Object.entries(operationsInstallFaults)) {
         await operationsAutomationsPage.builders.installReason(replicaSetName, 'Rolled back').hover();
         await expect(operationsAutomationsPage.elements.tooltip).toContainText(expected.error);
       });
+
+      await pmmTest.step(
+        'Verify the task history names each step script but leaves out its download URL and checksum',
+        async () => {
+          const steps = await operationsApi.stepHistory(replicaSetName);
+
+          expect(steps, 'task history rows of the steps').not.toHaveLength(0);
+
+          for (const step of steps) {
+            expect(Object.keys(step), String(step._snippet_filename)).not.toContain('snippet_source');
+            expect(Object.keys(step), String(step._snippet_filename)).not.toContain('md5_checksum');
+          }
+        },
+      );
 
       await pmmTest.step('Verify the node is free to install on again', async () => {
         await page.goto(operationsNodesPage.url);
@@ -114,6 +129,22 @@ pmmTest(
         operationsNodesPage.builders.installButton(operationsInstallTarget.nodeName),
       ).toBeEnabled();
     });
+  },
+);
+
+pmmTest(
+  'PMM-T00031 - Verify a refused install request names each invalid field without repeating the submitted value @operations',
+  async ({ operationsApi }) => {
+    const submitted = `${replicaSetPrefix}-refused`;
+    const response = await operationsApi.submitInvalidInstall(submitted);
+    const body = await response.text();
+
+    expect(response.status(), body).toEqual(422);
+    expect(
+      (JSON.parse(body) as { detail: { loc: string[] }[] }).detail.map(({ loc }) => loc.join('.')),
+      'the fields the reply names',
+    ).toEqual(expect.arrayContaining(['body.hosts', 'body.replica_set_name']));
+    expect(body, 'the reply').not.toContain(submitted);
   },
 );
 
