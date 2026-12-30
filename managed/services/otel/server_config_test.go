@@ -104,7 +104,9 @@ func TestServerCollectorConfigDelivery(t *testing.T) {
 	assert.Equal(t, 0, lookup(t, cfg, "exporters", "clickhouse", "retry_on_failure", "max_elapsed_time"))
 	assert.Equal(t, "file_storage", lookup(t, cfg, "exporters", "clickhouse", "sending_queue", "storage"))
 	assert.Equal(t, "bytes", lookup(t, cfg, "exporters", "clickhouse", "sending_queue", "sizer"))
-	assert.Equal(t, "items", lookup(t, cfg, "exporters", "clickhouse", "sending_queue", "batch", "sizer"))
+	assert.Equal(t, 4, lookup(t, cfg, "exporters", "clickhouse", "sending_queue", "num_consumers"))
+	assert.Equal(t, map[string]any{"sizer": "bytes", "min_size": 1048576, "max_size": 8388608, "flush_timeout": "5s"},
+		lookup(t, cfg, "exporters", "clickhouse", "sending_queue", "batch"))
 	assert.Equal(t, []any{
 		"memory_limiter", "resource/identity", "transform/identity", "transform/timestamp", "filter/retention",
 		"transform/stringify", "transform/redact", "redaction/keys",

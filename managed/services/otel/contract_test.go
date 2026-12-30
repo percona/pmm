@@ -64,6 +64,8 @@ func anyValue(v any) map[string]any {
 	switch v := v.(type) {
 	case string:
 		return map[string]any{"stringValue": v}
+	case []byte:
+		return map[string]any{"bytesValue": v}
 	case bool:
 		return map[string]any{"boolValue": v}
 	case float64:
@@ -637,7 +639,7 @@ func TestContractFullQueueRefuses(t *testing.T) {
 
 	db := oteltest.NewContractDB(t)
 	params := contractParams(t, db)
-	params.QueueBytes = 256 << 10
+	params.QueueBytes = 2 << 20
 	p := newProxy(t, params.ClickHouseAddr)
 	params.ClickHouseAddr = p.addr
 	c := startCollector(t, params)
@@ -646,7 +648,7 @@ func TestContractFullQueueRefuses(t *testing.T) {
 	var accepted []string
 	status := http.StatusOK
 	for i := 0; i < 2000 && status == http.StatusOK; i++ {
-		body := fmt.Sprintf("full-%d-%s", i, strings.Repeat("a", 1<<10))
+		body := fmt.Sprintf("full-%d-%s", i, strings.Repeat("a", 10<<10))
 		status = c.postLogs(t, now(body))
 		if status == http.StatusOK {
 			accepted = append(accepted, body)
@@ -657,6 +659,48 @@ func TestContractFullQueueRefuses(t *testing.T) {
 
 	p.open(t)
 	requireStored(t, db, accepted, time.Minute)
+}
+
+// TestContractOutageFillsTheQueue checks that new logs fit into the queue on disk, and not only into the memory of the
+// collector, while ClickHouse is away.
+func TestContractOutageFillsTheQueue(t *testing.T) {
+	t.Parallel()
+
+	db := oteltest.NewContractDB(t)
+	params := contractParams(t, db)
+	// More than the collector may use of the memory.
+	params.QueueBytes = 256 << 20
+	p := newProxy(t, params.ClickHouseAddr)
+	params.ClickHouseAddr = p.addr
+	c := startCollector(t, params)
+	p.close()
+
+	const perRequest = 300
+	// The collector doesn't mask binary data, which makes this test much faster.
+	data := bytes.Repeat([]byte("a"), 3000)
+	records := make([]record, perRequest)
+	var accepted int64
+	for i := 0; ; i++ {
+		for j := range records {
+			records[j] = now(fmt.Appendf(nil, "fill-%d-%d-%s", i, j, data))
+		}
+		body := requestBody(t, records...)
+		status := c.post(t, body, nil)
+		for start := time.Now(); status != http.StatusOK && time.Since(start) < 10*time.Second; status = c.post(t, body, nil) {
+			// A short peak of the memory is no full queue.
+			time.Sleep(500 * time.Millisecond)
+		}
+		if status != http.StatusOK {
+			break
+		}
+		accepted += perRequest
+	}
+	assert.Greater(t, accepted*int64(len(data)), params.QueueBytes*9/10)
+
+	p.open(t)
+	require.Eventually(t, func() bool {
+		return strs(t, db, "SELECT toString(uniqExact(Body)) FROM "+db.Database+".logs")[0] == strconv.FormatInt(accepted, 10)
+	}, 2*time.Minute, time.Second)
 }
 
 // filterMetric is the number of records that the retention filter dropped.

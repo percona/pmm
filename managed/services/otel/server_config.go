@@ -28,7 +28,12 @@ import (
 const (
 	maxRequestBodySize = 4 << 20
 	memoryLimitMiB     = 256
-	batchMaxRecords    = 10000
+
+	// A batch stays in memory until ClickHouse has it, so its bytes and the number of consumers limit the memory that a
+	// ClickHouse outage takes. A single record above the maximum is lost, so it is well above the largest request.
+	batchMinBytes  = 1 << 20
+	batchMaxBytes  = 8 << 20
+	queueConsumers = 4
 
 	fileStorage = "file_storage"
 	otlp        = "otlp"
@@ -189,16 +194,17 @@ type retryOnFailure struct {
 }
 
 type sendingQueue struct {
-	Enabled   bool       `yaml:"enabled"`
-	Storage   string     `yaml:"storage"`
-	Sizer     string     `yaml:"sizer"`
-	QueueSize int64      `yaml:"queue_size"`
-	Batch     queueBatch `yaml:"batch"`
+	Enabled      bool       `yaml:"enabled"`
+	Storage      string     `yaml:"storage"`
+	Sizer        string     `yaml:"sizer"`
+	QueueSize    int64      `yaml:"queue_size"`
+	NumConsumers int        `yaml:"num_consumers"`
+	Batch        queueBatch `yaml:"batch"`
 }
 
 type queueBatch struct {
-	// Without its own sizer the batch inherits "bytes" from the queue.
 	Sizer        string `yaml:"sizer"`
+	MinSize      int    `yaml:"min_size"`
 	MaxSize      int    `yaml:"max_size"`
 	FlushTimeout string `yaml:"flush_timeout"`
 }
@@ -284,11 +290,12 @@ func ServerCollectorConfig(p ServerConfigParams) ([]byte, error) {
 			MaxInterval:     "30s",
 		},
 		SendingQueue: sendingQueue{
-			Enabled:   true,
-			Storage:   fileStorage,
-			Sizer:     "bytes",
-			QueueSize: p.QueueBytes,
-			Batch:     queueBatch{Sizer: "items", MaxSize: batchMaxRecords, FlushTimeout: "5s"},
+			Enabled:      true,
+			Storage:      fileStorage,
+			Sizer:        "bytes",
+			QueueSize:    p.QueueBytes,
+			NumConsumers: queueConsumers,
+			Batch:        queueBatch{Sizer: "bytes", MinSize: batchMinBytes, MaxSize: batchMaxBytes, FlushTimeout: "5s"},
 		},
 	}
 	queueDir := escapeConfmap(p.QueueDir)

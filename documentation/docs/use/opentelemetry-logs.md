@@ -129,7 +129,7 @@ The collector can also mask too much. For example, it stores `--password is requ
 
 ## Delivery
 
-The collector keeps up to 1 GB of accepted logs in a queue on disk, in `/srv/otelcol/server-queue`. The queue survives a restart of PMM Server. If ClickHouse is unavailable, the collector retries until ClickHouse accepts the logs. When the queue is full, the collector refuses new logs.
+The collector keeps up to 1 GB of accepted logs in a queue on disk, in `/srv/otelcol/server-queue`. The queue survives a restart of PMM Server. The collector sends the logs to ClickHouse in batches of at least 1 MB, or after 5 seconds. If ClickHouse is unavailable, the collector retries until ClickHouse accepts the logs. When the queue is full, the collector refuses new logs.
 
 PMM can store a log line twice after a retry.
 

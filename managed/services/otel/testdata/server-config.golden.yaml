@@ -247,9 +247,11 @@ exporters:
             storage: file_storage
             sizer: bytes
             queue_size: 1073741824
+            num_consumers: 4
             batch:
-                sizer: items
-                max_size: 10000
+                sizer: bytes
+                min_size: 1048576
+                max_size: 8388608
                 flush_timeout: 5s
 extensions:
     file_storage:
