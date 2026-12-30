@@ -177,14 +177,7 @@ const SessionsTable: FC = () => {
         }
         getSubRows={(row) => row.serviceSessions}
         muiTableContainerProps={{
-          sx: {
-            flex: 1,
-            // TODO: use theme.shape.borderRadiusMd (8px) once percona-ui
-            // publishes the Shape tokens (percona-ui#37, not in 1.0.23)
-            borderRadius: '8px',
-            border: '1px solid',
-            borderColor: 'divider',
-          },
+          sx: { flex: 1 },
         }}
         muiTopToolbarProps={{
           sx: {

@@ -476,13 +476,6 @@ const AdvisorScheduler: FC = () => {
               selected: row.original.scheduleId === detailsId,
               sx: { cursor: 'pointer' },
             })}
-            muiTableContainerProps={{
-              sx: {
-                borderRadius: 2,
-                border: '1px solid',
-                borderColor: 'divider',
-              },
-            }}
           />
         )}
       </Stack>

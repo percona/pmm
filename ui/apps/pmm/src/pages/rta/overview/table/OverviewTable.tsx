@@ -146,11 +146,6 @@ const OverviewTable: FC<Props> = ({
             flex: 1,
             // Lets the empty state size itself to the visible width with cqw.
             containerType: 'inline-size',
-            // TODO: use theme.shape.borderRadiusMd (8px) once percona-ui
-            // publishes the Shape tokens (percona-ui#37, not in 1.0.23)
-            borderRadius: '8px',
-            border: '1px solid',
-            borderColor: 'divider',
           },
         }}
         muiTableBodyRowProps={({ row }) => ({

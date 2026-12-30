@@ -39,7 +39,8 @@ describe.each(THEMES)('Menu design contract — %s theme', (themeName) => {
       expect(slotStyle(theme, 'MuiPopover', 'paper')).toEqual({
         borderRadius: theme.shape.borderRadiusMd,
         border: `1px solid ${theme.palette.divider}`,
-        boxShadow: ELEVATION_8,
+        // PMM swaps the Figma elevation for its own floating shadow.
+        boxShadow: themeName === 'pmm' ? theme.shadows[8] : ELEVATION_8,
         backgroundImage: 'none',
         scrollbarWidth: 'thin',
         scrollbarColor: `${theme.palette.divider} ${theme.palette.action.hover}`,

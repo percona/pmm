@@ -1,10 +1,13 @@
 import { PaletteMode, ThemeOptions, createTheme } from '@mui/material';
 import { mergeThemeOptions } from '../../merge-theme-options';
 
+import { dialogClasses } from '@mui/material/Dialog';
 import { iconButtonClasses } from '@mui/material/IconButton';
 import { inputBaseClasses } from '@mui/material/InputBase';
 import { listItemIconClasses } from '@mui/material/ListItemIcon';
 import { listItemButtonClasses } from '@mui/material/ListItemButton';
+import { outlinedInputClasses } from '@mui/material/OutlinedInput';
+import { tableCellClasses } from '@mui/material/TableCell';
 import baseThemeOptions, {
   primitives,
   semanticTokensLight,
@@ -56,9 +59,17 @@ const heading = (
   [breakpoints.up('sm')]: { fontSize, lineHeight, letterSpacing },
 });
 
+// The only shadow left: surfaces that float above the page.
+const FLOATING_SHADOW = {
+  light:
+    '0px 1px 2px rgba(20, 18, 24, 0.06), 0px 8px 24px rgba(20, 18, 24, 0.12)',
+  dark: '0px 1px 2px rgba(0, 0, 0, 0.3), 0px 8px 24px rgba(0, 0, 0, 0.45)',
+};
+
 const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
   const tokens = mode === 'light' ? pmmTokensLight : pmmTokensDark;
   const primary = mode === 'light' ? pmmPrimaryLight : pmmPrimaryDark;
+  const baseOptions = baseThemeOptions(mode);
 
   const newOptions: ThemeOptions = {
     palette: {
@@ -66,6 +77,13 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
       surfaces: tokens.surfaces,
       primary,
     },
+    // Sm rounds menu items, Md buttons, inputs and papers, Lg cards, dialogs and tables.
+    // borderRadius keeps the base 5px, since it scales every numeric sx borderRadius.
+    shape: { borderRadiusSm: 6, borderRadiusLg: 12 },
+    // Menus, tooltips, pickers and dialogs start at elevation 8.
+    shadows: baseOptions.shadows?.map((shadow, elevation) =>
+      elevation >= 8 ? FLOATING_SHADOW[mode] : shadow
+    ) as ThemeOptions['shadows'],
     // Line heights are ratios that land on whole pixels.
     typography: {
       fontFamily: fontBody,
@@ -118,20 +136,42 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
       },
       MuiButton: {
         styleOverrides: {
-          root: ({ ownerState }) => {
+          root: ({ ownerState, theme }) => {
             const size = ownerState.size ?? 'medium';
+            const variant = ownerState.variant ?? 'text';
             const sidePadding =
-              ownerState.variant === 'contained' ||
-              ownerState.variant === 'outlined'
+              variant === 'contained' || variant === 'outlined'
                 ? { large: 18, medium: 14, small: 10 }
                 : { large: 12, medium: 10, small: 8 };
+            // Contained keeps a transparent border so it lines up with outlined.
+            const hairline =
+              variant === 'contained' || variant === 'outlined'
+                ? {
+                    borderWidth: 1,
+                    '&:hover': { borderWidth: 1 },
+                    '&.Mui-disabled': { borderWidth: 1 },
+                  }
+                : {};
             return {
+              borderRadius: theme.shape.borderRadiusMd,
               minHeight: { large: 40, medium: 36, small: 30 }[size],
               padding: `4px ${sidePadding[size]}px`,
               // Large keeps its 16px line at 14px text; medium and small stay on 14px lines.
               ...(size === 'large'
                 ? { fontSize: 14, lineHeight: 1.1429 }
                 : { fontSize: 13 }),
+              ...hairline,
+              boxShadow: 'none',
+              '&:hover': { ...hairline['&:hover'], boxShadow: 'none' },
+              // MUI raises contained buttons when pressed or focused; focus gets an outline instead.
+              '&:active': { boxShadow: 'none' },
+              '&.Mui-focusVisible': {
+                boxShadow: 'none',
+                ...(variant === 'contained' && {
+                  outline: `2px solid ${theme.palette.primary.focusVisible}`,
+                  outlineOffset: 2,
+                }),
+              },
             };
           },
         },
@@ -143,16 +183,38 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
           sizeLarge: { width: 36, height: 36, padding: 6 },
         },
       },
+      MuiButtonGroup: {
+        styleOverrides: {
+          root: ({ theme }) => ({ borderRadius: theme.shape.borderRadiusMd }),
+          // Neighbours overlap by one border, now 1px.
+          grouped: {
+            '&:not(:last-of-type)': { marginLeft: '-1px' },
+            '&:not(:first-of-type)': { marginLeft: '-1px' },
+          },
+        },
+      },
       // Medium fields are 40px high and small ones 32px, around a 21px text line.
       MuiOutlinedInput: {
         styleOverrides: {
-          root: ({ ownerState }) =>
-            ownerState.multiline
-              ? {
-                  padding:
-                    ownerState.size === 'small' ? '5.5px 12px' : '9.5px 12px',
-                }
-              : {},
+          root: ({ theme, ownerState }) => ({
+            borderRadius: theme.shape.borderRadiusMd,
+            // Focus keeps its 2px outline so it stays easy to spot.
+            [`& .${outlinedInputClasses.notchedOutline}`]: { borderWidth: 1 },
+            [`&:hover .${outlinedInputClasses.notchedOutline}`]: {
+              borderWidth: 1,
+            },
+            [`&.Mui-disabled .${outlinedInputClasses.notchedOutline}`]: {
+              borderWidth: 1,
+            },
+            [`&.Mui-error:not(.Mui-focused) .${outlinedInputClasses.notchedOutline}`]:
+              {
+                borderWidth: 1,
+              },
+            ...(ownerState.multiline && {
+              padding:
+                ownerState.size === 'small' ? '5.5px 12px' : '9.5px 12px',
+            }),
+          }),
           input: {
             [`&:not(.${inputBaseClasses.inputMultiline})`]: {
               padding: '9.5px 12px',
@@ -190,6 +252,7 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
           },
           // A 32px chip with MUI's 3px margins would make the field 42px.
           tag: { marginTop: 2, marginBottom: 2 },
+          paper: ({ theme }) => ({ boxShadow: theme.shadows[8] }),
         },
       },
       MuiMenuItem: {
@@ -197,6 +260,8 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
           root: ({ theme, ownerState }) => ({
             fontSize: theme.typography.body2.fontSize,
             lineHeight: theme.typography.body2.lineHeight,
+            borderRadius: theme.shape.borderRadiusSm,
+            margin: '0 4px',
             ...(!ownerState.dense && {
               [theme.breakpoints.up('sm')]: { minHeight: 34 },
             }),
@@ -242,19 +307,65 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
             },
           }),
           // Nested under the head so it outranks material-react-table's own sx on header cells.
-          head: {
+          head: ({ theme }) => ({
             '.MuiTableHead-root &': {
               fontSize: '0.75rem',
               fontWeight: 500,
               paddingLeft: 12,
               paddingRight: 12,
+              // A tint over the paper, since PMM's dark pages paint both backgrounds alike.
+              backgroundColor: theme.palette.background.paper,
+              backgroundImage: `linear-gradient(${theme.palette.action.hover}, ${theme.palette.action.hover})`,
             },
-          },
+          }),
+        },
+      },
+      // Framed like a card; the frame closes the table, so its last row needs no line of its own.
+      MuiTableContainer: {
+        styleOverrides: {
+          root: ({ theme }) => ({
+            border: `1px solid ${theme.palette.dividers?.divider}`,
+            borderRadius: theme.shape.borderRadiusLg,
+            [`& tr:last-child > .${tableCellClasses.body}`]: {
+              borderBottom: 0,
+            },
+          }),
         },
       },
       MuiAlert: {
         styleOverrides: {
-          root: ({ theme }) => ({ ...theme.typography.body2 }),
+          root: ({ theme }) => ({
+            ...theme.typography.body2,
+            borderRadius: theme.shape.borderRadiusMd,
+          }),
+        },
+      },
+      MuiPaper: {
+        styleOverrides: {
+          rounded: ({ theme }) => ({
+            borderRadius: theme.shape.borderRadiusMd,
+          }),
+          // Dark mode keeps the surface color instead of MUI's lighter overlay per elevation.
+          elevation: { backgroundImage: 'none' },
+        },
+      },
+      MuiPopover: {
+        styleOverrides: {
+          paper: ({ theme }) => ({ boxShadow: theme.shadows[8] }),
+        },
+      },
+      MuiDialog: {
+        styleOverrides: {
+          paper: ({ theme }) => ({
+            borderRadius: theme.shape.borderRadiusLg,
+            border: `1px solid ${theme.palette.dividers?.divider}`,
+            boxShadow: theme.shadows[24],
+            // Full-screen dialogs fill the window edge to edge.
+            [`&.${dialogClasses.paperFullScreen}`]: {
+              borderRadius: 0,
+              border: 0,
+            },
+          }),
         },
       },
       MuiAppBar: {
@@ -277,14 +388,12 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
       MuiLinearProgress: {
         styleOverrides: {
           root: ({ theme }) => ({
-            height: 10,
-            borderStyle: 'solid',
-            borderRadius: theme.shape.borderRadiusSm,
-            borderColor: theme.palette.divider,
-            backgroundColor: theme.palette.background.default,
+            height: 6,
+            borderRadius: theme.shape.borderRadiusFull,
+            backgroundColor: theme.palette.dividers?.divider,
           }),
           bar: ({ theme }) => ({
-            borderRadius: theme.shape.borderRadiusSm,
+            borderRadius: theme.shape.borderRadiusFull,
             backgroundColor: theme.palette.primary.main,
           }),
         },
@@ -303,6 +412,9 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
       MuiCard: {
         defaultProps: {
           variant: 'outlined',
+        },
+        styleOverrides: {
+          root: ({ theme }) => ({ borderRadius: theme.shape.borderRadiusLg }),
         },
       },
       MuiDrawer: {
@@ -365,7 +477,7 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
     },
   };
 
-  return mergeThemeOptions(baseThemeOptions(mode), newOptions);
+  return mergeThemeOptions(baseOptions, newOptions);
 };
 
 export default pmmThemeOptions;

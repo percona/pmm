@@ -421,6 +421,7 @@ function TaskHistoryTableView({
         enableSorting
         muiTablePaperProps={{
           className: EXTENSIONS_TABLE_CLASS,
+          elevation: 0,
         }}
         initialState={{
           density: 'compact',

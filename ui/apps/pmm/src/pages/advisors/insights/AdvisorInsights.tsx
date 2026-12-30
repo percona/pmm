@@ -615,12 +615,7 @@ const AdvisorInsights: FC = () => {
             };
           }}
           muiTableContainerProps={{
-            sx: {
-              flex: 1,
-              borderRadius: 2,
-              border: '1px solid',
-              borderColor: 'divider',
-            },
+            sx: { flex: 1 },
           }}
         />
         <Menu

@@ -479,6 +479,11 @@ function Table<T extends MRT_RowData>(props: TableProps<T>) {
             '& .MuiTableBody-root tr:last-of-type td': {
               borderBottom: 'none',
             },
+            // A collapsed detail panel after the last row leaves that row last on screen.
+            '& .MuiTableBody-root tr:nth-last-of-type(2):has(+ tr:last-of-type > .Mui-TableBodyCell-DetailPanel:empty) td':
+              {
+                borderBottom: 'none',
+              },
             '& .MuiTableCell-head .MuiCollapse-wrapperInner > .MuiBox-root': {
               gap: 0.5,
             },

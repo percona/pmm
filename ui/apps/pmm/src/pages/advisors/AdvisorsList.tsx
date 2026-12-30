@@ -612,12 +612,7 @@ const AdvisorsList: FC = () => {
             sx: { cursor: 'pointer', opacity: row.original.enabled ? 1 : 0.5 },
           })}
           muiTableContainerProps={{
-            sx: {
-              flex: 1,
-              borderRadius: 2,
-              border: '1px solid',
-              borderColor: 'divider',
-            },
+            sx: { flex: 1 },
           }}
         />
         <AdvisorCheckDetailsPane
