@@ -398,9 +398,12 @@ func TestReconcileStorageKeys(t *testing.T) {
 		members, err := storageKeyMembersToRead(r.db.Querier, time.Now().Add(-storageKeyScanMargin), "", 1)
 		require.NoError(t, err)
 		assert.Empty(t, members, "removed long ago")
+	})
 
-		r = newKeyReconcile(t)
-		first, second = slices.Min(r.memberIDs), slices.Max(r.memberIDs)
+	t.Run("a tick goes on after the host that the last one read", func(t *testing.T) {
+		t.Parallel()
+		r := newKeyReconcile(t)
+		first, second := slices.Min(r.memberIDs), slices.Max(r.memberIDs)
 		r.scheduler.keyReadsPerTick = 1
 		r.tick(t, 0, none)
 		assert.Empty(t, memberKeyItems(t, r.db, first))

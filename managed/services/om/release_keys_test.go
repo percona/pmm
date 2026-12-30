@@ -675,14 +675,18 @@ func TestReleaseStorageKeyStepOutcomes(t *testing.T) {
 	}
 	unavailable := status.Error(codes.Unavailable, "PMM Extensions is unreachable")
 
-	t.Run("a clean-up that cannot be sent is tried again, then given up", func(t *testing.T) {
+	t.Run("a clean-up that cannot be sent is tried again", func(t *testing.T) {
 		t.Parallel()
 		result, ref := dispatch(t, true, pbmStepRef{}, unavailable)
 		assert.Equal(t, StepResultTimedOut, result)
 		assert.Equal(t, 1, ref.FailedReads)
 		require.NotNil(t, ref.FailingSince)
+	})
+
+	t.Run("a clean-up that cannot be sent for long is given up", func(t *testing.T) {
+		t.Parallel()
 		since := time.Now().Add(-releaseTidyPatience - time.Minute)
-		result, ref = dispatch(t, true, pbmStepRef{FailedReads: backupMaxFailedReads - 1, FailingSince: &since}, unavailable)
+		result, ref := dispatch(t, true, pbmStepRef{FailedReads: backupMaxFailedReads - 1, FailingSince: &since}, unavailable)
 		assert.Equal(t, StepResultOk, result)
 		assert.Equal(t, pbmReasonNoOutcome, ref.Reason, "the report names the host as not cleaned up")
 	})
@@ -694,14 +698,14 @@ func TestReleaseStorageKeyStepOutcomes(t *testing.T) {
 		assert.Empty(t, result)
 	})
 
-	t.Run("PMM Extensions that does not know the step ends it at once", func(t *testing.T) {
-		t.Parallel()
-		for keep, want := range map[bool]StepResultKind{true: StepResultOk, false: StepResultFailed} {
+	for keep, want := range map[bool]StepResultKind{true: StepResultOk, false: StepResultFailed} {
+		t.Run(fmt.Sprintf("PMM Extensions that does not know the step ends it at once, keep %t", keep), func(t *testing.T) {
+			t.Parallel()
 			result, ref := dispatch(t, keep, pbmStepRef{}, status.Error(codes.InvalidArgument, "step_kind: unexpected value"))
 			assert.Equal(t, want, result)
 			assert.Equal(t, pbmReasonExtensionsTooOld, ref.Reason)
-		}
-	})
+		})
+	}
 }
 
 func TestReleaseStorageKeyFailureTexts(t *testing.T) {
