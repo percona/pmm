@@ -15,6 +15,7 @@ import Panels from '@components/dashboards/panels';
 import HomeDashboard from '@pages/dashboards/home';
 import HaHealthOverviewDashboard from '@pages/dashboards/ha/haHealthOverview';
 import InsightDashboards, { InsightDashboardsType } from '@pages/dashboards/insight';
+import KubernetesOverviewDashboard from '@pages/dashboards/kubernetes/kubernetesOverview';
 import PmmHealthDashboard from '@pages/dashboards/pmmHealth';
 import pmmTest from '@fixtures/pmmTest';
 import OperatingSystemDashboards, { OperatingSystemDashboardsType } from '@pages/dashboards/operating-system';
@@ -35,6 +36,7 @@ export default class Dashboards extends BasePage {
   readonly haHealthOverview = new HaHealthOverviewDashboard(this.page, () => this.loadAllPanels());
   readonly home = new HomeDashboard(this.page);
   readonly insight: InsightDashboardsType = InsightDashboards;
+  readonly kubernetesOverview = new KubernetesOverviewDashboard(this.page);
   readonly mongo: MongoDashboardsType = MongoDashboards;
   readonly mysql: MysqlDashboardsType = MysqlDashboards;
   readonly os: OperatingSystemDashboardsType = OperatingSystemDashboards;

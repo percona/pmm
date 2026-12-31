@@ -21,6 +21,12 @@ export interface GrafanaDashboard {
   url: string;
 }
 
+export interface GrafanaSearchHit {
+  tags: string[];
+  title: string;
+  uid: string;
+}
+
 export interface GrafanaQueryFrame {
   data: { values: unknown[][] };
   schema: { fields: { name: string }[] };

@@ -349,6 +349,15 @@ export default class HaClusterHelper {
 
   podNames = (): string[] => this.k8sHelper.getPodNames(pmmServerPodSelector).sort();
 
+  /** The chart defaults `k8sClusterId` to it and names its pg-db cluster after it. */
+  releaseName = (): string =>
+    this.k8sHelper
+      .execSilent(
+        `get statefulset ${this.statefulSetName()} '--output=jsonpath={.metadata.labels.app\\.kubernetes\\.io/instance}'`,
+      )
+      .assertSuccess()
+      .stdout.trim();
+
   /** Like {@link nodesFromPod}, for any call: the pod itself answers, not the leader HAProxy routes to. */
   requestFromPod = (
     podName: string,
