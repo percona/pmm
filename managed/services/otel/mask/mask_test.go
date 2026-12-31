@@ -1,0 +1,678 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package mask
+
+import (
+	"encoding/json"
+	"fmt"
+	"math/rand/v2"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+	"unicode/utf8"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func newMasker(tb testing.TB, cfg Config) *Masker {
+	tb.Helper()
+
+	m, err := New(cfg)
+	require.NoError(tb, err)
+	return m
+}
+
+const (
+	letters  = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+	alphanum = letters + "0123456789"
+	// What a password can hold too. Each of these ends a value in some notation.
+	punctuation = ` "'\,;:&@/#%$()[]{}<>=|!?*+~^` + "`"
+)
+
+func random(charset string, n int) string {
+	b := make([]byte, n)
+	for i := range b {
+		b[i] = charset[rand.IntN(len(charset))]
+	}
+	return string(b)
+}
+
+// randomSecret returns a password with quotes, blanks and punctuation in it.
+func randomSecret() string {
+	return random(letters, 1) + random(alphanum+punctuation+punctuation, 18) + random(alphanum, 5)
+}
+
+// requireMasked fails when 4 characters in a row of the secret are left, that aren't part of the text around it.
+func requireMasked(t *testing.T, m *Masker, text, around, secret string) {
+	t.Helper()
+
+	masked := m.Text(text)
+	require.Contains(t, masked, Mark, text)
+	readable := strings.ReplaceAll(masked, Mark, "\n")
+	for i := range len(secret) - 3 {
+		part := secret[i : i+4]
+		if !strings.Contains(around, part) {
+			require.NotContains(t, readable, part, "%s\nis stored as\n%s", text, masked)
+		}
+	}
+	require.Equal(t, masked, m.Text(masked), "masking twice, of %s", text)
+	require.True(t, utf8.ValidString(masked))
+}
+
+func lines(tb testing.TB, name string) []string {
+	tb.Helper()
+
+	b, err := os.ReadFile(filepath.Join("testdata", name))
+	require.NoError(tb, err)
+	res := strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
+	require.NotEmpty(tb, res)
+	return res
+}
+
+func asJSON(tb testing.TB, v any) string {
+	tb.Helper()
+
+	b, err := json.Marshal(v)
+	require.NoError(tb, err)
+	return string(b)
+}
+
+// wrappings are the ways in which a text gets into a log line.
+func wrappings(tb testing.TB, text string) []string {
+	tb.Helper()
+
+	inner := asJSON(tb, map[string]any{"msg": text, "user": "bob"})
+	return []string{
+		text,
+		"2026-12-31T10:00:00Z INFO db1 " + text,
+		"first line\n" + text,
+		"first line\r\n" + text + "\nlast line",
+		inner,
+		asJSON(tb, []any{"ok", text}),
+		asJSON(tb, map[string]any{"line": inner}),
+		"payload " + inner,
+		asJSON(tb, map[string]any{"line": "first line\n" + text}),
+		"sent " + asJSON(tb, map[string]any{"line": "first line\n" + text}),
+		// JSON that was cut.
+		strings.TrimSuffix(inner, "}"),
+	}
+}
+
+// samples are texts of each kind that must be masked. SECRET stands for the secret.
+var samples = []string{
+	// Commands.
+	"curl -u bob:SECRET http://app/", "curl -sSu bob:SECRET http://app/", "curl -ubob:SECRET http://app/", "curl --user bob:SECRET http://app/",
+	"curl http://app/ --proxy-user bob:SECRET", "curl -b sid=SECRET http://app/", "curl --cookie sid=SECRET http://app/",
+	"curl --oauth2-bearer SECRET http://app/", "curl -s \\\n  -u bob:SECRET http://app/", "curl --user=bob:SECRET http://app/",
+	"wget -u SECRET http://app/", "wget --user bob --password SECRET http://app/", "/usr/bin/curl -k -U bob:SECRET http://app/",
+	"redis-cli -h db1 -a SECRET ping", "valkey-cli -a SECRET ping", "redis-cli --pass SECRET ping",
+	"mysql -u root -pSECRET", "mysql -uroot -h db1 -p SECRET app", "mysqldump -uroot -pSECRET app", "mysqladmin -pSECRET status",
+	"mariadb -pSECRET", "mongo -u admin -p SECRET", "mongosh db1 -u admin -p SECRET", "mongodump -p SECRET", "mongorestore -p SECRET",
+	"sshpass -p SECRET ssh db1", "sshpass -pSECRET ssh db1", "xtrabackup --backup -u root -pSECRET", "xtrabackup --backup --password=SECRET",
+	"docker login -u bob -p SECRET registry", "podman login -p SECRET registry", "helm registry login -u bob -p SECRET registry",
+	"AUTH SECRET", "AUTH default SECRET", `"AUTH" "default" "SECRET"`, "ACL SETUSER bob on >SECRET ~* +@all", "HELLO 3 AUTH default SECRET",
+	`"ACL" "SETUSER" "bob" "on" ">SECRET"`,
+	`db.auth("bob", "SECRET")`, `db.auth({user: "bob", pwd: "SECRET"})`, "requirepass SECRET", "masterauth SECRET", "CONFIG SET requirepass SECRET",
+	"sentinel auth-pass mymaster SECRET",
+	// SQL.
+	"CREATE USER a IDENTIFIED BY 'SECRET'", `create user a identified by "SECRET"`, "ALTER USER a IDENTIFIED WITH caching_sha2_password BY 'SECRET'",
+	"CREATE USER a IDENTIFIED WITH mysql_native_password AS 'SECRET'", "CREATE USER a IDENTIFIED VIA ed25519 USING PASSWORD('SECRET')",
+	"IDENTIFIED BY PASSWORD 'SECRET'", "IDENTIFIED BY SECRET",
+	"ALTER ROLE a PASSWORD 'SECRET'", "ALTER ROLE a WITH ENCRYPTED PASSWORD E'SECRET'", "ALTER ROLE a PASSWORD $$SECRET$$", "alter role a password 'SECRET'",
+	"SET PASSWORD = 'SECRET'", "SET PASSWORD FOR 'a'@'h' = 'SECRET'", "SET PASSWORD FOR a = PASSWORD('SECRET')", "SELECT PASSWORD('SECRET')",
+	"CHANGE REPLICATION SOURCE TO SOURCE_PASSWORD='SECRET'", "CREATE USER MAPPING FOR a SERVER s OPTIONS (user 'a', password 'SECRET')",
+	"[Note] [MY-010454] [Server] A temporary password is generated for root@localhost: SECRET",
+	// Addresses.
+	"postgres://bob:SECRET@db1:5432/app", "mongodb+srv://bob:SECRET@db1/app", "postgres://bob@server1:SECRET@db1/app", "dial http://:SECRET@db1/",
+	`postgres:\/\/bob:SECRET@db1\/app`, "https://SECRETTOKEN@github.com/percona/pmm",
+	"bob:SECRET@tcp(db1:3306)/app", "dsn=bob:SECRET@tcp(db1:3306)/app", "connect to bob:SECRET@unix(/tmp/mysql.sock)/app", "bob:SECRET@udp(db1:3306)/",
+	"DefaultEndpointsProtocol=https;AccountKey=SECRET;EndpointSuffix=x", "https://blob/x?sv=1&sig=SECRET", "GET /cb?access_token=SECRET&state=1",
+	// A name and its value side by side.
+	`("DB_PASSWORD", "SECRET")`, "- name: DB_PASSWORD\n  value: SECRET", "{Name:DB_PASSWORD Value:SECRET}", `<property name="password" value="SECRET"/>`,
+	`<entry key="password">SECRET</entry>`, "<password>SECRET</password>", `name: "API_TOKEN", value: "SECRET"`,
+	`SHOW: Variable_name=requirepass Value=SECRET`,
+	// Names of environment variables.
+	"TLS_KEY=SECRET", "REGISTRY_AUTH=SECRET", `"auth": "SECRET`, "SSH_KEY: SECRET", "bindpw: SECRET", "dbpass=SECRET", "Proxy-Authorization: SECRET",
+	"Authorization: Basic SECRET", "sent Bearer aaaaaaSECRET", "token -> SECRET", "password%3DSECRET", "password[0]=SECRET", "user[password]=SECRET",
+	`{"a":"password\u003dSECRET"`,
+	`~ password = null -> "SECRET"`, `~ password = "" -> "SECRET"`, `~ password = "[REDACTED]" => "SECRET"`, "key AKIA" + "ABCDEFGHIJKLMNOPSECRET",
+}
+
+// tokens returns one token of each format that shows by itself what it is.
+func tokens() map[string]string {
+	hexadecimal := "0123456789abcdef"
+	base64 := alphanum + "_-"
+	jwt := "ey" + "J" + random(alphanum, 20) + "." + random(base64, 40) + "." + random(base64, 43)
+	return map[string]string{
+		"AWS key id":            "AK" + "IA" + random("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", 16),
+		"AWS temporary key id":  "AS" + "IA" + random("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", 16),
+		"GitHub":                "gh" + "p_" + random(alphanum, 36),
+		"GitHub OAuth":          "gh" + "o_" + random(alphanum, 36),
+		"GitHub user":           "gh" + "u_" + random(alphanum, 36),
+		"GitHub server":         "gh" + "s_" + random(alphanum, 36),
+		"GitHub refresh":        "gh" + "r_" + random(alphanum, 36),
+		"GitHub fine-grained":   "github" + "_pat_" + random(alphanum, 22) + "_" + random(alphanum, 59),
+		"GitLab":                "gl" + "pat-" + random(base64, 20),
+		"GitLab runner":         "gl" + "rt-" + random(base64, 20),
+		"GitLab deploy":         "gl" + "dt-" + random(base64, 20),
+		"Slack bot":             "xo" + "xb-" + random("0123456789", 12) + "-" + random(alphanum, 24),
+		"Slack user":            "xo" + "xp-" + random("0123456789", 12) + "-" + random(alphanum, 24),
+		"Slack client":          "xo" + "xc-" + random("0123456789", 12) + "-" + random(hexadecimal, 32),
+		"Slack cookie":          "xo" + "xd-" + random(alphanum+"%/+", 60),
+		"Google OAuth client":   "GOC" + "SPX-" + random(base64, 28),
+		"Google OAuth":          "ya" + "29." + random(base64, 60),
+		"Vault, older":          "s" + "." + random(alphanum, 24),
+		"JWT with blanks":       "ey" + "Ai" + random(alphanum, 20) + "." + random(base64, 40) + "." + random(base64, 43),
+		"JWT with a line break": "ew" + "og" + random(alphanum, 20) + "." + random(base64, 40) + "." + random(base64, 43),
+		"JWT with CRLF":         "ew" + "0K" + random(alphanum, 20) + "." + random(base64, 40) + "." + random(base64, 43),
+		"Slack app":             "xa" + "pp-1-" + random(alphanum, 11) + "-" + random(hexadecimal, 40),
+		"Slack hook":            "https://hooks.slack" + ".com/services/T" + random(alphanum, 8) + "/B" + random(alphanum, 8) + "/" + random(alphanum, 24),
+		"JWT":                   jwt,
+		"Grafana":               "gl" + "sa_" + random(alphanum, 32) + "_" + random(hexadecimal, 8),
+		"Grafana Cloud":         "gl" + "c_" + random(alphanum, 40),
+		"PMM":                   "pm" + "mat_" + random(alphanum, 32),
+		"Stripe":                "sk" + "_live_" + random(alphanum, 24),
+		"Stripe restricted":     "rk" + "_test_" + random(alphanum, 24),
+		"Google":                "AI" + "za" + random(base64, 35),
+		"npm":                   "np" + "m_" + random(alphanum, 36),
+		"Vault":                 "hv" + "s." + random(alphanum, 24),
+		"SendGrid":              "S" + "G." + random(base64, 22) + "." + random(base64, 43),
+		"sk":                    "s" + "k-proj-" + random(base64, 40),
+		"private key":           "-----BEGIN RSA PRIVATE" + " KEY-----\n" + random(alphanum+"+/", 64) + "\n-----END",
+		"OpenSSH key":           "-----BEGIN OPENSSH PRIVATE" + " KEY-----\n" + random(alphanum+"+/", 64),
+		"key without a type":    "-----BEGIN PRIVATE" + " KEY-----\n" + random(alphanum+"+/", 64),
+		"bcrypt":                "$2y$10$" + random(alphanum+"./", 53),
+		"argon2":                "$argon2id$v=19$m=65536,t=3,p=4$" + random(alphanum, 22) + "$" + random(alphanum, 43),
+		"sha512crypt":           "$6$" + random(alphanum, 16) + "$" + random(alphanum+"./", 86),
+		"sha256crypt":           "$5$" + random(alphanum, 16) + "$" + random(alphanum+"./", 43),
+		"yescrypt":              "$y$j9T$" + random(alphanum, 22) + "$" + random(alphanum, 43),
+		"apr1":                  "$apr1$" + random(alphanum, 8) + "$" + random(alphanum, 22),
+		"caching_sha2_password": "$A$005$" + random(alphanum, 63),
+		"mysql_native_password": "*" + random("0123456789ABCDEF", 40),
+		"SCRAM":                 "SCRAM-SHA-256$4096:" + random(alphanum, 24) + "$" + random(alphanum, 44) + ":" + random(alphanum, 44),
+		"PostgreSQL MD5":        "md5" + random(hexadecimal, 32),
+	}
+}
+
+func TestSamples(t *testing.T) {
+	t.Parallel()
+
+	m := newMasker(t, Config{})
+	for _, sample := range samples {
+		t.Run(sample, func(t *testing.T) {
+			t.Parallel()
+
+			for range 20 {
+				secret := randomSecret()
+				if strings.Contains(sample, "TOKEN@") {
+					secret = random(alphanum, 24)
+				}
+				text := strings.ReplaceAll(sample, "SECRET", secret)
+				for _, wrapped := range wrappings(t, text) {
+					requireMasked(t, m, wrapped, strings.Join(wrappings(t, sample), " "), secret)
+				}
+			}
+		})
+	}
+}
+
+func TestTokens(t *testing.T) {
+	t.Parallel()
+
+	m := newMasker(t, Config{})
+	for range 20 {
+		for kind, token := range tokens() {
+			for _, text := range []string{token, "used " + token + " ok", "(" + token + ")", `"` + token + `"`, "x=" + token, "a\t" + token + ", b", "x%3D" + token, "\x1b[1;31m" + token + "\x1b[0m"} {
+				for _, wrapped := range wrappings(t, text) {
+					masked := m.Text(wrapped)
+					// The start of a token is the same for all of its kind.
+					rest := token[min(len(token)-16, 20):]
+					for i := range len(rest) - 5 {
+						require.NotContains(t, masked, rest[i:i+6], "%s in %s is stored as %s", kind, wrapped, masked)
+					}
+					require.Equal(t, masked, m.Text(masked))
+				}
+			}
+		}
+	}
+	assert.Equal(t, "push "+Mark, m.Text("push gh"+"p_abcdefghijklmnopqrstuvwxyz0123456789 ok"))
+}
+
+// secretNames are names in the notations that logs have, for the table in the documentation.
+func secretNames() []string {
+	res := []string{ //nolint:prealloc
+		"password", "passwd", "passphrase", "passcode", "pass", "pwd", "secret", "token", "credential", "credentials", "authorization", "cookie", "signature",
+		"sig", "requirepass", "masterauth", "db_password", "PGPASSWORD", "MYSQL_ROOT_PASSWORD", "dbPassword", "passwordHash", "smtp_pass", "DB_PASS", "dbPass",
+		"client.secret", "client-secret", "clientSecret", "SECRET_KEY_BASE", "Set-Cookie", "X-Auth-Token", "accessToken", "refresh_token",
+	}
+	for _, kind := range []string{"api", "access", "private", "encryption", "account", "signing", "shared", "master"} {
+		title := strings.ToUpper(kind[:1]) + kind[1:]
+		res = append(res, kind+"_key", kind+"-key", kind+".key", kind+"key", kind+"Key", title+"Key", "x_"+kind+"_key", strings.ToUpper(kind)+"_KEY", "X-"+title+"-Key")
+	}
+	return res
+}
+
+func TestNamesInText(t *testing.T) {
+	t.Parallel()
+
+	m := newMasker(t, Config{Names: []string{"badge_no"}})
+	forms := []string{
+		"%s=%s", "%s = %s", "%s: %s", "%s:%s", "%s => %s", "%s:=%s", "%s='%s'", `%s="%s"`, `"%s":"%s"`, `"%s" : "%s"`, `'%s': '%s'`, `"%s" => "%s"`, `\"%s\":\"%s\"`,
+		`\\\"%s\\\": \\\"%s\\\"`, `%s=\"%s\"`, "--%s %s", "--%s=%s", "-%s '%s'", "map[%s:%s]", "map[%s:[%s]]", "{%s:%s}", "`%s`=%s", "<%s>%s", "%s\t=\t%s", "%s:\n  %s",
+	}
+	for _, name := range append(secretNames(), "badge_no", "BADGE_NO", "user.badge_no") {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			for _, form := range forms {
+				for range 2 {
+					secret := randomSecret()
+					for _, wrapped := range wrappings(t, fmt.Sprintf(form, name, secret)) {
+						requireMasked(t, m, wrapped, strings.Join(wrappings(t, fmt.Sprintf(form, name, "")), " "), secret)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestMustMask(t *testing.T) {
+	t.Parallel()
+
+	m := newMasker(t, Config{})
+	for _, line := range lines(t, "must-mask.txt") {
+		require.Contains(t, line, "hunter2")
+		for range 10 {
+			secret := random(letters, 1) + random(alphanum, 23)
+			if !json.Valid([]byte(line)) {
+				secret = randomSecret()
+			}
+			text := strings.ReplaceAll(line, "hunter2", secret)
+			for _, wrapped := range wrappings(t, text) {
+				requireMasked(t, m, wrapped, line+strings.Join(wrappings(t, ""), " "), secret)
+			}
+		}
+	}
+}
+
+func TestMustKeep(t *testing.T) {
+	t.Parallel()
+
+	m := newMasker(t, Config{})
+	for _, line := range append(lines(t, "must-keep.txt"), lines(t, "known-gaps.txt")...) {
+		for _, wrapped := range wrappings(t, line) {
+			assert.Equal(t, wrapped, m.Text(wrapped))
+		}
+	}
+	assert.Equal(t, "\xff\xfe binary", m.Text("\xff\xfe binary"))
+	assert.Empty(t, m.Text(""))
+}
+
+func TestText(t *testing.T) {
+	t.Parallel()
+
+	m := newMasker(t, Config{})
+	for text, want := range map[string]string{
+		"user=bob password=a b token=c":                          "user=bob password=[REDACTED]",
+		"password: abc":                                          "password: [REDACTED]",
+		`password = "abc"`:                                       "password = [REDACTED]",
+		"Authorization: Bearer abc":                              "Authorization: [REDACTED]",
+		"root:dbpw=abc@tcp(db1:3306)/app":                        "root:[REDACTED]",
+		"root:abc@tcp(db1:3306)/app":                             "root:[REDACTED]",
+		"to postgres://u:abc@h/db":                               "to postgres://[REDACTED]",
+		"password=true user=bob token=abc":                       "password=true user=bob token=[REDACTED]",
+		"(using password: YES) password=abc":                     "(using password: YES) password=[REDACTED]",
+		"password=[REDACTED] user=bob":                           "password=[REDACTED] user=bob",
+		"password=[REDACTED]abc":                                 "password=[REDACTED]",
+		"password=[REDACTED] token=abc":                          "password=[REDACTED] token=[REDACTED]",
+		"password='none' user=bob":                               "password='none' user=bob",
+		"Password: ":                                             "Password: ",
+		`msg="wrong password:"`:                                  `msg="wrong password:"`,
+		"PASSWORD=\"\"":                                          "PASSWORD=\"\"",
+		"mysql -u root -px -h db":                                "mysql -u root -p[REDACTED]",
+		"auth service password=abc at start":                     "auth service password=[REDACTED]",
+		"auth service abc":                                       "auth [REDACTED]",
+		"token=abc\nnext line":                                   "token=[REDACTED]",
+		`{"password":"abc","user":"bob"}`:                        `{"password":"[REDACTED]","user":"bob"}`,
+		`{ "b": 1.50, "password" : [1, 2], "a" : "x" }`:          `{ "b": 1.50, "password" : "[REDACTED]", "a" : "x" }`,
+		`{"a":{"DB_PASS":{"x":"y"}},"n":123456789012345678901}`:  `{"a":{"DB_PASS":"[REDACTED]"},"n":123456789012345678901}`,
+		`{"a":"password=x","a":"ok"}`:                            `{"a":"password=[REDACTED]","a":"ok"}`,
+		`{"password":"x","password":"y"}`:                        `{"password":"[REDACTED]","password":"[REDACTED]"}`,
+		`{"p\u0061ssword":"x"}`:                                  `{"p\u0061ssword":"[REDACTED]"}`,
+		`{"password":12,"token":true,"secret":"","pwd":null}`:    `{"password":"[REDACTED]","token":"[REDACTED]","secret":"","pwd":null}`,
+		`{"a":"<b> & password=x"}`:                               `{"a":"<b> & password=[REDACTED]"}`,
+		`{"line":"{\"token\":\"x\",\"user\":\"bob\"}"}`:          `{"line":"{\"token\":\"[REDACTED]\",\"user\":\"bob\"}"}`,
+		`{"env":[{"name":"DB_PASSWORD","value":"x"}],"b":1}`:     `{"env":[{"name":"DB_PASSWORD","value":"[REDACTED]"}],"b":1}`,
+		`{"env":[{"value":"x","name":"DB_HOST"}]}`:               `{"env":[{"value":"x","name":"DB_HOST"}]}`,
+		`{"args":["mysql","--password","x","-h","db"],"b":1}`:    `{"args":["mysql","--password","[REDACTED]"],"b":1}`,
+		`{"args":["mysql","-uroot","-px","db"],"b":1}`:           `{"args":["mysql","-uroot","-p[REDACTED]"],"b":1}`,
+		`["curl","-s","-u","bob:x","http://app"]`:                `["curl","-s","-u","[REDACTED]"]`,
+		`["redis-cli","-a",12345]`:                               `["redis-cli","-a","[REDACTED]"]`,
+		`["Authorization: Bearer abc","ok"]`:                     `["Authorization: [REDACTED]","ok"]`,
+		`["a",["token","x"],"b"]`:                                `["a",["token","[REDACTED]"],"b"]`,
+		`{"auths":{"registry":{"auth":"eDp5"}}}`:                 `{"auths":{"registry":{"auth":"[REDACTED]"}}}`,
+		"{\"a\":1}\n{\"password\":\"x\"}":                        "{\"a\":1}\n{\"password\":[REDACTED]",
+		`log {"password":"x","user":"bob"}`:                      `log {"password":"[REDACTED]","user":"bob"}`,
+		`log {"password":"x","user":"bob"} done`:                 `log {"password":[REDACTED]`,
+		`token=x {"password":"x","user":"bob"}`:                  `token=[REDACTED]`,
+		`password={"a":"x","user":"bob"}`:                        `password=[REDACTED]`,
+		`{"value":"x","name":"PGPASSWORD"}`:                      `{"value":"[REDACTED]","name":"PGPASSWORD"}`,
+		`log {"value":"x","name":"PGPASSWORD"}`:                  `log {"value":"[REDACTED]","name":"PGPASSWORD"}`,
+		"checked Pass::run and Token::Parse(x)":                  "checked Pass::run and Token::Parse(x)",
+		"password::abc def":                                      "password:[REDACTED]",
+		"żółć İK password=abc":                                   "żółć İK password=[REDACTED]",
+		"sent https://registry:4873/percona to bob@example.com.": "sent https://registry:4873/percona to bob@example.com.",
+	} {
+		assert.Equal(t, want, m.Text(text), text)
+		assert.Equal(t, want, m.Text(want), text)
+	}
+}
+
+func TestTwoSecrets(t *testing.T) {
+	t.Parallel()
+
+	m := newMasker(t, Config{})
+	const other = "Zq9vXyW7"
+	for _, first := range samples {
+		first = strings.ReplaceAll(first, "SECRET", other)
+		for _, second := range samples {
+			if strings.HasPrefix(second, `"auth"`) || strings.HasPrefix(second, "IDENTIFIED BY P") {
+				continue
+			}
+			secret := random(letters, 1) + random(alphanum, 23)
+			for _, sep := range []string{" ", "\n", "; "} {
+				masked := m.Text(first + sep + strings.ReplaceAll(second, "SECRET", secret))
+				require.NotContains(t, masked, other, first)
+				require.NotContains(t, masked, secret, first+sep+second)
+			}
+		}
+	}
+}
+
+func TestNesting(t *testing.T) {
+	t.Parallel()
+
+	m := newMasker(t, Config{})
+	nested := func(levels int, inner string) string {
+		return strings.Repeat(`{"a":[`, levels) + inner + strings.Repeat(`]}`, levels)
+	}
+	assert.Equal(t, nested(15, `{"password":"[REDACTED]"}`), m.Text(nested(15, `{"password":"x"}`)))
+	assert.Equal(t, nested(15, `"password=[REDACTED]"`), m.Text(nested(15, `"password=x"`)))
+	masked := m.Text(nested(1000, `"password=hunter2"`))
+	assert.NotContains(t, masked, "hunter2")
+	assert.True(t, json.Valid([]byte(masked)))
+	assert.NotContains(t, m.Text(nested(20000, `"password=hunter2"`)), "hunter2")
+	assert.Equal(t, nested(16, `[]`), m.Text(nested(16, `[]`)))
+}
+
+func TestIsSecretName(t *testing.T) {
+	t.Parallel()
+
+	m := newMasker(t, Config{Names: []string{"badge_no", "X-Internal"}})
+	for _, name := range append(secretNames(),
+		"db.password", "dbpassword", "password2", "sslPassphrase", "userPassHash", "MYSQL_PWD", "secrets", "client.secret.id", "secretkey",
+		"aws_secret_access_key", "awsSecretAccessKey", "AWS_ACCESS_KEY_ID", "private.key", "SSL_PRIVATE_KEY", "tokens", "token_count", "accesstoken",
+		"redis.requirepass", "http.request.header.authorization", "cookies", "gcpCredentials", "passwordhash", "dbpass", "rootpwd", "bindpw", "DBPASS", "auth",
+		"TLS_KEY", "REGISTRY_AUTH", "x-sig", "API key", "badge_no", "Badge_No", "user.badge_no", "x-internal",
+		"pass2", "Pass", "PASS", "DB.PASS", "db2pass", "dbPassKey", "PwdID", "PASS_HASH", "pwd-x",
+	) {
+		assert.True(t, m.IsSecretName(name), name)
+	}
+	for _, name := range []string{
+		"bypass", "compass", "BYPASS", "ByPassed", "Compass", "passive", "Passive", "passport", "PASSPORT", "passenger", "Passenger2", "dbpasscount", "cpwdx",
+		"secretary", "tokenizer", "tokenized", "key", "primary_key", "keyboard", "access", "author", "db.name", "private", "encryption", "auth.method",
+		"cookiecutter", "passwordless", "signal", "sigterm", "design", "mybadge_no", "badge_no2", "badge", "internal", "", "k", "PRIMARY KEY", "TLS_KEY_PATH",
+	} {
+		assert.False(t, m.IsSecretName(name), name)
+	}
+}
+
+func TestConfig(t *testing.T) {
+	t.Parallel()
+
+	m := newMasker(t, Config{
+		Names:    []string{"Badge_No"},
+		Patterns: []string{`ACME-\d+`, `(?i)wallet `, `\Qa.b$c`, `^start`},
+	})
+	for text, want := range map[string]string{
+		"badge_no=4711 ok":                      "badge_no=[REDACTED]",
+		"BADGE_NO: 4711":                        "BADGE_NO: [REDACTED]",
+		`{"badge_no":[4711],"n":1}`:             `{"badge_no":"[REDACTED]","n":1}`,
+		`{"name":"badge_no","value":4711}`:      `{"name":"badge_no","value":"[REDACTED]"}`,
+		"used ACME-123 twice":                   "used [REDACTED]",
+		"token=abc ACME-123":                    "token=[REDACTED]",
+		"ACME-123 token=abc":                    "[REDACTED]",
+		`{"a":"used ACME-123 twice","b":"ok"}`:  `{"a":"used [REDACTED]","b":"ok"}`,
+		"my WALLET 9f8e":                        "my [REDACTED]",
+		"x a.b$c y":                             "x [REDACTED]",
+		"started, not at the start":             "[REDACTED]",
+		"not the start, no badge, no aXb$c, ok": "not the start, no badge, no aXb$c, ok",
+	} {
+		assert.Equal(t, want, m.Text(text), text)
+	}
+
+	m = newMasker(t, Config{Patterns: []string{`4111\d{12}`}})
+	for text, want := range map[string]string{
+		`{"card":4111111111111111,"n":4}`: `{"card":"[REDACTED]","n":4}`,
+		`[4111111111111111,5]`:            `["[REDACTED]",5]`,
+	} {
+		assert.Equal(t, want, m.Text(text))
+	}
+}
+
+func TestConfigErrors(t *testing.T) {
+	t.Parallel()
+
+	many := make([]string, 26)
+	for i := range many {
+		many[i] = fmt.Sprintf("name%d", i)
+	}
+	for _, tc := range []struct {
+		cfg  Config
+		want string
+	}{
+		{Config{Names: []string{"a"}}, "name 'a': should be 2 to 64 letters, digits, '_', '-' or '.'"},
+		{Config{Names: []string{"a b"}}, "name 'a b': should be 2 to 64 letters, digits, '_', '-' or '.'"},
+		{Config{Names: []string{""}}, "name '': should be 2 to 64 letters, digits, '_', '-' or '.'"},
+		{Config{Names: []string{strings.Repeat("a", 65)}}, "name '" + strings.Repeat("a", 65) + "': should be 2 to 64 letters, digits, '_', '-' or '.'"},
+		{Config{Patterns: []string{"ok", "a("}}, "pattern 'a(': missing closing )"},
+		{Config{Patterns: []string{"(?=a)"}}, "pattern '(?=a)': invalid or unsupported Perl syntax: `(?=`"},
+		{Config{Patterns: []string{"x*"}}, "pattern 'x*': should not match an empty text"},
+		{Config{Patterns: []string{""}}, "pattern '': should not match an empty text"},
+		{Config{Patterns: []string{strings.Repeat("a", 501)}}, "pattern '" + strings.Repeat("a", 501) + "': should be up to 500 characters"},
+		{Config{Names: many, Patterns: many[:25]}, "should be at most 50 names and patterns together"},
+	} {
+		_, err := New(tc.cfg)
+		require.EqualError(t, err, tc.want)
+	}
+	newMasker(t, Config{Names: many[:25], Patterns: many[:25]})
+	newMasker(t, Config{Patterns: []string{strings.Repeat("ż", 500), "(?P<a>x)", "(?P<a>y)"}})
+}
+
+func TestSecretFields(t *testing.T) {
+	t.Parallel()
+
+	m := newMasker(t, Config{})
+	assert.Equal(t, []bool{true, false}, m.SecretFields([]string{"password", "user"}, []string{"x", "bob"}))
+	assert.Equal(t, []bool{false, true, false}, m.SecretFields([]string{"Name", "Value", "n"}, []string{"DB_PASSWORD", "x", "1"}))
+	assert.Equal(t, []bool{true, false}, m.SecretFields([]string{"v", "k"}, []string{"x", "token"}))
+	assert.Equal(t, []bool{false, false}, m.SecretFields([]string{"name", "value"}, []string{"bob", "x"}))
+}
+
+func TestList(t *testing.T) {
+	t.Parallel()
+
+	m := newMasker(t, Config{})
+	assert.Equal(t, []string{"--password", Mark}, m.List([]string{"--password", "x", "-h"}))
+	assert.Equal(t, []string{"a", "token=" + Mark, "", "b"}, m.List([]string{"a", "token=x", "", "b"}))
+	assert.Empty(t, m.List(nil))
+}
+
+// Each word of a rule must lead to a secret, so a rule never misses a text because of a wrong trigger word.
+func TestTriggerWords(t *testing.T) {
+	t.Parallel()
+
+	texts := lines(t, "must-mask.txt")
+	for _, name := range secretNames() {
+		texts = append(texts, name+"=SECRET")
+	}
+	for i := range 16 {
+		texts = append(texts, fmt.Sprintf("*%X", i)+strings.Repeat("A", 39))
+	}
+	texts = append(texts, samples...)
+	for _, token := range tokens() {
+		texts = append(texts, token)
+	}
+	texts = append(texts, triggerSamples...)
+	for _, r := range newMasker(t, Config{}).rules {
+		for _, word := range r.words {
+			assert.Equal(t, strings.ToLower(word), word)
+			m := &Masker{triggers: newTriggers([]rule{{words: []string{word}, find: r.find}})}
+			var hits int
+			for _, text := range texts {
+				if m.firstSecret(text) < len(text) {
+					hits++
+				}
+			}
+			assert.NotZero(t, hits, "no text for the trigger word '%s'", word)
+		}
+	}
+}
+
+func FuzzMask(f *testing.F) {
+	for _, name := range []string{"must-mask.txt", "must-keep.txt"} {
+		for _, line := range lines(f, name) {
+			f.Add(line, "a b")
+		}
+	}
+	for _, sample := range samples {
+		f.Add(sample, "x")
+	}
+	m := newMasker(f, Config{Names: []string{"badge_no"}, Patterns: []string{`ACME-\d+`}})
+	f.Fuzz(func(t *testing.T, before, after string) {
+		const secret = "Zq9vXyW7kP"
+		if strings.Contains(before+after, secret[:4]) {
+			t.Skip()
+		}
+		masked := m.Text(before)
+		require.Equal(t, masked, m.Text(masked), "masking twice")
+		if utf8.ValidString(before) {
+			require.True(t, utf8.ValidString(masked))
+		}
+		for _, text := range []string{
+			before + " password=" + secret + after,
+			before + " AKIA" + "ABCDEFGHIJKLMNOP " + secret + after,
+			before + "\nbadge_no: " + secret + after,
+			asJSON(t, map[string]any{"a": before, "token": []any{after, secret}}),
+			asJSON(t, map[string]any{"a": before + "\tACME-1" + secret, "b": after}),
+			asJSON(t, []any{before, after, "--password", secret}),
+		} {
+			require.NotContains(t, m.Text(text), secret, text)
+		}
+	})
+}
+
+// longLines returns the texts that cost the most: a trigger word of a rule everywhere, and no secret.
+func longLines(tb testing.TB, m *Masker) map[string]string {
+	tb.Helper()
+
+	res := map[string]string{
+		"values that are no secret": "password=true ", "addresses": "http://db1:8080/x ", "addresses with a user": "a: http://b ", "no blanks": "a:b://", "JWT": "eyJ",
+		"JWT with dashes": "-eyJ", "accounts": "a: @tcp(", "backslashes": `\`, "keys": "-----BEGIN ", "names with a value": "name=token ", "options": "--token-",
+		"commands": "curl mysql login redis-cli ", "SET PASSWORD": "set password for ", "identified": `identified\nwith\n`, "brackets": "[", "JSON": `{"a":`,
+		"names": "token", "JSON lists": `["a"],`, "braces": "{",
+	}
+	var all strings.Builder
+	for _, r := range m.rules {
+		for _, word := range r.words {
+			// A blank can make the next word a secret, as in "requirepass x", and so can the word itself.
+			for _, behind := range []string{" ", ", ", "true "} {
+				part := word + behind
+				if m.Text(part+part+part) == part+part+part {
+					res["word "+word] = part
+					all.WriteString(part)
+					break
+				}
+			}
+			require.Contains(tb, res, "word "+word)
+		}
+	}
+	res["all words"] = all.String()
+	return res
+}
+
+func TestLongLines(t *testing.T) {
+	t.Parallel()
+
+	m := newMasker(t, Config{})
+	measure := func(part string, size int) time.Duration {
+		text := strings.Repeat(part, size/len(part))
+		start := time.Now()
+		masked := m.Text(text)
+		res := time.Since(start)
+		assert.Len(t, masked, len(text), "%s is masked", part)
+		return res
+	}
+	parts := longLines(t, m)
+	for name, part := range parts {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// A time that grows with the square of the length would take minutes here.
+			assert.Less(t, measure(part, longLine), 5*time.Second)
+		})
+	}
+
+	t.Run("4 times as long", func(t *testing.T) { //nolint:paralleltest
+		all := parts["all words"]
+		short := min(measure(all, longLine), measure(all, longLine), measure(all, longLine))
+		long := min(measure(all, 4*longLine), measure(all, 4*longLine))
+		assert.Less(t, long, 6*short)
+		assert.Less(t, long, 10*time.Second)
+	})
+}
+
+func BenchmarkText(b *testing.B) {
+	m := newMasker(b, Config{})
+	ordinary := lines(b, "must-keep.txt")
+	b.Run("ordinary lines", func(b *testing.B) {
+		b.SetBytes(int64(len(strings.Join(ordinary, ""))))
+		for b.Loop() {
+			for _, line := range ordinary {
+				m.Text(line)
+			}
+		}
+	})
+	text := strings.Repeat(longLines(b, m)["all words"], 1000)
+	b.Run("all trigger words", func(b *testing.B) {
+		b.SetBytes(int64(len(text)))
+		for b.Loop() {
+			m.Text(text)
+		}
+	})
+}
+
+// triggerSamples have the trigger words that no other list has.
+var triggerSamples = []string{
+	"gl" + "cbt-abcdefghijklmnop1234", "gl" + "ptt-abcdefghijklmnop1234", "gl" + "ft-abcdefghijklmnop1234", "gl" + "soat-abcdefghijklmnop1234",
+	"gl" + "imt-abcdefghijklmnop1234", "gl" + "agent-abcdefghijklmnop1234", "xo" + "xa-1234567", "xo" + "xe-1234567", "xo" + "xe.1234567", "xo" + "xo-1234567",
+	"xo" + "xr-1234567", "xo" + "xs-1234567", "sk" + "_test_abcdefghijklmnop", "rk" + "_live_abcdefghijklmnop", "hv" + "b.abcdefghijklmnopqrstuvwx",
+	"hv" + "r.abcdefghijklmnopqrstuvwx", "$1$abc$def", "SCRAM-SHA-1$4096:abc", "sentinel sentinel-pass abc", "tls-key-file-pass abc",
+	"redis-benchmark -a abc", "valkey-benchmark -a abc", "mariabackup -pabc", "key: DB_PASSWORD, value: abc", "SELECT PASSWORD'abc'",
+}
