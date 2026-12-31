@@ -60,7 +60,7 @@ ListInventoryRunsParams contains all the parameters to send to the API endpoint
 type ListInventoryRunsParams struct {
 	/* Limit.
 
-	   How many to return, newest first. Defaults to 20, capped at 100.
+	   How many to return, newest first: default 20, at most 100.
 
 	   Format: int32
 	*/
@@ -68,18 +68,15 @@ type ListInventoryRunsParams struct {
 
 	/* Since.
 
-	     Inclusive lower bound on start_time. Unset means no lower bound.
+	   Inclusive lower bound on start_time, applied before limit; unset means no lower bound.
 
-	Applied before limit, so a week window is the newest runs *in that week*,
-	not the newest overall then those that happen to fall in it.
-
-	     Format: date-time
+	   Format: date-time
 	*/
 	Since *strfmt.DateTime
 
 	/* Until.
 
-	   Inclusive upper bound on start_time. Unset means no upper bound.
+	   Inclusive upper bound on start_time; unset means no upper bound.
 
 	   Format: date-time
 	*/

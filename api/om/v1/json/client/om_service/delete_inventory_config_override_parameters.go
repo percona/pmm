@@ -59,8 +59,7 @@ DeleteInventoryConfigOverrideParams contains all the parameters to send to the A
 type DeleteInventoryConfigOverrideParams struct {
 	/* Key.
 
-	     The field whose override to remove, putting it back to its deployed value. Also the
-	resource ID within the `overrides` collection.
+	   The field whose override to remove, putting it back to its deployed value; ENABLED is refused.
 	*/
 	Key string
 

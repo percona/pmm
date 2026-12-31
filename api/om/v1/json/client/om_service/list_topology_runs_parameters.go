@@ -60,7 +60,7 @@ ListTopologyRunsParams contains all the parameters to send to the API endpoint
 type ListTopologyRunsParams struct {
 	/* Limit.
 
-	   How many runs to return, newest first. Defaults to 25, capped at 100.
+	   How many runs to return, newest first: default 25, at most 100.
 
 	   Format: int32
 	*/
