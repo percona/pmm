@@ -69,9 +69,9 @@ func alertingEnabled(enabled bool) *models.Settings {
 	return settings
 }
 
-// allGates is an HA deployment with both bundles switched on.
+// allGates is an HA deployment with both bundles switched on and the pmm-ha chart's vmagent running.
 func allGates() bundleGates {
-	return bundleGates{haEnabled: true, haAlertsEnabled: true, componentAlertsEnabled: true}
+	return bundleGates{haEnabled: true, haAlertsEnabled: true, componentAlertsEnabled: true, haVMAgentEnabled: true}
 }
 
 // assertGolden compares rendered content against a committed fixture byte for byte, so that a
@@ -108,6 +108,12 @@ func TestRenderProvisioningFile(t *testing.T) {
 			settings: alertingEnabled(true),
 			gates:    allGates(),
 			golden:   "ha-and-components.json",
+		},
+		{
+			name:     "HA cluster without the chart's vmagent leaves out the rule about it",
+			settings: alertingEnabled(true),
+			gates:    bundleGates{haEnabled: true, haAlertsEnabled: true, componentAlertsEnabled: true},
+			golden:   "ha-without-vmagent.json",
 		},
 		{
 			name:     "standalone runs the component bundle only",
@@ -158,6 +164,20 @@ func TestRenderProvisioningFileIsDeterministic(t *testing.T) {
 	}
 }
 
+// TestRenderProvisioningFileSparesAGatedRuleSomeoneElseOwns covers a rule its own gate turns off
+// while someone else holds its UID: listing it for deletion would destroy their rule.
+func TestRenderProvisioningFileSparesAGatedRuleSomeoneElseOwns(t *testing.T) {
+	t.Parallel()
+
+	gates := allGates()
+	gates.haVMAgentEnabled = false
+	notOurs := map[string]string{"pmm-ha-vmagent-not-reporting": ""}
+
+	actual, err := renderProvisioningFile(shippedTemplates(t), testDatasourceUID, alertingEnabled(true), gates, notOurs)
+	require.NoError(t, err)
+	assert.NotContains(t, string(actual), "pmm-ha-vmagent-not-reporting")
+}
+
 // TestProvisionedRuleContract pins the values that users' notification policies and silences depend
 // on. They are derived from the templates rather than duplicated in the catalog, so this test is
 // what stops a template edit silently changing a shipped rule's identity or timing.
@@ -173,16 +193,17 @@ func TestProvisionedRuleContract(t *testing.T) {
 		severity string
 		forValue time.Duration
 	}{
-		"pmm-ha-no-leader":         {haBundleID, haFolderTitle, "PMM HA cluster has no active leader", "critical", 3 * time.Minute},
-		"pmm-ha-split-brain":       {haBundleID, haFolderTitle, "PMM HA split-brain detected", "critical", 3 * time.Minute},
-		"pmm-ha-quorum-at-risk":    {haBundleID, haFolderTitle, "PMM HA quorum at risk", "critical", 3 * time.Minute},
-		"pmm-ha-leader-flapping":   {haBundleID, haFolderTitle, "PMM HA leader is flapping", "warning", 5 * time.Minute},
-		"pmm-ha-node-unreachable":  {haBundleID, haFolderTitle, "PMM HA node unreachable", "warning", 5 * time.Minute},
-		"pmm-ha-disk-space-usage":  {haBundleID, haFolderTitle, "PMM HA disk space usage is high", "warning", 10 * time.Minute},
-		"pmm-victoriametrics-down": {componentsBundleID, componentsFolderTitle, "PMM VictoriaMetrics is down", "critical", 5 * time.Minute},
-		"pmm-clickhouse-down":      {componentsBundleID, componentsFolderTitle, "PMM ClickHouse is down", "critical", 5 * time.Minute},
-		"pmm-grafana-down":         {componentsBundleID, componentsFolderTitle, "PMM Grafana is down", "critical", 5 * time.Minute},
-		"pmm-qan-api2-down":        {componentsBundleID, componentsFolderTitle, "PMM Query Analytics API is down", "warning", 5 * time.Minute},
+		"pmm-ha-no-leader":             {haBundleID, haFolderTitle, "PMM HA cluster has no active leader", "critical", 3 * time.Minute},
+		"pmm-ha-split-brain":           {haBundleID, haFolderTitle, "PMM HA split-brain detected", "critical", 3 * time.Minute},
+		"pmm-ha-quorum-at-risk":        {haBundleID, haFolderTitle, "PMM HA quorum at risk", "critical", 3 * time.Minute},
+		"pmm-ha-leader-flapping":       {haBundleID, haFolderTitle, "PMM HA leader is flapping", "warning", 5 * time.Minute},
+		"pmm-ha-node-unreachable":      {haBundleID, haFolderTitle, "PMM HA node unreachable", "warning", 5 * time.Minute},
+		"pmm-ha-disk-space-usage":      {haBundleID, haFolderTitle, "PMM HA disk space usage is high", "warning", 10 * time.Minute},
+		"pmm-ha-vmagent-not-reporting": {haBundleID, haFolderTitle, "PMM HA vmagent is not reporting", "warning", 5 * time.Minute},
+		"pmm-victoriametrics-down":     {componentsBundleID, componentsFolderTitle, "PMM VictoriaMetrics is down", "critical", 5 * time.Minute},
+		"pmm-clickhouse-down":          {componentsBundleID, componentsFolderTitle, "PMM ClickHouse is down", "critical", 5 * time.Minute},
+		"pmm-grafana-down":             {componentsBundleID, componentsFolderTitle, "PMM Grafana is down", "critical", 5 * time.Minute},
+		"pmm-qan-api2-down":            {componentsBundleID, componentsFolderTitle, "PMM Query Analytics API is down", "warning", 5 * time.Minute},
 	}
 
 	var count int

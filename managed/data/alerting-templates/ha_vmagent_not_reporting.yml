@@ -1,0 +1,29 @@
+---
+templates:
+  - name: pmm_ha_vmagent_not_reporting
+    version: 1
+    summary: PMM HA vmagent is not reporting
+    # pmm_ha_node_info comes from PMM Server's own vmagents, so it keeps arriving when the chart's vmagent,
+    # the only scraper of its own up series, is gone; 'or on() vector(0)' keeps a healthy cluster out of No Data.
+    expr: |-
+      (
+        group by(namespace) (last_over_time(pmm_ha_node_info[5m]))
+        unless on(namespace) group by(namespace) (last_over_time(up{job="vmagent",pod!=""}[5m]))
+      )
+      or on() vector(0)
+    for: 5m
+    severity: warning
+    annotations:
+      summary: "The vmagent in PMM HA namespace '{{ $labels.namespace }}' is not reporting"
+      description: |-
+        The vmagent that the pmm-ha Helm chart runs in namespace '{{ $labels.namespace }}' has not reported for about 10 minutes, while PMM Server keeps reporting.
+        Until it is back, PMM collects no metrics from HAProxy, ClickHouse, the VictoriaMetrics components, or the Kubernetes nodes and API server.
+        The alerts that read those metrics, such as PMM HA disk space usage is high and PMM VictoriaMetrics is down, cannot fire meanwhile.
+        Metrics from monitored databases are not affected, because PMM Clients send them through their own vmagents.
+
+        Remediation steps:
+          1. Check the vmagent pod: kubectl get pods -n {{ $labels.namespace }} -l app.kubernetes.io/name=vmagent
+          2. If the pod is Pending, read its events for why no node can run it, such as too little CPU or memory, or a node selector or taint that no node matches.
+          3. If the pod keeps restarting, read its logs: kubectl logs -n {{ $labels.namespace }} -l app.kubernetes.io/name=vmagent -c vmagent
+          4. If there is no pod, check the VMAgent resource with kubectl get vmagent -n {{ $labels.namespace }}, and the VictoriaMetrics operator's logs.
+          5. If the chart's vmagent is turned off on purpose (victoriaMetrics.vmagent.enabled: false), upgrade the release so PMM Server picks that up and removes this rule.

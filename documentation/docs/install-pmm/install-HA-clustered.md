@@ -1061,7 +1061,7 @@ If you're used to standalone PMM, note that `PMM_DISABLE_BUILTIN_CLICKHOUSE` and
 
 #### Built-in alert rules
 
-When the cluster first starts, PMM adds ten alert rules and turns them on: six that warn you about [problems in the cluster](../alert/templates_list.md#pmm_ha_alerts), such as a missing leader or a volume running out of space, and four that warn you when one of [PMM's own components](../alert/templates_list.md#pmm_component_alerts) stops responding. To receive notifications, configure a [contact point](../alert/contact_points.md).
+When the cluster first starts, PMM adds eleven alert rules and turns them on: seven that warn you about [problems in the cluster](../alert/templates_list.md#pmm_ha_alerts), such as a missing leader, a volume running out of space, or the chart's vmagent going missing (six if you turn off the chart's vmagent), and four that warn you when one of [PMM's own components](../alert/templates_list.md#pmm_component_alerts) stops responding. To receive notifications, configure a [contact point](../alert/contact_points.md).
 
 If you don't want some of these rules, set the variable for that group to `"false"` in `pmmEnv` before you install. You can turn off one group or both:
 

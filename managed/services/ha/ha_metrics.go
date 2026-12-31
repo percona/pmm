@@ -45,7 +45,8 @@ const (
 //     namespace this replica runs in. Every other series the HA dashboard
 //     reads comes from kube-state-metrics, which is cluster-wide, so this is
 //     the only way the dashboard can tell which namespace is PMM's own.
-//     The pmm_ha_disk_space_usage template scopes its PVCs the same way.
+//     The pmm_ha_disk_space_usage template scopes its PVCs the same way, and
+//     pmm_ha_vmagent_not_reporting takes it as proof that PMM Server still reports.
 //     Emitted only when the namespace is known (PMM_HA_NAMESPACE is set).
 type HAMetricsCollector struct { //nolint:revive
 	haService *Service

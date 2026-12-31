@@ -806,6 +806,10 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		Envar("PMM_ENABLE_COMPONENT_ALERTS").
 		Default("true").
 		Bool()
+	haVMAgentEnabled := kingpin.Flag("ha-vmagent-enabled", "Whether the pmm-ha Helm chart runs its own vmagent, which a built-in HA alert rule watches").
+		Envar("PMM_HA_VMAGENT_ENABLED").
+		Default("true").
+		Bool()
 	haNodeID := kingpin.Flag("ha-node-id", "HA Node ID").
 		Envar("PMM_HA_NODE_ID").
 		String()
@@ -1155,6 +1159,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		HAEnabled:              *haEnabled,
 		HAAlertsEnabled:        *haAlertsEnabled,
 		ComponentAlertsEnabled: *componentAlertsEnabled,
+		HAVMAgentEnabled:       *haVMAgentEnabled,
 	})
 	prom.MustRegister(alertingProvisioner.Collector())
 

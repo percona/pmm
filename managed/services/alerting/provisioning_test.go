@@ -79,6 +79,7 @@ func newProvisionerFixture(t *testing.T, haEnabled bool) *provisionerFixture {
 		HAEnabled:              haEnabled,
 		HAAlertsEnabled:        true,
 		ComponentAlertsEnabled: true,
+		HAVMAgentEnabled:       true,
 		Dir:                    dir,
 		TemplatesDir:           shippedTemplatesDir,
 	})
@@ -170,6 +171,7 @@ func TestProvisionerWritesAndAppliesOnStartup(t *testing.T) {
 	content := f.fileContent(t)
 	assert.Contains(t, content, "PMM High Availability")
 	assert.Contains(t, content, "PMM Server")
+	assert.Contains(t, content, "PMM HA vmagent is not reporting")
 }
 
 // TestProvisionerOnStandaloneWritesComponentsOnly is the standalone half of the contract: PMM's own

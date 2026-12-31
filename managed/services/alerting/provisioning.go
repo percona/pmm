@@ -260,6 +260,8 @@ type ProvisionerParams struct {
 	// PMM_ENABLE_COMPONENT_ALERTS. Both default to true and are fixed for the process lifetime.
 	HAAlertsEnabled        bool
 	ComponentAlertsEnabled bool
+	// HAVMAgentEnabled is PMM_HA_VMAGENT_ENABLED: whether the pmm-ha chart runs its own vmagent.
+	HAVMAgentEnabled bool
 	// Dir overrides the provisioning directory. Empty means the location Grafana reads in the image.
 	Dir string
 	// TemplatesDir overrides where the built-in templates are read from. Empty means the location
@@ -308,6 +310,7 @@ func NewProvisioner(params ProvisionerParams) *Provisioner {
 			haEnabled:              params.HAEnabled,
 			haAlertsEnabled:        params.HAAlertsEnabled,
 			componentAlertsEnabled: params.ComponentAlertsEnabled,
+			haVMAgentEnabled:       params.HAVMAgentEnabled,
 		},
 		dirPath:           provisioningDirPath,
 		templatesPath:     templatesPath,
