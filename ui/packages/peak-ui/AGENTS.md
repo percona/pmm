@@ -13,7 +13,7 @@ Working on Peak UI itself (`ui/packages/peak-ui` in the `percona/pmm` repository
 - form inputs pre-wired to **react-hook-form**,
 - a small set of composite components that add behavior on top of MUI.
 
-Storybook is the definitive, coded source of truth: **https://main--6a31152ea29e3a78e1060595.chromatic.com/**. Components carry a maturity tag there; do not build new work on ones marked `deprecated`.
+Storybook is the definitive, coded source of truth: **https://storybook-url-tbd.onrender.com/**. Components carry a maturity tag there; do not build new work on ones marked `deprecated`.
 
 ## Where Peak UI ends and MUI begins
 
@@ -94,7 +94,7 @@ const methods = useForm<Values>({ defaultValues: { host: '' } });
 ## Links
 
 - Export index, one line per export: `llms.txt` in this package, or https://github.com/percona/pmm/blob/main/ui/packages/peak-ui/llms.txt
-- Storybook (components, tokens, usage): https://main--6a31152ea29e3a78e1060595.chromatic.com/
+- Storybook (components, tokens, usage): https://storybook-url-tbd.onrender.com/
 - Source: https://github.com/percona/pmm/tree/main/ui/packages/peak-ui
 - Issues: https://perconadev.atlassian.net/projects/PMM
 - Figma kit (design intent): https://www.figma.com/design/08jGF3GZAUGmazlQtk0UQk/Peak-Design-Kit

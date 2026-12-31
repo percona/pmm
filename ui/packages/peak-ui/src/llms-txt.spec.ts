@@ -12,8 +12,7 @@ const llms = read('llms.txt');
 const lines = llms.split('\n');
 const pkg = JSON.parse(read('package.json')) as { files: string[] };
 
-const STORYBOOK =
-  'https://main--6a31152ea29e3a78e1060595.chromatic.com/?path=/';
+const STORYBOOK = 'https://storybook-url-tbd.onrender.com/?path=/';
 const SOURCE = 'https://github.com/percona/pmm/blob/main/ui/packages/peak-ui/';
 const LINK_ITEM = /^- \[[^\]]+\]\(https?:\/\/[^)\s]+\): \S/;
 
