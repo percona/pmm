@@ -1,6 +1,6 @@
 import { createRef } from 'react';
 import { act, fireEvent, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme, testTheme } from '../../../test-utils';
 import { CHARTS_TOOLTIP_TIME } from '../charts.constants';
 import { resolveTimeZone } from '../charts.utils';
@@ -31,7 +31,19 @@ const yTicks = (container: HTMLElement) =>
     (tick) => tick.textContent
   );
 
+// jsdom has no layout, so every character gets a width of 7 px.
+const measureText = () =>
+  vi
+    .spyOn(Element.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: Element) {
+      const lines = (this.textContent ?? '').split('\n');
+      const width = 7 * Math.max(...lines.map((line) => line.length));
+      return new DOMRect(0, 0, width, 12);
+    });
+
 describe('TimeSeriesChart', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it('draws one line per series in a group named by its title', () => {
     const { container } = renderInTheme(
       <TimeSeriesChart title="Oplog" series={[oplog, lag]} width={400} />
@@ -141,6 +153,27 @@ describe('TimeSeriesChart', () => {
 
     expect(yTicks(container).at(-1)).toBe('250');
   });
+
+  it.each([
+    ['0', '500K', '1M', '1.5M', '2M'],
+    ['0 GB', '0.5 GB', '1 GB', '1.5 GB', '2 GB'],
+    ['-1', '-0.5', '0', '0.5', '1'],
+  ])(
+    'shows every value label in full when the ends are shorter: %s, %s',
+    (...labels) => {
+      measureText();
+      const top = labels.length - 1;
+      const { container } = renderInTheme(
+        <TimeSeriesChart
+          series={[{ label: 'Rows', data: points([0, top - 0.5]) }]}
+          valueFormatter={(value) => labels[value]}
+          width={400}
+        />
+      );
+
+      expect(yTicks(container)).toEqual(labels);
+    }
+  );
 
   it('formats the value axis and the tooltip with the given formatters', async () => {
     const { container } = renderInTheme(

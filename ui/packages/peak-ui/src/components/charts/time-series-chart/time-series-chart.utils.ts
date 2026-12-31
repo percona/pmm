@@ -1,9 +1,12 @@
+import type { TypographyStyle } from '@mui/material/styles';
 import {
   DAY_MS,
   MINUTE_MS,
   TIME_SERIES_CHART_DAY_STEPS,
   TIME_SERIES_CHART_GAP_SPACINGS,
   TIME_SERIES_CHART_GAP_STEPS,
+  TIME_SERIES_CHART_LABEL_FONT_SIZE,
+  TIME_SERIES_CHART_LABEL_SPACE,
   TIME_SERIES_CHART_MINUTE_STEPS,
   TIME_SERIES_CHART_OFFSET_BUCKET_MS,
   TIME_SERIES_CHART_TICKS,
@@ -134,6 +137,28 @@ export const valueRange = (values: (number | null)[][], threshold?: number) => {
     max: tickInterval[tickInterval.length - 1],
     tickInterval,
   };
+};
+
+// x-charts' own 'auto' fits only the lowest and the highest label, and cuts a longer one between them.
+export const valueAxisWidth = (
+  labels: string[],
+  { fontFamily, fontWeight, letterSpacing }: TypographyStyle
+) => {
+  const probe = document.createElement('span');
+  Object.assign(probe.style, {
+    position: 'absolute',
+    visibility: 'hidden',
+    whiteSpace: 'pre',
+    fontSize: `${TIME_SERIES_CHART_LABEL_FONT_SIZE}px`,
+    fontFamily,
+    fontWeight,
+    letterSpacing,
+  });
+  probe.textContent = labels.join('\n');
+  document.body.append(probe);
+  const { width } = probe.getBoundingClientRect();
+  probe.remove();
+  return width > 0 ? Math.ceil(width) + TIME_SERIES_CHART_LABEL_SPACE : 'auto';
 };
 
 export const spansDays = (start: Date, end: Date) =>

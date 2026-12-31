@@ -2,6 +2,9 @@ import { lineClasses } from '@mui/x-charts/LineChart';
 
 export const TIME_SERIES_CHART_DEFAULT_HEIGHT = 200;
 export const TIME_SERIES_CHART_TICKS = 5;
+// The font size of x-charts' axis labels, and the space its automatic width keeps beside them.
+export const TIME_SERIES_CHART_LABEL_FONT_SIZE = 12;
+export const TIME_SERIES_CHART_LABEL_SPACE = 12;
 export const DAY_MS = 24 * 60 * 60 * 1000;
 export const TIME_SERIES_CHART_MARGIN = {
   top: 8,

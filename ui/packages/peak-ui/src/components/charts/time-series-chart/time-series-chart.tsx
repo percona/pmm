@@ -34,6 +34,7 @@ import type { TimeSeriesChartProps } from './time-series-chart.types';
 import {
   alignSeries,
   spansDays,
+  valueAxisWidth,
   valueRange,
   zoneTicks,
 } from './time-series-chart.utils';
@@ -143,13 +144,16 @@ const TimeSeriesChart = forwardRef<HTMLDivElement, TimeSeriesChartProps>(
       () => [
         {
           ...valueAxis,
-          width: 'auto',
+          width: valueAxisWidth(
+            valueAxis.tickInterval.map((value) => valueFormatter(value)),
+            theme.typography.caption
+          ),
           disableLine: true,
           disableTicks: true,
           valueFormatter,
         },
       ],
-      [valueAxis, valueFormatter]
+      [valueAxis, valueFormatter, theme]
     );
 
     const chartSeries = useMemo(
