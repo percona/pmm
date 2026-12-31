@@ -14,7 +14,7 @@ PMM Assistant is off until an administrator turns it on. While it is on, PMM Ser
 - query texts with literal values, execution plans and table definitions
 - metrics, alerts and Advisor results
 - the configuration of database servers
-- the names of services, nodes, databases, users and client hosts
+- the names of services, nodes, databases, users, client hosts and the programs that connect
 - the address and time range of the page that you have open
 - your time zone, and the time of each question
 - the texts of saved investigations that you can read, also those that other users share
@@ -64,7 +64,15 @@ For example, for Jira Data Center, with the IDs of your project and issue type:
 https://jira.example.com/secure/CreateIssueDetails!init.jspa?pid=10000&issuetype=1&summary={title}&description={text}
 ```
 
-The address must start with `http://` or `https://`, can't hold a username or password, and can have up to 2048 characters. PMM Server doesn't connect to it: the form opens in the user's browser, with the user's account in the ticket system.
+For ServiceNow, with the name of your instance:
+
+```
+https://example.service-now.com/nav_to.do?uri=incident.do?sys_id=-1%26sysparm_query=short_description={title}^description={text}
+```
+
+This address opens the form for a new incident. A `^` separates the fields, so you can add others, such as `^urgency=2`. Keep the `%26` as it is: it stands for an `&` that belongs to the address of the form. In the title and text, PMM replaces each `^` with a space.
+
+The address must start with `http://` or `https://`, can't hold a username or password, and can have up to 2048 characters. PMM Server doesn't connect to it: the form opens in the user's browser, and users create the ticket with their own account in the ticket system.
 
 ### Limit the cost
 
@@ -128,11 +136,20 @@ In a long chat, the model gets all earlier questions and answers, but the tool r
 When an alert fires, the assistant can look into it: what fires and since when, the likely cause with data from before and after the start, and the fix. To start, do one of the following:
 
 - In a notification, open the link **investigate_url**, then click **Investigate**.
+- On the page **PMM Assistant**, choose one or more alerts under [**From an alert**](#investigate-several-alerts-together), then click **Investigate**.
 - In **Needs attention**, click **Investigate** next to the alert.
 - In **Alerts > Status**, choose **Investigate** in the menu of the alert's row, or open the alert's details and click **Investigate** there.
 - On the page of an alert rule, click **Investigate this alert**.
 
 The assistant works in your browser, with your permissions, and answers in a new chat. You can [save the result](#save-an-investigation).
+
+### Investigate several alerts together
+
+When several alerts fire at once, they can have one cause. The page **PMM Assistant** lists the alerts that fire now under **From an alert**: the most severe first, then the newest. Pending and silenced alerts aren't in the list. PMM updates it every 30 seconds.
+
+Choose up to 10 alerts and click **Investigate**. The assistant gets all of them in one question, and looks for a common cause and for the alert that came first.
+
+If you can read a [saved investigation](#save-an-investigation) about the same alert rule, the alert has a link to it: **Seen before**, or **Seen on another service** when the investigation is about other services. If there are several, the link opens the one that changed last.
 
 ### Open an alert from a notification
 
@@ -234,7 +251,7 @@ On a page, open the menu **More actions**. On a shared page and in an investigat
 
 - **Print or save as PDF** opens the print dialog of your browser, where you can also choose to save a PDF. The print has only the content, in light colors, with lists and query texts in full. Its header shows the title, who printed it and when, and for a page its time range.
 - **Copy as Markdown** copies the texts and the data that you see as plain lines. The copy has no images, and the addresses of other sites are plain text in it.
-- **Create ticket** opens the form for a new ticket in a new tab, if an administrator [set a ticket address](#connect-your-ticket-system). Check the text there before you save the ticket. If it is too long for an address, PMM leaves out the end and adds the link to the rest.
+- **Create ticket** opens the form for a new ticket in a new tab, if an administrator [set a ticket address](#connect-your-ticket-system). Check the text there before you save the ticket. If it is too long for an address, PMM leaves out the end and adds the link to the rest. PMM doesn't learn the number of the new ticket, so [save it on the investigation](#save-the-ticket-of-an-investigation) yourself.
 
 A print, a copy and a ticket hold data that your permissions let you read. PMM can't limit who reads them after that.
 
@@ -243,6 +260,18 @@ The link in a ticket doesn't give anyone access:
 - **Your own page**: only you can open it. To give others a link, [share the page](#share-a-page) and create the ticket from the shared page.
 - **A shared page**: anyone who can sign in to this PMM Server can open it, and sees what their permissions let them read.
 - **An investigation**: only you can open it until you share it. Then the users who [can read it](#who-can-read-an-investigation) can.
+
+#### Save the ticket of an investigation
+
+An investigation of your own can keep the ticket that it belongs to:
+{.power-number}
+
+1. Click **Link ticket** on the investigation. If it has no ticket yet, the same dialog opens after you click **Create ticket**.
+2. Under **Ticket**, enter the number or name from your ticket system, such as `INC0010023`.
+3. Under **Address**, you can paste the address of the ticket, so that PMM links to it.
+4. Click **Save**.
+
+Everyone who can read the investigation sees the ticket. It is also in the list of investigations, where you can search for it, and in prints and copies. When the assistant finds the investigation, the model gets the ticket's number but not its address. To change or remove the ticket, click **Edit ticket**.
 
 ### Share a page
 
@@ -274,6 +303,8 @@ To save one:
 5. Under **Evidence**, choose the charts and steps of the chat to keep. PMM saves them with the data that the chat showed. Charts of a page that the chat made are loaded again, for the time of the answer.
 6. To let other users read it, turn on **Share with other PMM users**.
 7. Click **Save**.
+
+If you started the chat with **Investigate** or **Investigate this alert**, PMM also saves which alert rules it is about. When one of them fires again, the page **PMM Assistant** shows that [the alert was seen before](#investigate-several-alerts-together).
 
 The page **PMM Assistant** lists the latest investigations, and **Show all** opens the full list, where you can search and filter. In an investigation of your own, you can edit the texts, the timeline and the confidence, mark it as resolved, go on with its chat, share it or stop sharing it, and delete it.
 
