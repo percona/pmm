@@ -775,6 +775,7 @@ func TestContractEventNameWhenTheWriterComesLater(t *testing.T) {
 	var c *collector
 	ts.supervisord.On("RestartSupervisedService", mock.Anything, "otel-collector").Return(nil).Once().
 		Run(func(mock.Arguments) { c = startCollector(t, params) })
+	ts.expectStatus("STOPPED")
 	require.ErrorContains(t, ts.UpdateConfiguration(t.Context()), "Authentication failed")
 	require.Nil(t, c)
 

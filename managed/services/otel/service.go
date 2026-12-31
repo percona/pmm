@@ -185,22 +185,41 @@ func (s *Service) apply(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if run {
-		err = s.writeConfig(settings.Otel)
+	if !run {
+		err = s.updateProgram()
 		if err != nil {
 			return false, err
 		}
-	}
-
-	err = s.supervisord.UpdateOtelCollector()
-	if err != nil {
-		return false, fmt.Errorf("failed to update the collector's program: %w", err)
-	}
-	if !run {
 		return false, s.stop(ctx)
 	}
-	err = s.start(ctx)
+
+	err = s.run(ctx, settings.Otel)
+	if err != nil && s.restartNeeded {
+		// The old config can miss new mask rules, so nothing is stored with it.
+		err = errors.Join(err, s.stop(ctx))
+	}
 	return err == nil, err
+}
+
+// run makes the collector run with the config for the settings.
+func (s *Service) run(ctx context.Context, settings models.OtelSettings) error {
+	err := s.writeConfig(settings)
+	if err != nil {
+		return err
+	}
+	err = s.updateProgram()
+	if err != nil {
+		return err
+	}
+	return s.start(ctx)
+}
+
+func (s *Service) updateProgram() error {
+	err := s.supervisord.UpdateOtelCollector()
+	if err != nil {
+		return fmt.Errorf("failed to update the collector's program: %w", err)
+	}
+	return nil
 }
 
 // start starts the collector, or restarts it for a new config. It waits for ClickHouse, because the collector reads the
@@ -277,26 +296,29 @@ func (s *Service) writeConfig(settings models.OtelSettings) error {
 	params.LogsRetentionDays = settings.LogsRetentionDays
 	params.MaskNames, params.MaskPatterns = settings.MaskNames, settings.MaskPatterns
 
-	err := os.MkdirAll(params.QueueDir, 0o770) //nolint:gosec,mnd
-	if err != nil {
-		return fmt.Errorf("failed to create the queue directory: %w", err)
-	}
-
 	cfg, err := ServerCollectorConfig(params)
 	if err != nil {
 		return err
 	}
 	old, err := os.ReadFile(s.configPath)
+	current := err == nil && bytes.Equal(old, cfg)
+	if !current {
+		s.restartNeeded = true
+	}
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("failed to read the collector config: %w", err)
 	}
-	if bytes.Equal(old, cfg) {
+
+	err = os.MkdirAll(params.QueueDir, 0o770) //nolint:gosec,mnd
+	if err != nil {
+		return fmt.Errorf("failed to create the queue directory: %w", err)
+	}
+	if current {
 		return nil
 	}
 	err = dir.WriteFileAtomic(s.configPath, cfg, 0o600) //nolint:mnd
 	if err != nil {
 		return fmt.Errorf("failed to write the collector config: %w", err)
 	}
-	s.restartNeeded = true
 	return nil
 }

@@ -18,6 +18,7 @@ package otel
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -104,8 +105,12 @@ func (ts *testService) expectSettings(row string) {
 func (ts *testService) expectPass(status string) {
 	ts.supervisord.On("UpdateOtelCollector").Return(nil).Once()
 	if status != "" {
-		ts.supervisord.On("ProgramStatus", mock.Anything, "otel-collector").Return(status).Once()
+		ts.expectStatus(status)
 	}
+}
+
+func (ts *testService) expectStatus(status string) {
+	ts.supervisord.On("ProgramStatus", mock.Anything, "otel-collector").Return(status).Once()
 }
 
 // expectStart makes ClickHouse answer that the table is there, and the start of the collector return err.
@@ -184,6 +189,9 @@ func TestUpdateConfigurationStartsWhenClickHouseAnswers(t *testing.T) {
 			ts.expectSettings(enabledRow)
 			ts.expectState("", true)
 			ts.expectPass(status)
+			if status == "" {
+				ts.expectStatus("STOPPED")
+			}
 			ts.clickHouseM.ExpectQuery(queryTable).WithArgs("otel").WillReturnError(errors.New("connection refused"))
 			err := ts.UpdateConfiguration(t.Context())
 			require.EqualError(t, err, "the collector waits for the logs table in ClickHouse: connection refused")
@@ -209,6 +217,7 @@ func TestUpdateConfigurationStartsWhenTheWriterSeesTheTable(t *testing.T) {
 	ts.expectSettings(enabledRow)
 	ts.expectState("", true)
 	ts.expectPass("")
+	ts.expectStatus("STOPPED")
 	expectTable(ts.clickHouseM)
 	ts.writerM.ExpectQuery(queryTable).WithArgs("otel").WillReturnError(errors.New("Authentication failed"))
 	require.EqualError(t, ts.UpdateConfiguration(t.Context()),
@@ -272,6 +281,89 @@ func TestUpdateConfigurationRestartsForNewMaskRules(t *testing.T) {
 	assert.Contains(t, string(b), "badge_no")
 }
 
+// A collector that goes on with the old config would store what the new mask rules hide.
+func TestUpdateConfigurationStopsTheOldConfig(t *testing.T) {
+	t.Parallel()
+
+	const newRules = `{"otel":{"collector_enabled":true,"logs_retention_days":7,"mask_names":["badge_no"]}}`
+
+	for name, c := range map[string]struct {
+		fail func(ts *testService)
+		err  string
+	}{
+		"no table": {
+			fail: func(ts *testService) {
+				ts.expectPass("")
+				ts.clickHouseM.ExpectQuery(queryTable).WithArgs("otel").WillReturnError(errors.New("connection refused"))
+			},
+			err: "the collector waits for the logs table in ClickHouse: connection refused",
+		},
+		"no restart": {
+			fail: func(ts *testService) {
+				ts.expectPass("")
+				ts.expectStart(errors.New("refused"))
+			},
+			err: "failed to restart the collector: refused",
+		},
+		"no program": {
+			fail: func(ts *testService) {
+				ts.supervisord.On("UpdateOtelCollector").Return(errors.New("refused")).Once()
+			},
+			err: "failed to update the collector's program: refused",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			ts := newTestService(t)
+			ts.runs(t)
+			ts.expectSettings(newRules)
+			ts.expectState("", true)
+			c.fail(ts)
+			ts.expectStatus("RUNNING")
+			ts.supervisord.On("StopSupervisedService", "otel-collector").Return(nil).Once()
+			run, err := ts.update(t.Context())
+			require.EqualError(t, err, c.err)
+			assert.False(t, run)
+
+			ts.expectSettings(newRules)
+			ts.expectState("", true)
+			ts.expectPass("")
+			ts.expectStart(nil)
+			require.NoError(t, ts.UpdateConfiguration(t.Context()))
+		})
+	}
+
+	t.Run("no config file", func(t *testing.T) {
+		t.Parallel()
+
+		ts := newTestService(t)
+		ts.runs(t)
+		require.NoError(t, os.Chmod(filepath.Dir(ts.configPath), 0o500))
+		t.Cleanup(func() { assert.NoError(t, os.Chmod(filepath.Dir(ts.configPath), 0o700)) })
+		ts.expectSettings(newRules)
+		ts.expectState("", true)
+		ts.expectStatus("RUNNING")
+		ts.supervisord.On("StopSupervisedService", "otel-collector").Return(nil).Once()
+		require.ErrorIs(t, ts.UpdateConfiguration(t.Context()), fs.ErrPermission)
+	})
+
+	t.Run("no answer to the stop", func(t *testing.T) {
+		t.Parallel()
+
+		ts := newTestService(t)
+		ts.runs(t)
+		ts.expectSettings(newRules)
+		ts.expectState("", true)
+		ts.expectPass("")
+		ts.clickHouseM.ExpectQuery(queryTable).WithArgs("otel").WillReturnError(errors.New("connection refused"))
+		ts.expectStatus("RUNNING")
+		ts.supervisord.On("StopSupervisedService", "otel-collector").Return(errors.New("refused")).Once()
+		require.EqualError(t, ts.UpdateConfiguration(t.Context()),
+			"the collector waits for the logs table in ClickHouse: connection refused\nfailed to stop the collector: refused")
+	})
+}
+
 func TestUpdateConfigurationRestartsAgainAfterFailedRestart(t *testing.T) {
 	t.Parallel()
 
@@ -284,6 +376,7 @@ func TestUpdateConfigurationRestartsAgainAfterFailedRestart(t *testing.T) {
 	ts.expectState("", true)
 	ts.expectPass("")
 	ts.expectStart(errors.New("no supervisord"))
+	ts.expectStatus("")
 	require.EqualError(t, ts.UpdateConfiguration(t.Context()), "failed to restart the collector: no supervisord")
 	assert.True(t, ts.permitted)
 	assert.False(t, ts.hasPermit())
@@ -407,6 +500,7 @@ func TestUpdateConfigurationRecordsError(t *testing.T) {
 	ts.expectSettings(enabledRow)
 	ts.expectState("", true)
 	ts.supervisord.On("UpdateOtelCollector").Return(errors.New("no supervisord")).Once()
+	ts.expectStatus("")
 	ts.expectPass("")
 	ts.expectStart(nil)
 
