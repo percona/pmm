@@ -130,6 +130,8 @@ If your logs contain secrets that PMM doesn't know, such as badge numbers or the
 
 You can add up to 50 names and patterns together.
 
+In a JSON log line, PMM compares a pattern with each value alone, without the name of its field. The pattern `"badge":[0-9]+` therefore finds nothing in `{"badge":4711}`. To mask the value of a field, add the name of the field, here `badge`, to **Names of fields**.
+
 !!! danger "Never put a secret into a rule"
     The settings show the rules in clear text. Describe the form of a secret, such as `EMP-[0-9]{6}`, not the secret itself.
 
