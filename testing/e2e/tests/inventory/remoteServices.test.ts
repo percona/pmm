@@ -52,7 +52,7 @@ const disabledCollectors = [
     absentMetric: 'pg_stat_database_blks_read',
     agentName: 'PostgreSQL exporter',
     collectors: ['stat_database'],
-    presentMetric: 'pg_database_size_bytes',
+    presentMetric: 'pg_locks_count',
     type: 'postgresql',
   },
   {

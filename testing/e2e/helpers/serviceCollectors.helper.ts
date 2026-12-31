@@ -40,6 +40,7 @@ export const updatePostgresqlService = (cliHelper: CliHelper, container: string,
     .map((line) => line.trim());
 
 // The collector switches of the running exporter, undefined while nothing listens on its port, beside the status PMM Server holds.
+// Leaves out --no-collector.database, which newer PMM Servers pass to every exporter, so expectations hold on every version.
 export const exporterCollectors = async (
   api: Api,
   dockerHelper: DockerHelper,
@@ -52,7 +53,7 @@ export const exporterCollectors = async (
     flags: dockerHelper
       .getProcessCommandLine(container, 'listen-address=', `:${listen_port}`)
       ?.split(' ')
-      .filter((argument) => /^--(no-)?collector\./.test(argument))
+      .filter((argument) => /^--(no-)?collector\./.test(argument) && argument !== '--no-collector.database')
       .sort(),
     status,
   };

@@ -493,7 +493,7 @@ pmmTest(
       'pg_stat_user_tables_analyze_count',
       'pg_stat_activity_max_state_duration',
       'pg_statio_user_tables_heap_blks_hit',
-      'pg_database_size_bytes',
+      'pg_custom_database_size_custom_bytes',
     ] as const) {
       for (const service of [serviceName, socketServiceName]) {
         await api.grafanaApi.waitForMetric(`${metric}{service_name="${service}"}`, Timeouts.THIRTY_SECONDS);
@@ -544,7 +544,7 @@ pmmTest(
         }),
       );
       await qanStoredMetrics.waitForLoad();
-      await qanStoredMetrics.searchByValue('SELECT pg_database_size($1)');
+      await qanStoredMetrics.searchByValue('pg_postmaster_start_time');
       await qanStoredMetrics.waitForLoad();
       await qanStoredMetrics.selectRow(1);
     }).toPass({ intervals: [Timeouts.TEN_SECONDS], timeout: Timeouts.FIVE_MINUTES });

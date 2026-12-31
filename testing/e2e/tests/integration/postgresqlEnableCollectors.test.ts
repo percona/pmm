@@ -461,7 +461,7 @@ pmmTest(
         );
 
         expect(collectors.map(({ metric }) => metric.collector)).toEqual(
-          expect.arrayContaining(['database', 'locks', 'stat_database', 'wal']),
+          expect.arrayContaining(['locks', 'stat_database', 'wal']),
         );
         expect(
           collectors.filter(({ value }) => value[1] !== '1').map(({ metric }) => metric.collector),

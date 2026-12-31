@@ -28933,7 +28933,7 @@
                       "x-order": 24
                     },
                     "enable_collectors": {
-                      "description": "List of postgres_exporter collector names to enable in this exporter, e.g. long_running_transactions; one that the\nexporter runs by default needs no entry, and a name can't also be in disable_collectors.",
+                      "description": "List of postgres_exporter collector names to enable in this exporter, e.g. long_running_transactions; one that\nPMM runs by default needs no entry, and a name can't also be in disable_collectors.",
                       "type": "array",
                       "items": {
                         "type": "string"
