@@ -23,4 +23,5 @@ export default class PXCGaleraClusterSummary implements DashboardInterface {
   ];
   noDataMetrics: string[] = [];
   metricsWithData = this.metrics.filter((metric) => !this.noDataMetrics.includes(metric.name));
+  title = 'PXC/Galera Cluster Summary';
 }

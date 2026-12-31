@@ -23,4 +23,5 @@ export default class MysqlGroupReplicationSummary implements DashboardInterface 
   ];
   noDataMetrics: string[] = [];
   metricsWithData = this.metrics.filter((metric) => !this.noDataMetrics.includes(metric.name));
+  title = 'MySQL Group Replication Summary';
 }

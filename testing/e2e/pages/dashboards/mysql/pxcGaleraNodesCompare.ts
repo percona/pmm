@@ -3,6 +3,7 @@ import DashboardInterface from '@interfaces/dashboard';
 
 export default class PXCGaleraNodesCompare implements DashboardInterface {
   url = 'graph/d/pxc-nodes-compare/pxc-galera-nodes-compare';
+  title = 'PXC/Galera Nodes Compare';
 
   metrics = (serviceName: string): GrafanaPanel[] => [
     { name: `${serviceName} - Ready to Accept Queries`, type: 'stat' },

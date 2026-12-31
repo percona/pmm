@@ -32,6 +32,10 @@ export default class Credentials {
     },
     username: 'pmm',
   };
+  pxc = {
+    password: 'admin',
+    username: 'admin',
+  };
   rdsMysql84 = {
     address: process.env.PMM_QA_MYSQL_RDS_8_4_HOST ?? '',
     password: process.env.PMM_QA_MYSQL_RDS_8_4_PASSWORD ?? '',

@@ -22,4 +22,5 @@ export default class MysqlWaitEventAnalysesDetails implements DashboardInterface
     { name: 'Count - Performance Schema Waits', type: 'timeSeries' },
   ];
   noDataMetrics = [];
+  title = 'MySQL Wait Event Analyses Details';
 }

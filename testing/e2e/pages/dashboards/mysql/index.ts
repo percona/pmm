@@ -15,6 +15,10 @@ import MysqlWaitEventAnalysesDetails from './mysqlWaitEventAnalysesDetails';
 import MysqlCommandHandlerCountersCompare from './mysqlCommandHandlerCountersCompare';
 import MysqlInnoDBCompressionDetails from './mysqlInnodbCompressionDetails';
 import MysqlAmazonAuroraDetails from './mysqlAmazonAuroraDetails';
+import MysqlInnodbDetails from '@pages/dashboards/mysql/mysqlInnodbDetails';
+import MysqlMyisamAriaDetails from '@pages/dashboards/mysql/mysqlMyisamAriaDetails';
+import MysqlQueryResponseTimeDetails from '@pages/dashboards/mysql/mysqlQueryResponseTimeDetails';
+import MysqlTableDetails from '@pages/dashboards/mysql/mysqlTableDetails';
 import DashboardInterface from '@interfaces/dashboard';
 
 export const MysqlDashboards = {
@@ -23,12 +27,16 @@ export const MysqlDashboards = {
   mysqlCommandHandlerCountersCompare: new MysqlCommandHandlerCountersCompare(),
   mysqlGroupReplicationSummary: new MysqlGroupReplicationSummary(),
   mysqlInnodbCompressionDetails: new MysqlInnoDBCompressionDetails(),
+  mysqlInnodbDetails: new MysqlInnodbDetails(),
   mysqlInstanceOverview: new MysqlInstanceOverview(),
   mysqlInstancesCompare: new MySQLInstancesCompare(),
   mysqlInstanceSummary: new MysqlInstanceSummary(),
+  mysqlMyisamAriaDetails: new MysqlMyisamAriaDetails(),
   mysqlMyRocksDetails: new MysqlMyRocksDetails(),
   mysqlPerformanceSchemaDetails: new MysqlPerformanceSchemaDetails(),
+  mysqlQueryResponseTimeDetails: new MysqlQueryResponseTimeDetails(),
   mysqlReplicationSummary: new MysqlReplicationSummary(),
+  mysqlTableDetails: new MysqlTableDetails(),
   mysqlUserDetails: new MySQLUserDetails(),
   mysqlWaitEventAnalysesDetails: new MysqlWaitEventAnalysesDetails(),
   proxysqlInstanceSummary: new ProxysqlInstanceSummary(),

@@ -86,4 +86,5 @@ export default class HaproxyInstanceSummary implements DashboardInterface {
   ];
   noDataMetrics: string[] = ['Idle Connections', 'Checks Statistic', 'Disk I/O and Swap Activity'];
   metricsWithData = this.metrics.filter((metric) => !this.noDataMetrics.includes(metric.name));
+  title = 'HAProxy Instance Summary';
 }

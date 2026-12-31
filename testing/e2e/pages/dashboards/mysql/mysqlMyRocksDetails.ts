@@ -55,4 +55,5 @@ export default class MysqlMyRocksDetails implements DashboardInterface {
   ];
   noDataMetrics: string[] = [];
   metricsWithData = this.metrics.filter((metric) => !this.noDataMetrics.includes(metric.name));
+  title = 'MySQL MyRocks Details';
 }

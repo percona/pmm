@@ -13,6 +13,9 @@ interface getMetrics {
 }
 
 export default class CliHelper {
+  addService = (container: string, serviceType: ServiceType, flags: string) =>
+    this.execute(`docker exec ${container} pmm-admin add ${serviceType} ${flags}`).assertSuccess();
+
   /**
    * Shell(sh) echo().to() wrapper to use in tests with handy logs creation
    *
