@@ -3692,6 +3692,7 @@
                     "decimals": 2,
                     "links": [],
                     "mappings": [],
+                    "max": 1,
                     "min": 0,
                     "thresholds": {
                         "mode": "absolute",
@@ -3759,7 +3760,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "max by (node_name, device) (rate(node_disk_io_time_seconds_total{node_name=~\"$node_name\",device!~\"dm-.+|md.+\"}[$interval]) or irate(node_disk_io_time_seconds_total{node_name=~\"$node_name\",device!~\"dm-.+|md.+\"}[5m]) or (max_over_time(rdsosmetrics_diskIO_util{node_name=~\"$node_name\"}[$interval]) or max_over_time(rdsosmetrics_diskIO_util{node_name=~\"$node_name\"}[5m]))/100)",
+                    "expr": "clamp_max(max by (node_name, device) (rate(node_disk_io_time_seconds_total{node_name=~\"$node_name\",device!~\"dm-.+|md.+\"}[$interval]) or irate(node_disk_io_time_seconds_total{node_name=~\"$node_name\",device!~\"dm-.+|md.+\"}[5m]) or (max_over_time(rdsosmetrics_diskIO_util{node_name=~\"$node_name\"}[$interval]) or max_over_time(rdsosmetrics_diskIO_util{node_name=~\"$node_name\"}[5m]))/100),1)",
                     "format": "time_series",
                     "interval": "$interval",
                     "intervalFactor": 1,

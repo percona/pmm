@@ -1029,6 +1029,7 @@
                     "decimals": 2,
                     "links": [],
                     "mappings": [],
+                    "max": 1,
                     "min": 0,
                     "thresholds": {
                         "mode": "absolute",
@@ -1116,7 +1117,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "max by (node_name) (rate(node_disk_io_time_seconds_total{device=~\"$device\",node_name=~\"$node_name\"}[$interval]) or irate(node_disk_io_time_seconds_total{device=~\"$device\",node_name=~\"$node_name\"}[5m]) or (max_over_time(rdsosmetrics_diskIO_util{device=~\"$device\",node_name=~\"$node_name\"}[$interval]) or max_over_time(rdsosmetrics_diskIO_util{device=~\"$device\",node_name=~\"$node_name\"}[5m]))/100)",
+                    "expr": "clamp_max(max by (node_name) (rate(node_disk_io_time_seconds_total{device=~\"$device\",node_name=~\"$node_name\"}[$interval]) or irate(node_disk_io_time_seconds_total{device=~\"$device\",node_name=~\"$node_name\"}[5m]) or (max_over_time(rdsosmetrics_diskIO_util{device=~\"$device\",node_name=~\"$node_name\"}[$interval]) or max_over_time(rdsosmetrics_diskIO_util{device=~\"$device\",node_name=~\"$node_name\"}[5m]))/100),1)",
                     "interval": "$interval",
                     "legendFormat": "Util",
                     "range": true,
@@ -2370,6 +2371,7 @@
                             },
                             "links": [],
                             "mappings": [],
+                            "max": 1,
                             "min": 0,
                             "thresholds": {
                                 "mode": "absolute",
@@ -2440,7 +2442,7 @@
                             "datasourceErrors": {},
                             "editorMode": "code",
                             "errors": {},
-                            "expr": "avg by (node_name,device) (rate(node_disk_io_time_seconds_total{device=~\"$device\",node_name=~\"$node_name\"}[$interval]) or irate(node_disk_io_time_seconds_total{device=~\"$device\",node_name=~\"$node_name\"}[5m]) or\n(max_over_time(rdsosmetrics_diskIO_util{device=~\"$device\",node_name=~\"$node_name\"}[$interval]) or max_over_time(rdsosmetrics_diskIO_util{device=~\"$device\",node_name=~\"$node_name\"}[5m]))/100)",
+                            "expr": "clamp_max(avg by (node_name,device) (rate(node_disk_io_time_seconds_total{device=~\"$device\",node_name=~\"$node_name\"}[$interval]) or irate(node_disk_io_time_seconds_total{device=~\"$device\",node_name=~\"$node_name\"}[5m]) or\n(max_over_time(rdsosmetrics_diskIO_util{device=~\"$device\",node_name=~\"$node_name\"}[$interval]) or max_over_time(rdsosmetrics_diskIO_util{device=~\"$device\",node_name=~\"$node_name\"}[5m]))/100),1)",
                             "format": "time_series",
                             "hide": false,
                             "interval": "$interval",

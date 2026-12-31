@@ -541,7 +541,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "max by (node_name) (rate(node_disk_io_time_seconds_total{node_name=~\"$node_name\",device!~\"dm-.+|md.+\"}[$interval]) or irate(node_disk_io_time_seconds_total{node_name=~\"$node_name\",device!~\"dm-.+|md.+\"}[5m]))",
+                    "expr": "clamp_max(max by (node_name) (rate(node_disk_io_time_seconds_total{node_name=~\"$node_name\",device!~\"dm-.+|md.+\"}[$interval]) or irate(node_disk_io_time_seconds_total{node_name=~\"$node_name\",device!~\"dm-.+|md.+\"}[5m])),1)",
                     "interval": "$interval",
                     "legendFormat": "{{ node_name }}",
                     "range": true,
