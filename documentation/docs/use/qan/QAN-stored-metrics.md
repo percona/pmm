@@ -34,7 +34,7 @@ Stored metrics supports MySQL, MongoDB, and PostgreSQL with the following requir
     - MongoDB configured to log slow operations to a file
     - MongoDB server has write permissions to the log directory and file
     - PMM agent has read permissions to the MongoDB log file
-    - Appropriate user roles: `clusterMonitor`, or custom monitoring roles (`getCmdLineOpts` privilege on `{ cluster: true }`)
+    - Appropriate user roles: `clusterMonitor`, or custom monitoring roles (`getCmdLineOpts` and `getParameter` privileges on `{ cluster: true }`)
 
 ## Dashboard layout
 
