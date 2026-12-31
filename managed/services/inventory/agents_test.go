@@ -1988,6 +1988,181 @@ func TestChangeMongoDBExporterEnvironmentVariableNames(t *testing.T) {
 	})
 }
 
+func TestChangeNodeExporterRestoresWidenedCollectorsAfterCancel(t *testing.T) {
+	_, as, _, teardown, ctx, vmdb := setup(t)
+	t.Cleanup(func() { teardown(t) })
+
+	exporter, err := models.CreateNodeExporter(as.db.Querier, models.PMMServerAgentID, nil, false, false, []string{"cpu"}, nil, "")
+	require.NoError(t, err)
+
+	// The client goes away while the scrape config is rebuilt from the widened set, so the change itself fails.
+	changeCtx, cancel := context.WithCancel(ctx)
+	vmdb.On("ForceConfigurationUpdate", mock.Anything).Run(func(mock.Arguments) { cancel() }).Return(nil).Once()
+	vmdb.On("RequestConfigurationUpdate").Once()
+
+	_, err = as.ChangeNodeExporter(changeCtx, exporter.AgentID, &inventoryv1.ChangeNodeExporterParams{
+		DisableCollectors: []string{"cpu", "meminfo"},
+	})
+	require.ErrorIs(t, err, context.Canceled)
+
+	actual, err := models.FindAgentByID(as.db.Querier, exporter.AgentID)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"cpu"}, []string(actual.ExporterOptions.DisabledCollectors))
+}
+
+func TestChangeNodeExporterBoundsRestoreLockWait(t *testing.T) {
+	_, as, _, teardown, ctx, vmdb := setup(t)
+	t.Cleanup(func() { teardown(t) })
+	as.restoreTimeout = 100 * time.Millisecond
+
+	exporter, err := models.CreateNodeExporter(as.db.Querier, models.PMMServerAgentID, nil, false, false, []string{"cpu"}, nil, "")
+	require.NoError(t, err)
+
+	// Another transaction holds the row when this change fails.
+	blocker, err := as.db.Begin()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = blocker.Rollback() })
+
+	changeCtx, cancel := context.WithCancel(ctx)
+	vmdb.On("ForceConfigurationUpdate", mock.Anything).Run(func(mock.Arguments) {
+		_, err := models.FindAgentByIDForUpdate(blocker.Querier, exporter.AgentID)
+		require.NoError(t, err)
+		cancel()
+	}).Return(nil).Once()
+	vmdb.On("RequestConfigurationUpdate").Once()
+
+	done := make(chan error)
+	go func() {
+		_, err := as.ChangeNodeExporter(changeCtx, exporter.AgentID, &inventoryv1.ChangeNodeExporterParams{
+			DisableCollectors: []string{"cpu", "meminfo"},
+		})
+		done <- err
+	}()
+
+	select {
+	case err = <-done:
+		require.ErrorIs(t, err, context.Canceled)
+	case <-time.After(10 * time.Second):
+		t.Fatal("the restore kept waiting for the row lock")
+	}
+}
+
+func TestChangeNodeExporterKeepsConcurrentCollectorChangeOnRestore(t *testing.T) {
+	_, as, _, teardown, ctx, vmdb := setup(t)
+	t.Cleanup(func() { teardown(t) })
+
+	exporter, err := models.CreateNodeExporter(as.db.Querier, models.PMMServerAgentID, nil, false, false, []string{"cpu"}, nil, "")
+	require.NoError(t, err)
+
+	// Another change commits its own list after the widening, then this change fails.
+	changeCtx, cancel := context.WithCancel(ctx)
+	vmdb.On("ForceConfigurationUpdate", mock.Anything).Run(func(mock.Arguments) {
+		err := as.db.InTransaction(func(tx *reform.TX) error {
+			current, err := models.FindAgentByIDForUpdate(tx.Querier, exporter.AgentID)
+			if err != nil {
+				return err
+			}
+			_, err = models.ApplyAgentChange(tx.Querier, current, &models.ChangeAgentParams{
+				ExporterOptions: &models.ChangeExporterOptions{DisabledCollectors: []string{"netstat"}},
+			})
+			return err
+		})
+		require.NoError(t, err)
+		cancel()
+	}).Return(nil).Once()
+	vmdb.On("RequestConfigurationUpdate").Once()
+
+	_, err = as.ChangeNodeExporter(changeCtx, exporter.AgentID, &inventoryv1.ChangeNodeExporterParams{
+		DisableCollectors: []string{"cpu", "meminfo"},
+	})
+	require.ErrorIs(t, err, context.Canceled)
+
+	actual, err := models.FindAgentByID(as.db.Querier, exporter.AgentID)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"netstat"}, []string(actual.ExporterOptions.DisabledCollectors))
+}
+
+func TestChangeNodeExporterKeepsConcurrentStatusReport(t *testing.T) {
+	for name, tc := range map[string]struct {
+		params             *inventoryv1.ChangeNodeExporterParams
+		widened            bool
+		expectedLogLevel   *string
+		expectedCollectors []string
+	}{
+		"log level": {
+			params:             &inventoryv1.ChangeNodeExporterParams{LogLevel: new(inventoryv1.LogLevel_LOG_LEVEL_DEBUG)},
+			expectedLogLevel:   new("debug"),
+			expectedCollectors: []string{"cpu"},
+		},
+		// Disabling a collector first widens the disabled set in a transaction of its own.
+		"disabled collectors": {
+			params:             &inventoryv1.ChangeNodeExporterParams{DisableCollectors: []string{"cpu", "meminfo"}},
+			widened:            true,
+			expectedCollectors: []string{"cpu", "meminfo"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, as, _, teardown, ctx, vmdb := setup(t)
+			t.Cleanup(func() { teardown(t) })
+
+			if tc.widened {
+				vmdb.On("ForceConfigurationUpdate", mock.Anything).Return(nil).Once()
+			}
+			as.state.(*mockAgentsStateUpdater).On("RequestStateUpdate", ctx, models.PMMServerAgentID).Once()
+
+			exporter, err := models.CreateNodeExporter(as.db.Querier, models.PMMServerAgentID, nil, false, false, []string{"cpu"}, nil, "")
+			require.NoError(t, err)
+
+			// A status report from pmm-agent that has written the row but not committed yet.
+			statusTx, err := as.db.Begin()
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = statusTx.Rollback() })
+
+			reported, err := models.FindAgentByID(statusTx.Querier, exporter.AgentID)
+			require.NoError(t, err)
+			reported.Status = inventoryv1.AgentStatus_AGENT_STATUS_RUNNING.String()
+			reported.ListenPort = new(uint16(42005))
+			require.NoError(t, models.UpdateAgent(statusTx.Querier, reported))
+
+			var changeErr error
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				_, changeErr = as.ChangeNodeExporter(ctx, exporter.AgentID, tc.params)
+			}()
+			// A failed test must not leave the Change running: it logs through t.
+			t.Cleanup(func() {
+				_ = statusTx.Rollback()
+				<-done
+			})
+
+			require.Eventually(t, func() bool {
+				var waiting int
+				err := as.db.Querier.QueryRow(
+					"SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()",
+				).Scan(&waiting)
+				return err == nil && waiting > 0
+			}, 5*time.Second, 10*time.Millisecond, "Change never waited for the uncommitted status report")
+
+			require.NoError(t, statusTx.Commit())
+
+			select {
+			case <-done:
+				require.NoError(t, changeErr)
+			case <-time.After(5 * time.Second):
+				t.Fatal("ChangeNodeExporter did not return after the status report was committed")
+			}
+
+			actual, err := models.FindAgentByID(as.db.Querier, exporter.AgentID)
+			require.NoError(t, err)
+			assert.Equal(t, tc.expectedCollectors, []string(actual.ExporterOptions.DisabledCollectors))
+			assert.Equal(t, tc.expectedLogLevel, actual.LogLevel)
+			assert.Equal(t, inventoryv1.AgentStatus_AGENT_STATUS_RUNNING.String(), actual.Status)
+			assert.Equal(t, new(uint16(42005)), actual.ListenPort)
+		})
+	}
+}
+
 func TestChangeAgentConnectionCheck(t *testing.T) {
 	// Adds a pmm-agent, a PostgreSQL service and a postgres_exporter (without connection check)
 	// and returns the exporter's agent ID. Expects stateUpdates calls to RequestStateUpdate:
