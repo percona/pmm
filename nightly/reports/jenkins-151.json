@@ -4152,7 +4152,18 @@
       "duration_s": null
     }
   ],
-  "investigations": [],
+  "investigations": [
+    {
+      "suites": [
+        "Nightly"
+      ],
+      "verdict": "test bug",
+      "summary": "Docker: PMM-T305 opens the dashboard with a 5 s auto-refresh, which starts a new Service Summary report (about 8 s each) before the last one ends, so the panel never stops loading; the CI trace shows this, and #6702, approved but not merged, removes the refresh.",
+      "link": "https://github.com/percona/pmm/pull/6702",
+      "by": "Investigator routine",
+      "at": "2026-12-31T03:19:25Z"
+    }
+  ],
   "claims": [
     {
       "by": "Investigator routine",
@@ -4173,13 +4184,6 @@
       "at": "2026-12-31T03:15:43Z",
       "suites": [
         "Integrations"
-      ]
-    },
-    {
-      "by": "Investigator routine",
-      "at": "2026-12-31T03:15:43Z",
-      "suites": [
-        "Nightly"
       ]
     }
   ]
