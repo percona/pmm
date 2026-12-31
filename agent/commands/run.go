@@ -158,7 +158,7 @@ func prepareConfig(l *logrus.Entry) (*config.Storage, string) {
 func prepareLogger(cfg *config.Config, logStore *tailog.Store, l *logrus.Entry) {
 	config.ConfigureLogger(cfg)
 	logStore.Resize(cfg.LogLinesCount)
-	l.Debugf("Loaded configuration: %+v", cfg)
+	l.Debugf("Loaded configuration: %+v", cfg.Redacted())
 }
 
 func cleanupTmp(tmpRoot string, log *logrus.Entry) {

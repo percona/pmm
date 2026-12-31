@@ -15,8 +15,11 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -712,4 +715,38 @@ func TestMergeFlags(t *testing.T) {
 		assert.Equal(t, "/opt/pmm/exporters/node_exporter", cfg.Paths.NodeExporter)
 		assert.Equal(t, "/opt/pmm/tmp", cfg.Paths.TempDir)
 	})
+}
+
+// setPasswords sets every string field of the struct v whose name says it holds a secret, in any depth.
+func setPasswords(v reflect.Value, value string) int {
+	count := 0
+	for i := range v.NumField() {
+		field, name := v.Field(i), strings.ToLower(v.Type().Field(i).Name)
+		switch {
+		case field.Kind() == reflect.Struct:
+			count += setPasswords(field, value)
+		case field.Kind() == reflect.String && (strings.Contains(name, "password") ||
+			strings.Contains(name, "secret") || strings.Contains(name, "token")):
+			field.SetString(value)
+			count++
+		}
+	}
+
+	return count
+}
+
+func TestConfigRedacted(t *testing.T) {
+	t.Parallel()
+
+	const secret = "hunter2"
+	cfg := &Config{ID: "agent-1", Server: Server{Address: "pmm-server:443", Username: "admin"}}
+	require.Equal(t, 3, setPasswords(reflect.ValueOf(cfg).Elem(), secret), "expected the server, agent and key file passwords")
+
+	redacted := fmt.Sprintf("%+v", cfg.Redacted())
+
+	assert.NotContains(t, redacted, secret)
+	assert.Contains(t, redacted, "Address:pmm-server:443 Username:admin Password:***")
+	assert.Contains(t, redacted, "ID:agent-1")
+	assert.Equal(t, secret, cfg.Server.Password, "pmm-agent still needs its passwords")
+	assert.NotContains(t, fmt.Sprintf("%+v", (&Config{}).Redacted()), "***", "a password which is not set must not look set")
 }

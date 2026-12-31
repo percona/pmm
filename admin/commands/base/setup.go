@@ -186,8 +186,6 @@ func SetupClients(globalFlags *flags.GlobalFlags) {
 	// use JSON APIs over HTTP/1.1
 	transport := httptransport.New(globalFlags.ServerURL.Host, globalFlags.ServerURL.Path, []string{globalFlags.ServerURL.Scheme})
 	apitransport.SetAuth(transport, globalFlags.ServerURL.User)
-	transport.SetLogger(logrus.WithField("component", "server-transport"))
-	transport.SetDebug(globalFlags.EnableDebug || globalFlags.EnableTrace)
 
 	// set error handlers for nginx responses if pmm-managed is down
 	transport.Consumers = servererror.Consumers(map[string]runtime.Consumer{
@@ -206,6 +204,9 @@ func SetupClients(globalFlags *flags.GlobalFlags) {
 		delay:    retryUnavailableDelay,
 		duration: retryUnavailableFor,
 	}
+	// Outside the retries: a request is logged once, however often it is sent.
+	debug := globalFlags.EnableDebug || globalFlags.EnableTrace
+	apitransport.SetDebug(transport, logrus.WithField("component", "server-transport"), debug)
 
 	inventoryClient.Default.SetTransport(transport)
 	managementClient.Default.SetTransport(transport)
