@@ -550,7 +550,12 @@ func (c *Client) processRTAChannel(ctx context.Context, conn *grpc.ClientConn) {
 			level = logrus.DebugLevel
 		}
 		down = true
-		c.l.Logf(level, "Real-Time Analytics channel is closed: %v. Opening it again in %s.", rtaChannel.Wait(), delay)
+		reason := rtaChannel.Wait()
+		serverErr := rtaChannel.ServerError()
+		if serverErr != nil {
+			reason = serverErr
+		}
+		c.l.Logf(level, "Real-Time Analytics channel is closed: %v. Opening it again in %s.", reason, delay)
 
 		select {
 		case <-time.After(delay):

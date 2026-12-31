@@ -58,6 +58,9 @@ type RTAChannel struct {
 	closeOnce sync.Once
 	closeWait chan struct{}
 	closeErr  error
+
+	finished  chan struct{} // closed once serverErr is set
+	serverErr error
 }
 
 // NewRTAChannel creates new uni-directional communication channel with given stream.
@@ -68,6 +71,7 @@ func NewRTAChannel(stream rtav1.CollectorService_CollectClient) *RTAChannel {
 		s:         stream,
 		l:         logrus.WithField("component", "rta_channel"), // only for debug logging
 		closeWait: make(chan struct{}),
+		finished:  make(chan struct{}),
 		mSend: prometheus.NewCounter(prometheus.CounterOpts{
 			Namespace: rtaPrometheusNamespace,
 			Subsystem: rtaPrometheusSubsystem,
@@ -121,11 +125,9 @@ func (c *RTAChannel) close(err error) {
 
 		c.sendM.Lock()
 		// Close stream and receive final response
-		_, closeErr := c.s.CloseAndRecv()
-		if closeErr != nil {
-			c.l.Errorf("Failed to receive final response: %v", closeErr)
-		}
+		_, c.serverErr = c.s.CloseAndRecv()
 		c.sendM.Unlock()
+		close(c.finished)
 	})
 }
 
@@ -135,6 +137,14 @@ func (c *RTAChannel) close(err error) {
 func (c *RTAChannel) Wait() error {
 	<-c.closeWait
 	return c.closeErr
+}
+
+// ServerError blocks until the closed stream has ended and returns the error the server ended it with, if any.
+// Send only reports that a stream is gone, so this is where the reason is. The channel leaves logging it to the
+// caller, which knows whether it is the first failure or one more attempt of the same outage.
+func (c *RTAChannel) ServerError() error {
+	<-c.finished
+	return c.serverErr
 }
 
 // Closed returns a channel that is closed together with RTAChannel, for callers that also wait for something else.
@@ -171,7 +181,7 @@ func (c *RTAChannel) Send(msg *rtav1.CollectRequest) {
 	c.sendM.Unlock()
 
 	if err != nil {
-		c.l.Errorf("Failed to send message: %+v", status.Code(err))
+		c.l.Debugf("Failed to send message: %+v", status.Code(err))
 		c.close(fmt.Errorf("failed to send message: %w", err))
 
 		return

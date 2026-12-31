@@ -1006,6 +1006,7 @@ func TestRTAChannelOutageLoggedOnce(t *testing.T) {
 	}
 	// Two lines for the first stream, and one when it is lost.
 	assert.Len(t, lines, 3, strings.Join(lines, "\n"))
+	assert.Contains(t, strings.Join(lines, "\n"), "refused by the test", "the server's reason is missing")
 }
 
 // growDelay makes the next delay of b longer than any test runs.
