@@ -280,6 +280,8 @@ Each running session adds load to the monitored database and to PMM Server, so s
 
 When a session can't start, or stops collecting while it runs, its status shows **Error** until it can collect again.
 
+For a cluster, the row shows how many of its services are running, for example **1 of 3 running**. Hover over that count to see the status of each service and the reason its agent reported. **Unspecified** means PMM can't reach that service's agent.
+
 To fix it:
 {.power-number}
 
