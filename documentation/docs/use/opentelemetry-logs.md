@@ -109,7 +109,7 @@ The collector replaces passwords, tokens and other secrets with `[REDACTED]` bef
 
 In free text, PMM keeps what is before the first secret, and stores nothing after it. This way, no part of a secret with spaces or quotes stays. For example, PMM stores `login failed for bob password=hunter2 from 10.0.0.5` as `login failed for bob password=[REDACTED]`.
 
-In a field with a secret name, such as the attribute `db.password`, PMM masks the whole value, also when it is a number, a list or an object. The other fields stay. PMM reads a JSON object in the text, or at the end of the text, as fields too. For example, `{"user": "bob", "password": "hunter2"}` becomes `{"user":"bob","password":"[REDACTED]"}`.
+In a field with a secret name, such as the attribute `db.password`, PMM masks the whole value, also when it is a number, a list or an object. The other fields stay. PMM reads a JSON object in the text, or at the end of the text, as fields too. For example, `{"user": "bob", "password": "hunter2"}` becomes `{"user": "bob", "password": "[REDACTED]"}`.
 
 PMM always masks the following secrets:
 
