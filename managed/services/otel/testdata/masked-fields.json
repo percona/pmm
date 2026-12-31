@@ -1,0 +1,63 @@
+[
+  {
+    "name": "json preset",
+    "attributes": {"password": "hunter2", "user": "bob"},
+    "stored": {"password": "[REDACTED]", "user": "bob"}
+  },
+  {
+    "name": "mongodb nested attr",
+    "attributes": {"attr": {"authInfo": {"pwd": "hunter2", "user": "bob"}, "ok": true}},
+    "stored": {"attr": "{\"authInfo\":{\"pwd\":\"[REDACTED]\",\"user\":\"bob\"},\"ok\":true}"}
+  },
+  {
+    "name": "header list",
+    "attributes": {"http.request.header.authorization": ["Bearer hunter2"], "http.request.header.accept": ["text/html", "*/*"]},
+    "stored": {"http.request.header.authorization": "[REDACTED]", "http.request.header.accept": "[\"text/html\",\"*/*\"]"}
+  },
+  {
+    "name": "resource attribute",
+    "resource": {"db.connection_token": "hunter2", "db.name": "shop"},
+    "stored_resource": {"db.connection_token": "[REDACTED]", "db.name": "shop"}
+  },
+  {
+    "name": "camelCase keys",
+    "attributes": {
+      "accessToken": "hunter2", "refreshToken": "hunter2", "clientSecret": "hunter2", "dbPassword": "hunter2", "apiKey": "hunter2",
+      "token_count": 5
+    },
+    "stored": {
+      "accessToken": "[REDACTED]", "refreshToken": "[REDACTED]", "clientSecret": "[REDACTED]", "dbPassword": "[REDACTED]", "apiKey": "[REDACTED]",
+      "token_count": "[REDACTED]"
+    }
+  },
+  {
+    "name": "keys in other notations",
+    "attributes": {
+      "private_key": "hunter2", "access_key": "hunter2", "encryption_key": "hunter2", "requirepass": "hunter2", "masterauth": "hunter2",
+      "PGPASSWORD": "hunter2", "dbpassword": "hunter2", "PassHash": "hunter2", "PwdHash": "hunter2", "db2PassKey": "hunter2"
+    },
+    "stored": {
+      "private_key": "[REDACTED]", "access_key": "[REDACTED]", "encryption_key": "[REDACTED]", "requirepass": "[REDACTED]", "masterauth": "[REDACTED]",
+      "PGPASSWORD": "[REDACTED]", "dbpassword": "[REDACTED]", "PassHash": "[REDACTED]", "PwdHash": "[REDACTED]", "db2PassKey": "[REDACTED]"
+    }
+  },
+  {
+    "name": "ordinary keys",
+    "attributes": {"bypass": "yes", "compass": "north", "passive": true, "count": 5},
+    "stored": {"bypass": "yes", "compass": "north", "passive": "true", "count": "5"}
+  },
+  {
+    "name": "values that are no text",
+    "attributes": {"password": ["hunter2", "x"], "secret": {"new": "hunter2"}, "a": {"DB_PASS": "hunter2", "n": 1}, "headers": {"X-Api-Key": ["hunter2"]}},
+    "stored": {
+      "password": "[REDACTED]", "secret": "[REDACTED]", "a": "{\"DB_PASS\":\"[REDACTED]\",\"n\":1}", "headers": "{\"X-Api-Key\":\"[REDACTED]\"}"
+    }
+  },
+  {
+    "name": "a name with its value, and a command",
+    "attributes": {"env": [{"name": "DB_PASSWORD", "value": "hunter2"}], "args": ["mysql", "--password", "hunter2", "-h", "db1"]},
+    "stored": {
+      "env": "[{\"name\":\"DB_PASSWORD\",\"value\":\"[REDACTED]\"}]", "args": "[\"mysql\",\"--password\",\"[REDACTED]\"]"
+    }
+  }
+]

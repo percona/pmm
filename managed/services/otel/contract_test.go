@@ -18,6 +18,7 @@ package otel
 import (
 	"bytes"
 	"compress/gzip"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -237,13 +238,22 @@ func dial(t *testing.T, addr string) error {
 	return conn.Close()
 }
 
+// usedAddrs has the results of freeAddr, because the system can give a closed port to the next test before a collector takes it.
+var usedAddrs sync.Map
+
 func freeAddr(t *testing.T) string {
 	t.Helper()
 
-	l, err := net.Listen("tcp", "127.0.0.1:0") //nolint:noctx
-	require.NoError(t, err)
-	require.NoError(t, l.Close())
-	return l.Addr().String()
+	for {
+		l, err := net.Listen("tcp", "127.0.0.1:0") //nolint:noctx
+		require.NoError(t, err)
+		require.NoError(t, l.Close())
+		addr := l.Addr().String()
+		_, used := usedAddrs.LoadOrStore(addr, struct{}{})
+		if !used {
+			return addr
+		}
+	}
 }
 
 // proxy stands between the collector and ClickHouse, so that a test can take ClickHouse away.
@@ -376,17 +386,26 @@ type parsedRecord struct {
 	StoredResource map[string]string `json:"stored_resource"`
 }
 
-func parsedCorpus(t *testing.T) []parsedRecord {
+func maskedFields(t *testing.T) []parsedRecord {
 	t.Helper()
 
-	b, err := os.ReadFile(filepath.Join("testdata", "redaction-parsed.json"))
+	b, err := os.ReadFile(filepath.Join("testdata", "masked-fields.json"))
 	require.NoError(t, err)
 	var res []parsedRecord
 	require.NoError(t, json.Unmarshal(b, &res))
 	return res
 }
 
-func TestContractRedactionAndSchema(t *testing.T) {
+// maskLines returns the lines of a list that the masking package is tested with.
+func maskLines(t *testing.T, name string) []string {
+	t.Helper()
+
+	b, err := os.ReadFile(filepath.Join("mask", "testdata", name+".txt"))
+	require.NoError(t, err)
+	return strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
+}
+
+func TestContractMaskAndSchema(t *testing.T) {
 	t.Parallel()
 
 	db := oteltest.NewContractDB(t)
@@ -403,13 +422,13 @@ func TestContractRedactionAndSchema(t *testing.T) {
 		{body: []any{"Authorization: Bearer hunter2", "ok"}, time: time.Now()},
 	}
 	want := []string{ //nolint:prealloc
-		id + " Authorization: [REDACTED] password=[REDACTED] [REDACTED] ^anchor$",
+		id + " Authorization: [REDACTED]",
 		`{"password":"[REDACTED]","user":"bob"}`,
 		`["Authorization: [REDACTED]","ok"]`,
 	}
 
 	section := func(name string) []string {
-		lines := corpus(t, name)
+		lines := maskLines(t, name)
 		for _, line := range lines {
 			attributes := map[string]any{"line": line, "section": name}
 			records = append(records, record{body: line, time: time.Now(), attributes: attributes, resource: attributes})
@@ -420,7 +439,7 @@ func TestContractRedactionAndSchema(t *testing.T) {
 	mustKeep := append(section("must-keep"), section("known-gaps")...)
 	want = append(want, mustKeep...)
 
-	parsed := parsedCorpus(t)
+	parsed := maskedFields(t)
 	for _, p := range parsed {
 		records = append(records, record{body: p.Name, time: time.Now(), attributes: p.Attributes, resource: p.Resource})
 		want = append(want, p.Name)
@@ -471,48 +490,59 @@ func TestContractRedactionAndSchema(t *testing.T) {
 	require.ErrorIs(t, dial(t, "127.0.0.1:4317"), syscall.ECONNREFUSED)
 }
 
-// TestContractRedactionOfOtherFields sends the same secrets in the fields that the other test leaves out.
-func TestContractRedactionOfOtherFields(t *testing.T) {
+// TestContractMaskEveryField sends a secret in every field of a request and looks for it in every column.
+func TestContractMaskEveryField(t *testing.T) {
 	t.Parallel()
 
 	db := oteltest.NewContractDB(t)
 	c := startCollector(t, contractParams(t, db))
 
 	id := "contract-" + uuid.NewString()
+	attributes := `{"key":"db.password","value":{"stringValue":"hunter2"}},
+		{"key":"map","value":{"kvlistValue":{"values":[{"key":"password","value":{"stringValue":"hunter2"}},{"key":"user","value":{"stringValue":"bob"}}]}}},
+		{"key":"list","value":{"arrayValue":{"values":[{"stringValue":"token=hunter2"},{"stringValue":"kept"}]}}},
+		{"key":"binary","value":{"bytesValue":"` + base64.StdEncoding.EncodeToString([]byte("token=hunter2")) + `"}},
+		{"key":"plain","value":{"stringValue":"kept"}},
+		{"key":"text","value":{"stringValue":"Authorization: Bearer hunter2"}}`
 	body := fmt.Sprintf(`{"resourceLogs":[{
+		"resource":{"attributes":[%[3]s]},"schemaUrl":"https://x/?token=hunter2",
 		"scopeLogs":[{
-			"scope":{"name":"app password=hunter2","version":"1 password=hunter2","attributes":[
-				{"key":"db.password","value":{"stringValue":"hunter2"}},
-				{"key":"map","value":{"kvlistValue":{"values":[{"key":"password","value":{"stringValue":"hunter2"}}]}}},
-				{"key":"lines","value":{"kvlistValue":{"values":[
-					{"key":"http","value":{"stringValue":"GET /\r\nCookie: a=hunter2\r\nHost: app"}},
-					{"key":"redis","value":{"stringValue":"--requirepass hunter2\n--masterauth hunter2\nAUTH hunter2\nPING"}}]}}},
-				{"key":"plain","value":{"stringValue":"kept"}},
-				{"key":"text","value":{"stringValue":"Authorization: Bearer hunter2"}}]},
+			"scope":{"name":"app password=hunter2","version":"1 password=hunter2","attributes":[%[3]s]},"schemaUrl":"https://y/?token=hunter2",
 			"logRecords":[
 				{"timeUnixNano":"%[1]d","severityText":"INFO password=hunter2","eventName":"event password=hunter2",
-				 "body":{"stringValue":"%[2]s"}}]}]}]}`, time.Now().UnixNano(), id)
+				 "body":{"stringValue":"%[2]s token=hunter2"},"attributes":[%[3]s]}]}]}]}`, time.Now().UnixNano(), id, attributes)
 	require.Equal(t, http.StatusOK, c.post(t, []byte(body), nil))
-	requireStored(t, db, []string{id}, 30*time.Second)
+	requireStored(t, db, []string{id + " token=[REDACTED]"}, 30*time.Second)
 	table := db.Database + ".logs"
 
-	var scopeName, scopeVersion, severityText, eventName string
-	var scope map[string]string
-	require.NoError(t, db.Admin.QueryRowContext(t.Context(), "SELECT ScopeName, ScopeVersion, SeverityText, EventName, "+
-		"ScopeAttributes FROM "+table+" WHERE Body = ?", id).
-		Scan(&scopeName, &scopeVersion, &severityText, &eventName, &scope))
+	var scopeName, scopeVersion, severityText, eventName, resourceSchema, scopeSchema string
+	var resource, scope, record map[string]string
+	require.NoError(t, db.Admin.QueryRowContext(t.Context(), "SELECT ScopeName, ScopeVersion, SeverityText, EventName, ResourceSchemaUrl, "+
+		"ScopeSchemaUrl, ResourceAttributes, ScopeAttributes, LogAttributes FROM "+table).
+		Scan(&scopeName, &scopeVersion, &severityText, &eventName, &resourceSchema, &scopeSchema, &resource, &scope, &record))
 	assert.Equal(t, "app password=[REDACTED]", scopeName)
 	assert.Equal(t, "1 password=[REDACTED]", scopeVersion)
 	assert.Equal(t, "INFO password=[REDACTED]", severityText)
 	assert.Equal(t, "event password=[REDACTED]", eventName)
-	assert.Equal(t, map[string]string{
-		"db.password": "****",
-		"map":         `{"password":"[REDACTED]"}`,
-		"lines": `{"http":"GET /\r\nCookie: [REDACTED]\r\nHost: app",` +
-			`"redis":"--requirepass [REDACTED]\n--masterauth [REDACTED]\nAUTH [REDACTED]\nPING"}`,
-		"plain": "kept",
-		"text":  "Authorization: [REDACTED]",
-	}, scope)
+	assert.Equal(t, "https://x/?token=[REDACTED]", resourceSchema)
+	assert.Equal(t, "https://y/?token=[REDACTED]", scopeSchema)
+	delete(resource, "pmm.identity_verified")
+	for _, actual := range []map[string]string{resource, scope, record} {
+		assert.Equal(t, map[string]string{
+			"db.password": "[REDACTED]",
+			"map":         `{"password":"[REDACTED]","user":"bob"}`,
+			"list":        `["token=[REDACTED]","kept"]`,
+			"binary":      "token=[REDACTED]",
+			"plain":       "kept",
+			"text":        "Authorization: [REDACTED]",
+		}, actual)
+	}
+
+	columns := strs(t, db, "SELECT name FROM system.columns WHERE database = ? AND table = 'logs'", db.Database)
+	require.NotEmpty(t, columns)
+	for _, column := range columns {
+		assert.Equal(t, []string{"0"}, strs(t, db, "SELECT toString(countIf(toString(`"+column+"`) LIKE '%hunter2%')) FROM "+table), column)
+	}
 }
 
 func TestContractNodeIdentity(t *testing.T) {
@@ -693,7 +723,7 @@ func TestContractResourceOfManyRecords(t *testing.T) {
 	require.Eventually(t, func() bool {
 		return slices.Equal([]string{"100"}, strs(t, db, "SELECT toString(count()) FROM "+db.Database+".logs"))
 	}, 30*time.Second, 500*time.Millisecond)
-	assert.Equal(t, []string{"curl -H 'Authorization: [REDACTED]' http://app"},
+	assert.Equal(t, []string{"curl -H 'Authorization: [REDACTED]"},
 		strs(t, db, "SELECT DISTINCT ResourceAttributes['process.command_line'] FROM "+db.Database+".logs"))
 	assert.Equal(t, []string{`{"password":"[REDACTED]"}`},
 		strs(t, db, "SELECT DISTINCT ResourceAttributes['app.config'] FROM "+db.Database+".logs"))

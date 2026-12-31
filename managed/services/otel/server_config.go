@@ -45,94 +45,8 @@ const (
 	transformIdentity  = "transform/identity"
 	transformTimestamp = "transform/timestamp"
 	filterRetention    = "filter/retention"
-	transformStringify = "transform/stringify"
-	transformRedact    = "transform/redact"
-	redactionKeys      = "redaction/keys"
+	pmmMask            = "pmm_mask"
 )
-
-const (
-	// The names of secrets in the text and in attributes. The first letters allow both cases for camelCase names.
-	secretNames = `[Pp]ass(?:word|wd|phrase)|[Ss]ecret(?:[._-]?(?:[Aa]ccess[._-]?)?[Kk]ey)?|(?:[Aa]ccess|[Pp]rivate|[Ee]ncryption|[Aa]pi)[._-]?[Kk]ey|` +
-		`[Tt]oken|[Rr]equirepass|[Mm]asterauth`
-	// The name in front of a secret. The patterns that use it ignore the case.
-	secretKey = `(?:` + secretNames + `|pwd)`
-	// A quoted value up to its closing quote, with escaped quotes in it.
-	inSingleQuotes = `(?:[^'\\]|\\.|'')*`
-	inDoubleQuotes = `(?:[^"\\]|\\.)*`
-	// A quoted value with its quotes, even when it isn't closed. The quotes can be escaped themselves, as in a JSON text.
-	singleQuoted = `(?:\\'(?:[^'\\]|\\[^'\\]|\\\\\\?.)*(?:\\')?|'` + inSingleQuotes + `'?)`
-	doubleQuoted = `(?:\\"(?:[^"\\]|\\[^"\\]|\\\\\\?.)*(?:\\")?|"` + inDoubleQuotes + `"?)`
-	// In a JSON text, a line break and a tab are written as \n, \r and \t, with more backslashes in a JSON text inside of
-	// another one. They end a value, and a word can start after them.
-	escapedSpace = `(?-i:\\+[nrt])`
-	space        = `(?:\s|` + escapedSpace + `)`
-	wordStart    = `(?:\b|` + escapedSpace + `)`
-	// The space inside a line, and after the name of a command, which can go on after a backslash at the end of a line.
-	blank        = `(?-i:[ \t]|\\+t)`
-	continuation = `(?-i:\\(?:\r?\n|\\(?:\\r)?\\n))`
-	gap          = `(?:\s|` + blank + `|` + continuation + `)+` + escapedSpace + `*`
-	// The value after a command line flag, and after a Redis command, where a word can have a single quote in it.
-	flagValue  = `(?:` + doubleQuoted + `|` + singleQuoted + `|(?:[^\s"'\\]|(?-i:\\+[^\s"'\\nrt]))+)`
-	redisWord  = `(?:[^\s"\\]|(?-i:\\+[^\s"\\nrt]))`
-	redisValue = `(?:` + doubleQuoted + `|` + singleQuoted + redisWord + `*|` + redisWord + `+)`
-
-	// A cookie header or key up to its value, which is on the same line, a value in quotes, and cookies without quotes.
-	cookieName     = wordStart + `(?:set-)?cookie\\?["']?` + blank + `*(?:=>|[:=])` + blank + `*(?:\\?["'])?`
-	cookiePair     = `[^\s=;,"'\\]+=[^\s;"'\\>][^\s;"'\\]*`
-	cookieInQuotes = `=(?:"[^"\\\s,;]*"|\\"[^"\\\s,;]*\\")`
-	cookies        = cookiePair + `(?:(?:;|` + blank + `)` + blank + `*` + cookiePair + `)*`
-
-	// What comes before the quoted password in a CREATE USER or ALTER USER statement.
-	identifiedBy = `identified` + space + `+(?:with` + space + `+\S+` + space + `+)?(?:by|as)` + space + `+`
-
-	// The name of an attribute whose whole value is a secret. A name can have anything in front of these words, such as
-	// "PGPASSWORD", but no lower case letter behind them, so that "tokenizer" doesn't match.
-	secretWords     = `(?:` + secretNames + `|[Aa]uthorization|[Cc]ookie|[Cc]redential)s?`
-	secretAttribute = `(?i:` + secretWords + `(?:$|[^a-z]))|` + secretWords + `[A-Z]` +
-		// These two are part of many other words, so they must be whole: "bypass" and "compass" don't match.
-		`|(?i:(?:^|[^a-z])(?:pass|pwd)(?:$|[^a-z]))|(?:Pass|Pwd)(?:$|[^a-z])|(?:^|[^A-Za-z])(?:pass|pwd)[A-Z]`
-)
-
-// redactions are the patterns that mask secrets in a text, applied in this order. They leave a masked text as it is,
-// because a sender can mask its logs too.
-var redactions = []struct{ pattern, replacement string }{
-	// Before the tokens: it masks the scheme and the token together.
-	// The brackets are lazy, so that the one of the mask isn't taken for the one of a list.
-	{
-		`(?i)(authorization\\?["']?\s*(?:=>|[:=])\s*(?:\[\s*)*?\\?["']?(?:\[\s*)*?)` +
-			`(?:\[REDACTED\]|[^\s"',\[\]\\][^\s"',\]\\]*(?:` + blank + `+[^\s"',\]\\]+)?)`, `$1[REDACTED]`,
-	},
-	{`(?i)(bearer\s+)[A-Za-z0-9._~+/=-]+`, `$1[REDACTED]`},
-	{`(` + wordStart + `)(?:glsa|pmmat)_[A-Za-z0-9_]+`, `$1[REDACTED]`},
-	// Before the patterns that can take the name of the cookie for a value. A name without a value stays, such as secret="x".
-	{`(?i)(` + cookieName + `)` + cookies, `$1[REDACTED]`},
-	{`(?i)(` + secretKey + `\\"\s*(?:=>|[:=])\s*\\")[^"\\]*`, `$1[REDACTED]`},
-	{`(?i)(` + secretKey + `["']?\s*(?:=>|[:=])\s*\\?")` + inDoubleQuotes, `$1[REDACTED]`},
-	{`(?i)(` + secretKey + `["']?\s*(?:=>|[:=])\s*')` + inSingleQuotes, `$1[REDACTED]`},
-	{`(?i)(password\s*=\s*)[^\s&;,"'\[\\>][^\s&;,"'\[\\]*`, `$1[REDACTED]`},
-	// At least 4 characters, so that MySQL's "(using password: YES)" stays readable.
-	{`(?i)(` + secretKey + `["']?\s*(?:=>|[:=])\s*)[^\s"',&;)\[\\]{4,}`, `$1[REDACTED]`},
-	{`(://[^:/@\s]*:)[^@/\s]+@`, `$1[REDACTED]@`},
-	{`([^\s:]:)[^@\s]+(@(?:tcp|udp|unix)\()`, `$1[REDACTED]$2`},
-	{`(?i)(` + identifiedBy + `')` + inSingleQuotes, `$1[REDACTED]`},
-	{`(?i)(` + identifiedBy + `")` + inDoubleQuotes, `$1[REDACTED]`},
-	{`(?i)(` + wordStart + `password` + space + `+E?')` + inSingleQuotes, `$1[REDACTED]`},
-	{`(?i)(` + wordStart + `password` + space + `+\$[A-Za-z0-9_]*\$)[^$]*`, `$1[REDACTED]`},
-	{
-		`(?i)(` + wordStart + `set` + space + `+password` + space + `+for` + space + `[^=]*=` + space + `*` +
-			`(?:password` + space + `*\(` + space + `*)?')` + inSingleQuotes, `$1[REDACTED]`,
-	},
-	{`(?i)(` + wordStart + `(?:requirepass|masterauth)\\?"?` + gap + `)` + redisValue, `$1[REDACTED]`},
-	{`(?i)("auth"\s+)` + doubleQuoted + `(?:\s+` + doubleQuoted + `)?`, `$1[REDACTED]`},
-	// The second word is the password after a user name, and only on the same line: the next one can start with AUTH too.
-	{
-		`(` + wordStart + `AUTH` + gap + `(?:\\+` + gap + `)?)` +
-			`(?:\[REDACTED\]` + redisWord + `*|` + redisValue + `(?:(?:` + blank + `|` + continuation + `)+` + redisValue + `)?)`, `$1[REDACTED]`,
-	},
-	{`(?i)(--?` + secretKey + gap + `)` + flagValue, `$1[REDACTED]`},
-	// The last one, because it masks the rest of the line up to a quote, with the names of other secrets in it.
-	{`(?i)(` + cookieName + `)(?:` + cookieInQuotes + `|[^\s"'\\])(?:` + cookieInQuotes + `|[^"'\\\r\n])*`, `$1[REDACTED]`},
-}
 
 // ServerConfigParams are the values that the config of the server collector depends on.
 type ServerConfigParams struct {
@@ -201,12 +115,6 @@ type statementGroup struct {
 type filterConfig struct {
 	ErrorMode     string   `yaml:"error_mode"`
 	LogConditions []string `yaml:"log_conditions"`
-}
-
-type redactionConfig struct {
-	AllowAllKeys       bool     `yaml:"allow_all_keys"`
-	BlockedKeyPatterns []string `yaml:"blocked_key_patterns"`
-	Summary            string   `yaml:"summary"`
 }
 
 type exporters struct {
@@ -354,7 +262,7 @@ func ServerCollectorConfig(p ServerConfigParams) ([]byte, error) {
 		Receivers: []string{otlp},
 		Processors: []string{
 			memoryLimiter, resourceIdentity, transformIdentity, transformTimestamp, filterRetention,
-			transformStringify, transformRedact, redactionKeys,
+			pmmMask,
 		},
 		Exporters: []string{clickHouse},
 	}
@@ -401,48 +309,8 @@ func processors(logsRetentionDays uint32) map[string]any {
 			LogConditions: []string{fmt.Sprintf(`log.time < Now() - Duration("%dh")`, uint64(logsRetentionDays)*24)}, //nolint:mnd
 		},
 
-		// The redactions read only text, so maps and lists become their JSON text first.
-		transformStringify: transformConfig{ErrorMode: "ignore", LogStatements: []statementGroup{
-			{Context: "resource", Statements: []string{`stringify_all(resource.attributes)`}},
-			{Context: "scope", Statements: []string{`stringify_all(scope.attributes)`}},
-			{Context: "log", Statements: []string{
-				`stringify_all(log.attributes)`,
-				`set(log.body, String(log.body)) where IsMap(log.body) or IsList(log.body)`,
-			}},
-		}},
-		transformRedact: transformConfig{ErrorMode: "ignore", LogStatements: []statementGroup{
-			// Not with the logs, because that masks them again for each log.
-			{Context: "resource", Statements: redactStatements(`replace_all_patterns(resource.attributes, "value"`)},
-			{Context: "scope", Statements: redactStatements(
-				`replace_all_patterns(scope.attributes, "value"`,
-				"replace_pattern(scope.name",
-				"replace_pattern(scope.version",
-			)},
-			{Context: "log", Statements: redactStatements(
-				"replace_pattern(log.body",
-				"replace_pattern(log.event_name",
-				"replace_pattern(log.severity_text",
-				`replace_all_patterns(log.attributes, "value"`,
-			)},
-		}},
-		redactionKeys: redactionConfig{
-			AllowAllKeys:       true,
-			BlockedKeyPatterns: []string{escapeConfmap(secretAttribute)},
-			Summary:            "silent",
-		},
+		pmmMask: struct{}{},
 	}
-}
-
-// redactStatements returns the redactions for each target, which is the beginning of a statement.
-func redactStatements(targets ...string) []string {
-	res := make([]string, 0, len(targets)*len(redactions))
-	for _, target := range targets {
-		for _, r := range redactions {
-			statement := target + ", " + strconv.Quote(r.pattern) + ", " + strconv.Quote(r.replacement) + ")"
-			res = append(res, escapeConfmap(statement))
-		}
-	}
-	return res
 }
 
 // transform returns a transform processor that goes on with the next statement when one fails.
