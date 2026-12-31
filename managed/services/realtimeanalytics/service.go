@@ -17,6 +17,7 @@
 package realtimeanalytics
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -282,11 +283,17 @@ func (s *Service) StartSession(ctx context.Context, req *rtav1.StartSessionReque
 	var (
 		service  *models.Service
 		rtaAgent *models.Agent
-		// Contains pmm-agent ID to be updated after the change with RTA agent.
-		pmmAgentIDToUpdate string
+		// Contains pmm-agent IDs to be updated after the change with RTA agents.
+		pmmAgentIDsToUpdate []string
 	)
 
-	err := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+	// Before the transaction, as the registry can read the database on a connection of its own.
+	connected, err := s.connectedPMMAgents(ctx, req.ServiceId)
+	if err != nil {
+		return nil, err
+	}
+
+	err = s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		// Concurrent starts for the Service wait for each other, so only one creates an Agent.
 		err := models.LockRTASessions(tx.Querier, req.ServiceId)
 		if err != nil {
@@ -312,8 +319,7 @@ func (s *Service) StartSession(ctx context.Context, req *rtav1.StartSessionReque
 		}
 
 		if len(existingRTAAgents) != 0 {
-			rtaAgent = existingRTAAgents[0]
-			pmmAgentIDToUpdate, err = enableRTAAgent(tx.Querier, service, rtaAgent)
+			rtaAgent, pmmAgentIDsToUpdate, err = keepOneRTAAgent(tx.Querier, service, existingRTAAgents, connected)
 			return err
 		}
 
@@ -322,19 +328,92 @@ func (s *Service) StartSession(ctx context.Context, req *rtav1.StartSessionReque
 			return err
 		}
 
-		pmmAgentIDToUpdate = *rtaAgent.PMMAgentID
+		pmmAgentIDsToUpdate = []string{*rtaAgent.PMMAgentID}
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	if pmmAgentIDToUpdate != "" {
+	for _, pmmAgentID := range pmmAgentIDsToUpdate {
 		// Request state update to pmm-agent
-		s.stateUpdater.RequestStateUpdate(ctx, pmmAgentIDToUpdate)
+		s.stateUpdater.RequestStateUpdate(ctx, pmmAgentID)
 	}
 
 	return &rtav1.StartSessionResponse{Session: s.convertAgentToSession(rtaAgent, service)}, nil
+}
+
+// connectedPMMAgents returns the IDs of the connected pmm-agents of the service's RTA agents, or nil when there is no choice between several.
+func (s *Service) connectedPMMAgents(ctx context.Context, serviceID string) ([]string, error) {
+	agents, err := models.FindAgents(s.db.WithContext(ctx), models.AgentFilters{ServiceID: serviceID})
+	if err != nil {
+		return nil, err
+	}
+
+	agents = slices.DeleteFunc(agents, func(agent *models.Agent) bool {
+		return !slices.Contains(models.GetRTAAgentTypes(), agent.AgentType)
+	})
+	if len(agents) < 2 { //nolint:mnd
+		return nil, nil
+	}
+
+	var connected []string
+	for _, agent := range agents {
+		if s.registry.IsConnected(pointer.GetString(agent.PMMAgentID)) {
+			connected = append(connected, *agent.PMMAgentID)
+		}
+	}
+
+	return connected, nil
+}
+
+// keepOneRTAAgent enables the best of the service's RTA agents, disables the others, and returns it with the IDs of the pmm-agents to update.
+func keepOneRTAAgent(
+	q *reform.Querier, service *models.Service, rtaAgents []*models.Agent, connectedPMMAgentIDs []string,
+) (*models.Agent, []string, error) {
+	rank := func(agent *models.Agent) int {
+		return rtaAgentRank(agent, slices.Contains(connectedPMMAgentIDs, pointer.GetString(agent.PMMAgentID)))
+	}
+	kept := slices.MinFunc(rtaAgents, func(a, b *models.Agent) int {
+		return cmp.Compare(rank(a), rank(b))
+	})
+
+	enabledOn, err := enableRTAAgent(q, service, kept)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	pmmAgentIDs, err := disableRTAAgents(q, slices.DeleteFunc(rtaAgents, func(agent *models.Agent) bool {
+		return agent.Disabled || agent.AgentID == kept.AgentID
+	}))
+	if err != nil {
+		return nil, nil, err
+	}
+
+	if enabledOn != "" && !slices.Contains(pmmAgentIDs, enabledOn) {
+		pmmAgentIDs = append(pmmAgentIDs, enabledOn)
+	}
+
+	return kept, pmmAgentIDs, nil
+}
+
+// rtaAgentRank orders the RTA agents of a service by which one a session should use, the lowest first.
+func rtaAgentRank(agent *models.Agent, connected bool) int {
+	var rank int
+
+	switch {
+	case agent.Disabled:
+		rank = 2
+	case agent.Status != inventoryv1.AgentStatus_AGENT_STATUS_RUNNING.String():
+		rank = 1
+	}
+
+	// The status of an agent stays as it was when its pmm-agent disconnects, so any agent on a connected one goes first.
+	if !connected {
+		rank += 3
+	}
+
+	return rank
 }
 
 // enableRTAAgent enables the existing RTA agent and returns the ID of the pmm-agent to update, or "" if it was enabled.
@@ -363,6 +442,27 @@ func enableRTAAgent(q *reform.Querier, service *models.Service, rtaAgent *models
 	}
 
 	return *rtaAgent.PMMAgentID, nil
+}
+
+// disableRTAAgents disables the RTA agents and returns the IDs of the pmm-agents to update.
+func disableRTAAgents(q *reform.Querier, rtaAgents []*models.Agent) ([]string, error) {
+	var pmmAgentIDs []string
+
+	for _, rtaAgent := range rtaAgents {
+		rtaAgent.Disabled = true
+
+		// Only the columns of the session, which BeforeUpdate sets the status of, so a concurrent change of the agent stays.
+		err := q.UpdateColumns(rtaAgent, "disabled", "status", "updated_at")
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "Failed to update Real-Time Analytics agent %s: %v", rtaAgent.AgentID, err)
+		}
+
+		if !slices.Contains(pmmAgentIDs, *rtaAgent.PMMAgentID) {
+			pmmAgentIDs = append(pmmAgentIDs, *rtaAgent.PMMAgentID)
+		}
+	}
+
+	return pmmAgentIDs, nil
 }
 
 // errNoCredentialsAgent means that the service has no exporter or QAN agent on a pmm-agent.
@@ -494,21 +594,8 @@ func (s *Service) StopSession(ctx context.Context, req *rtav1.StopSessionRequest
 			return status.Errorf(codes.Internal, "Failed to find Real-Time Analytics agents for service %s: %v", req.ServiceId, err)
 		}
 
-		for _, rtaAgent := range existingRTAAgents {
-			rtaAgent.Disabled = true
-
-			// Only the columns of the session, which BeforeUpdate sets the status of, so a concurrent change of the agent stays.
-			err = tx.UpdateColumns(rtaAgent, "disabled", "status", "updated_at")
-			if err != nil {
-				return status.Errorf(codes.Internal, "Failed to update Real-Time Analytics agent %s: %v", rtaAgent.AgentID, err)
-			}
-
-			if !slices.Contains(pmmAgentIDsToUpdate, *rtaAgent.PMMAgentID) {
-				pmmAgentIDsToUpdate = append(pmmAgentIDsToUpdate, *rtaAgent.PMMAgentID)
-			}
-		}
-
-		return nil
+		pmmAgentIDsToUpdate, err = disableRTAAgents(tx.Querier, existingRTAAgents)
+		return err
 	})
 	if err != nil {
 		return nil, err

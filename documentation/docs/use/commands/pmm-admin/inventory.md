@@ -109,6 +109,12 @@ pmm-admin inventory add node remote-rds --instance-id=STRING [<name>] [flags]
 
 Starts Real-Time Analytics (RTA) on a MongoDB service. Live operations appear in **Query Analytics > Real-time** as they execute. Make sure to register the service with PMM first using [`pmm-admin add mongodb`](add.md#add-mongodb).
 
+A service can have only one RTA agent. If the service already has one, even a disabled one, the command fails and names it. To start RTA with the existing agent, enable it:
+
+```bash
+pmm-admin inventory change agent rta-mongodb-agent <agent-id> --enable
+```
+
 ### Syntax
 
 ```bash
@@ -232,7 +238,7 @@ Log level             : fatal
 
 Removes an agent from PMM inventory. To stop RTA on a MongoDB service, remove its `rta-mongodb-agent`. This stops RTA for that service but does not affect the MongoDB exporter or stored QAN metrics.
 
-To start RTA again, use `pmm-admin inventory add agent rta-mongodb-agent`.
+To start RTA again after you removed the agent, use `pmm-admin inventory add agent rta-mongodb-agent`. If you stopped RTA from the PMM UI instead, the agent still exists: start it with `pmm-admin inventory change agent rta-mongodb-agent <agent-id> --enable`.
 
 ### Syntax
 
@@ -334,7 +340,7 @@ Use the following flags to turn an agent on or off, replace its labels, change i
 
 | Flag | Available for | Description |
 |------|---------------|-------------|
-| `--enable` | All agent types | Enable the agent, or disable it with `--enable=false`. A disabled agent stops collecting data until you enable it again. |
+| `--enable` | All agent types | Enable the agent, or disable it with `--enable=false`. A disabled agent stops collecting data until you enable it again. You can't enable an RTA agent while another RTA agent of the same service is enabled. |
 | `--custom-labels` | All agent types | Custom labels in `key=value,key=value` format. The labels you pass replace all stored labels. Pass an empty value to remove them. |
 | `--log-level` | All agent types except `external-exporter` | Log level of the agent: `debug`, `info`, `warn` or `error`. All types except `mysqld-exporter`, `node-exporter`, `postgres-exporter`, `valkey-exporter` also accept `fatal`. |
 | `--skip-connection-check` | All agent types except `azure-database-exporter`, `node-exporter`, `rds-exporter` | Save the new settings without checking the connection to the database first. See [Save changes without a connection check](#save-changes-without-a-connection-check). |

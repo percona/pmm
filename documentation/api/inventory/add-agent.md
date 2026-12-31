@@ -82,5 +82,8 @@ You can choose from the following Agent types:
 - qan_postgresql_pgstatements_agent
 - qan_postgresql_pgstatmonitor_agent
 - rta_mongodb_agent
+- rta_mysql_agent
+
+A service can have only one Real-Time Analytics agent (`rta_mongodb_agent` or `rta_mysql_agent`). If the service already has one, even a disabled one, the request fails with HTTP `409` and the message names the existing agent. To start it, [change the agent](ref:changeagent) and set `enable` to `true`. That request fails with HTTP `400` while another Real-Time Analytics agent of the service is enabled.
 
 To get the authentication token, check [Authentication](ref:authentication).

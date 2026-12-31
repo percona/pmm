@@ -1094,6 +1094,13 @@ func CreateAgent(q *reform.Querier, agentType AgentType, params *CreateAgentPara
 		if !compatibleServiceAndAgent(svc.ServiceType, agentType) {
 			return nil, status.Errorf(codes.FailedPrecondition, "invalid combination of service type %s and agent type %s", svc.ServiceType, agentType)
 		}
+
+		if slices.Contains(GetRTAAgentTypes(), agentType) {
+			err = checkNoRTAAgent(q, svc, agentType)
+			if err != nil {
+				return nil, err
+			}
+		}
 	}
 
 	err = params.ValkeyOptions.Validate()

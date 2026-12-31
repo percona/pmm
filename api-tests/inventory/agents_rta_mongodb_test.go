@@ -428,6 +428,52 @@ func TestRTAMongoDBAgent(t *testing.T) {
 		assert.Equal(t, expectedGetAgent, getAgentRes.Payload.RtaMongodbAgent)
 	})
 
+	t.Run("SecondAgentRefused", func(t *testing.T) {
+		t.Parallel()
+
+		genericNodeID := pmmapitests.AddGenericNode(t, pmmapitests.TestString(t, "Test Generic Node for second RTA MongoDB Agent")).NodeID
+		t.Cleanup(func() {
+			pmmapitests.RemoveNodes(t, genericNodeID)
+		})
+
+		serviceName := pmmapitests.TestString(t, "MongoDB Service for second RTA Agent")
+		serviceID := pmmapitests.AddService(t, services.AddServiceBody{
+			Mongodb: &services.AddServiceParamsBodyMongodb{
+				NodeID:      genericNodeID,
+				Address:     pmmapitests.TestString(t, "localhost"),
+				Port:        27017,
+				ServiceName: serviceName,
+			},
+		}).Mongodb.ServiceID
+		t.Cleanup(func() {
+			pmmapitests.RemoveServices(t, serviceID)
+		})
+
+		pmmAgentID := pmmapitests.AddPMMAgent(t, genericNodeID).AgentID
+		t.Cleanup(func() {
+			pmmapitests.RemoveAgents(t, pmmAgentID)
+		})
+
+		body := agents.AddAgentBody{
+			RtaMongodbAgent: &agents.AddAgentParamsBodyRtaMongodbAgent{
+				ServiceID:           serviceID,
+				Username:            "username",
+				Password:            "password",
+				PMMAgentID:          pmmAgentID,
+				SkipConnectionCheck: true,
+			},
+		}
+		agentID := pmmapitests.AddAgent(t, body).RtaMongodbAgent.AgentID
+
+		res, err := client.Default.AgentsService.AddAgent(&agents.AddAgentParams{
+			Body:    body,
+			Context: pmmapitests.Context,
+		})
+		pmmapitests.AssertAPIErrorf(t, err, 409, codes.AlreadyExists,
+			"Service %s (id %s) already has Real-Time Analytics agent %s. Change or enable it instead of adding another.", serviceName, serviceID, agentID)
+		assert.Nil(t, res)
+	})
+
 	t.Run("AddServiceIDEmpty", func(t *testing.T) {
 		t.Parallel()
 

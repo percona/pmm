@@ -13,6 +13,8 @@ This section describes how to change Agent attributes.
 > 
 > Not all attributes can be changed. For example, you cannot change the Agent type nor its ID.
 
+You can't enable a Real-Time Analytics agent (`rta_mongodb_agent` or `rta_mysql_agent`) while another Real-Time Analytics agent of the same service is enabled. The request fails with HTTP `400` and the message names the enabled agent. Disable or remove that agent first.
+
 In PMM versions prior to 3.0.0, we featured a separate API call for each Agent type. Starting with PMM 3.0.0, we have streamlined the process by offering a single API endpoint for all Agent types. 
 
 Previously, the Agent type was defined by the endpoint, i.e. `/v1/inventory/Agents/ChangeMySQLdExporter`. In the new approach, the Agent type must be specified as the top-level property of the request payload. 

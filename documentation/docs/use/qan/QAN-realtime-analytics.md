@@ -82,6 +82,12 @@ You can start RTA from the PMM UI or from the command line:
 
     5. Run the command. The output includes the RTA agent ID. Save it, because you need it to stop RTA later.
 
+    A service can have only one RTA agent. Stopping a session from the UI disables its agent but keeps it, so the add command fails and names the existing agent. To start RTA again with that agent, start a session from the UI, or enable the agent:
+
+    ```bash
+    pmm-admin inventory change agent rta-mongodb-agent <rta-agent-id> --enable
+    ```
+
     For all the options, see [pmm-admin inventory add agent rta-mongodb-agent](../commands/pmm-admin/inventory.md#pmm-admin-inventory-add-agent-rta-mongodb-agent).
 
 ## Find operations that need attention
@@ -272,7 +278,7 @@ Each running session adds load to the monitored database and to PMM Server, so s
         pmm-admin inventory remove agent <rta-agent-id>
         ```
 
-    This stops RTA for that service but doesn't affect the MongoDB exporter or stored QAN metrics. To restart RTA, [start a new session](#start-an-rta-session). For all the options, see [pmm-admin inventory remove agent](../commands/pmm-admin/inventory.md#pmm-admin-inventory-remove-agent).
+    This stops RTA for that service but doesn't affect the MongoDB exporter or stored QAN metrics. To start RTA again after you removed the agent, [add it again](#start-an-rta-session). For all the options, see [pmm-admin inventory remove agent](../commands/pmm-admin/inventory.md#pmm-admin-inventory-remove-agent).
 
 ## Troubleshooting
 
@@ -288,6 +294,17 @@ To fix it:
 3. Check the MongoDB exporter: go to **Inventory > Services**, click the **Monitoring** status of your MongoDB service, and check that the **MongoDB exporter** shows **Running**.
 4. Check your role: only users with the **Admin** [role](../../admin/roles/index.md) can start or stop sessions. If you're not an Admin, ask one to start the session.
 5. Start the session again.
+
+### A service appears twice in the sessions list
+
+If the sessions list shows a service twice, the service has two RTA agents, and both poll the database. Older versions of PMM Server accepted a second agent from the command line.
+
+To keep only one:
+{.power-number}
+
+1. In the sessions list, click **Stop** next to the service. Both sessions stop.
+2. Start the session again. PMM starts one of the agents, and the other one stays disabled.
+3. If the session now shows **Down** or **Error**, find the reason in the [pmm-agent log](../commands/pmm-agent.md#logging). Fix other causes as described in [Session won't start](#session-wont-start). If the reason is a failed login or another wrong connection setting, PMM started the agent that has it: find the ID of the RTA agent that isn't disabled with `pmm-admin inventory list agents`, remove it with `pmm-admin inventory remove agent <rta-agent-id>`, and start the session again.
 
 ### No operations appear
 
