@@ -585,36 +585,43 @@ func dsnPassword(s string, i int, noPath bool) int {
 
 // timeEnd returns the end of a time such as 10:00 or 10:00:01.123Z whose first colon is at c, or 0 when there is none.
 func timeEnd(s string, c int) int {
+	const (
+		pair  = len("00")
+		group = len(":00")
+	)
+
 	digits := func(i int) bool {
 		return i >= 0 && i+1 < len(s) && isDigit(s[i]) && isDigit(s[i+1])
 	}
-	if !digits(c-2) || !digits(c+1) {
+	if !digits(c-pair) || !digits(c+1) {
 		return 0
 	}
-	if c > 2 && strings.IndexByte("-./@:+", s[c-3]) >= 0 {
+	if c >= group && strings.IndexByte("-./@:+", s[c-group]) >= 0 {
 		return 0
 	}
-	end := c + 3
+	end := c + group
 	if end < len(s) && s[end] == ':' && digits(end+1) {
-		end += 3
+		end += group
 	}
 	if end < len(s) && (s[end] == '.' || s[end] == ',') {
-		for end++; end < len(s) && isDigit(s[end]); end++ {
+		end++
+		for end < len(s) && isDigit(s[end]) {
+			end++
 		}
 	}
 	switch {
 	case end < len(s) && s[end] == 'Z':
 		end++
 	case end < len(s) && (s[end] == '+' || s[end] == '-') && digits(end+1):
-		end += 3
+		end += group
 		if end < len(s) && s[end] == ':' {
 			end++
 		}
 		if digits(end) {
-			end += 2
+			end += pair
 		}
 	}
-	if end < len(s) && strings.IndexByte(" \t\r\"'`])},;|\\", s[end]) < 0 || c > 2 && s[c-3] != 'T' && !startsWord(s, c-2) {
+	if end < len(s) && strings.IndexByte(" \t\r\"'`])},;|\\", s[end]) < 0 || c >= group && s[c-group] != 'T' && !startsWord(s, c-pair) {
 		return 0
 	}
 	return end
