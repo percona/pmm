@@ -31,13 +31,16 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/encoding/prototext"
 	"google.golang.org/protobuf/proto"
 	"gopkg.in/reform.v1"
 	"gopkg.in/reform.v1/dialects/postgresql"
 
+	"github.com/percona/pmm/api/common"
 	otelv1 "github.com/percona/pmm/api/otel/v1"
 	"github.com/percona/pmm/managed/models"
 	"github.com/percona/pmm/managed/utils/tests"
+	"github.com/percona/pmm/utils/logger"
 )
 
 func newMockDB(t *testing.T) (*sql.DB, sqlmock.Sqlmock) {
@@ -504,4 +507,67 @@ func TestPurgeLeavesAnotherTableAlone(t *testing.T) {
 	assert.Nil(t, res)
 	tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, "Failed to delete the logs: the table otel.logs in ClickHouse is not PMM's: "+
 		"set PMM_CLICKHOUSE_OTEL_DATABASE to the name of another database."), err)
+}
+
+func TestTestMasking(t *testing.T) {
+	t.Parallel()
+
+	const stored = `{"otel":{"collector_enabled":true,"mask_names":["badge_no"],"mask_patterns":["EMP-1$"]}}`
+	for _, tc := range []struct {
+		name     string
+		text     string
+		names    *common.StringArray
+		patterns *common.StringArray
+		want     string
+	}{
+		{"built-in", "login password=hunter2", nil, nil, "login password=[REDACTED]"},
+		{"stored name", "a badge_no=7", nil, nil, "a badge_no=[REDACTED]"},
+		{"stored pattern", "a EMP-1", nil, nil, "a [REDACTED]"},
+		{"new name", "a desk=7", &common.StringArray{Values: []string{"desk"}}, nil, "a desk=[REDACTED]"},
+		{"new name replaces the stored one", "a badge_no=7", &common.StringArray{Values: []string{"desk"}}, nil, "a badge_no=7"},
+		{"stored pattern next to a new name", "a EMP-1", &common.StringArray{Values: []string{"desk"}}, nil, "a [REDACTED]"},
+		{"new pattern", "a X-9 b", nil, &common.StringArray{Values: []string{"X-[0-9]"}}, "a [REDACTED]"},
+		{"no pattern", "a EMP-1", nil, &common.StringArray{}, "a EMP-1"},
+		{"built-in without stored rules", "password=hunter2", &common.StringArray{}, &common.StringArray{}, "password=[REDACTED]"},
+		{"fields", `{"badge_no":7,"user":"bob"}`, nil, nil, `{"badge_no":"[REDACTED]","user":"bob"}`},
+		{"empty", "", nil, nil, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			ta := newTestAPI(t)
+			ta.pg.ExpectQuery("SELECT settings FROM settings").WillReturnRows(row(stored))
+			res, err := ta.TestMasking(t.Context(), &otelv1.TestMaskingRequest{Text: tc.text, MaskNames: tc.names, MaskPatterns: tc.patterns})
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, res.Text)
+		})
+	}
+
+	t.Run("broken pattern", func(t *testing.T) {
+		t.Parallel()
+
+		ta := newTestAPI(t)
+		ta.pg.ExpectQuery("SELECT settings FROM settings").WillReturnRows(row(stored))
+		res, err := ta.TestMasking(t.Context(), &otelv1.TestMaskingRequest{Text: "a", MaskPatterns: &common.StringArray{Values: []string{"EMP-("}}})
+		assert.Nil(t, res)
+		tests.AssertGRPCError(t, status.New(codes.InvalidArgument,
+			"Invalid argument: otel mask rules: pattern 'EMP-(': missing closing )."), err)
+	})
+}
+
+func TestTestMaskingRequestLimitsTheText(t *testing.T) {
+	t.Parallel()
+
+	require.NoError(t, (&otelv1.TestMaskingRequest{Text: strings.Repeat("a", 64<<10)}).Validate())
+	require.EqualError(t, (&otelv1.TestMaskingRequest{Text: strings.Repeat("a", 64<<10+1)}).Validate(),
+		"invalid TestMaskingRequest.Text: value length must be at most 65536 bytes")
+}
+
+// pmm-managed logs requests and answers at the debug level.
+func TestTestMaskingTextIsNotLogged(t *testing.T) {
+	t.Parallel()
+
+	for _, msg := range []proto.Message{&otelv1.TestMaskingRequest{Text: "hunter2"}, &otelv1.TestMaskingResponse{Text: "hunter2"}} {
+		assert.NotContains(t, prototext.Format(logger.RedactMessage(msg)), "hunter2")
+	}
 }

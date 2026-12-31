@@ -29,6 +29,7 @@ import (
 
 	otelv1 "github.com/percona/pmm/api/otel/v1"
 	"github.com/percona/pmm/managed/models"
+	"github.com/percona/pmm/managed/services/otel/mask"
 )
 
 // statusCacheTime limits the more expensive queries, because the UI asks for the status all the time.
@@ -80,15 +81,11 @@ func NewAPI(params APIParams) *API {
 
 // GetStatus returns the state of the collector and of the stored logs. Problems with ClickHouse are part of the answer.
 func (a *API) GetStatus(ctx context.Context, _ *otelv1.GetStatusRequest) (*otelv1.GetStatusResponse, error) {
+	settings, err := a.settings(ctx)
+	if err != nil {
+		return nil, err
+	}
 	q := a.db.WithContext(ctx)
-	settings, err := models.GetSettings(q)
-	if err != nil {
-		return nil, err
-	}
-	err = models.RestoreOtelSettings(q, settings)
-	if err != nil {
-		return nil, err
-	}
 	state, err := models.GetOtelState(q)
 	if err != nil {
 		return nil, err
@@ -105,6 +102,19 @@ func (a *API) GetStatus(ctx context.Context, _ *otelv1.GetStatusRequest) (*otelv
 	}
 	a.addStorageStatus(ctx, res)
 	return res, nil
+}
+
+func (a *API) settings(ctx context.Context) (*models.Settings, error) {
+	q := a.db.WithContext(ctx)
+	settings, err := models.GetSettings(q)
+	if err != nil {
+		return nil, err
+	}
+	err = models.RestoreOtelSettings(q, settings)
+	if err != nil {
+		return nil, err
+	}
+	return settings, nil
 }
 
 // addStorageStatus adds what ClickHouse says. LastError is the first problem in this order.
@@ -219,4 +229,24 @@ func (a *API) Purge(ctx context.Context, _ *otelv1.PurgeRequest) (*otelv1.PurgeR
 	}
 	a.l.Info("All stored logs are deleted.")
 	return &otelv1.PurgeResponse{}, nil
+}
+
+// TestMasking masks the secrets of a text with the rules in the request, or those in the settings, and stores nothing.
+func (a *API) TestMasking(ctx context.Context, req *otelv1.TestMaskingRequest) (*otelv1.TestMaskingResponse, error) {
+	settings, err := a.settings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cfg := mask.Config{Names: settings.Otel.MaskNames, Patterns: settings.Otel.MaskPatterns}
+	if req.MaskNames != nil {
+		cfg.Names = req.MaskNames.Values
+	}
+	if req.MaskPatterns != nil {
+		cfg.Patterns = req.MaskPatterns.Values
+	}
+	masker, err := mask.New(cfg)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "Invalid argument: otel mask rules: %s.", err)
+	}
+	return &otelv1.TestMaskingResponse{Text: masker.Text(req.Text)}, nil
 }

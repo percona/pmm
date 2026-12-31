@@ -17,6 +17,7 @@ package otel
 
 import (
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -79,6 +80,43 @@ func TestPurge(t *testing.T) {
 	assert.Empty(t, status.LastError)
 }
 
+func TestTestMasking(t *testing.T) {
+	test := func(body otel_service.TestMaskingBody) (string, error) {
+		res, err := otelClient.Default.OtelService.TestMasking(&otel_service.TestMaskingParams{Body: body, Context: pmmapitests.Context})
+		if err != nil {
+			return "", err
+		}
+		return res.Payload.Text, nil
+	}
+	getSettings := func() *server.GetSettingsOKBodySettingsOtel {
+		res, err := serverClient.Default.ServerService.GetSettings(&server.GetSettingsParams{Context: pmmapitests.Context})
+		require.NoError(t, err)
+		return res.Payload.Settings.Otel
+	}
+	before := getSettings()
+
+	masked, err := test(otel_service.TestMaskingBody{Text: "login password=hunter2"})
+	require.NoError(t, err)
+	assert.Equal(t, "login password=[REDACTED]", masked)
+
+	masked, err = test(otel_service.TestMaskingBody{
+		Text:         "seen EMP-123456",
+		MaskPatterns: &otel_service.TestMaskingParamsBodyMaskPatterns{Values: []string{`EMP-\d{6}$`}},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "seen [REDACTED]", masked)
+	assert.Equal(t, before, getSettings())
+
+	_, err = test(otel_service.TestMaskingBody{
+		Text:         "a",
+		MaskPatterns: &otel_service.TestMaskingParamsBodyMaskPatterns{Values: []string{"EMP-("}},
+	})
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.InvalidArgument, "Invalid argument: otel mask rules: pattern 'EMP-(': missing closing ).")
+
+	_, err = test(otel_service.TestMaskingBody{Text: strings.Repeat("a", 64<<10+1)})
+	pmmapitests.AssertAPIErrorf(t, err, 400, codes.InvalidArgument, "invalid TestMaskingRequest.Text: value length must be at most 65536 bytes")
+}
+
 func TestViewerIsRefused(t *testing.T) {
 	login := pmmapitests.TestString(t, "otel-viewer")
 	password := pmmapitests.TestString(t, "password")
@@ -97,5 +135,7 @@ func TestViewerIsRefused(t *testing.T) {
 	_, err = viewer.GetStatus(&otel_service.GetStatusParams{Context: pmmapitests.Context})
 	pmmapitests.AssertAPIErrorf(t, err, 403, codes.PermissionDenied, "Access denied")
 	_, err = viewer.Purge(&otel_service.PurgeParams{Body: map[string]any{}, Context: pmmapitests.Context})
+	pmmapitests.AssertAPIErrorf(t, err, 403, codes.PermissionDenied, "Access denied")
+	_, err = viewer.TestMasking(&otel_service.TestMaskingParams{Context: pmmapitests.Context})
 	pmmapitests.AssertAPIErrorf(t, err, 403, codes.PermissionDenied, "Access denied")
 }

@@ -11,10 +11,14 @@ import (
 	sync "sync"
 	unsafe "unsafe"
 
+	_ "github.com/envoyproxy/protoc-gen-validate/validate"
 	_ "github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-openapiv2/options"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+
+	common "github.com/percona/pmm/api/common"
+	_ "github.com/percona/pmm/api/extensions/v1"
 )
 
 const (
@@ -313,11 +317,119 @@ func (*PurgeResponse) Descriptor() ([]byte, []int) {
 	return file_otel_v1_otel_proto_rawDescGZIP(), []int{4}
 }
 
+type TestMaskingRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The text of a log record, or its fields as a JSON object. Up to 64 KiB.
+	Text string `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	// Names to use instead of the ones in the settings.
+	MaskNames *common.StringArray `protobuf:"bytes,2,opt,name=mask_names,json=maskNames,proto3,oneof" json:"mask_names,omitempty"`
+	// Patterns to use instead of the ones in the settings.
+	MaskPatterns  *common.StringArray `protobuf:"bytes,3,opt,name=mask_patterns,json=maskPatterns,proto3,oneof" json:"mask_patterns,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TestMaskingRequest) Reset() {
+	*x = TestMaskingRequest{}
+	mi := &file_otel_v1_otel_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TestMaskingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TestMaskingRequest) ProtoMessage() {}
+
+func (x *TestMaskingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_otel_v1_otel_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TestMaskingRequest.ProtoReflect.Descriptor instead.
+func (*TestMaskingRequest) Descriptor() ([]byte, []int) {
+	return file_otel_v1_otel_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *TestMaskingRequest) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *TestMaskingRequest) GetMaskNames() *common.StringArray {
+	if x != nil {
+		return x.MaskNames
+	}
+	return nil
+}
+
+func (x *TestMaskingRequest) GetMaskPatterns() *common.StringArray {
+	if x != nil {
+		return x.MaskPatterns
+	}
+	return nil
+}
+
+type TestMaskingResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The text as PMM Server would store it.
+	Text          string `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TestMaskingResponse) Reset() {
+	*x = TestMaskingResponse{}
+	mi := &file_otel_v1_otel_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TestMaskingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TestMaskingResponse) ProtoMessage() {}
+
+func (x *TestMaskingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_otel_v1_otel_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TestMaskingResponse.ProtoReflect.Descriptor instead.
+func (*TestMaskingResponse) Descriptor() ([]byte, []int) {
+	return file_otel_v1_otel_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *TestMaskingResponse) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
 var File_otel_v1_otel_proto protoreflect.FileDescriptor
 
 const file_otel_v1_otel_proto_rawDesc = "" +
 	"\n" +
-	"\x12otel/v1/otel.proto\x12\aotel.v1\x1a\x1cgoogle/api/annotations.proto\x1a.protoc-gen-openapiv2/options/annotations.proto\"\x12\n" +
+	"\x12otel/v1/otel.proto\x12\aotel.v1\x1a\x13common/common.proto\x1a\x1aextensions/v1/redact.proto\x1a\x1cgoogle/api/annotations.proto\x1a.protoc-gen-openapiv2/options/annotations.proto\x1a\x17validate/validate.proto\"\x12\n" +
 	"\x10GetStatusRequest\"[\n" +
 	"\tTopSender\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1b\n" +
@@ -337,10 +449,20 @@ const file_otel_v1_otel_proto_rawDesc = "" +
 	"\x13ingest_pause_reason\x18\b \x01(\tR\x11ingestPauseReason\x12*\n" +
 	"\x11disk_used_percent\x18\t \x01(\rR\x0fdiskUsedPercent\"\x0e\n" +
 	"\fPurgeRequest\"\x0f\n" +
-	"\rPurgeResponse2\xb6\x03\n" +
+	"\rPurgeResponse\"\xd0\x01\n" +
+	"\x12TestMaskingRequest\x12!\n" +
+	"\x04text\x18\x01 \x01(\tB\r\xfaB\x06r\x04(\x80\x80\x04\x88\xb5\x18\x01R\x04text\x127\n" +
+	"\n" +
+	"mask_names\x18\x02 \x01(\v2\x13.common.StringArrayH\x00R\tmaskNames\x88\x01\x01\x12=\n" +
+	"\rmask_patterns\x18\x03 \x01(\v2\x13.common.StringArrayH\x01R\fmaskPatterns\x88\x01\x01B\r\n" +
+	"\v_mask_namesB\x10\n" +
+	"\x0e_mask_patterns\"/\n" +
+	"\x13TestMaskingResponse\x12\x18\n" +
+	"\x04text\x18\x01 \x01(\tB\x04\x88\xb5\x18\x01R\x04text2\xe0\x05\n" +
 	"\vOtelService\x12\xd1\x01\n" +
 	"\tGetStatus\x12\x19.otel.v1.GetStatusRequest\x1a\x1a.otel.v1.GetStatusResponse\"\x8c\x01\x92Ar\x12\x18Get OpenTelemetry status\x1aVReturns whether PMM Server receives logs, how much space they take, and what is wrong.\x82\xd3\xe4\x93\x02\x11\x12\x0f/v1/otel/status\x12\xd2\x01\n" +
-	"\x05Purge\x12\x15.otel.v1.PurgeRequest\x1a\x16.otel.v1.PurgeResponse\"\x99\x01\x92A}\x12\x0fDelete all logs\x1ajDeletes all logs that PMM Server stores. Logs that wait in the queue of a collector are stored afterwards.\x82\xd3\xe4\x93\x02\x13:\x01*\"\x0e/v1/otel:purgeB\x80\x01\n" +
+	"\x05Purge\x12\x15.otel.v1.PurgeRequest\x1a\x16.otel.v1.PurgeResponse\"\x99\x01\x92A}\x12\x0fDelete all logs\x1ajDeletes all logs that PMM Server stores. Logs that wait in the queue of a collector are stored afterwards.\x82\xd3\xe4\x93\x02\x13:\x01*\"\x0e/v1/otel:purge\x12\xa7\x02\n" +
+	"\vTestMasking\x12\x1b.otel.v1.TestMaskingRequest\x1a\x1c.otel.v1.TestMaskingResponse\"\xdc\x01\x92A\xb9\x01\x12\x12Test masking rules\x1a\xa2\x01Returns a text with its secrets masked. Without names or patterns in the request, those in the settings apply. The built-in rules always apply. Nothing is stored.\x82\xd3\xe4\x93\x02\x19:\x01*\"\x14/v1/otel:testMaskingB\x80\x01\n" +
 	"\vcom.otel.v1B\tOtelProtoP\x01Z)github.com/percona/pmm/api/otel/v1;otelv1\xa2\x02\x03OXX\xaa\x02\aOtel.V1\xca\x02\aOtel\\V1\xe2\x02\x13Otel\\V1\\GPBMetadata\xea\x02\bOtel::V1b\x06proto3"
 
 var (
@@ -356,27 +478,34 @@ func file_otel_v1_otel_proto_rawDescGZIP() []byte {
 }
 
 var (
-	file_otel_v1_otel_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+	file_otel_v1_otel_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 	file_otel_v1_otel_proto_goTypes  = []any{
-		(*GetStatusRequest)(nil),  // 0: otel.v1.GetStatusRequest
-		(*TopSender)(nil),         // 1: otel.v1.TopSender
-		(*GetStatusResponse)(nil), // 2: otel.v1.GetStatusResponse
-		(*PurgeRequest)(nil),      // 3: otel.v1.PurgeRequest
-		(*PurgeResponse)(nil),     // 4: otel.v1.PurgeResponse
+		(*GetStatusRequest)(nil),    // 0: otel.v1.GetStatusRequest
+		(*TopSender)(nil),           // 1: otel.v1.TopSender
+		(*GetStatusResponse)(nil),   // 2: otel.v1.GetStatusResponse
+		(*PurgeRequest)(nil),        // 3: otel.v1.PurgeRequest
+		(*PurgeResponse)(nil),       // 4: otel.v1.PurgeResponse
+		(*TestMaskingRequest)(nil),  // 5: otel.v1.TestMaskingRequest
+		(*TestMaskingResponse)(nil), // 6: otel.v1.TestMaskingResponse
+		(*common.StringArray)(nil),  // 7: common.StringArray
 	}
 )
 
 var file_otel_v1_otel_proto_depIdxs = []int32{
 	1, // 0: otel.v1.GetStatusResponse.top_senders:type_name -> otel.v1.TopSender
-	0, // 1: otel.v1.OtelService.GetStatus:input_type -> otel.v1.GetStatusRequest
-	3, // 2: otel.v1.OtelService.Purge:input_type -> otel.v1.PurgeRequest
-	2, // 3: otel.v1.OtelService.GetStatus:output_type -> otel.v1.GetStatusResponse
-	4, // 4: otel.v1.OtelService.Purge:output_type -> otel.v1.PurgeResponse
-	3, // [3:5] is the sub-list for method output_type
-	1, // [1:3] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	7, // 1: otel.v1.TestMaskingRequest.mask_names:type_name -> common.StringArray
+	7, // 2: otel.v1.TestMaskingRequest.mask_patterns:type_name -> common.StringArray
+	0, // 3: otel.v1.OtelService.GetStatus:input_type -> otel.v1.GetStatusRequest
+	3, // 4: otel.v1.OtelService.Purge:input_type -> otel.v1.PurgeRequest
+	5, // 5: otel.v1.OtelService.TestMasking:input_type -> otel.v1.TestMaskingRequest
+	2, // 6: otel.v1.OtelService.GetStatus:output_type -> otel.v1.GetStatusResponse
+	4, // 7: otel.v1.OtelService.Purge:output_type -> otel.v1.PurgeResponse
+	6, // 8: otel.v1.OtelService.TestMasking:output_type -> otel.v1.TestMaskingResponse
+	6, // [6:9] is the sub-list for method output_type
+	3, // [3:6] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_otel_v1_otel_proto_init() }
@@ -384,13 +513,14 @@ func file_otel_v1_otel_proto_init() {
 	if File_otel_v1_otel_proto != nil {
 		return
 	}
+	file_otel_v1_otel_proto_msgTypes[5].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_otel_v1_otel_proto_rawDesc), len(file_otel_v1_otel_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -2,8 +2,11 @@ syntax = "proto3";
 
 package otel.v1;
 
+import "common/common.proto";
+import "extensions/v1/redact.proto";
 import "google/api/annotations.proto";
 import "protoc-gen-openapiv2/options/annotations.proto";
+import "validate/validate.proto";
 
 message GetStatusRequest {}
 
@@ -42,7 +45,24 @@ message PurgeRequest {}
 
 message PurgeResponse {}
 
-// OtelService shows and deletes the OpenTelemetry data that PMM Server stores.
+message TestMaskingRequest {
+  // The text of a log record, or its fields as a JSON object. Up to 64 KiB.
+  string text = 1 [
+    (validate.rules).string.max_bytes = 65536,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
+  // Names to use instead of the ones in the settings.
+  optional common.StringArray mask_names = 2;
+  // Patterns to use instead of the ones in the settings.
+  optional common.StringArray mask_patterns = 3;
+}
+
+message TestMaskingResponse {
+  // The text as PMM Server would store it.
+  string text = 1 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+}
+
+// OtelService shows and deletes the OpenTelemetry data that PMM Server stores, and tests the rules that mask secrets in it.
 service OtelService {
   // GetStatus returns the state of the OpenTelemetry Collector and of the stored logs.
   rpc GetStatus(GetStatusRequest) returns (GetStatusResponse) {
@@ -61,6 +81,17 @@ service OtelService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Delete all logs"
       description: "Deletes all logs that PMM Server stores. Logs that wait in the queue of a collector are stored afterwards."
+    };
+  }
+  // TestMasking masks the secrets of a text and stores nothing.
+  rpc TestMasking(TestMaskingRequest) returns (TestMaskingResponse) {
+    option (google.api.http) = {
+      post: "/v1/otel:testMasking"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Test masking rules"
+      description: "Returns a text with its secrets masked. Without names or patterns in the request, those in the settings apply. The built-in rules always apply. Nothing is stored."
     };
   }
 }

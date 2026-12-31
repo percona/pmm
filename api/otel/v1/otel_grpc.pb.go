@@ -20,20 +20,23 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	OtelService_GetStatus_FullMethodName = "/otel.v1.OtelService/GetStatus"
-	OtelService_Purge_FullMethodName     = "/otel.v1.OtelService/Purge"
+	OtelService_GetStatus_FullMethodName   = "/otel.v1.OtelService/GetStatus"
+	OtelService_Purge_FullMethodName       = "/otel.v1.OtelService/Purge"
+	OtelService_TestMasking_FullMethodName = "/otel.v1.OtelService/TestMasking"
 )
 
 // OtelServiceClient is the client API for OtelService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// OtelService shows and deletes the OpenTelemetry data that PMM Server stores.
+// OtelService shows and deletes the OpenTelemetry data that PMM Server stores, and tests the rules that mask secrets in it.
 type OtelServiceClient interface {
 	// GetStatus returns the state of the OpenTelemetry Collector and of the stored logs.
 	GetStatus(ctx context.Context, in *GetStatusRequest, opts ...grpc.CallOption) (*GetStatusResponse, error)
 	// Purge deletes all stored logs.
 	Purge(ctx context.Context, in *PurgeRequest, opts ...grpc.CallOption) (*PurgeResponse, error)
+	// TestMasking masks the secrets of a text and stores nothing.
+	TestMasking(ctx context.Context, in *TestMaskingRequest, opts ...grpc.CallOption) (*TestMaskingResponse, error)
 }
 
 type otelServiceClient struct {
@@ -64,16 +67,28 @@ func (c *otelServiceClient) Purge(ctx context.Context, in *PurgeRequest, opts ..
 	return out, nil
 }
 
+func (c *otelServiceClient) TestMasking(ctx context.Context, in *TestMaskingRequest, opts ...grpc.CallOption) (*TestMaskingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TestMaskingResponse)
+	err := c.cc.Invoke(ctx, OtelService_TestMasking_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // OtelServiceServer is the server API for OtelService service.
 // All implementations must embed UnimplementedOtelServiceServer
 // for forward compatibility.
 //
-// OtelService shows and deletes the OpenTelemetry data that PMM Server stores.
+// OtelService shows and deletes the OpenTelemetry data that PMM Server stores, and tests the rules that mask secrets in it.
 type OtelServiceServer interface {
 	// GetStatus returns the state of the OpenTelemetry Collector and of the stored logs.
 	GetStatus(context.Context, *GetStatusRequest) (*GetStatusResponse, error)
 	// Purge deletes all stored logs.
 	Purge(context.Context, *PurgeRequest) (*PurgeResponse, error)
+	// TestMasking masks the secrets of a text and stores nothing.
+	TestMasking(context.Context, *TestMaskingRequest) (*TestMaskingResponse, error)
 	mustEmbedUnimplementedOtelServiceServer()
 }
 
@@ -90,6 +105,10 @@ func (UnimplementedOtelServiceServer) GetStatus(context.Context, *GetStatusReque
 
 func (UnimplementedOtelServiceServer) Purge(context.Context, *PurgeRequest) (*PurgeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Purge not implemented")
+}
+
+func (UnimplementedOtelServiceServer) TestMasking(context.Context, *TestMaskingRequest) (*TestMaskingResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method TestMasking not implemented")
 }
 func (UnimplementedOtelServiceServer) mustEmbedUnimplementedOtelServiceServer() {}
 func (UnimplementedOtelServiceServer) testEmbeddedByValue()                     {}
@@ -148,6 +167,24 @@ func _OtelService_Purge_Handler(srv interface{}, ctx context.Context, dec func(i
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OtelService_TestMasking_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TestMaskingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OtelServiceServer).TestMasking(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OtelService_TestMasking_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OtelServiceServer).TestMasking(ctx, req.(*TestMaskingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // OtelService_ServiceDesc is the grpc.ServiceDesc for OtelService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -162,6 +199,10 @@ var OtelService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Purge",
 			Handler:    _OtelService_Purge_Handler,
+		},
+		{
+			MethodName: "TestMasking",
+			Handler:    _OtelService_TestMasking_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

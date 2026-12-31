@@ -55,6 +55,8 @@ type ClientService interface {
 
 	Purge(params *PurgeParams, opts ...ClientOption) (*PurgeOK, error)
 
+	TestMasking(params *TestMaskingParams, opts ...ClientOption) (*TestMaskingOK, error)
+
 	SetTransport(transport runtime.ClientTransport)
 }
 
@@ -142,6 +144,50 @@ func (a *Client) Purge(params *PurgeParams, opts ...ClientOption) (*PurgeOK, err
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*PurgeDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+TestMasking tests masking rules
+
+Returns a text with its secrets masked. Without names or patterns in the request, those in the settings apply. The built-in rules always apply. Nothing is stored.
+*/
+func (a *Client) TestMasking(params *TestMaskingParams, opts ...ClientOption) (*TestMaskingOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewTestMaskingParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "TestMasking",
+		Method:             "POST",
+		PathPattern:        "/v1/otel:testMasking",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &TestMaskingReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*TestMaskingOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*TestMaskingDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }

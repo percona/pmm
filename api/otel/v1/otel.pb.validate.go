@@ -590,3 +590,282 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = PurgeResponseValidationError{}
+
+// Validate checks the field values on TestMaskingRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *TestMaskingRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on TestMaskingRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// TestMaskingRequestMultiError, or nil if none found.
+func (m *TestMaskingRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *TestMaskingRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if len(m.GetText()) > 65536 {
+		err := TestMaskingRequestValidationError{
+			field:  "Text",
+			reason: "value length must be at most 65536 bytes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if m.MaskNames != nil {
+		if all {
+			switch v := interface{}(m.GetMaskNames()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, TestMaskingRequestValidationError{
+						field:  "MaskNames",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, TestMaskingRequestValidationError{
+						field:  "MaskNames",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetMaskNames()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return TestMaskingRequestValidationError{
+					field:  "MaskNames",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if m.MaskPatterns != nil {
+		if all {
+			switch v := interface{}(m.GetMaskPatterns()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, TestMaskingRequestValidationError{
+						field:  "MaskPatterns",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, TestMaskingRequestValidationError{
+						field:  "MaskPatterns",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetMaskPatterns()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return TestMaskingRequestValidationError{
+					field:  "MaskPatterns",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return TestMaskingRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// TestMaskingRequestMultiError is an error wrapping multiple validation errors
+// returned by TestMaskingRequest.ValidateAll() if the designated constraints
+// aren't met.
+type TestMaskingRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m TestMaskingRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m TestMaskingRequestMultiError) AllErrors() []error { return m }
+
+// TestMaskingRequestValidationError is the validation error returned by
+// TestMaskingRequest.Validate if the designated constraints aren't met.
+type TestMaskingRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e TestMaskingRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e TestMaskingRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e TestMaskingRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e TestMaskingRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e TestMaskingRequestValidationError) ErrorName() string {
+	return "TestMaskingRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e TestMaskingRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sTestMaskingRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = TestMaskingRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = TestMaskingRequestValidationError{}
+
+// Validate checks the field values on TestMaskingResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *TestMaskingResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on TestMaskingResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// TestMaskingResponseMultiError, or nil if none found.
+func (m *TestMaskingResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *TestMaskingResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Text
+
+	if len(errors) > 0 {
+		return TestMaskingResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// TestMaskingResponseMultiError is an error wrapping multiple validation
+// errors returned by TestMaskingResponse.ValidateAll() if the designated
+// constraints aren't met.
+type TestMaskingResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m TestMaskingResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m TestMaskingResponseMultiError) AllErrors() []error { return m }
+
+// TestMaskingResponseValidationError is the validation error returned by
+// TestMaskingResponse.Validate if the designated constraints aren't met.
+type TestMaskingResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e TestMaskingResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e TestMaskingResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e TestMaskingResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e TestMaskingResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e TestMaskingResponseValidationError) ErrorName() string {
+	return "TestMaskingResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e TestMaskingResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sTestMaskingResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = TestMaskingResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = TestMaskingResponseValidationError{}

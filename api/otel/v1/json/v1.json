@@ -193,11 +193,114 @@
           }
         }
       }
+    },
+    "/v1/otel:testMasking": {
+      "post": {
+        "description": "Returns a text with its secrets masked. Without names or patterns in the request, those in the settings apply. The built-in rules always apply. Nothing is stored.",
+        "tags": [
+          "OtelService"
+        ],
+        "summary": "Test masking rules",
+        "operationId": "TestMasking",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "description": "The text of a log record, or its fields as a JSON object. Up to 64 KiB.",
+                  "type": "string",
+                  "x-order": 0
+                },
+                "mask_names": {
+                  "description": "A wrapper for a string array. This type allows to distinguish between an empty array and a null value.",
+                  "type": "object",
+                  "properties": {
+                    "values": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 0
+                    }
+                  },
+                  "x-nullable": true,
+                  "x-order": 1
+                },
+                "mask_patterns": {
+                  "description": "A wrapper for a string array. This type allows to distinguish between an empty array and a null value.",
+                  "type": "object",
+                  "properties": {
+                    "values": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 0
+                    }
+                  },
+                  "x-nullable": true,
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "description": "The text as PMM Server would store it.",
+                  "type": "string",
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "tags": [
     {
-      "description": "OtelService shows and deletes the OpenTelemetry data that PMM Server stores.",
+      "description": "OtelService shows and deletes the OpenTelemetry data that PMM Server stores, and tests the rules that mask secrets in it.",
       "name": "OtelService"
     }
   ]
