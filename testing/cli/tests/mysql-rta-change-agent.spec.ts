@@ -294,6 +294,8 @@ test.describe('MySQL pmm-admin inventory change agent for the RTA MySQL agent', 
   test('PMM-T3016 - Verify RTA MySQL Change agent enable true false', async ({}) => {
     test.setTimeout(9 * 60_000);
     const agents = [{ type: pmmAdmin.ChangeAgentType.RtaMysqlAgent, id: rtaAgentId }];
+    let lastStart = (await rtaSession())?.start_time;
+    expect(lastStart, `RTA session of ${serviceName} has no start time`).toBeTruthy();
 
     for (const flag of ['--enable=false', '--enable=true', '--enable=false', '--enable']) {
       const running = flag !== '--enable=false';
@@ -303,6 +305,12 @@ test.describe('MySQL pmm-admin inventory change agent for the RTA MySQL agent', 
       await expect(async () => {
         expect((await rtaSession())?.status, `RTA session of ${serviceName} after ${flag}`).toEqual(running ? 'SESSION_STATUS_RUNNING' : undefined);
       }).toPass({ intervals: [2_000], timeout: 30_000 });
+
+      if (running) {
+        const start = (await rtaSession())?.start_time;
+        expect(Date.parse(start!), `Start time of the RTA session of ${serviceName} after ${flag}`).toBeGreaterThan(Date.parse(lastStart!));
+        lastStart = start;
+      }
     }
   });
 

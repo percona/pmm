@@ -261,6 +261,7 @@ export interface RtaSession {
   service_id: string;
   service_name: string;
   collect_interval?: string;
+  start_time: string;
   status: string;
   service_type: string;
   status_message?: string;

@@ -1382,6 +1382,10 @@ func ApplyAgentChange(q *reform.Querier, row *Agent, params *ChangeAgentParams) 
 
 	// Handle common fields first
 	if params.Enabled != nil {
+		if *params.Enabled && row.Disabled && slices.Contains(GetRTAAgentTypes(), row.AgentType) {
+			// CreatedAt of an RTA agent is the start time of its session.
+			row.CreatedAt = Now()
+		}
 		row.Disabled = !(*params.Enabled)
 	}
 

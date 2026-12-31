@@ -21,6 +21,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -573,6 +574,25 @@ func TestStartSession(t *testing.T) {
 		assert.False(t, agents[0].Disabled)
 		assert.Equal(t, "rta", agents[0].Username.Reveal())
 		assert.Equal(t, "rta-pass", agents[0].Password.Reveal())
+	})
+
+	t.Run("restart sets the start time to now", func(t *testing.T) {
+		_, err := svc.StopSession(t.Context(), &rtav1.StopSessionRequest{ServiceId: service1.ServiceID})
+		require.NoError(t, err)
+
+		origNow := models.Now
+		t.Cleanup(func() { models.Now = origNow })
+		now := origNow().Add(time.Hour)
+		models.Now = func() time.Time { return now }
+
+		_, err = svc.StartSession(t.Context(), &rtav1.StartSessionRequest{ServiceId: service1.ServiceID})
+		require.NoError(t, err)
+
+		resp, err := svc.ListSessions(t.Context(), &rtav1.ListSessionsRequest{})
+		require.NoError(t, err)
+		i := slices.IndexFunc(resp.Sessions, func(s *rtav1.Session) bool { return s.ServiceId == service1.ServiceID })
+		require.NotEqual(t, -1, i)
+		assert.Equal(t, now, resp.Sessions[i].StartTime.AsTime())
 	})
 
 	t.Run("concurrent starts create one agent", func(t *testing.T) {

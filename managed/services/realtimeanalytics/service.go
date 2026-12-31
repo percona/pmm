@@ -23,7 +23,6 @@ import (
 	"io"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/AlekSi/pointer"
 	"github.com/sirupsen/logrus"
@@ -354,7 +353,7 @@ func enableRTAAgent(q *reform.Querier, service *models.Service, rtaAgent *models
 
 	rtaAgent.Disabled = false
 	// Need to update CreatedAt to reflect the new session start time.
-	rtaAgent.CreatedAt = time.Now()
+	rtaAgent.CreatedAt = models.Now()
 
 	// Only the columns of the session, so that the credentials a concurrent change of the Service set stay.
 	err = q.UpdateColumns(rtaAgent, "disabled", "created_at", "updated_at")
