@@ -106,6 +106,15 @@ func ChangeAssistantSettings(tx *reform.TX, params *ChangeAssistantSettingsParam
 	return settings, nil
 }
 
+// parseAssistantURL returns nil if s is not an http or https URL with a host.
+func parseAssistantURL(s string) *url.URL {
+	u, err := url.Parse(s)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+		return nil
+	}
+	return u
+}
+
 // normalizeAssistantBaseURL validates the root of an OpenAI-compatible API and removes its trailing slashes; empty stays
 // empty. Private and local addresses are allowed, because models can be self-hosted.
 func normalizeAssistantBaseURL(s string) (string, error) {
@@ -114,8 +123,8 @@ func normalizeAssistantBaseURL(s string) (string, error) {
 		return "", nil
 	}
 
-	u, err := url.Parse(s)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+	u := parseAssistantURL(s)
+	if u == nil {
 		return "", NewInvalidArgumentError("the base URL must be an http or https URL")
 	}
 	if u.User != nil || strings.ContainsAny(s, "?#") {
@@ -132,9 +141,9 @@ func normalizeAssistantTicketURLTemplate(s string) (string, error) {
 		return "", nil
 	}
 
-	// Parse refuses a host with braces, so no value of a placeholder can change the host.
-	u, err := url.Parse(s)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+	// parseAssistantURL refuses a host with braces, so no value of a placeholder can change the host.
+	u := parseAssistantURL(s)
+	if u == nil {
 		return "", NewInvalidArgumentError("the address for tickets must be an http or https URL, with placeholders only after the host")
 	}
 	if u.User != nil {

@@ -288,6 +288,13 @@ const TOOLS = new Map<string, ToolDescription>([
     },
   ],
   [
+    'pmm_client_connections',
+    {
+      label: ({ service }) => Labels.connections(service),
+      page: dashboardPage,
+    },
+  ],
+  [
     'pmm_alerts',
     {
       label: Labels.alerts,

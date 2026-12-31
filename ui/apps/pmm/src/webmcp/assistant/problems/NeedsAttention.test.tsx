@@ -24,7 +24,12 @@ const found = (
   fields: Partial<Problems> = {}
 ): Problems => ({ problems, total: problems.length, skipped: [], ...fields });
 
-const Asked = () => <output>{useAssistant().question?.prompt}</output>;
+const Asked = () => {
+  const { question } = useAssistant();
+  return (
+    <output data-rules={question?.alertRuleUids}>{question?.prompt}</output>
+  );
+};
 
 const renderSection = (props: {
   max: number;
@@ -96,6 +101,23 @@ describe('NeedsAttention', () => {
     fireEvent.click(await screen.findByRole('button', { name }));
 
     expect(screen.getByRole('status')).toHaveTextContent(prompt);
+  });
+
+  it('names the rule of the alert that it asks about', async () => {
+    getProblemsMock.mockResolvedValue(
+      found([
+        problem(1, {
+          pmmUrl: 'https://pmm.example/graph/alerting/grafana/u1/view',
+        }),
+      ])
+    );
+    renderSection({ max: 3 });
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Investigate: Problem 1' })
+    );
+
+    expect(screen.getByRole('status')).toHaveAttribute('data-rules', 'u1');
   });
 
   it('shows the rest of the list in place', async () => {

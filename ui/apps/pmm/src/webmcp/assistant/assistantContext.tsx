@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { safeSessionStorage } from 'utils/storage.utils';
 import type { ChatSaver } from './history/createChatSaver';
+import type { QuestionData } from './history/modelHistory';
 
 // Only the ID: a reload reads the chat itself from PMM Server again.
 const CONVERSATION_KEY = 'pmm.assistant.conversation';
@@ -31,13 +32,13 @@ export interface UnsavedChat {
   error?: Error;
 }
 
-interface Question {
+interface Question extends QuestionData {
   prompt: string;
   // Starts a chat of its own, unless the open one is still empty.
   newChat?: boolean;
-  // Asks for the answer as a page.
-  asPage?: boolean;
 }
+
+type Ask = (prompt: string, data?: QuestionData) => void;
 
 interface AssistantContextValue {
   open: boolean;
@@ -54,9 +55,9 @@ interface AssistantContextValue {
   // Forgets a deleted chat, or all of them. A new one takes the place of the open one.
   discardChats: (conversationId?: string) => void;
   // Opens the panel and asks there.
-  ask: (prompt: string, options?: { asPage?: boolean }) => void;
+  ask: Ask;
   // For a question about another subject than the open chat.
-  askInNewChat: (prompt: string, options?: { asPage?: boolean }) => void;
+  askInNewChat: Ask;
   // The question that the chat has still to take.
   question?: Question;
   clearQuestion: () => void;
@@ -183,14 +184,14 @@ export const AssistantProvider: FC<PropsWithChildren> = ({ children }) => {
     setShowHistory(false);
     setOpen(true);
   }, []);
-  const ask = useCallback(
-    (prompt: string, options?: { asPage?: boolean }) =>
-      askQuestion({ prompt, asPage: options?.asPage }),
+  const ask = useCallback<Ask>(
+    (prompt, { asPage, alertRuleUids } = {}) =>
+      askQuestion({ prompt, asPage, alertRuleUids }),
     [askQuestion]
   );
-  const askInNewChat = useCallback(
-    (prompt: string, options?: { asPage?: boolean }) =>
-      askQuestion({ prompt, newChat: true, asPage: options?.asPage }),
+  const askInNewChat = useCallback<Ask>(
+    (prompt, { asPage, alertRuleUids } = {}) =>
+      askQuestion({ prompt, newChat: true, asPage, alertRuleUids }),
     [askQuestion]
   );
   const clearQuestion = useCallback(() => setQuestion(undefined), []);

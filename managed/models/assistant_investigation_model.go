@@ -92,7 +92,12 @@ type AssistantInvestigation struct {
 	// QueryIDs are the IDs of the queries in Evidence, as in Query Analytics.
 	QueryIDs     pq.StringArray `reform:"query_ids"`
 	ServiceNames pq.StringArray `reform:"service_names"`
-	Shared       bool           `reform:"shared"`
+	// AlertRuleUIDs are the Grafana alert rules whose alerts it is about.
+	AlertRuleUIDs pq.StringArray `reform:"alert_rule_uids"`
+	// TicketID and TicketURL are of its ticket in another system. Without a TicketID there is no TicketURL.
+	TicketID  AssistantText `reform:"ticket_id"`
+	TicketURL AssistantText `reform:"ticket_url"`
+	Shared    bool          `reform:"shared"`
 	// AuthorFilters and AuthorRole are what the author could read when Evidence was saved: who may read it depends on them.
 	AuthorFilters AssistantFilters `reform:"author_filters"`
 	AuthorRole    AssistantRole    `reform:"author_role"`

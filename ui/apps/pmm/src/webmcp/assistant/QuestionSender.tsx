@@ -30,7 +30,10 @@ export const QuestionSender: FC = () => {
       clearQuestion();
       void sendMessage({
         parts: [{ type: 'text', text: question.prompt }],
-        metadata: { asPage: question.asPage } satisfies QuestionData,
+        metadata: {
+          asPage: question.asPage,
+          alertRuleUids: question.alertRuleUids,
+        } satisfies QuestionData,
       });
     });
     return () => clearTimeout(timer);

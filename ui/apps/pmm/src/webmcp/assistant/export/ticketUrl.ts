@@ -35,10 +35,27 @@ interface Ticket {
 const encode = (value: string) =>
   encodeURIComponent(value.replace(/\p{Surrogate}/gu, '\uFFFD'));
 
+// ServiceNow: "^" starts the next field, and a field that starts with "javascript:" is run.
+const toQueryValue = (value: string) =>
+  value.replace(/\^/g, ' ').replace(/javascript:/gi, 'javascript :');
+
+// Whether what follows is in a parameter that holds an address with parameters of its own, as in /nav_to.do?uri=incident.do?sys_id=-1.
+const isInInnerAddress = (start: string) => {
+  const params = [...(parseHttpUrl(start)?.searchParams.values() ?? [])];
+  return /^[^\s?]+\?[^\s=]+=/.test(params.at(-1) ?? '');
+};
+
 const fill = (template: string, ticket: Ticket) =>
-  template.replace(PLACEHOLDER, (_, name: keyof Ticket) =>
-    encode(ticket[name])
-  );
+  template.replace(PLACEHOLDER, (_, name: keyof Ticket, offset: number) => {
+    const value = encode(
+      template.includes('sysparm_query')
+        ? toQueryValue(ticket[name])
+        : ticket[name]
+    );
+    return isInInnerAddress(template.slice(0, offset))
+      ? encodeURIComponent(value)
+      : value;
+  });
 
 // Leaves out lines at the end of the text until the address is short enough.
 const fillShortened = (template: string, ticket: Ticket) => {

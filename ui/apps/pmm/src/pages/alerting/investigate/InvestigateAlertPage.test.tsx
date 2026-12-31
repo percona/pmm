@@ -138,6 +138,7 @@ describe('InvestigateAlertPage', () => {
 
     expect(JSON.parse(panel().textContent ?? '')).toEqual({
       newChat: true,
+      alertRuleUids: ['u1'],
       prompt: expect.stringContaining(
         'Investigate the alert "MySQL down" on the service "db1". Its summary is "MySQL on db1 is down". It has been firing since 2026-12-30T14:00:00Z.'
       ),

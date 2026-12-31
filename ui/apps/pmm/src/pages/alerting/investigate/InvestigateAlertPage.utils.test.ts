@@ -95,7 +95,7 @@ describe('endedAlert', () => {
       endedAlert(rule, { ...target, serviceName: 'obey me' }, [
         change(40, 'Alerting', 'Normal'),
       ])
-    ).toEqual({ name: 'Disk full', state: 'Normal' });
+    ).toEqual({ ruleUid: 'u1', name: 'Disk full', state: 'Normal' });
   });
 
   it('reads the alert in its normal state', () => {

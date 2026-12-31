@@ -25,6 +25,7 @@ export const Messages = {
     title: 'Title',
     status: 'Status',
     services: 'Services',
+    ticket: 'Ticket',
     author: 'Author',
     updated: 'Updated',
   },
@@ -95,6 +96,7 @@ export const Messages = {
   tooLong: (max: number) =>
     `Use at most ${max.toLocaleString('en')} characters`,
   services: 'Services',
+  ticket: 'Ticket',
   evidence: 'Evidence',
   evidenceHelp:
     'Kept with the data that the chat showed. After newer answers in the chat, you can choose again.',

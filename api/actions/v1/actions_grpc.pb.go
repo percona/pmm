@@ -23,6 +23,7 @@ const (
 	ActionsService_GetAction_FullMethodName            = "/actions.v1.ActionsService/GetAction"
 	ActionsService_StartServiceAction_FullMethodName   = "/actions.v1.ActionsService/StartServiceAction"
 	ActionsService_StartPTSummaryAction_FullMethodName = "/actions.v1.ActionsService/StartPTSummaryAction"
+	ActionsService_GetClientConnections_FullMethodName = "/actions.v1.ActionsService/GetClientConnections"
 	ActionsService_CancelAction_FullMethodName         = "/actions.v1.ActionsService/CancelAction"
 )
 
@@ -38,6 +39,8 @@ type ActionsServiceClient interface {
 	StartServiceAction(ctx context.Context, in *StartServiceActionRequest, opts ...grpc.CallOption) (*StartServiceActionResponse, error)
 	// StartPTSummaryAction starts pt-summary Node Action.
 	StartPTSummaryAction(ctx context.Context, in *StartPTSummaryActionRequest, opts ...grpc.CallOption) (*StartPTSummaryActionResponse, error)
+	// GetClientConnections returns who is connected to a database now.
+	GetClientConnections(ctx context.Context, in *GetClientConnectionsRequest, opts ...grpc.CallOption) (*GetClientConnectionsResponse, error)
 	// CancelAction stops an Action.
 	CancelAction(ctx context.Context, in *CancelActionRequest, opts ...grpc.CallOption) (*CancelActionResponse, error)
 }
@@ -80,6 +83,16 @@ func (c *actionsServiceClient) StartPTSummaryAction(ctx context.Context, in *Sta
 	return out, nil
 }
 
+func (c *actionsServiceClient) GetClientConnections(ctx context.Context, in *GetClientConnectionsRequest, opts ...grpc.CallOption) (*GetClientConnectionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetClientConnectionsResponse)
+	err := c.cc.Invoke(ctx, ActionsService_GetClientConnections_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *actionsServiceClient) CancelAction(ctx context.Context, in *CancelActionRequest, opts ...grpc.CallOption) (*CancelActionResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CancelActionResponse)
@@ -102,6 +115,8 @@ type ActionsServiceServer interface {
 	StartServiceAction(context.Context, *StartServiceActionRequest) (*StartServiceActionResponse, error)
 	// StartPTSummaryAction starts pt-summary Node Action.
 	StartPTSummaryAction(context.Context, *StartPTSummaryActionRequest) (*StartPTSummaryActionResponse, error)
+	// GetClientConnections returns who is connected to a database now.
+	GetClientConnections(context.Context, *GetClientConnectionsRequest) (*GetClientConnectionsResponse, error)
 	// CancelAction stops an Action.
 	CancelAction(context.Context, *CancelActionRequest) (*CancelActionResponse, error)
 	mustEmbedUnimplementedActionsServiceServer()
@@ -124,6 +139,10 @@ func (UnimplementedActionsServiceServer) StartServiceAction(context.Context, *St
 
 func (UnimplementedActionsServiceServer) StartPTSummaryAction(context.Context, *StartPTSummaryActionRequest) (*StartPTSummaryActionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method StartPTSummaryAction not implemented")
+}
+
+func (UnimplementedActionsServiceServer) GetClientConnections(context.Context, *GetClientConnectionsRequest) (*GetClientConnectionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetClientConnections not implemented")
 }
 
 func (UnimplementedActionsServiceServer) CancelAction(context.Context, *CancelActionRequest) (*CancelActionResponse, error) {
@@ -204,6 +223,24 @@ func _ActionsService_StartPTSummaryAction_Handler(srv interface{}, ctx context.C
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ActionsService_GetClientConnections_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetClientConnectionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ActionsServiceServer).GetClientConnections(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ActionsService_GetClientConnections_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ActionsServiceServer).GetClientConnections(ctx, req.(*GetClientConnectionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _ActionsService_CancelAction_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CancelActionRequest)
 	if err := dec(in); err != nil {
@@ -240,6 +277,10 @@ var ActionsService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "StartPTSummaryAction",
 			Handler:    _ActionsService_StartPTSummaryAction_Handler,
+		},
+		{
+			MethodName: "GetClientConnections",
+			Handler:    _ActionsService_GetClientConnections_Handler,
 		},
 		{
 			MethodName: "CancelAction",

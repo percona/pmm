@@ -55,19 +55,20 @@ const (
 
 // matrixChecks maps each tool to its checks; the matrix runs every entry and the keys must equal tools/list.
 var matrixChecks = map[string]func(*matrixRun, *testing.T){
-	"pmm_alerts":         (*matrixRun).alerts,
-	"pmm_catalog":        (*matrixRun).catalog,
-	"pmm_get_config":     (*matrixRun).config,
-	"pmm_get_explain":    (*matrixRun).explain,
-	"pmm_get_schema":     (*matrixRun).schema,
-	"pmm_inventory":      (*matrixRun).inventory,
-	"pmm_list_metrics":   (*matrixRun).listMetrics,
-	"pmm_problems":       (*matrixRun).problems,
-	"pmm_query_detail":   (*matrixRun).queryDetail,
-	"pmm_query_metrics":  (*matrixRun).queryMetrics,
-	"pmm_service_health": (*matrixRun).health,
-	"pmm_top_queries":    (*matrixRun).topQueries,
-	"pmm_version":        (*matrixRun).version,
+	"pmm_alerts":             (*matrixRun).alerts,
+	"pmm_catalog":            (*matrixRun).catalog,
+	"pmm_client_connections": (*matrixRun).connections,
+	"pmm_get_config":         (*matrixRun).config,
+	"pmm_get_explain":        (*matrixRun).explain,
+	"pmm_get_schema":         (*matrixRun).schema,
+	"pmm_inventory":          (*matrixRun).inventory,
+	"pmm_list_metrics":       (*matrixRun).listMetrics,
+	"pmm_problems":           (*matrixRun).problems,
+	"pmm_query_detail":       (*matrixRun).queryDetail,
+	"pmm_query_metrics":      (*matrixRun).queryMetrics,
+	"pmm_service_health":     (*matrixRun).health,
+	"pmm_top_queries":        (*matrixRun).topQueries,
+	"pmm_version":            (*matrixRun).version,
 }
 
 // nodeSignals are the names of pmm_service_health's node signals.
@@ -517,7 +518,7 @@ func TestAccessRoleMatrix(t *testing.T) {
 						ch.hiddenIDs = sortedUnique(slices.DeleteFunc(ch.hiddenIDs, func(id string) bool { return id == "" }))
 						ch.hiddenRE = regexp.MustCompile(`(?:^|[^A-Za-z0-9_-])(?:` + strings.Join(quoted, "|") + `)(?:$|[^A-Za-z0-9_-])`)
 					}
-					m := &matrixRun{caller: ch, f: f, allowed: allowed, hidden: hidden, hidesNode: s.hidesNode}
+					m := &matrixRun{caller: ch, kind: c, f: f, allowed: allowed, hidden: hidden, hidesNode: s.hidesNode}
 					m.run(t)
 				})
 			}
@@ -537,6 +538,7 @@ func inventoryStatusFor(c accessCaller) int {
 type matrixRun struct {
 	*caller
 
+	kind      accessCaller
 	f         *matrixFixture
 	allowed   []string
 	hidden    []string
@@ -838,6 +840,34 @@ func (m *matrixRun) schema(t *testing.T) {
 			res := m.call(t, "pmm_get_schema", map[string]any{"service_id": m.f.ids[e.b], "database": "shop", "tables": []string{"orders"}})
 			res.requireNotInList(t, inventoryHint, time.Hour)
 		}
+	}
+}
+
+func (m *matrixRun) connections(t *testing.T) {
+	t.Helper()
+
+	for _, name := range []string{"mysql-a", "mysql-b", "pg-a", "pg-b"} {
+		t.Run(name, func(t *testing.T) {
+			res := m.call(t, "pmm_client_connections", map[string]any{"service_id": m.f.ids[name]})
+			if !m.isAllowed(name) {
+				res.requireNotInList(t, inventoryHint, time.Hour)
+				return
+			}
+			if m.kind == viewerCaller {
+				res.requireError(t, "unauthorized")
+				return
+			}
+			res.requireOK(t)
+			var out struct {
+				ServiceName string `json:"service_name"`
+				Clients     []struct {
+					User string `json:"user"`
+				} `json:"clients"`
+			}
+			res.decode(t, &out)
+			assert.Equal(t, name, out.ServiceName)
+			assert.NotEmpty(t, out.Clients)
+		})
 	}
 }
 

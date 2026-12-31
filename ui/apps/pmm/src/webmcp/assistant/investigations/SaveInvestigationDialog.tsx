@@ -15,6 +15,7 @@ import { FormProvider, useForm } from 'react-hook-form';
 import type { ApiErrorResponse } from 'types/api.types';
 import type { Investigation } from 'types/assistant.types';
 import { z } from 'zod';
+import { questionData } from '../history/modelHistory';
 import { useConversationId } from '../history/useConversationId';
 import { servicesFromParts } from '../steps/steps';
 import { DraftStatus } from './DraftStatus';
@@ -32,6 +33,7 @@ import { useEvidence } from './useEvidence';
 // What PMM Server takes.
 const MAX_SERVICES = 50;
 const MAX_SERVICE_NAME = 256;
+const MAX_ALERT_RULES = 20;
 
 const formSchema = investigationSchema.extend({ shared: z.boolean() });
 type FormValues = z.output<typeof formSchema>;
@@ -82,6 +84,13 @@ export const SaveInvestigationDialog: FC<SaveInvestigationDialogProps> = ({
         shared,
         status: 'open',
         serviceNames: services,
+        alertRuleUids: [
+          ...new Set(
+            messages.flatMap(
+              (message) => questionData(message).alertRuleUids ?? []
+            )
+          ),
+        ].slice(0, MAX_ALERT_RULES),
         evidence: evidence.toJson(),
         drafted: !!draft,
         // PMM Server shares only what it can check: a chat that it doesn't have is named too.

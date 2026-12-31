@@ -17,14 +17,17 @@ import { INVESTIGATION } from './investigations/testInvestigation';
 import {
   answered,
   answerWith,
+  asked,
   callTool,
   event,
   openPanel,
+  questions,
   renderAssistant,
   sendInPanel,
   stubResizeObserver,
 } from './testUtils';
 
+vi.mock('api/alerting', () => ({ getAlertRule: async () => null }));
 vi.mock('api/assistant');
 vi.mock(import('hooks/api/useAssistant'), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -157,6 +160,7 @@ describe('save as investigation', () => {
       fix: 'Added one.',
       status: 'open',
       serviceNames: ['db1'],
+      alertRuleUids: [],
       shared: false,
       drafted: true,
       conversationId:
@@ -311,6 +315,41 @@ describe('save as investigation', () => {
     save(dialog);
     await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
     expect(create.mock.calls[1][0].shared).toBe(false);
+  });
+
+  it('names the rule of the alert that the chat is about', async () => {
+    answerWith();
+    renderAssistant(undefined, '/graph/alerting/grafana/u1/view');
+    fireEvent.click(screen.getByTestId('pmm-assistant-ask-about'));
+    await answered();
+    await waitFor(() => expect(createConversation).toHaveBeenCalledOnce());
+
+    // Neither the chat nor the model gets the part that keeps the rule.
+    const [{ title, messages }] = vi.mocked(createConversation).mock.calls[0];
+    const [text, rules] = JSON.parse(messages[0].parts);
+    expect(rules).toEqual({ type: 'data-alert-rules', data: ['u1'] });
+    expect(title).toMatch(/^Investigate the alert rule on this page/);
+    expect(questions()).toEqual([expect.stringContaining(text.text)]);
+    expect(document.body).not.toHaveTextContent('data-alert-rules');
+    const { messages: sent } = JSON.parse(
+      vi.mocked(fetch).mock.calls[0][1]?.body as string
+    );
+    expect(sent.at(-1)).toEqual({ role: 'user', content: asked(text.text) });
+
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(event({ content: JSON.stringify(DRAFT) }, 'stop'))
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Save as investigation' })
+    );
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(field(dialog, 'Title')).toHaveValue('Slow orders')
+    );
+    save(dialog);
+
+    await waitFor(() => expect(create).toHaveBeenCalledOnce());
+    expect(create.mock.calls[0][0].alertRuleUids).toEqual(['u1']);
   });
 
   it('is offered only under the last answer', async () => {

@@ -8456,6 +8456,10 @@ func (m *Investigation) validate(all bool) error {
 
 	// no validation rules for ConfidenceReason
 
+	// no validation rules for TicketId
+
+	// no validation rules for TicketUrl
+
 	if len(errors) > 0 {
 		return InvestigationMultiError(errors)
 	}
@@ -8614,6 +8618,33 @@ func (m *ListInvestigationsRequest) validate(all bool) error {
 		}
 	}
 
+	if len(m.GetAlertRuleUids()) > 100 {
+		err := ListInvestigationsRequestValidationError{
+			field:  "AlertRuleUids",
+			reason: "value must contain no more than 100 item(s)",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	for idx, item := range m.GetAlertRuleUids() {
+		_, _ = idx, item
+
+		if !_ListInvestigationsRequest_AlertRuleUids_Pattern.MatchString(item) {
+			err := ListInvestigationsRequestValidationError{
+				field:  fmt.Sprintf("AlertRuleUids[%v]", idx),
+				reason: "value does not match regex pattern \"^[0-9A-Za-z_-]{1,40}$\"",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+
+	}
+
 	if m.PageSize != nil {
 		if m.GetPageSize() < 1 {
 			err := ListInvestigationsRequestValidationError{
@@ -8739,6 +8770,8 @@ var _ListInvestigationsRequest_Status_InLookup = map[string]struct{}{
 	"open":     {},
 	"resolved": {},
 }
+
+var _ListInvestigationsRequest_AlertRuleUids_Pattern = regexp.MustCompile("^[0-9A-Za-z_-]{1,40}$")
 
 // Validate checks the field values on ListInvestigationsResponse with the
 // rules defined in the proto definition for this message. If any rules are
@@ -9305,6 +9338,33 @@ func (m *CreateInvestigationRequest) validate(all bool) error {
 		errors = append(errors, err)
 	}
 
+	if len(m.GetAlertRuleUids()) > 20 {
+		err := CreateInvestigationRequestValidationError{
+			field:  "AlertRuleUids",
+			reason: "value must contain no more than 20 item(s)",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	for idx, item := range m.GetAlertRuleUids() {
+		_, _ = idx, item
+
+		if !_CreateInvestigationRequest_AlertRuleUids_Pattern.MatchString(item) {
+			err := CreateInvestigationRequestValidationError{
+				field:  fmt.Sprintf("AlertRuleUids[%v]", idx),
+				reason: "value does not match regex pattern \"^[0-9A-Za-z_-]{1,40}$\"",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+
+	}
+
 	if len(errors) > 0 {
 		return CreateInvestigationRequestMultiError(errors)
 	}
@@ -9396,6 +9456,8 @@ var _CreateInvestigationRequest_Confidence_InLookup = map[string]struct{}{
 	"medium": {},
 	"high":   {},
 }
+
+var _CreateInvestigationRequest_AlertRuleUids_Pattern = regexp.MustCompile("^[0-9A-Za-z_-]{1,40}$")
 
 // Validate checks the field values on CreateInvestigationResponse with the
 // rules defined in the proto definition for this message. If any rules are
@@ -9690,6 +9752,32 @@ func (m *UpdateInvestigationRequest) validate(all bool) error {
 
 	if m.Evidence != nil {
 		// no validation rules for Evidence
+	}
+
+	if m.TicketId != nil {
+		if utf8.RuneCountInString(m.GetTicketId()) > 100 {
+			err := UpdateInvestigationRequestValidationError{
+				field:  "TicketId",
+				reason: "value length must be at most 100 runes",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+	}
+
+	if m.TicketUrl != nil {
+		if utf8.RuneCountInString(m.GetTicketUrl()) > 2048 {
+			err := UpdateInvestigationRequestValidationError{
+				field:  "TicketUrl",
+				reason: "value length must be at most 2048 runes",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
 	}
 
 	if len(errors) > 0 {

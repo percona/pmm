@@ -34,7 +34,7 @@ import (
 )
 
 const (
-	// DefaultActionTimeout bounds one pmm_get_explain or pmm_get_schema call.
+	// DefaultActionTimeout bounds one pmm_get_explain, pmm_get_schema or pmm_client_connections call.
 	DefaultActionTimeout = 15 * time.Second
 
 	pollInitialDelay = 300 * time.Millisecond

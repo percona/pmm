@@ -332,9 +332,11 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodPost, "/om.v1.OmService/CancelBootstrapRun", admin},
 		{http.MethodPost, "/om.v1.OmService/GetBootstrapRun", viewer},
 
-		// Actions: pt-summary on a node needs editor; QAN's actions and reading results stay viewer.
+		// Actions: pt-summary on a node and client connections need editor; QAN's actions and reading results stay viewer.
 		{http.MethodPost, "/v1/actions:startNodeAction", editor},
 		{http.MethodPost, "/actions.v1.ActionsService/StartPTSummaryAction", editor},
+		{http.MethodPost, "/v1/actions:getClientConnections", editor},
+		{http.MethodPost, "/actions.v1.ActionsService/GetClientConnections", editor},
 		{http.MethodPost, "/v1/actions:startServiceAction", viewer},
 		{http.MethodPost, "/actions.v1.ActionsService/StartServiceAction", viewer},
 		{http.MethodGet, "/v1/actions/action-1", viewer},

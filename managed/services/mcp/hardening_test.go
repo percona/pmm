@@ -323,6 +323,7 @@ func gatedRoutes(extra map[string]fixture) map[string]fixture {
 	return withRoutes(withRoutes(qanRoutes(), map[string]fixture{
 		"POST " + reportPath:                  {file: reportOne},
 		"GET /v1/qan/query/QID-AAA/plan":      {file: "empty.json"},
+		connectionsRoute:                      {file: "client_connections.json"},
 		startAction:                           {body: []byte(`{"mysql_explain_json": {"action_id": "explain-1"}}`)},
 		vmQueryRange:                          {body: healthMatrix(testNow, "1", "2")},
 		vmQuery + " ?mysql_global_variables_": {file: "vm_variables.json"},
@@ -372,6 +373,7 @@ func TestServiceListFailsClosed(t *testing.T) {
 		{"SchemaOfNamedTables", "pmm_get_schema", map[string]any{"service_id": "svc-1", "database": "shop", "tables": []string{"orders"}}},
 		{"ConfigByID", "pmm_get_config", map[string]any{"service_id": "svc-1"}},
 		{"ConfigByName", "pmm_get_config", map[string]any{"service_name": "shop-mysql"}},
+		{"ClientConnections", "pmm_client_connections", map[string]any{"service_id": "svc-1"}},
 		{"ServiceHealth", "pmm_service_health", map[string]any{"service_id": "svc-1"}},
 	}
 	failures := []struct {

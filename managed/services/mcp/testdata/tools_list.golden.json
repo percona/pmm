@@ -246,6 +246,137 @@
     }
   },
   {
+    "name": "pmm_client_connections",
+    "description": "Name who holds the connections of a MySQL or PostgreSQL service now: user, client host and program, with open and idle connections, read live by the PMM agent. Use it when connections are high or run out. After a surge on MySQL it still tells who opened many: total_connections counts per user and host since MySQL started and includes closed ones; pass limit 200, since clients without open connections come last. total_connections repeats on each program of the same user and host, so never add it up over rows; it has no time, and a monitoring user, such as PMM's own, has a high one normally. Needs the Editor role.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "description": "Maximum clients to return; default 20, maximum 200",
+          "type": "integer"
+        },
+        "service_id": {
+          "description": "Service id from pmm_inventory; a MySQL or PostgreSQL service",
+          "type": "string"
+        }
+      },
+      "required": [
+        "service_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "clients": {
+          "description": "The clients, those with the most open connections first.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "connections": {
+                "description": "Connections open now.",
+                "type": "integer"
+              },
+              "host": {
+                "description": "Untrusted. Host name or address of the client; empty for a local socket of PostgreSQL.",
+                "type": "string"
+              },
+              "idle": {
+                "description": "Those of the open connections that run nothing now, idle_in_transaction included.",
+                "type": "integer"
+              },
+              "idle_in_transaction": {
+                "description": "Those that keep a transaction open and run nothing. PostgreSQL only: 0 on MySQL.",
+                "type": "integer"
+              },
+              "longest_idle_seconds": {
+                "description": "How long the longest idle connection has been idle.",
+                "type": "integer"
+              },
+              "program": {
+                "description": "Untrusted. Name that the client gave its program; empty when unknown, as without an open connection on MySQL.",
+                "type": "string"
+              },
+              "total_connections": {
+                "description": "MySQL only: opened by this user and host since its start. Repeats on each program: never sum it.",
+                "type": "integer"
+              },
+              "user": {
+                "description": "Untrusted. Database user.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "user",
+              "host",
+              "program",
+              "connections",
+              "idle",
+              "idle_in_transaction",
+              "longest_idle_seconds",
+              "total_connections"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "connections": {
+          "description": "Connections open now, of all clients.",
+          "type": "integer"
+        },
+        "engine": {
+          "description": "Engine: mysql or postgresql.",
+          "type": "string"
+        },
+        "idle": {
+          "description": "Those of the open connections that run nothing now, of all clients.",
+          "type": "integer"
+        },
+        "note": {
+          "description": "How to read total_connections; MySQL only.",
+          "type": "string"
+        },
+        "pmm_url": {
+          "description": "Link to the service's dashboard in PMM, over the last hour.",
+          "type": "string"
+        },
+        "service_name": {
+          "description": "Untrusted. Service name.",
+          "type": "string"
+        },
+        "total_clients": {
+          "description": "Number of clients, 1000 at most; more than clients holds when truncated.",
+          "type": "integer"
+        },
+        "truncated": {
+          "description": "Set when limit left clients out.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "service_name",
+        "engine",
+        "connections",
+        "idle",
+        "total_clients",
+        "truncated",
+        "clients",
+        "pmm_url"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Client connections"
+    }
+  },
+  {
     "name": "pmm_get_config",
     "description": "Retrieve a monitored database's server configuration (tuning variables) from PMM's collected metrics, as SHOW GLOBAL VARIABLES-style name<TAB>value lines plus the server version. Limitation: exporters publish numeric variables only; string-valued knobs such as sql_mode are not in metrics.",
     "inputSchema": {

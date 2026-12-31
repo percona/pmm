@@ -587,6 +587,15 @@ type GetInvestigationOKBodyInvestigation struct {
 
 	// Why the confidence is not higher or lower.
 	ConfidenceReason string `json:"confidence_reason,omitempty"`
+
+	// UIDs of the Grafana alert rules whose alerts it is about.
+	AlertRuleUids []string `json:"alert_rule_uids"`
+
+	// Name of its ticket in another system, such as INC0010023. Empty without a ticket.
+	TicketID string `json:"ticket_id,omitempty"`
+
+	// Address of the ticket. Empty if it is not known.
+	TicketURL string `json:"ticket_url,omitempty"`
 }
 
 // Validate validates this get investigation OK body investigation

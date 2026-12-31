@@ -154,6 +154,36 @@ func (_m *mockPmmAPI) GetAction(ctx context.Context, auth callerAuth, actionID s
 	return r0, r1
 }
 
+// GetClientConnections provides a mock function with given fields: ctx, auth, serviceID
+func (_m *mockPmmAPI) GetClientConnections(ctx context.Context, auth callerAuth, serviceID string) ([]clientConnections, error) {
+	ret := _m.Called(ctx, auth, serviceID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetClientConnections")
+	}
+
+	var r0 []clientConnections
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, callerAuth, string) ([]clientConnections, error)); ok {
+		return rf(ctx, auth, serviceID)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, callerAuth, string) []clientConnections); ok {
+		r0 = rf(ctx, auth, serviceID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]clientConnections)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, callerAuth, string) error); ok {
+		r1 = rf(ctx, auth, serviceID)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
 // GetDatasourceByName provides a mock function with given fields: ctx, auth, name
 func (_m *mockPmmAPI) GetDatasourceByName(ctx context.Context, auth callerAuth, name string) (*datasource, error) {
 	ret := _m.Called(ctx, auth, name)

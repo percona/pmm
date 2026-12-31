@@ -53,6 +53,7 @@ func (s *Service) ListInvestigations(
 		ServiceName:    string(cleanText(req.ServiceName)),
 		Search:         cleanText(strings.TrimSpace(req.Search)),
 		ConversationID: req.ConversationId,
+		AlertRuleUIDs:  req.AlertRuleUids,
 	}
 	total, err := models.CountAssistantInvestigations(q, user, params)
 	if err != nil {
@@ -155,12 +156,15 @@ func (s *Service) CreateInvestigation(
 		ConfidenceReason: cleanText(req.ConfidenceReason),
 		Evidence:         evidence,
 		ServiceNames:     make([]string, 0, len(req.ServiceNames)),
+		AlertRuleUIDs:    append([]string{}, req.AlertRuleUids...),
 		Shared:           req.Shared,
 		Drafted:          req.Drafted,
 	}
 	for _, name := range req.ServiceNames {
 		investigation.ServiceNames = append(investigation.ServiceNames, string(cleanText(name)))
 	}
+	slices.Sort(investigation.AlertRuleUIDs)
+	investigation.AlertRuleUIDs = slices.Compact(investigation.AlertRuleUIDs)
 	if req.ConversationId != "" {
 		investigation.ConversationID = &req.ConversationId
 	}
@@ -186,6 +190,8 @@ func (s *Service) UpdateInvestigation(
 		RootCause:        cleanOptionalText(req.RootCause),
 		Fix:              cleanOptionalText(req.Fix),
 		ConfidenceReason: cleanOptionalText(req.ConfidenceReason),
+		TicketID:         cleanOptionalText(req.TicketId),
+		TicketURL:        cleanOptionalText(req.TicketUrl),
 		Shared:           req.Shared,
 		FromConversation: req.FromConversation,
 	}
@@ -297,6 +303,9 @@ func convertInvestigation(i *models.AssistantInvestigation, user models.Assistan
 		Confidence:       string(i.Confidence),
 		ConfidenceReason: string(i.ConfidenceReason),
 		ServiceNames:     i.ServiceNames,
+		AlertRuleUids:    i.AlertRuleUIDs,
+		TicketId:         string(i.TicketID),
+		TicketUrl:        string(i.TicketURL),
 		Author:           i.Author,
 		IsAuthor:         i.UserID == user.ID,
 		Shared:           i.Shared,
@@ -317,6 +326,9 @@ func convertInvestigation(i *models.AssistantInvestigation, user models.Assistan
 }
 
 func convertInvestigationError(err error) error {
+	if e, ok := errors.AsType[*models.InvalidArgumentError](err); ok {
+		return status.Errorf(codes.InvalidArgument, "Invalid argument: %s.", e.Details)
+	}
 	switch {
 	case errors.Is(err, models.ErrNotFound):
 		return status.Error(codes.NotFound, "Investigation not found.")

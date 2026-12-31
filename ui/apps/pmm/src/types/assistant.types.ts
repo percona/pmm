@@ -179,6 +179,12 @@ export interface Investigation {
   // Why the confidence is not higher or lower.
   confidenceReason: string;
   serviceNames: string[];
+  // The Grafana alert rules whose alerts it is about.
+  alertRuleUids: string[];
+  // The name of its ticket in another system, such as INC0010023; empty without a ticket.
+  ticketId: string;
+  // Empty when it is not known.
+  ticketUrl: string;
   // The login of the user who saved it.
   author: string;
   isAuthor: boolean;
@@ -212,6 +218,8 @@ export type CreateInvestigationPayload = Omit<
   | 'shareable'
   | 'beyondAccess'
   | 'canDelete'
+  | 'ticketId'
+  | 'ticketUrl'
   | 'createdAt'
   | 'updatedAt'
 > & { evidence: string };
@@ -232,6 +240,8 @@ export type UpdateInvestigationPayload = Pick<
       | 'confidence'
       | 'confidenceReason'
       | 'shared'
+      | 'ticketId'
+      | 'ticketUrl'
     >
   > & {
     // Replaces all of the evidence. It needs fromConversation.
@@ -249,6 +259,8 @@ export interface SearchInvestigationsParams {
   serviceName?: string;
   // Only the user's own that were saved from this chat.
   conversationId?: string;
+  // Only those about an alert of one of these rules, at most 100.
+  alertRuleUids?: string[];
   pageIndex?: number;
   pageSize?: number;
 }

@@ -25,6 +25,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"gopkg.in/reform.v1"
 )
 
@@ -67,6 +68,8 @@ type FindAssistantInvestigationsParams struct {
 	Search      AssistantText
 	// ConversationID selects only the user's own investigations, since only their author knows the chat.
 	ConversationID string
+	// AlertRuleUIDs selects the investigations about an alert of at least one of these rules.
+	AlertRuleUIDs []string
 }
 
 func (p FindAssistantInvestigationsParams) conditions(user AssistantUser) (string, []any) {
@@ -90,11 +93,14 @@ func (p FindAssistantInvestigationsParams) conditions(user AssistantUser) (strin
 		add("? = ANY(service_names)", p.ServiceName)
 	}
 	if p.Search != "" {
-		add("strpos(lower(concat_ws(E'\\n', title, summary, root_cause, fix, confidence_reason, array_to_string(service_names, E'\\n'),"+
+		add("strpos(lower(concat_ws(E'\\n', title, summary, root_cause, fix, confidence_reason, ticket_id, array_to_string(service_names, E'\\n'),"+
 			" (SELECT string_agg(event->>'text', E'\\n') FROM jsonb_array_elements(timeline) event))), lower(?)) > 0", p.Search)
 	}
 	if p.ConversationID != "" {
 		add("user_id = $1 AND conversation_id = ?", p.ConversationID)
+	}
+	if len(p.AlertRuleUIDs) > 0 {
+		add("alert_rule_uids && ?", pq.StringArray(p.AlertRuleUIDs))
 	}
 	return where, args
 }
@@ -315,7 +321,11 @@ type UpdateAssistantInvestigationParams struct {
 	Timeline         *AssistantTimeline
 	Confidence       *AssistantConfidence
 	ConfidenceReason *AssistantText
-	Shared           *bool
+	// TicketID removes the ticket with its address when it is empty.
+	TicketID *AssistantText
+	// TicketURL needs a TicketID, here or in the investigation.
+	TicketURL *AssistantText
+	Shared    *bool
 	// Evidence changes only with FromConversation, because who may read it depends on the chat.
 	Evidence *AssistantText
 	// FromConversation is true if the texts or the evidence take in newer answers of the investigation's chat.
@@ -355,6 +365,34 @@ func (i *AssistantInvestigation) setTexts(params *UpdateAssistantInvestigationPa
 	return isNew
 }
 
+// setTicket takes the ticket of the changes, in one line.
+func (i *AssistantInvestigation) setTicket(params *UpdateAssistantInvestigationParams) error {
+	if params.TicketID != nil {
+		i.TicketID = AssistantText(strings.Join(strings.Fields(string(*params.TicketID)), " "))
+		if i.TicketID == "" {
+			i.TicketURL = ""
+		}
+	}
+	if params.TicketURL == nil {
+		return nil
+	}
+	ticketURL := strings.TrimSpace(string(*params.TicketURL))
+	if ticketURL != "" {
+		if i.TicketID == "" {
+			return NewInvalidArgumentError("the address of a ticket needs the ticket's name")
+		}
+		u := parseAssistantURL(ticketURL)
+		if u == nil {
+			return NewInvalidArgumentError("the address of the ticket must be an http or https URL")
+		}
+		if u.User != nil {
+			return NewInvalidArgumentError("the address of the ticket can't have a user name or a password")
+		}
+	}
+	i.TicketURL = AssistantText(ticketURL)
+	return nil
+}
+
 // UpdateAssistantInvestigation changes a user's investigation, and makes it private for good if what is new in it was got with
 // another access than the rest.
 func UpdateAssistantInvestigation(
@@ -376,7 +414,8 @@ func UpdateAssistantInvestigation(
 	}
 
 	columns := []string{
-		"title", "status", "summary", "root_cause", "fix", "timeline", "confidence", "confidence_reason", "shared", "shareable", "updated_at",
+		"title", "status", "summary", "root_cause", "fix", "timeline", "confidence", "confidence_reason",
+		"ticket_id", "ticket_url", "shared", "shareable", "updated_at",
 	}
 	if params.FromConversation {
 		wasShareable := investigation.Shareable
@@ -396,6 +435,10 @@ func UpdateAssistantInvestigation(
 		}
 	}
 
+	err = investigation.setTicket(params)
+	if err != nil {
+		return nil, err
+	}
 	hasNewTexts := investigation.setTexts(params)
 	if hasNewTexts && !user.hasAccess(investigation.AuthorFilters, investigation.AuthorRole) {
 		investigation.Shared, investigation.Shareable = false, false

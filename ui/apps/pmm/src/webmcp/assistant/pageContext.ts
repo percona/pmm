@@ -10,6 +10,7 @@ export interface Subject {
   // "Ask about this query".
   label: string;
   prompt: string;
+  alertRuleUids?: string[];
 }
 
 interface PageContext {
@@ -59,6 +60,7 @@ export const pageContextOf = (
       subject: {
         label: Messages.askAbout.alert,
         prompt: rulePrompt(view.alert_rule_uid, rule),
+        alertRuleUids: [view.alert_rule_uid],
       },
       starters: Messages.starters.alert,
     };

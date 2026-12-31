@@ -17,11 +17,8 @@ import { AlertDetailsPane } from './details-pane';
 import { Messages } from './AlertsPage.messages';
 import { updateDocumentTitle } from 'utils/document.utils';
 import { useSettings } from 'contexts/settings';
-import { useAssistant } from 'webmcp/assistant/assistantContext';
-import {
-  alertPrompt,
-  alertSubject,
-} from 'webmcp/assistant/problems/alerts.utils';
+import { alertSubject } from 'webmcp/assistant/problems/alerts.utils';
+import { useInvestigateAlerts } from 'webmcp/assistant/problems/useInvestigateAlerts';
 import { useAssistantAvailable } from 'webmcp/assistant/useAssistantAvailable';
 import FeatureCheck from 'components/feature-check';
 
@@ -50,9 +47,9 @@ const AlertsPage = () => {
     () => flattenAlertRules(data, silenceMap),
     [data, silenceMap]
   );
-  const { askInNewChat } = useAssistant();
+  const investigateAlerts = useInvestigateAlerts();
   const investigate = ({ rule, rawAlert }: AlertRow) =>
-    rule && askInNewChat(alertPrompt(alertSubject(rule, rawAlert)));
+    rule && investigateAlerts([alertSubject(rule, rawAlert)]);
   const onInvestigate = useAssistantAvailable() ? investigate : undefined;
   const [navigableRows, setNavigableRows] = useState<AlertsTableRow[]>(rows);
   const [selectedRowId, setSelectedRowId] = useState<string>();

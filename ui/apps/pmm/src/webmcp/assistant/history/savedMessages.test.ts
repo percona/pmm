@@ -152,6 +152,24 @@ describe('saved exchanges', () => {
     ]);
   });
 
+  it('keep the alert rules of the question, and show only its text', () => {
+    const [saved, answer] = toChatMessages(
+      toSavedExchange(
+        { ...question, metadata: { alertRuleUids: ['u1', 'u2'] } },
+        answerOf([])
+      )
+    );
+
+    expect(saved.metadata).toEqual({
+      apiMessages: [],
+      alertRuleUids: ['u1', 'u2'],
+    });
+    expect(saved.parts).toEqual([
+      { type: 'text', text: 'Why?', state: 'done' },
+    ]);
+    expect(answer.metadata).toEqual({ apiMessages: [] });
+  });
+
   it("leave out the largest results that don't fit, the model's first", () => {
     const large = 'é'.repeat(300_000);
     const small = 'x'.repeat(1000);
@@ -242,6 +260,15 @@ describe('toChatMessages', () => {
   ])('gives the model no API messages with %s', (_name, apiMessages) => {
     expect(load([], apiMessages).metadata).toEqual({ apiMessages: undefined });
   });
+
+  it.each([['u1'], [['u1', 'no rule']], [[1]]])(
+    'knows no alert rules from %j',
+    (data) => {
+      expect(load([{ type: 'data-alert-rules', data }]).metadata).toEqual({
+        apiMessages: [],
+      });
+    }
+  );
 
   it.each([
     ['an old chat', []],

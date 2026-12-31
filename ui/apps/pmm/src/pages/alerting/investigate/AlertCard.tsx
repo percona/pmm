@@ -7,15 +7,14 @@ import Typography from '@mui/material/Typography';
 import { Chip } from '@percona/peak-ui';
 import { useTimezone } from 'hooks/utils/useTimezone';
 import type { FC } from 'react';
-import { useAssistant } from 'webmcp/assistant/assistantContext';
 import { formatTime } from 'webmcp/assistant/blocks/blocks.utils';
 import {
-  alertPrompt,
   isActive,
   statusOf,
   type AlertSubject,
 } from 'webmcp/assistant/problems/alerts.utils';
 import { Messages as ProblemMessages } from 'webmcp/assistant/problems/problems.messages';
+import { useInvestigateAlerts } from 'webmcp/assistant/problems/useInvestigateAlerts';
 import { Section } from 'webmcp/assistant/Section';
 import { useAssistantAvailable } from 'webmcp/assistant/useAssistantAvailable';
 import { AlertSeverity } from '../status/alert-severity';
@@ -42,7 +41,7 @@ const useTimes = ({ state, since, until }: AlertSubject) => {
 
 // One alert, with the button that asks the assistant about it.
 export const AlertCard: FC<{ alert: AlertSubject }> = ({ alert }) => {
-  const { askInNewChat } = useAssistant();
+  const investigate = useInvestigateAlerts();
   const available = useAssistantAvailable();
   const times = useTimes(alert);
   const { name, state, severity, summary, description } = alert;
@@ -104,7 +103,7 @@ export const AlertCard: FC<{ alert: AlertSubject }> = ({ alert }) => {
               startIcon={<AutoAwesome />}
               aria-label={ProblemMessages.investigateAlert(title)}
               disabled={!available}
-              onClick={() => askInNewChat(alertPrompt(alert))}
+              onClick={() => investigate([alert])}
             >
               {ProblemMessages.investigate}
             </Button>

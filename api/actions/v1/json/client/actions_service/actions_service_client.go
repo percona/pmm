@@ -55,6 +55,8 @@ type ClientService interface {
 
 	GetAction(params *GetActionParams, opts ...ClientOption) (*GetActionOK, error)
 
+	GetClientConnections(params *GetClientConnectionsParams, opts ...ClientOption) (*GetClientConnectionsOK, error)
+
 	StartPTSummaryAction(params *StartPTSummaryActionParams, opts ...ClientOption) (*StartPTSummaryActionOK, error)
 
 	StartServiceAction(params *StartServiceActionParams, opts ...ClientOption) (*StartServiceActionOK, error)
@@ -146,6 +148,50 @@ func (a *Client) GetAction(params *GetActionParams, opts ...ClientOption) (*GetA
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*GetActionDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+GetClientConnections gets client connections
+
+Reads from a MySQL or PostgreSQL service which users, hosts and programs are connected to it now, and how many connections each has.
+*/
+func (a *Client) GetClientConnections(params *GetClientConnectionsParams, opts ...ClientOption) (*GetClientConnectionsOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewGetClientConnectionsParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "GetClientConnections",
+		Method:             "POST",
+		PathPattern:        "/v1/actions:getClientConnections",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &GetClientConnectionsReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*GetClientConnectionsOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*GetClientConnectionsDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }

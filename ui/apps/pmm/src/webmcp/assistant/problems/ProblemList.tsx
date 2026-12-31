@@ -10,8 +10,13 @@ import type { Problem, SkippedSource } from 'types/problems.types';
 import { toRouterPath } from '../../uiState';
 import { formatTime } from '../blocks/blocks.utils';
 import { PathButton } from '../blocks/PathLink';
+import type { QuestionData } from '../history/modelHistory';
 import { Messages } from './problems.messages';
-import { describeSkipped, problemPrompt } from './problems.utils';
+import {
+  alertRuleUidsOf,
+  describeSkipped,
+  problemPrompt,
+} from './problems.utils';
 
 const SEVERITY_COLORS = {
   critical: 'error',
@@ -24,7 +29,7 @@ interface ProblemListProps {
   problems: Problem[];
   skipped: SkippedSource[];
   // Left out, the problems have no Ask button.
-  onAsk?: (prompt: string) => void;
+  onAsk?: (prompt: string, data: QuestionData) => void;
   tabIndex?: number;
 }
 
@@ -107,7 +112,11 @@ export const ProblemList: FC<ProblemListProps> = ({
                         : Messages.askAbout(what)
                     }
                     tabIndex={tabIndex}
-                    onClick={() => onAsk(problemPrompt(problem))}
+                    onClick={() =>
+                      onAsk(problemPrompt(problem), {
+                        alertRuleUids: alertRuleUidsOf(problem),
+                      })
+                    }
                     sx={{ flexShrink: 0 }}
                   >
                     {source === 'alert' ? Messages.investigate : Messages.ask}

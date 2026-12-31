@@ -14,6 +14,8 @@ export interface ExportOptions {
   onPrint: () => void;
   // Who can open the address of this page, which goes into a ticket.
   linkHelp: string;
+  // After the form for a new ticket opened.
+  onTicketOpened?: () => void;
 }
 
 export interface ExportAction {
@@ -29,6 +31,7 @@ export const useExportActions = ({
   toText,
   onPrint,
   linkHelp,
+  onTicketOpened,
 }: ExportOptions): ExportAction[] => {
   const { data: settings } = useAssistantSettings();
   const template = settings?.ticketUrlTemplate;
@@ -50,6 +53,7 @@ export const useExportActions = ({
     });
     if (url) {
       window.open(url, '_blank', 'noopener,noreferrer');
+      onTicketOpened?.();
     } else {
       enqueueSnackbar(Messages.ticketFailed, { variant: 'error' });
     }

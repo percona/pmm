@@ -1,11 +1,18 @@
 import type { ChatMessage, ChatMessagePart } from '@mui/x-chat/headless';
 import type { ConversationMessage } from 'types/assistant.types';
 import { z } from 'zod';
+import { ALERT_RULE_UID } from '../../uiState';
 import { parseSnapshot } from '../blocks/parseSnapshot';
 import { SHOW_BLOCK_TOOL } from '../blocks/showBlockTool';
 import type { ApiMessage } from '../chatCompletionsAdapter';
 import { type AnswerUsage, answerUsageSchema } from '../usage/answerUsage';
-import { type AnswerData, answerData, LEFT_OUT } from './modelHistory';
+import {
+  type AnswerData,
+  answerData,
+  LEFT_OUT,
+  type QuestionData,
+  questionData,
+} from './modelHistory';
 
 // What PMM Server takes for the parts and the API messages of one message.
 const MAX_BYTES = 1 << 20;
@@ -78,6 +85,11 @@ const USAGE_PART = 'data-usage';
 const usagePart = (usage?: AnswerUsage): ChatMessagePart[] =>
   usage ? [{ type: USAGE_PART, data: usage }] : [];
 
+const ALERT_RULES_PART = 'data-alert-rules';
+
+const alertRulesPart = (uids: string[] = []): ChatMessagePart[] =>
+  uids.length > 0 ? [{ type: ALERT_RULES_PART, data: uids }] : [];
+
 // An exchange as PMM Server keeps it. The note says why the answer ends where it does.
 export const toSavedExchange = (
   question: ChatMessage,
@@ -96,7 +108,10 @@ export const toSavedExchange = (
   return [
     {
       role: 'user',
-      parts: JSON.stringify(question.parts),
+      parts: JSON.stringify([
+        ...question.parts,
+        ...alertRulesPart(questionData(question).alertRuleUids),
+      ]),
       apiMessages: '[]',
     },
     {
@@ -193,10 +208,16 @@ const usagePartSchema = z.object({
   data: answerUsageSchema,
 });
 
-const parseUsage = (parts: unknown[]) =>
+const alertRulesPartSchema = z.object({
+  type: z.literal(ALERT_RULES_PART),
+  data: z.array(z.string().regex(ALERT_RULE_UID)),
+});
+
+// The data of the first part that fits.
+const parseData = <T>(parts: unknown[], schema: z.ZodType<{ data: T }>) =>
   parts
-    .map((part) => usagePartSchema.safeParse(part).data?.data)
-    .find((usage) => usage !== undefined);
+    .map((part) => schema.safeParse(part).data?.data)
+    .find((data) => data !== undefined);
 
 const SAVED_ID = 'saved-';
 
@@ -214,7 +235,8 @@ export const toChatMessages = (
       parts: parseParts(saved),
       metadata: {
         apiMessages: apiMessagesSchema.safeParse(parseJson(apiMessages)).data,
-        usage: parseUsage(saved),
-      } satisfies AnswerData,
+        usage: parseData(saved, usagePartSchema),
+        alertRuleUids: parseData(saved, alertRulesPartSchema),
+      } satisfies AnswerData & QuestionData,
     };
   });

@@ -1,4 +1,5 @@
 import type { Problem, SkippedSource } from 'types/problems.types';
+import { alertRuleUidOf, toRouterPath } from '../../uiState';
 import { alertPrompt } from './alerts.utils';
 import { Messages } from './problems.messages';
 import { describePlace, quote } from './prompts.utils';
@@ -29,6 +30,13 @@ export const problemPrompt = ({
     default:
       return `Look into the problem ${quote(what)}${place}: why it happens and how to fix it.`;
   }
+};
+
+// The rule of a problem that is an alert, which only its link names.
+export const alertRuleUidsOf = ({ source, pmmUrl }: Problem) => {
+  const path = source === 'alert' && pmmUrl && toRouterPath(pmmUrl);
+  const uid = path ? alertRuleUidOf(path) : undefined;
+  return uid ? [uid] : [];
 };
 
 export const describeSkipped = (skipped: SkippedSource[]) =>

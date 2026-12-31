@@ -79,6 +79,24 @@ it('gives the model the confidence and a short timeline', async () => {
   expect(second).not.toHaveProperty('confidence');
 });
 
+it('gives the model the name of the ticket, not its address', async () => {
+  search.mockResolvedValue({
+    investigations: [
+      {
+        ...INVESTIGATION,
+        ticketId: 'INC0010023',
+        ticketUrl: 'https://tickets.example.com/1',
+      },
+    ],
+    totalItems: 1,
+  });
+
+  const { forModel } = await find({});
+
+  expect(JSON.parse(forModel).investigations[0].ticket).toBe('INC0010023');
+  expect(forModel).not.toContain('tickets.example.com');
+});
+
 it('leaves out texts that the user may not read any more', async () => {
   search.mockResolvedValue({
     investigations: [

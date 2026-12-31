@@ -116,7 +116,8 @@ func TestCreateInvestigation(t *testing.T) {
 		sqlMock.ExpectQuery(`INSERT INTO "assistant_investigations"`).
 			WithArgs(sqlmock.AnyArg(), testUserID, "alice", "Slow orders", "resolved", "s", "r", "f",
 				[]byte(`[{"time":"2026-12-29T10:00:00Z","text":"first"},{"time":"2026-12-29T11:00:00Z","text":"second"}]`), "low", "c",
-				`[{"snapshot":{"queryid":"A1"}}]`, pq.StringArray{"A1"}, pq.StringArray{"mysql-1"}, true, testFilters, 2, true, true, "c1", sqlmock.AnyArg(), sqlmock.AnyArg()).
+				`[{"snapshot":{"queryid":"A1"}}]`, pq.StringArray{"A1"}, pq.StringArray{"mysql-1"}, pq.StringArray{"rule-1", "rule-2"}, "", "",
+				true, testFilters, 2, true, true, "c1", sqlmock.AnyArg(), sqlmock.AnyArg()).
 			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow("i1"))
 		sqlMock.ExpectCommit()
 
@@ -124,6 +125,7 @@ func TestCreateInvestigation(t *testing.T) {
 		req.Title, req.Summary, req.Status = " Slow\x00 orders ", "s\x00", "resolved"
 		req.Shared, req.Drafted, req.ConversationId = true, true, "c1"
 		req.Confidence, req.ConfidenceReason, req.Evidence = "low", "c\x00", `[{"snapshot":{"queryid":"A1"}}]`
+		req.AlertRuleUids = []string{"rule-2", "rule-1", "rule-2"}
 		first, second := time.Date(2026, time.December, 29, 10, 0, 0, 0, time.UTC), time.Date(2026, time.December, 29, 11, 0, 0, 0, time.UTC)
 		req.Timeline = []*assistantv1beta1.TimelineEvent{newEvent(second, "second\x00"), newEvent(first, "first")}
 		res, err := s.CreateInvestigation(t.Context(), req)
@@ -133,7 +135,7 @@ func TestCreateInvestigation(t *testing.T) {
 		assert.NotEmpty(t, i.InvestigationId)
 		assert.Equal(t, &assistantv1beta1.Investigation{
 			InvestigationId: i.InvestigationId, Title: "Slow orders", Status: "resolved", Summary: "s", RootCause: "r", Fix: "f",
-			ServiceNames: []string{"mysql-1"}, Author: "alice", IsAuthor: true, Shared: true, Shareable: true, CanDelete: true, Drafted: true,
+			ServiceNames: []string{"mysql-1"}, AlertRuleUids: []string{"rule-1", "rule-2"}, Author: "alice", IsAuthor: true, Shared: true, Shareable: true, CanDelete: true, Drafted: true,
 			ConversationId: "c1", Confidence: "low", ConfidenceReason: "c",
 			Timeline:  []*assistantv1beta1.TimelineEvent{newEvent(first, "first"), newEvent(second, "second")},
 			CreatedAt: i.CreatedAt, UpdatedAt: i.CreatedAt,
@@ -255,7 +257,8 @@ func newTestInvestigation(userID int) *models.AssistantInvestigation {
 	return &models.AssistantInvestigation{
 		ID: "i1", UserID: userID, Author: "bob", Title: "Slow orders", Status: "open", Summary: "s", RootCause: "r", Fix: "f",
 		Timeline: models.AssistantTimeline{{Time: pinTime, Text: "e"}}, Confidence: "high", ConfidenceReason: "c",
-		Evidence: `[{"kind":"block"}]`, ServiceNames: []string{"mysql-1"}, Shared: true, AuthorFilters: testFilters,
+		Evidence: `[{"kind":"block"}]`, ServiceNames: []string{"mysql-1"}, AlertRuleUIDs: []string{"rule-1"},
+		TicketID: "INC1", TicketURL: "https://tickets.example.com/1", Shared: true, AuthorFilters: testFilters,
 		AuthorRole: models.AssistantRoleEditor, Shareable: true, ConversationID: new("c1"), CreatedAt: pinTime, UpdatedAt: pinTime,
 	}
 }
@@ -265,9 +268,11 @@ func investigationRows(rows ...*models.AssistantInvestigation) *sqlmock.Rows {
 	for _, i := range rows {
 		names, _ := i.ServiceNames.Value()
 		queryIDs, _ := i.QueryIDs.Value()
+		ruleUIDs, _ := i.AlertRuleUIDs.Value()
 		timeline, _ := i.Timeline.Value()
 		res.AddRow(i.ID, i.UserID, i.Author, string(i.Title), string(i.Status), string(i.Summary), string(i.RootCause), string(i.Fix),
-			timeline, string(i.Confidence), string(i.ConfidenceReason), string(i.Evidence), queryIDs, names, i.Shared, string(i.AuthorFilters), int(i.AuthorRole), i.Shareable, i.Drafted, i.ConversationID,
+			timeline, string(i.Confidence), string(i.ConfidenceReason), string(i.Evidence), queryIDs, names, ruleUIDs,
+			string(i.TicketID), string(i.TicketURL), i.Shared, string(i.AuthorFilters), int(i.AuthorRole), i.Shareable, i.Drafted, i.ConversationID,
 			i.CreatedAt, i.UpdatedAt)
 	}
 	return res
@@ -288,6 +293,7 @@ func TestReadInvestigations(t *testing.T) {
 		want := tt.want
 		want.InvestigationId, want.Title, want.Status, want.Summary, want.RootCause, want.Fix = "i1", "Slow orders", "open", "s", "r", "f"
 		want.ServiceNames, want.Author, want.Shared, want.Shareable = []string{"mysql-1"}, "bob", true, true
+		want.AlertRuleUids, want.TicketId, want.TicketUrl = []string{"rule-1"}, "INC1", "https://tickets.example.com/1"
 		want.CreatedAt, want.UpdatedAt = timestamppb.New(pinTime), timestamppb.New(pinTime)
 		want.Timeline, want.Confidence, want.ConfidenceReason = []*assistantv1beta1.TimelineEvent{newEvent(pinTime, "e")}, "high", "c"
 
@@ -308,14 +314,15 @@ func TestReadInvestigations(t *testing.T) {
 
 			s, sqlMock := newAccessService(t)
 			sqlMock.ExpectQuery(`SELECT COUNT\(\*\) FROM "assistant_investigations" `+readable+` AND status = \$4 AND`).
-				WithArgs(testUserID, testFilters, 2, "open", "mysql-1", "orders").
+				WithArgs(testUserID, testFilters, 2, "open", "mysql-1", "orders", pq.StringArray{"rule-2", "rule-1"}).
 				WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(5))
-			sqlMock.ExpectQuery(`SELECT .* FROM assistant_investigations `+readable+` AND status = \$4 AND .* LIMIT \$7 OFFSET \$8`).
-				WithArgs(testUserID, testFilters, 2, "open", "mysql-1", "orders", 2, 4).
+			sqlMock.ExpectQuery(`SELECT .* FROM assistant_investigations `+readable+` AND status = \$4 AND .* AND alert_rule_uids && \$7 .* LIMIT \$8 OFFSET \$9`).
+				WithArgs(testUserID, testFilters, 2, "open", "mysql-1", "orders", pq.StringArray{"rule-2", "rule-1"}, 2, 4).
 				WillReturnRows(investigationRows(newTestInvestigation(tt.userID)))
 
 			res, err := s.ListInvestigations(t.Context(), &assistantv1beta1.ListInvestigationsRequest{
 				PageSize: new(int32(2)), PageIndex: new(int32(2)), Status: "open", ServiceName: "mysql-1", Search: " orders\x00 ",
+				AlertRuleUids: []string{"rule-2", "rule-1"},
 			})
 			require.NoError(t, err)
 			assert.Equal(t, &assistantv1beta1.ListInvestigationsResponse{
@@ -401,7 +408,8 @@ func TestUpdateInvestigation(t *testing.T) {
 		investigation.AuthorRole = models.AssistantRoleViewer
 		s, sqlMock := newService(t, investigation)
 		sqlMock.ExpectExec(`UPDATE "assistant_investigations" SET`).
-			WithArgs("Slow orders", "open", "s2", "r", "f", sqlmock.AnyArg(), "high", "c", false, false, sqlmock.AnyArg(), "i1").
+			WithArgs("Slow orders", "open", "s2", "r", "f", sqlmock.AnyArg(), "high", "c",
+				"INC1", "https://tickets.example.com/1", false, false, sqlmock.AnyArg(), "i1").
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		sqlMock.ExpectCommit()
 
@@ -423,7 +431,7 @@ func TestUpdateInvestigation(t *testing.T) {
 				}))
 			sqlMock.ExpectExec(`UPDATE "assistant_investigations" SET`).
 				WithArgs("Slow orders", "open", "s", "r", "f", []byte("[]"), "", "c2", `[{"snapshot":{"queryid":"A1"}}]`, pq.StringArray{"A1"},
-					shared, testFilters, 2, shared, sqlmock.AnyArg(), "i1").
+					"INC1", "https://tickets.example.com/1", shared, testFilters, 2, shared, sqlmock.AnyArg(), "i1").
 				WillReturnResult(sqlmock.NewResult(0, 1))
 			sqlMock.ExpectCommit()
 
@@ -438,6 +446,35 @@ func TestUpdateInvestigation(t *testing.T) {
 			assert.Equal(t, shared, res.Investigation.Shared)
 			assert.Equal(t, shared, res.Investigation.Shareable)
 		}
+	})
+
+	t.Run("Ticket", func(t *testing.T) {
+		t.Parallel()
+
+		s, sqlMock := newService(t, newTestInvestigation(testUserID))
+		sqlMock.ExpectExec(`UPDATE "assistant_investigations" SET`).
+			WithArgs("Slow orders", "open", "s", "r", "f", sqlmock.AnyArg(), "high", "c",
+				"INC2", "https://tickets.example.com/2", true, true, sqlmock.AnyArg(), "i1").
+			WillReturnResult(sqlmock.NewResult(0, 1))
+		sqlMock.ExpectCommit()
+
+		res, err := s.UpdateInvestigation(t.Context(), &assistantv1beta1.UpdateInvestigationRequest{
+			InvestigationId: "i1", TicketId: new("INC2\x00"), TicketUrl: new("https://tickets.example.com/2\x00"),
+		})
+		require.NoError(t, err)
+		assert.Equal(t, "INC2", res.Investigation.TicketId)
+		assert.Equal(t, "https://tickets.example.com/2", res.Investigation.TicketUrl)
+	})
+
+	t.Run("InvalidTicket", func(t *testing.T) {
+		t.Parallel()
+
+		s, sqlMock := newService(t, newTestInvestigation(testUserID))
+		sqlMock.ExpectRollback()
+
+		_, err := s.UpdateInvestigation(t.Context(), &assistantv1beta1.UpdateInvestigationRequest{InvestigationId: "i1", TicketUrl: new("INC2")})
+		tests.AssertGRPCError(t,
+			status.New(codes.InvalidArgument, "Invalid argument: the address of the ticket must be an http or https URL."), err)
 	})
 
 	t.Run("ChatGone", func(t *testing.T) {

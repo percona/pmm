@@ -4655,3 +4655,374 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = StartServiceActionResponseValidationError{}
+
+// Validate checks the field values on GetClientConnectionsRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *GetClientConnectionsRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetClientConnectionsRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetClientConnectionsRequestMultiError, or nil if none found.
+func (m *GetClientConnectionsRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetClientConnectionsRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetServiceId()) < 1 {
+		err := GetClientConnectionsRequestValidationError{
+			field:  "ServiceId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	// no validation rules for PmmAgentId
+
+	if len(errors) > 0 {
+		return GetClientConnectionsRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetClientConnectionsRequestMultiError is an error wrapping multiple
+// validation errors returned by GetClientConnectionsRequest.ValidateAll() if
+// the designated constraints aren't met.
+type GetClientConnectionsRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetClientConnectionsRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetClientConnectionsRequestMultiError) AllErrors() []error { return m }
+
+// GetClientConnectionsRequestValidationError is the validation error returned
+// by GetClientConnectionsRequest.Validate if the designated constraints
+// aren't met.
+type GetClientConnectionsRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetClientConnectionsRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetClientConnectionsRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetClientConnectionsRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetClientConnectionsRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetClientConnectionsRequestValidationError) ErrorName() string {
+	return "GetClientConnectionsRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetClientConnectionsRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetClientConnectionsRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetClientConnectionsRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetClientConnectionsRequestValidationError{}
+
+// Validate checks the field values on ClientConnections with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *ClientConnections) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ClientConnections with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ClientConnectionsMultiError, or nil if none found.
+func (m *ClientConnections) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ClientConnections) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for User
+
+	// no validation rules for Host
+
+	// no validation rules for Program
+
+	// no validation rules for Connections
+
+	// no validation rules for Idle
+
+	// no validation rules for IdleInTransaction
+
+	// no validation rules for LongestIdleSeconds
+
+	// no validation rules for TotalConnections
+
+	if len(errors) > 0 {
+		return ClientConnectionsMultiError(errors)
+	}
+
+	return nil
+}
+
+// ClientConnectionsMultiError is an error wrapping multiple validation errors
+// returned by ClientConnections.ValidateAll() if the designated constraints
+// aren't met.
+type ClientConnectionsMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ClientConnectionsMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ClientConnectionsMultiError) AllErrors() []error { return m }
+
+// ClientConnectionsValidationError is the validation error returned by
+// ClientConnections.Validate if the designated constraints aren't met.
+type ClientConnectionsValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ClientConnectionsValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ClientConnectionsValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ClientConnectionsValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ClientConnectionsValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ClientConnectionsValidationError) ErrorName() string {
+	return "ClientConnectionsValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ClientConnectionsValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sClientConnections.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ClientConnectionsValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ClientConnectionsValidationError{}
+
+// Validate checks the field values on GetClientConnectionsResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *GetClientConnectionsResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetClientConnectionsResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetClientConnectionsResponseMultiError, or nil if none found.
+func (m *GetClientConnectionsResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetClientConnectionsResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	for idx, item := range m.GetClients() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, GetClientConnectionsResponseValidationError{
+						field:  fmt.Sprintf("Clients[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, GetClientConnectionsResponseValidationError{
+						field:  fmt.Sprintf("Clients[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return GetClientConnectionsResponseValidationError{
+					field:  fmt.Sprintf("Clients[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if len(errors) > 0 {
+		return GetClientConnectionsResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetClientConnectionsResponseMultiError is an error wrapping multiple
+// validation errors returned by GetClientConnectionsResponse.ValidateAll() if
+// the designated constraints aren't met.
+type GetClientConnectionsResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetClientConnectionsResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetClientConnectionsResponseMultiError) AllErrors() []error { return m }
+
+// GetClientConnectionsResponseValidationError is the validation error returned
+// by GetClientConnectionsResponse.Validate if the designated constraints
+// aren't met.
+type GetClientConnectionsResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetClientConnectionsResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetClientConnectionsResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetClientConnectionsResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetClientConnectionsResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetClientConnectionsResponseValidationError) ErrorName() string {
+	return "GetClientConnectionsResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetClientConnectionsResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetClientConnectionsResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetClientConnectionsResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetClientConnectionsResponseValidationError{}

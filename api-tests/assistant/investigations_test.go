@@ -305,6 +305,37 @@ func TestInvestigationDetails(t *testing.T) {
 		}
 	})
 
+	t.Run("ticket", func(t *testing.T) {
+		const address = "https://tickets.example.com/INC0010023"
+		_, err := update(this.InvestigationID, assistantService.UpdateInvestigationBody{TicketURL: new(address)})
+		pmmapitests.AssertAPIErrorf(t, err, http.StatusBadRequest, codes.InvalidArgument,
+			"Invalid argument: the address of a ticket needs the ticket's name.")
+
+		_, err = update(this.InvestigationID, assistantService.UpdateInvestigationBody{TicketID: new("INC0010023"), TicketURL: new(address)})
+		require.NoError(t, err)
+		got, err := other.GetInvestigation(&assistantService.GetInvestigationParams{InvestigationID: this.InvestigationID, Context: pmmapitests.Context})
+		require.NoError(t, err)
+		assert.Equal(t, "INC0010023", got.Payload.Investigation.TicketID)
+		assert.Equal(t, address, got.Payload.Investigation.TicketURL)
+
+		removed, err := update(this.InvestigationID, assistantService.UpdateInvestigationBody{TicketID: new("")})
+		require.NoError(t, err)
+		assert.Empty(t, removed.TicketID)
+		assert.Empty(t, removed.TicketURL)
+	})
+
+	t.Run("alert rules", func(t *testing.T) {
+		rule := uuid.NewString()
+		about := create(t, assistantService.CreateInvestigationBody{Title: "Alert", Evidence: "[]", Shared: true, AlertRuleUids: []string{"z", rule, "z"}})
+		assert.Equal(t, []string{rule, "z"}, about.AlertRuleUids)
+		res, err := other.ListInvestigations(&assistantService.ListInvestigationsParams{
+			Body: assistantService.ListInvestigationsBody{AlertRuleUids: []string{rule, uuid.NewString()}}, Context: pmmapitests.Context,
+		})
+		require.NoError(t, err)
+		require.Len(t, res.Payload.Investigations, 1)
+		assert.Equal(t, about.InvestigationID, res.Payload.Investigations[0].InvestigationID)
+	})
+
 	t.Run("similar", func(t *testing.T) {
 		words := create(t, assistantService.CreateInvestigationBody{Title: "Orders without an index", Evidence: "[]"})
 		query := create(t, assistantService.CreateInvestigationBody{Title: "CPU", Evidence: evidence})

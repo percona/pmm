@@ -31,6 +31,7 @@ const toResult = ({
   title,
   status,
   serviceNames,
+  ticketId,
   author,
   updatedAt,
   summary,
@@ -44,6 +45,7 @@ const toResult = ({
   title,
   status,
   service_names: serviceNames,
+  ...(ticketId && { ticket: ticketId }),
   author,
   updated_at: updatedAt,
   ...(confidence && { confidence }),
@@ -77,7 +79,7 @@ export const createFindInvestigationsTool = (): PanelTool => ({
       search: {
         type: 'string',
         description:
-          'Only those with this text in the title or the texts, such as a table name. One word finds more than a sentence.',
+          'Only those with this text in the title, the texts or the number of the ticket, such as a table name. One word finds more than a sentence.',
       },
       status: { type: 'string', enum: STATUSES },
     },

@@ -7,6 +7,7 @@ import type { Investigation } from 'types/assistant.types';
 import { formatTime } from 'webmcp/assistant/blocks/blocks.utils';
 import { Messages as InvestigationMessages } from 'webmcp/assistant/investigations/investigations.messages';
 import { StatusChip } from 'webmcp/assistant/investigations/StatusChip';
+import { TicketName } from 'webmcp/assistant/investigations/TicketName';
 import { Messages } from './InvestigationsPage.messages';
 
 export const TABLE_NAME = 'assistant-investigations';
@@ -51,6 +52,13 @@ export const getColumns = (
       original.serviceNames.map((name) => (
         <Chip key={name} size="small" label={name} sx={{ mr: 0.5, my: 0.25 }} />
       )),
+  },
+  {
+    accessorKey: 'ticketId',
+    header: columns.ticket,
+    size: 140,
+    enableColumnFilter: false,
+    Cell: ({ row: { original } }) => <TicketName {...original} />,
   },
   {
     accessorKey: 'author',

@@ -31,7 +31,7 @@ export const Messages = {
   keyRemoved: 'The API key was removed.',
   ticketUrl: 'Ticket address',
   ticketUrlHelp:
-    'Optional. The address that opens the form for a new ticket, with {title}, {text} and {link} where PMM fills these in. For example, for Jira: https://jira.example.com/secure/CreateIssueDetails!init.jspa?pid=10000&issuetype=1&summary={title}&description={text}',
+    'Optional. The address that opens the form for a new ticket, with {title}, {text} and {link} where PMM fills these in. For example, for Jira: https://jira.example.com/secure/CreateIssueDetails!init.jspa?pid=10000&issuetype=1&summary={title}&description={text} For ServiceNow: https://example.service-now.com/nav_to.do?uri=incident.do?sys_id=-1%26sysparm_query=short_description={title}^description={text}',
   ticketUrlInvalid:
     'Enter an http or https URL with {title} in it, without a user name or a password. Placeholders go after the host.',
   ticketUrlTooLong: (max: number) =>

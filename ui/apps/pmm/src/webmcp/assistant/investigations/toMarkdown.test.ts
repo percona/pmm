@@ -79,6 +79,18 @@ No index on \`orders.customer_id\`.
 `);
 });
 
+it.each([
+  ['', '- Ticket: INC\\[1\\]\n'],
+  [
+    'https://tickets.example.com/1',
+    '- Ticket: INC\\[1\\] (`https://tickets.example.com/1`)\n',
+  ],
+])('writes the ticket, address "%s"', (ticketUrl, line) => {
+  expect(
+    toMarkdown({ ...INVESTIGATION, ticketId: 'INC[1]', ticketUrl }, [])
+  ).toContain(`- Services: db1\n${line}- Drafted`);
+});
+
 it('leaves out empty texts', () => {
   const markdown = toMarkdown(
     { ...INVESTIGATION, rootCause: '', fix: '', serviceNames: [] },
@@ -86,7 +98,7 @@ it('leaves out empty texts', () => {
   );
 
   expect(markdown).not.toMatch(
-    /Timeline|Root cause|Confidence|Fix|Evidence|Services/
+    /Timeline|Root cause|Confidence|Fix|Evidence|Services|Ticket/
   );
 });
 

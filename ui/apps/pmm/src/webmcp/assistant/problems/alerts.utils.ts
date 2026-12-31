@@ -11,6 +11,7 @@ const NO_VALUE = '[no value]';
 
 // An alert to ask about.
 export interface AlertSubject {
+  ruleUid?: string;
   name: string;
   // Grafana's state, which can carry a reason: "Alerting", "Alerting (NoData)", "Pending", "Normal".
   state: string;
@@ -55,6 +56,7 @@ export const alertSubject = (
   const annotations = alert?.annotations ?? rule.annotations;
   const state = alert?.state ?? 'Normal';
   return {
+    ruleUid: rule.uid,
     name: rule.name,
     state,
     severity: labelOf(alert?.labels ?? rule.labels, 'severity'),
@@ -70,7 +72,14 @@ export const alertSubject = (
 const utc = (time: string) =>
   new Date(time).toISOString().replace(/\.\d+Z$/, 'Z');
 
-const describeState = ({ state, since, until }: AlertSubject) => {
+// Such as "firing since 2026-12-30T14:00:00Z".
+const describeActive = ({ state, since }: AlertSubject) => {
+  const verb = VERBS[statusOf(state)] ?? 'firing';
+  return since ? `${verb} since ${utc(since)}` : verb;
+};
+
+const describeState = (alert: AlertSubject) => {
+  const { state, since, until } = alert;
   if (!isActive(state)) {
     if (!until) {
       return "It is not firing now, and PMM doesn't know when it last fired: look at the last 24 hours.";
@@ -79,16 +88,19 @@ const describeState = ({ state, since, until }: AlertSubject) => {
       ? `It is not firing now. It last fired from ${utc(since)} until ${utc(until)}.`
       : `It is not firing now. It last fired until ${utc(until)}.`;
   }
-  const verb = VERBS[statusOf(state)] ?? 'firing';
+  const active = describeActive(alert);
   return [
-    since ? `It has been ${verb} since ${utc(since)}.` : `It is ${verb} now.`,
+    since ? `It has been ${active}.` : `It is ${active} now.`,
     !(state in VERBS) && `Its state in Grafana is ${quote(state)}.`,
   ]
     .filter(Boolean)
     .join(' ');
 };
 
-// The question that every button to investigate an alert sends.
+const askForEvidence = (they: string) =>
+  `Back the cause with data from before and after ${they} started: health signals, metrics and, for a database, its top queries.`;
+
+// The question that every button to investigate one alert sends.
 export const alertPrompt = (alert: AlertSubject) => {
   const { name, summary, state, pendingSeconds } = alert;
   return [
@@ -100,8 +112,30 @@ export const alertPrompt = (alert: AlertSubject) => {
     isActive(state)
       ? 'Tell me what fires and since when, its likely cause and the fix.'
       : 'Tell me what happened, its likely cause and how to keep it from happening again.',
-    'Back the cause with data from before and after it started: health signals, metrics and, for a database, its top queries.',
+    askForEvidence('it'),
   ]
     .filter(Boolean)
     .join(' ');
+};
+
+// One question about alerts that are active now.
+export const alertsPrompt = (alerts: AlertSubject[]) => {
+  if (alerts.length === 1) {
+    return alertPrompt(alerts[0]);
+  }
+  const lines = alerts.map((alert) => {
+    const { name, summary } = alert;
+    return [
+      `- ${quote(name)}${describePlace(alert)}, ${describeActive(alert)}.`,
+      // Tells alerts of one rule and one place apart.
+      summary && summary !== name && `Its summary is ${quote(summary)}.`,
+    ]
+      .filter(Boolean)
+      .join(' ');
+  });
+  return [
+    `Investigate these ${alerts.length} alerts together:`,
+    lines.join('\n'),
+    `Tell me whether they have one cause, which of them came first, their likely cause and the fix. ${askForEvidence('they')}`,
+  ].join('\n\n');
 };

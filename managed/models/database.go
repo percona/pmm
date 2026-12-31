@@ -1534,6 +1534,16 @@ var databaseSchema = [][]string{
 			ALTER COLUMN confidence_reason DROP DEFAULT,
 			ALTER COLUMN query_ids DROP DEFAULT`,
 	},
+	138: {
+		`ALTER TABLE assistant_investigations
+			ADD COLUMN alert_rule_uids VARCHAR[] NOT NULL DEFAULT '{}',
+			ADD COLUMN ticket_id VARCHAR NOT NULL DEFAULT '',
+			ADD COLUMN ticket_url VARCHAR NOT NULL DEFAULT ''`,
+		`ALTER TABLE assistant_investigations
+			ALTER COLUMN alert_rule_uids DROP DEFAULT,
+			ALTER COLUMN ticket_id DROP DEFAULT,
+			ALTER COLUMN ticket_url DROP DEFAULT`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

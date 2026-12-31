@@ -3527,8 +3527,14 @@ type Investigation struct {
 	Confidence string `protobuf:"bytes,19,opt,name=confidence,proto3" json:"confidence,omitempty"`
 	// Why the confidence is not higher or lower.
 	ConfidenceReason string `protobuf:"bytes,20,opt,name=confidence_reason,json=confidenceReason,proto3" json:"confidence_reason,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// UIDs of the Grafana alert rules whose alerts it is about.
+	AlertRuleUids []string `protobuf:"bytes,21,rep,name=alert_rule_uids,json=alertRuleUids,proto3" json:"alert_rule_uids,omitempty"`
+	// Name of its ticket in another system, such as INC0010023. Empty without a ticket.
+	TicketId string `protobuf:"bytes,22,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"`
+	// Address of the ticket. Empty if it is not known.
+	TicketUrl     string `protobuf:"bytes,23,opt,name=ticket_url,json=ticketUrl,proto3" json:"ticket_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Investigation) Reset() {
@@ -3701,6 +3707,27 @@ func (x *Investigation) GetConfidenceReason() string {
 	return ""
 }
 
+func (x *Investigation) GetAlertRuleUids() []string {
+	if x != nil {
+		return x.AlertRuleUids
+	}
+	return nil
+}
+
+func (x *Investigation) GetTicketId() string {
+	if x != nil {
+		return x.TicketId
+	}
+	return ""
+}
+
+func (x *Investigation) GetTicketUrl() string {
+	if x != nil {
+		return x.TicketUrl
+	}
+	return ""
+}
+
 type ListInvestigationsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Maximum number of results per page.
@@ -3717,8 +3744,10 @@ type ListInvestigationsRequest struct {
 	ServiceName string `protobuf:"bytes,6,opt,name=service_name,json=serviceName,proto3" json:"service_name,omitempty"`
 	// Return only the caller's own investigations that were saved from this chat.
 	ConversationId string `protobuf:"bytes,7,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Return only investigations about an alert of one of these Grafana alert rules.
+	AlertRuleUids []string `protobuf:"bytes,8,rep,name=alert_rule_uids,json=alertRuleUids,proto3" json:"alert_rule_uids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListInvestigationsRequest) Reset() {
@@ -3798,6 +3827,13 @@ func (x *ListInvestigationsRequest) GetConversationId() string {
 		return x.ConversationId
 	}
 	return ""
+}
+
+func (x *ListInvestigationsRequest) GetAlertRuleUids() []string {
+	if x != nil {
+		return x.AlertRuleUids
+	}
+	return nil
 }
 
 type ListInvestigationsResponse struct {
@@ -3985,8 +4021,10 @@ type CreateInvestigationRequest struct {
 	Confidence string `protobuf:"bytes,12,opt,name=confidence,proto3" json:"confidence,omitempty"`
 	// Why the confidence is not higher or lower.
 	ConfidenceReason string `protobuf:"bytes,13,opt,name=confidence_reason,json=confidenceReason,proto3" json:"confidence_reason,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// UIDs of the Grafana alert rules whose alerts it is about.
+	AlertRuleUids []string `protobuf:"bytes,14,rep,name=alert_rule_uids,json=alertRuleUids,proto3" json:"alert_rule_uids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateInvestigationRequest) Reset() {
@@ -4110,6 +4148,13 @@ func (x *CreateInvestigationRequest) GetConfidenceReason() string {
 	return ""
 }
 
+func (x *CreateInvestigationRequest) GetAlertRuleUids() []string {
+	if x != nil {
+		return x.AlertRuleUids
+	}
+	return nil
+}
+
 type CreateInvestigationResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Investigation *Investigation         `protobuf:"bytes,1,opt,name=investigation,proto3" json:"investigation,omitempty"`
@@ -4176,8 +4221,12 @@ type UpdateInvestigationRequest struct {
 	// is gone. If the chat holds data that the caller read with other permissions than when the investigation was saved, the
 	// investigation becomes private, and stays so.
 	FromConversation bool `protobuf:"varint,12,opt,name=from_conversation,json=fromConversation,proto3" json:"from_conversation,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Name of its ticket in another system, such as INC0010023; empty to remove the ticket with its address.
+	TicketId *string `protobuf:"bytes,13,opt,name=ticket_id,json=ticketId,proto3,oneof" json:"ticket_id,omitempty"`
+	// Address of the ticket, with http or https; empty if it is not known. It needs a ticket ID.
+	TicketUrl     *string `protobuf:"bytes,14,opt,name=ticket_url,json=ticketUrl,proto3,oneof" json:"ticket_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateInvestigationRequest) Reset() {
@@ -4292,6 +4341,20 @@ func (x *UpdateInvestigationRequest) GetFromConversation() bool {
 		return x.FromConversation
 	}
 	return false
+}
+
+func (x *UpdateInvestigationRequest) GetTicketId() string {
+	if x != nil && x.TicketId != nil {
+		return *x.TicketId
+	}
+	return ""
+}
+
+func (x *UpdateInvestigationRequest) GetTicketUrl() string {
+	if x != nil && x.TicketUrl != nil {
+		return *x.TicketUrl
+	}
+	return ""
 }
 
 type UpdateInvestigationResponse struct {
@@ -4737,7 +4800,7 @@ const file_assistant_v1beta1_assistant_proto_rawDesc = "" +
 	"\x04time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampB\b\xfaB\x05\xb2\x01\x02\b\x01R\x04time\x12 \n" +
 	"\x04text\x18\x02 \x01(\tB\f\xfaB\x05r\x03\x18\xf4\x03\x88\xb5\x18\x01R\x04text\"N\n" +
 	"\bTimeline\x12B\n" +
-	"\x06events\x18\x01 \x03(\v2 .assistant.v1beta1.TimelineEventB\b\xfaB\x05\x92\x01\x02\x10\x1eR\x06events\"\xe9\x05\n" +
+	"\x06events\x18\x01 \x03(\v2 .assistant.v1beta1.TimelineEventB\b\xfaB\x05\x92\x01\x02\x10\x1eR\x06events\"\xd9\x06\n" +
 	"\rInvestigation\x12)\n" +
 	"\x10investigation_id\x18\x01 \x01(\tR\x0finvestigationId\x12\x1a\n" +
 	"\x05title\x18\x02 \x01(\tB\x04\x88\xb5\x18\x01R\x05title\x12\x16\n" +
@@ -4765,7 +4828,11 @@ const file_assistant_v1beta1_assistant_proto_rawDesc = "" +
 	"\n" +
 	"confidence\x18\x13 \x01(\tR\n" +
 	"confidence\x121\n" +
-	"\x11confidence_reason\x18\x14 \x01(\tB\x04\x88\xb5\x18\x01R\x10confidenceReason\"\xf7\x02\n" +
+	"\x11confidence_reason\x18\x14 \x01(\tB\x04\x88\xb5\x18\x01R\x10confidenceReason\x12&\n" +
+	"\x0falert_rule_uids\x18\x15 \x03(\tR\ralertRuleUids\x12!\n" +
+	"\tticket_id\x18\x16 \x01(\tB\x04\x88\xb5\x18\x01R\bticketId\x12#\n" +
+	"\n" +
+	"ticket_url\x18\x17 \x01(\tB\x04\x88\xb5\x18\x01R\tticketUrl\"\xc4\x03\n" +
 	"\x19ListInvestigationsRequest\x12)\n" +
 	"\tpage_size\x18\x01 \x01(\x05B\a\xfaB\x04\x1a\x02(\x01H\x00R\bpageSize\x88\x01\x01\x12+\n" +
 	"\n" +
@@ -4774,7 +4841,8 @@ const file_assistant_v1beta1_assistant_proto_rawDesc = "" +
 	"\x05scope\x18\x04 \x01(\tB\x15\xfaB\x12r\x10R\x00R\x04mineR\x06sharedR\x05scope\x12/\n" +
 	"\x06status\x18\x05 \x01(\tB\x17\xfaB\x14r\x12R\x00R\x04openR\bresolvedR\x06status\x12+\n" +
 	"\fservice_name\x18\x06 \x01(\tB\b\xfaB\x05r\x03\x18\x80\x02R\vserviceName\x124\n" +
-	"\x0fconversation_id\x18\a \x01(\tB\v\xfaB\br\x06\xd0\x01\x01\xb0\x01\x01R\x0econversationIdB\f\n" +
+	"\x0fconversation_id\x18\a \x01(\tB\v\xfaB\br\x06\xd0\x01\x01\xb0\x01\x01R\x0econversationId\x12K\n" +
+	"\x0falert_rule_uids\x18\b \x03(\tB#\xfaB \x92\x01\x1d\x10d\"\x19r\x172\x15^[0-9A-Za-z_-]{1,40}$R\ralertRuleUidsB\f\n" +
 	"\n" +
 	"_page_sizeB\r\n" +
 	"\v_page_index\"\xa8\x01\n" +
@@ -4788,7 +4856,7 @@ const file_assistant_v1beta1_assistant_proto_rawDesc = "" +
 	"\x10investigation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x0finvestigationId\"\x84\x01\n" +
 	"\x18GetInvestigationResponse\x12F\n" +
 	"\rinvestigation\x18\x01 \x01(\v2 .assistant.v1beta1.InvestigationR\rinvestigation\x12 \n" +
-	"\bevidence\x18\x02 \x01(\tB\x04\x88\xb5\x18\x01R\bevidence\"\xd8\x04\n" +
+	"\bevidence\x18\x02 \x01(\tB\x04\x88\xb5\x18\x01R\bevidence\"\xa5\x05\n" +
 	"\x1aCreateInvestigationRequest\x12\"\n" +
 	"\x05title\x18\x01 \x01(\tB\f\xfaB\x05r\x03\x18\xc8\x01\x88\xb5\x18\x01R\x05title\x12-\n" +
 	"\x06status\x18\x02 \x01(\tB\x15\xfaB\x12r\x10R\x04openR\bresolvedR\x06status\x12&\n" +
@@ -4806,9 +4874,10 @@ const file_assistant_v1beta1_assistant_proto_rawDesc = "" +
 	"\n" +
 	"confidence\x18\f \x01(\tB\x1a\xfaB\x17r\x15R\x00R\x03lowR\x06mediumR\x04highR\n" +
 	"confidence\x129\n" +
-	"\x11confidence_reason\x18\r \x01(\tB\f\xfaB\x05r\x03\x18\xe8\a\x88\xb5\x18\x01R\x10confidenceReason\"e\n" +
+	"\x11confidence_reason\x18\r \x01(\tB\f\xfaB\x05r\x03\x18\xe8\a\x88\xb5\x18\x01R\x10confidenceReason\x12K\n" +
+	"\x0falert_rule_uids\x18\x0e \x03(\tB#\xfaB \x92\x01\x1d\x10\x14\"\x19r\x172\x15^[0-9A-Za-z_-]{1,40}$R\ralertRuleUids\"e\n" +
 	"\x1bCreateInvestigationResponse\x12F\n" +
-	"\rinvestigation\x18\x01 \x01(\v2 .assistant.v1beta1.InvestigationR\rinvestigation\"\xd1\x05\n" +
+	"\rinvestigation\x18\x01 \x01(\v2 .assistant.v1beta1.InvestigationR\rinvestigation\"\xcf\x06\n" +
 	"\x1aUpdateInvestigationRequest\x122\n" +
 	"\x10investigation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x0finvestigationId\x12'\n" +
 	"\x05title\x18\x02 \x01(\tB\f\xfaB\x05r\x03\x18\xc8\x01\x88\xb5\x18\x01H\x00R\x05title\x88\x01\x01\x122\n" +
@@ -4825,7 +4894,11 @@ const file_assistant_v1beta1_assistant_proto_rawDesc = "" +
 	"\x11confidence_reason\x18\n" +
 	" \x01(\tB\f\xfaB\x05r\x03\x18\xe8\a\x88\xb5\x18\x01H\aR\x10confidenceReason\x88\x01\x01\x12%\n" +
 	"\bevidence\x18\v \x01(\tB\x04\x88\xb5\x18\x01H\bR\bevidence\x88\x01\x01\x12+\n" +
-	"\x11from_conversation\x18\f \x01(\bR\x10fromConversationB\b\n" +
+	"\x11from_conversation\x18\f \x01(\bR\x10fromConversation\x12-\n" +
+	"\tticket_id\x18\r \x01(\tB\v\xfaB\x04r\x02\x18d\x88\xb5\x18\x01H\tR\bticketId\x88\x01\x01\x120\n" +
+	"\n" +
+	"ticket_url\x18\x0e \x01(\tB\f\xfaB\x05r\x03\x18\x80\x10\x88\xb5\x18\x01H\n" +
+	"R\tticketUrl\x88\x01\x01B\b\n" +
 	"\x06_titleB\t\n" +
 	"\a_statusB\n" +
 	"\n" +
@@ -4835,7 +4908,10 @@ const file_assistant_v1beta1_assistant_proto_rawDesc = "" +
 	"\a_sharedB\r\n" +
 	"\v_confidenceB\x14\n" +
 	"\x12_confidence_reasonB\v\n" +
-	"\t_evidence\"e\n" +
+	"\t_evidenceB\f\n" +
+	"\n" +
+	"_ticket_idB\r\n" +
+	"\v_ticket_url\"e\n" +
 	"\x1bUpdateInvestigationResponse\x12F\n" +
 	"\rinvestigation\x18\x01 \x01(\v2 .assistant.v1beta1.InvestigationR\rinvestigation\"P\n" +
 	"\x1aDeleteInvestigationRequest\x122\n" +

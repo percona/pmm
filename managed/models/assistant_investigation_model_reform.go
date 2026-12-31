@@ -42,6 +42,9 @@ func (v *assistantInvestigationTableType) Columns() []string {
 		"evidence",
 		"query_ids",
 		"service_names",
+		"alert_rule_uids",
+		"ticket_id",
+		"ticket_url",
 		"shared",
 		"author_filters",
 		"author_role",
@@ -88,6 +91,9 @@ var AssistantInvestigationTable = &assistantInvestigationTableType{
 			{Name: "Evidence", Type: "AssistantText", Column: "evidence"},
 			{Name: "QueryIDs", Type: "pq.StringArray", Column: "query_ids"},
 			{Name: "ServiceNames", Type: "pq.StringArray", Column: "service_names"},
+			{Name: "AlertRuleUIDs", Type: "pq.StringArray", Column: "alert_rule_uids"},
+			{Name: "TicketID", Type: "AssistantText", Column: "ticket_id"},
+			{Name: "TicketURL", Type: "AssistantText", Column: "ticket_url"},
 			{Name: "Shared", Type: "bool", Column: "shared"},
 			{Name: "AuthorFilters", Type: "AssistantFilters", Column: "author_filters"},
 			{Name: "AuthorRole", Type: "AssistantRole", Column: "author_role"},
@@ -104,7 +110,7 @@ var AssistantInvestigationTable = &assistantInvestigationTableType{
 
 // String returns a string representation of this struct or record.
 func (s AssistantInvestigation) String() string {
-	res := make([]string, 22)
+	res := make([]string, 25)
 	res[0] = "ID: " + reform.Inspect(s.ID, true)
 	res[1] = "UserID: " + reform.Inspect(s.UserID, true)
 	res[2] = "Author: " + reform.Inspect(s.Author, true)
@@ -119,14 +125,17 @@ func (s AssistantInvestigation) String() string {
 	res[11] = "Evidence: " + reform.Inspect(s.Evidence, true)
 	res[12] = "QueryIDs: " + reform.Inspect(s.QueryIDs, true)
 	res[13] = "ServiceNames: " + reform.Inspect(s.ServiceNames, true)
-	res[14] = "Shared: " + reform.Inspect(s.Shared, true)
-	res[15] = "AuthorFilters: " + reform.Inspect(s.AuthorFilters, true)
-	res[16] = "AuthorRole: " + reform.Inspect(s.AuthorRole, true)
-	res[17] = "Shareable: " + reform.Inspect(s.Shareable, true)
-	res[18] = "Drafted: " + reform.Inspect(s.Drafted, true)
-	res[19] = "ConversationID: " + reform.Inspect(s.ConversationID, true)
-	res[20] = "CreatedAt: " + reform.Inspect(s.CreatedAt, true)
-	res[21] = "UpdatedAt: " + reform.Inspect(s.UpdatedAt, true)
+	res[14] = "AlertRuleUIDs: " + reform.Inspect(s.AlertRuleUIDs, true)
+	res[15] = "TicketID: " + reform.Inspect(s.TicketID, true)
+	res[16] = "TicketURL: " + reform.Inspect(s.TicketURL, true)
+	res[17] = "Shared: " + reform.Inspect(s.Shared, true)
+	res[18] = "AuthorFilters: " + reform.Inspect(s.AuthorFilters, true)
+	res[19] = "AuthorRole: " + reform.Inspect(s.AuthorRole, true)
+	res[20] = "Shareable: " + reform.Inspect(s.Shareable, true)
+	res[21] = "Drafted: " + reform.Inspect(s.Drafted, true)
+	res[22] = "ConversationID: " + reform.Inspect(s.ConversationID, true)
+	res[23] = "CreatedAt: " + reform.Inspect(s.CreatedAt, true)
+	res[24] = "UpdatedAt: " + reform.Inspect(s.UpdatedAt, true)
 	return strings.Join(res, ", ")
 }
 
@@ -148,6 +157,9 @@ func (s *AssistantInvestigation) Values() []interface{} {
 		s.Evidence,
 		s.QueryIDs,
 		s.ServiceNames,
+		s.AlertRuleUIDs,
+		s.TicketID,
+		s.TicketURL,
 		s.Shared,
 		s.AuthorFilters,
 		s.AuthorRole,
@@ -177,6 +189,9 @@ func (s *AssistantInvestigation) Pointers() []interface{} {
 		&s.Evidence,
 		&s.QueryIDs,
 		&s.ServiceNames,
+		&s.AlertRuleUIDs,
+		&s.TicketID,
+		&s.TicketURL,
 		&s.Shared,
 		&s.AuthorFilters,
 		&s.AuthorRole,

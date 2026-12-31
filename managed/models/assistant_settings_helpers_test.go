@@ -127,6 +127,7 @@ func TestAssistantSettings(t *testing.T) {
 		for _, template := range []string{
 			"http://10.0.0.5:8080/{title}/new#text={text}&link={link}",
 			"HTTPS://tickets.example.com/new?a=%20{title}&b=c d",
+			"https://example.service-now.com/nav_to.do?uri=incident.do?sys_id=-1%26sysparm_query=short_description={title}^description={text}",
 			"",
 		} {
 			settings, err := change(&models.ChangeAssistantSettingsParams{TicketURLTemplate: &template})

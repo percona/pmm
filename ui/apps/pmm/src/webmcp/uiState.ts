@@ -14,6 +14,12 @@ const QAN_UID = 'pmm-qan';
 // Grafana's own rule for a UID.
 export const ALERT_RULE_UID = /^[\w-]{1,40}$/;
 
+// The rule whose page a router path opens.
+export const alertRuleUidOf = (path: string) => {
+  const uid = ALERT_RULE_PATH.exec(path)?.[1] ?? '';
+  return ALERT_RULE_UID.test(uid) ? uid : undefined;
+};
+
 export interface UiView {
   path: string;
   title: string;
@@ -86,7 +92,7 @@ export const describeView = (
 
   const params = new URLSearchParams(search);
   const dashboardUid = DASHBOARD_PATH.exec(pathname)?.[1];
-  const alertRuleUid = ALERT_RULE_PATH.exec(pathname)?.[1];
+  const alertRuleUid = alertRuleUidOf(pathname);
   const assistantPageId = ASSISTANT_PAGE_PATH.exec(pathname)?.[1];
 
   const variables: Record<string, string[]> = {};

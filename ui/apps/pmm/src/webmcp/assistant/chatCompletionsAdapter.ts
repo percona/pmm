@@ -3,7 +3,7 @@ import type {} from '@w3c/webmcp-polyfill';
 import { Messages } from './Assistant.messages';
 import {
   type AnswerData,
-  type QuestionData,
+  questionData,
   textOf,
   toModelHistory,
 } from './history/modelHistory';
@@ -295,7 +295,7 @@ export const createChatCompletionsAdapter = ({
       }
 
       const history = toModelHistory(messages);
-      const { asPage } = (message.metadata ?? {}) as QuestionData;
+      const { asPage } = questionData(message);
       const exchange: ApiMessage[] = [
         {
           role: 'user',

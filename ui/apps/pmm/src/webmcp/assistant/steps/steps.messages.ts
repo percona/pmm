@@ -49,6 +49,8 @@ export const Labels = {
     both('Reading', 'Read', ` table definitions${of(service)}`),
   config: (service?: string) =>
     both('Reading', 'Read', ` the configuration${of(service)}`),
+  connections: (service?: string) =>
+    both('Reading', 'Read', ` the client connections${of(service)}`),
   alerts: both('Checking', 'Checked', ' the alerts'),
   problems: (service?: string) =>
     both('Checking', 'Checked', ` what needs attention${on(service)}`),

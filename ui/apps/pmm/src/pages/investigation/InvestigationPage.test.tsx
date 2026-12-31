@@ -75,6 +75,11 @@ const READER = {
   conversationId: '',
 };
 
+const TICKET = {
+  ticketId: 'INC0010023',
+  ticketUrl: 'https://tickets.example.com/1',
+};
+
 const FOLLOWED = {
   timeline: [
     { time: '2026-12-30T13:00:42Z', text: 'The index was dropped.' },
@@ -299,6 +304,7 @@ describe('InvestigationPage', () => {
     for (const name of [
       'Mark as resolved',
       'Edit',
+      'Link ticket',
       'Delete',
       'Continue in chat',
     ]) {
@@ -601,10 +607,121 @@ describe('InvestigationPage', () => {
     );
 
     expect(open).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(enqueueSnackbar).toHaveBeenCalledWith(
       expect.stringMatching(/^PMM could not make the address of the ticket/),
       { variant: 'error' }
     );
+  });
+
+  it('links to the ticket, also for a reader', async () => {
+    answer({ ...READER, ...TICKET });
+    await renderPage();
+
+    const link = screen.getByRole('link', { name: 'INC0010023' });
+    expect(link).toHaveAttribute('href', 'https://tickets.example.com/1');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(queryButton('Edit ticket')).not.toBeInTheDocument();
+  });
+
+  it.each(['', 'javascript:alert(1)'])(
+    'shows a ticket without a link, address "%s"',
+    async (ticketUrl) => {
+      answer({ ...TICKET, ticketUrl });
+      await renderPage();
+
+      expect(screen.getByText(/^Ticket: INC0010023$/)).toBeInTheDocument();
+      expect(
+        screen.queryByRole('link', { name: 'INC0010023' })
+      ).not.toBeInTheDocument();
+    }
+  );
+
+  it('lets the author add a ticket', async () => {
+    await renderPage();
+    expect(screen.queryByText(/^Ticket:/)).not.toBeInTheDocument();
+    fireEvent.click(button('Link ticket'));
+    const dialog = await screen.findByRole('dialog', { name: 'Link ticket' });
+    const type = (name: RegExp, value: string) =>
+      fireEvent.change(within(dialog).getByRole('textbox', { name }), {
+        target: { value },
+      });
+    const save = within(dialog).getByRole('button', { name: 'Save' });
+    expect(
+      within(dialog).queryByRole('button', { name: 'Remove ticket' })
+    ).not.toBeInTheDocument();
+
+    type(/^Address/, 'https://admin@tickets.example.com/1');
+    fireEvent.click(save);
+    expect(await within(dialog).findByText('Enter the ticket')).toBeVisible();
+    expect(
+      within(dialog).getByText(
+        'Enter an http or https URL without a user name or a password'
+      )
+    ).toBeVisible();
+    type(/^Ticket/, 'x'.repeat(101));
+    expect(
+      await within(dialog).findByText('Use at most 100 characters')
+    ).toBeVisible();
+    expect(update).not.toHaveBeenCalled();
+
+    type(/^Ticket/, ' INC0010023 ');
+    type(/^Address/, ' https://tickets.example.com/1 ');
+    fireEvent.click(save);
+
+    await waitFor(() =>
+      expect(update.mock.calls[0]?.[0]).toEqual({
+        investigationId: 'i1',
+        ...TICKET,
+      })
+    );
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  });
+
+  it('lets the author edit the ticket, and remove it', async () => {
+    answer(TICKET);
+    await renderPage();
+    fireEvent.click(button('Edit ticket'));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit ticket' });
+    expect(
+      within(dialog).getByRole('textbox', { name: /^Ticket/ })
+    ).toHaveValue('INC0010023');
+    expect(
+      within(dialog).getByRole('textbox', { name: /^Address/ })
+    ).toHaveValue('https://tickets.example.com/1');
+
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Remove ticket' })
+    );
+
+    await waitFor(() =>
+      expect(update.mock.calls[0]?.[0]).toEqual({
+        investigationId: 'i1',
+        ticketId: '',
+      })
+    );
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  });
+
+  it.each([
+    ['asks the author for the ticket', {}, true],
+    ['asks nothing when there is a ticket', TICKET, false],
+    ['asks a reader nothing', READER, false],
+  ])('%s after Create ticket', async (_name, investigation, asks) => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    vi.mocked(getAssistantSettings).mockResolvedValue({
+      ticketUrlTemplate: 'https://jira.example.com/create?summary={title}',
+    } as AssistantSettings);
+    answer(investigation);
+    await renderPage();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Create ticket' })
+    );
+
+    expect(open).toHaveBeenCalledOnce();
+    expect(!!screen.queryByRole('dialog', { name: 'Link ticket' })).toBe(asks);
   });
 
   it('opens the chat it came from', async () => {

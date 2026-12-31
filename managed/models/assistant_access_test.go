@@ -160,7 +160,9 @@ func TestAssistantLimitsUnderConcurrency(t *testing.T) {
 
 	t.Run("Investigations", func(t *testing.T) {
 		save := func(tx *reform.TX) error {
-			return models.CreateAssistantInvestigation(tx, user, &models.AssistantInvestigation{Title: "T", ServiceNames: []string{}})
+			return models.CreateAssistantInvestigation(tx, user, &models.AssistantInvestigation{
+				Title: "T", ServiceNames: []string{}, AlertRuleUIDs: []string{},
+			})
 		}
 		for range models.MaxAssistantInvestigations - 1 {
 			require.NoError(t, db.InTransaction(save))

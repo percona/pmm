@@ -683,6 +683,134 @@
         }
       }
     },
+    "/v1/actions:getClientConnections": {
+      "post": {
+        "description": "Reads from a MySQL or PostgreSQL service which users, hosts and programs are connected to it now, and how many connections each has.",
+        "tags": [
+          "ActionsService"
+        ],
+        "summary": "Get Client Connections",
+        "operationId": "GetClientConnections",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "service_id": {
+                  "description": "MySQL or PostgreSQL service. Required.",
+                  "type": "string",
+                  "x-order": 0
+                },
+                "pmm_agent_id": {
+                  "description": "pmm-agent ID where to run the query. If empty, PMM chooses one.",
+                  "type": "string",
+                  "x-order": 1
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "clients": {
+                  "description": "Up to 1000 clients, those with the most open connections first. MySQL also lists clients without open connections.",
+                  "type": "array",
+                  "items": {
+                    "description": "ClientConnections are the connections to a database by one user, from one host, with one program.",
+                    "type": "object",
+                    "properties": {
+                      "user": {
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "host": {
+                        "description": "Host name or address of the client; empty for a local socket of PostgreSQL.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "program": {
+                        "description": "Name that the client gave its program; empty if it gave none.",
+                        "type": "string",
+                        "x-order": 2
+                      },
+                      "connections": {
+                        "description": "Connections that are open now.",
+                        "type": "string",
+                        "format": "int64",
+                        "x-order": 3
+                      },
+                      "idle": {
+                        "description": "Those of the open connections that run nothing now, those in an idle transaction included.",
+                        "type": "string",
+                        "format": "int64",
+                        "x-order": 4
+                      },
+                      "idle_in_transaction": {
+                        "description": "Those of the open connections that keep a transaction open and run nothing. PostgreSQL only.",
+                        "type": "string",
+                        "format": "int64",
+                        "x-order": 5
+                      },
+                      "longest_idle_seconds": {
+                        "description": "How long the longest idle connection has been idle.",
+                        "type": "string",
+                        "format": "int64",
+                        "x-order": 6
+                      },
+                      "total_connections": {
+                        "description": "Connections that the user opened from the host with any program since the server started, closed ones included. MySQL only.",
+                        "type": "string",
+                        "format": "int64",
+                        "x-order": 7
+                      }
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/actions:startNodeAction": {
       "post": {
         "description": "Starts 'Percona Toolkit Summary' Action.",
@@ -7207,6 +7335,14 @@
                   "description": "Why the confidence is not higher or lower.",
                   "type": "string",
                   "x-order": 12
+                },
+                "alert_rule_uids": {
+                  "description": "UIDs of the Grafana alert rules whose alerts it is about.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "x-order": 13
                 }
               }
             }
@@ -7334,6 +7470,24 @@
                       "description": "Why the confidence is not higher or lower.",
                       "type": "string",
                       "x-order": 19
+                    },
+                    "alert_rule_uids": {
+                      "description": "UIDs of the Grafana alert rules whose alerts it is about.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 20
+                    },
+                    "ticket_id": {
+                      "description": "Name of its ticket in another system, such as INC0010023. Empty without a ticket.",
+                      "type": "string",
+                      "x-order": 21
+                    },
+                    "ticket_url": {
+                      "description": "Address of the ticket. Empty if it is not known.",
+                      "type": "string",
+                      "x-order": 22
                     }
                   },
                   "x-order": 0
@@ -7513,6 +7667,24 @@
                       "description": "Why the confidence is not higher or lower.",
                       "type": "string",
                       "x-order": 19
+                    },
+                    "alert_rule_uids": {
+                      "description": "UIDs of the Grafana alert rules whose alerts it is about.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 20
+                    },
+                    "ticket_id": {
+                      "description": "Name of its ticket in another system, such as INC0010023. Empty without a ticket.",
+                      "type": "string",
+                      "x-order": 21
+                    },
+                    "ticket_url": {
+                      "description": "Address of the ticket. Empty if it is not known.",
+                      "type": "string",
+                      "x-order": 22
                     }
                   },
                   "x-order": 0
@@ -7659,6 +7831,18 @@
                   "description": "True if the texts or the evidence take in newer answers of the chat that the investigation was saved from. It fails if that chat\nis gone. If the chat holds data that the caller read with other permissions than when the investigation was saved, the\ninvestigation becomes private, and stays so.",
                   "type": "boolean",
                   "x-order": 10
+                },
+                "ticket_id": {
+                  "description": "Name of its ticket in another system, such as INC0010023; empty to remove the ticket with its address.",
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 11
+                },
+                "ticket_url": {
+                  "description": "Address of the ticket, with http or https; empty if it is not known. It needs a ticket ID.",
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 12
                 }
               }
             }
@@ -7786,6 +7970,24 @@
                       "description": "Why the confidence is not higher or lower.",
                       "type": "string",
                       "x-order": 19
+                    },
+                    "alert_rule_uids": {
+                      "description": "UIDs of the Grafana alert rules whose alerts it is about.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 20
+                    },
+                    "ticket_id": {
+                      "description": "Name of its ticket in another system, such as INC0010023. Empty without a ticket.",
+                      "type": "string",
+                      "x-order": 21
+                    },
+                    "ticket_url": {
+                      "description": "Address of the ticket. Empty if it is not known.",
+                      "type": "string",
+                      "x-order": 22
                     }
                   },
                   "x-order": 0
@@ -8023,6 +8225,24 @@
                         "description": "Why the confidence is not higher or lower.",
                         "type": "string",
                         "x-order": 19
+                      },
+                      "alert_rule_uids": {
+                        "description": "UIDs of the Grafana alert rules whose alerts it is about.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "x-order": 20
+                      },
+                      "ticket_id": {
+                        "description": "Name of its ticket in another system, such as INC0010023. Empty without a ticket.",
+                        "type": "string",
+                        "x-order": 21
+                      },
+                      "ticket_url": {
+                        "description": "Address of the ticket. Empty if it is not known.",
+                        "type": "string",
+                        "x-order": 22
                       }
                     }
                   },
@@ -8119,6 +8339,14 @@
                   "description": "Return only the caller's own investigations that were saved from this chat.",
                   "type": "string",
                   "x-order": 6
+                },
+                "alert_rule_uids": {
+                  "description": "Return only investigations about an alert of one of these Grafana alert rules.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "x-order": 7
                 }
               }
             }
@@ -8261,6 +8489,24 @@
                         "description": "Why the confidence is not higher or lower.",
                         "type": "string",
                         "x-order": 19
+                      },
+                      "alert_rule_uids": {
+                        "description": "UIDs of the Grafana alert rules whose alerts it is about.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "x-order": 20
+                      },
+                      "ticket_id": {
+                        "description": "Name of its ticket in another system, such as INC0010023. Empty without a ticket.",
+                        "type": "string",
+                        "x-order": 21
+                      },
+                      "ticket_url": {
+                        "description": "Address of the ticket. Empty if it is not known.",
+                        "type": "string",
+                        "x-order": 22
                       }
                     }
                   },

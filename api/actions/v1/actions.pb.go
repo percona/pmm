@@ -2384,6 +2384,213 @@ func (*StartServiceActionResponse_PtMysqlSummary) isStartServiceActionResponse_A
 
 func (*StartServiceActionResponse_PtPostgresSummary) isStartServiceActionResponse_Action() {}
 
+type GetClientConnectionsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// MySQL or PostgreSQL service. Required.
+	ServiceId string `protobuf:"bytes,1,opt,name=service_id,json=serviceId,proto3" json:"service_id,omitempty"`
+	// pmm-agent ID where to run the query. If empty, PMM chooses one.
+	PmmAgentId    string `protobuf:"bytes,2,opt,name=pmm_agent_id,json=pmmAgentId,proto3" json:"pmm_agent_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetClientConnectionsRequest) Reset() {
+	*x = GetClientConnectionsRequest{}
+	mi := &file_actions_v1_actions_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetClientConnectionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetClientConnectionsRequest) ProtoMessage() {}
+
+func (x *GetClientConnectionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_actions_v1_actions_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetClientConnectionsRequest.ProtoReflect.Descriptor instead.
+func (*GetClientConnectionsRequest) Descriptor() ([]byte, []int) {
+	return file_actions_v1_actions_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *GetClientConnectionsRequest) GetServiceId() string {
+	if x != nil {
+		return x.ServiceId
+	}
+	return ""
+}
+
+func (x *GetClientConnectionsRequest) GetPmmAgentId() string {
+	if x != nil {
+		return x.PmmAgentId
+	}
+	return ""
+}
+
+// ClientConnections are the connections to a database by one user, from one host, with one program.
+type ClientConnections struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	User  string                 `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	// Host name or address of the client; empty for a local socket of PostgreSQL.
+	Host string `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
+	// Name that the client gave its program; empty if it gave none.
+	Program string `protobuf:"bytes,3,opt,name=program,proto3" json:"program,omitempty"`
+	// Connections that are open now.
+	Connections int64 `protobuf:"varint,4,opt,name=connections,proto3" json:"connections,omitempty"`
+	// Those of the open connections that run nothing now, those in an idle transaction included.
+	Idle int64 `protobuf:"varint,5,opt,name=idle,proto3" json:"idle,omitempty"`
+	// Those of the open connections that keep a transaction open and run nothing. PostgreSQL only.
+	IdleInTransaction int64 `protobuf:"varint,6,opt,name=idle_in_transaction,json=idleInTransaction,proto3" json:"idle_in_transaction,omitempty"`
+	// How long the longest idle connection has been idle.
+	LongestIdleSeconds int64 `protobuf:"varint,7,opt,name=longest_idle_seconds,json=longestIdleSeconds,proto3" json:"longest_idle_seconds,omitempty"`
+	// Connections that the user opened from the host with any program since the server started, closed ones included. MySQL only.
+	TotalConnections int64 `protobuf:"varint,8,opt,name=total_connections,json=totalConnections,proto3" json:"total_connections,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ClientConnections) Reset() {
+	*x = ClientConnections{}
+	mi := &file_actions_v1_actions_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClientConnections) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClientConnections) ProtoMessage() {}
+
+func (x *ClientConnections) ProtoReflect() protoreflect.Message {
+	mi := &file_actions_v1_actions_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClientConnections.ProtoReflect.Descriptor instead.
+func (*ClientConnections) Descriptor() ([]byte, []int) {
+	return file_actions_v1_actions_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *ClientConnections) GetUser() string {
+	if x != nil {
+		return x.User
+	}
+	return ""
+}
+
+func (x *ClientConnections) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+func (x *ClientConnections) GetProgram() string {
+	if x != nil {
+		return x.Program
+	}
+	return ""
+}
+
+func (x *ClientConnections) GetConnections() int64 {
+	if x != nil {
+		return x.Connections
+	}
+	return 0
+}
+
+func (x *ClientConnections) GetIdle() int64 {
+	if x != nil {
+		return x.Idle
+	}
+	return 0
+}
+
+func (x *ClientConnections) GetIdleInTransaction() int64 {
+	if x != nil {
+		return x.IdleInTransaction
+	}
+	return 0
+}
+
+func (x *ClientConnections) GetLongestIdleSeconds() int64 {
+	if x != nil {
+		return x.LongestIdleSeconds
+	}
+	return 0
+}
+
+func (x *ClientConnections) GetTotalConnections() int64 {
+	if x != nil {
+		return x.TotalConnections
+	}
+	return 0
+}
+
+type GetClientConnectionsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Up to 1000 clients, those with the most open connections first. MySQL also lists clients without open connections.
+	Clients       []*ClientConnections `protobuf:"bytes,1,rep,name=clients,proto3" json:"clients,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetClientConnectionsResponse) Reset() {
+	*x = GetClientConnectionsResponse{}
+	mi := &file_actions_v1_actions_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetClientConnectionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetClientConnectionsResponse) ProtoMessage() {}
+
+func (x *GetClientConnectionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_actions_v1_actions_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetClientConnectionsResponse.ProtoReflect.Descriptor instead.
+func (*GetClientConnectionsResponse) Descriptor() ([]byte, []int) {
+	return file_actions_v1_actions_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *GetClientConnectionsResponse) GetClients() []*ClientConnections {
+	if x != nil {
+		return x.Clients
+	}
+	return nil
+}
+
 var File_actions_v1_actions_proto protoreflect.FileDescriptor
 
 const file_actions_v1_actions_proto_rawDesc = "" +
@@ -2572,7 +2779,23 @@ const file_actions_v1_actions_proto_rawDesc = "" +
 	" \x01(\v2-.actions.v1.StartPTMongoDBSummaryActionResultH\x00R\x10ptMongodbSummary\x12W\n" +
 	"\x10pt_mysql_summary\x18\v \x01(\v2+.actions.v1.StartPTMySQLSummaryActionResultH\x00R\x0eptMysqlSummary\x12Z\n" +
 	"\x13pt_postgres_summary\x18\f \x01(\v2(.actions.v1.StartPTPgSummaryActionResultH\x00R\x11ptPostgresSummaryB\b\n" +
-	"\x06action*\xb3\x03\n" +
+	"\x06action\"g\n" +
+	"\x1bGetClientConnectionsRequest\x12&\n" +
+	"\n" +
+	"service_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\tserviceId\x12 \n" +
+	"\fpmm_agent_id\x18\x02 \x01(\tR\n" +
+	"pmmAgentId\"\x9a\x02\n" +
+	"\x11ClientConnections\x12\x12\n" +
+	"\x04user\x18\x01 \x01(\tR\x04user\x12\x12\n" +
+	"\x04host\x18\x02 \x01(\tR\x04host\x12\x18\n" +
+	"\aprogram\x18\x03 \x01(\tR\aprogram\x12 \n" +
+	"\vconnections\x18\x04 \x01(\x03R\vconnections\x12\x12\n" +
+	"\x04idle\x18\x05 \x01(\x03R\x04idle\x12.\n" +
+	"\x13idle_in_transaction\x18\x06 \x01(\x03R\x11idleInTransaction\x120\n" +
+	"\x14longest_idle_seconds\x18\a \x01(\x03R\x12longestIdleSeconds\x12+\n" +
+	"\x11total_connections\x18\b \x01(\x03R\x10totalConnections\"W\n" +
+	"\x1cGetClientConnectionsResponse\x127\n" +
+	"\aclients\x18\x01 \x03(\v2\x1d.actions.v1.ClientConnectionsR\aclients*\xb3\x03\n" +
 	"\n" +
 	"ActionType\x12\x1b\n" +
 	"\x17ACTION_TYPE_UNSPECIFIED\x10\x00\x12\x1d\n" +
@@ -2587,12 +2810,13 @@ const file_actions_v1_actions_proto_rawDesc = "" +
 	"\x1cACTION_TYPE_PT_MYSQL_SUMMARY\x10\t\x12\x1d\n" +
 	"\x19ACTION_TYPE_PT_PG_SUMMARY\x10\n" +
 	"\x12\"\n" +
-	"\x1eACTION_TYPE_PT_MONGODB_SUMMARY\x10\v2\xf1\x05\n" +
+	"\x1eACTION_TYPE_PT_MONGODB_SUMMARY\x10\v2\xae\b\n" +
 	"\x0eActionsService\x12\x9c\x01\n" +
 	"\tGetAction\x12\x1c.actions.v1.GetActionRequest\x1a\x1d.actions.v1.GetActionResponse\"R\x92A0\x12\n" +
 	"Get Action\x1a\"Gets the result of a given Action.\x82\xd3\xe4\x93\x02\x19\x12\x17/v1/actions/{action_id}\x12\xc3\x01\n" +
 	"\x12StartServiceAction\x12%.actions.v1.StartServiceActionRequest\x1a&.actions.v1.StartServiceActionResponse\"^\x92A2\x12\x16Start a Service Action\x1a\x18Starts a Service Action.\x82\xd3\xe4\x93\x02#:\x01*\"\x1e/v1/actions:startServiceAction\x12\xd9\x01\n" +
-	"\x14StartPTSummaryAction\x12'.actions.v1.StartPTSummaryActionRequest\x1a(.actions.v1.StartPTSummaryActionResponse\"n\x92AE\x12\x19Start 'PT Summary' Action\x1a(Starts 'Percona Toolkit Summary' Action.\x82\xd3\xe4\x93\x02 :\x01*\"\x1b/v1/actions:startNodeAction\x12\x9d\x01\n" +
+	"\x14StartPTSummaryAction\x12'.actions.v1.StartPTSummaryActionRequest\x1a(.actions.v1.StartPTSummaryActionResponse\"n\x92AE\x12\x19Start 'PT Summary' Action\x1a(Starts 'Percona Toolkit Summary' Action.\x82\xd3\xe4\x93\x02 :\x01*\"\x1b/v1/actions:startNodeAction\x12\xba\x02\n" +
+	"\x14GetClientConnections\x12'.actions.v1.GetClientConnectionsRequest\x1a(.actions.v1.GetClientConnectionsResponse\"\xce\x01\x92A\x9f\x01\x12\x16Get Client Connections\x1a\x84\x01Reads from a MySQL or PostgreSQL service which users, hosts and programs are connected to it now, and how many connections each has.\x82\xd3\xe4\x93\x02%:\x01*\" /v1/actions:getClientConnections\x12\x9d\x01\n" +
 	"\fCancelAction\x12\x1f.actions.v1.CancelActionRequest\x1a .actions.v1.CancelActionResponse\"J\x92A$\x12\x10Cancel an Action\x1a\x10Stops an Action.\x82\xd3\xe4\x93\x02\x1d:\x01*\"\x18/v1/actions:cancelActionB\x98\x01\n" +
 	"\x0ecom.actions.v1B\fActionsProtoP\x01Z/github.com/percona/pmm/api/actions/v1;actionsv1\xa2\x02\x03AXX\xaa\x02\n" +
 	"Actions.V1\xca\x02\n" +
@@ -2612,7 +2836,7 @@ func file_actions_v1_actions_proto_rawDescGZIP() []byte {
 
 var (
 	file_actions_v1_actions_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-	file_actions_v1_actions_proto_msgTypes  = make([]protoimpl.MessageInfo, 32)
+	file_actions_v1_actions_proto_msgTypes  = make([]protoimpl.MessageInfo, 35)
 	file_actions_v1_actions_proto_goTypes   = []any{
 		ActionType(0),                                        // 0: actions.v1.ActionType
 		(*GetActionRequest)(nil),                             // 1: actions.v1.GetActionRequest
@@ -2647,6 +2871,9 @@ var (
 		(*CancelActionResponse)(nil),                         // 30: actions.v1.CancelActionResponse
 		(*StartServiceActionRequest)(nil),                    // 31: actions.v1.StartServiceActionRequest
 		(*StartServiceActionResponse)(nil),                   // 32: actions.v1.StartServiceActionResponse
+		(*GetClientConnectionsRequest)(nil),                  // 33: actions.v1.GetClientConnectionsRequest
+		(*ClientConnections)(nil),                            // 34: actions.v1.ClientConnections
+		(*GetClientConnectionsResponse)(nil),                 // 35: actions.v1.GetClientConnectionsResponse
 	}
 )
 
@@ -2675,19 +2902,22 @@ var file_actions_v1_actions_proto_depIdxs = []int32{
 	24, // 21: actions.v1.StartServiceActionResponse.pt_mongodb_summary:type_name -> actions.v1.StartPTMongoDBSummaryActionResult
 	26, // 22: actions.v1.StartServiceActionResponse.pt_mysql_summary:type_name -> actions.v1.StartPTMySQLSummaryActionResult
 	22, // 23: actions.v1.StartServiceActionResponse.pt_postgres_summary:type_name -> actions.v1.StartPTPgSummaryActionResult
-	1,  // 24: actions.v1.ActionsService.GetAction:input_type -> actions.v1.GetActionRequest
-	31, // 25: actions.v1.ActionsService.StartServiceAction:input_type -> actions.v1.StartServiceActionRequest
-	27, // 26: actions.v1.ActionsService.StartPTSummaryAction:input_type -> actions.v1.StartPTSummaryActionRequest
-	29, // 27: actions.v1.ActionsService.CancelAction:input_type -> actions.v1.CancelActionRequest
-	2,  // 28: actions.v1.ActionsService.GetAction:output_type -> actions.v1.GetActionResponse
-	32, // 29: actions.v1.ActionsService.StartServiceAction:output_type -> actions.v1.StartServiceActionResponse
-	28, // 30: actions.v1.ActionsService.StartPTSummaryAction:output_type -> actions.v1.StartPTSummaryActionResponse
-	30, // 31: actions.v1.ActionsService.CancelAction:output_type -> actions.v1.CancelActionResponse
-	28, // [28:32] is the sub-list for method output_type
-	24, // [24:28] is the sub-list for method input_type
-	24, // [24:24] is the sub-list for extension type_name
-	24, // [24:24] is the sub-list for extension extendee
-	0,  // [0:24] is the sub-list for field type_name
+	34, // 24: actions.v1.GetClientConnectionsResponse.clients:type_name -> actions.v1.ClientConnections
+	1,  // 25: actions.v1.ActionsService.GetAction:input_type -> actions.v1.GetActionRequest
+	31, // 26: actions.v1.ActionsService.StartServiceAction:input_type -> actions.v1.StartServiceActionRequest
+	27, // 27: actions.v1.ActionsService.StartPTSummaryAction:input_type -> actions.v1.StartPTSummaryActionRequest
+	33, // 28: actions.v1.ActionsService.GetClientConnections:input_type -> actions.v1.GetClientConnectionsRequest
+	29, // 29: actions.v1.ActionsService.CancelAction:input_type -> actions.v1.CancelActionRequest
+	2,  // 30: actions.v1.ActionsService.GetAction:output_type -> actions.v1.GetActionResponse
+	32, // 31: actions.v1.ActionsService.StartServiceAction:output_type -> actions.v1.StartServiceActionResponse
+	28, // 32: actions.v1.ActionsService.StartPTSummaryAction:output_type -> actions.v1.StartPTSummaryActionResponse
+	35, // 33: actions.v1.ActionsService.GetClientConnections:output_type -> actions.v1.GetClientConnectionsResponse
+	30, // 34: actions.v1.ActionsService.CancelAction:output_type -> actions.v1.CancelActionResponse
+	30, // [30:35] is the sub-list for method output_type
+	25, // [25:30] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_actions_v1_actions_proto_init() }
@@ -2729,7 +2959,7 @@ func file_actions_v1_actions_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_actions_v1_actions_proto_rawDesc), len(file_actions_v1_actions_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   32,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

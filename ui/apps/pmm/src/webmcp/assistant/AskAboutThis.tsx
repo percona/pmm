@@ -26,7 +26,7 @@ export const AssistantButton: FC = () => {
         <Fab
           variant="extended"
           color="primary"
-          onClick={() => askInNewChat(subject.prompt)}
+          onClick={() => askInNewChat(subject.prompt, subject)}
           data-testid="pmm-assistant-ask-about"
         >
           <AutoAwesome sx={{ mr: 1 }} />
@@ -60,7 +60,7 @@ export const AskAboutThis: FC = () => {
           size="small"
           variant="outlined"
           label={subject.label}
-          onClick={() => askInNewChat(subject.prompt)}
+          onClick={() => askInNewChat(subject.prompt, subject)}
         />
       </Box>
     )

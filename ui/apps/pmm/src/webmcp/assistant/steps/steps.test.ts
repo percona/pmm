@@ -83,6 +83,11 @@ describe('labels', () => {
       { service_name: 'db1' },
       'Read the configuration of db1',
     ],
+    [
+      'pmm_client_connections',
+      { service_name: 'db1' },
+      'Read the client connections of db1',
+    ],
     ['pmm_alerts', {}, 'Checked the alerts'],
     ['pmm_ui_current_view', {}, 'Looked at the page you have open'],
     [
@@ -378,11 +383,15 @@ describe('pages', () => {
     });
   });
 
-  it('links service health to its dashboard, and alerts to their rules', () => {
+  it('links service health and connections to the dashboard, and alerts to their rules', () => {
     const dashboard = '/graph/d/mysql-instance-summary?var-service_name=db1';
 
     expect(
       stepOf('pmm_service_health', {}, done({ pmm_url: PMM + dashboard })).page
+    ).toEqual({ label: 'Open the dashboard', path: dashboard });
+    expect(
+      stepOf('pmm_client_connections', {}, done({ pmm_url: PMM + dashboard }))
+        .page
     ).toEqual({ label: 'Open the dashboard', path: dashboard });
     expect(stepOf('pmm_alerts', {}, done({ page: { total: 0 } })).page).toEqual(
       { label: 'Open the alert rules', path: '/graph/alerting/list' }
@@ -532,7 +541,7 @@ describe('values that a tool or a stored chat should not have', () => {
     ...['pmm_top_queries', 'pmm_query_detail', 'pmm_get_explain'],
     ...['pmm_get_schema', 'pmm_get_config', 'pmm_problems', 'pmm_ui_guide'],
     ...['pmm_ui_find_investigations', 'pmm_ui_navigate', 'pmm_ui_open_query'],
-    ...['pmm_ui_show_block', 'pmm_other'],
+    ...['pmm_ui_show_block', 'pmm_client_connections', 'pmm_other'],
   ];
 
   it.each([

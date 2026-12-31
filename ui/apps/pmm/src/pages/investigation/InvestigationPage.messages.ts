@@ -18,6 +18,17 @@ export const Messages = {
     'The PMM users who may read this investigation can open the link in it.',
   privateTicketLink:
     'Only you can open the link in it, until you share the investigation.',
+  addTicket: 'Link ticket',
+  editTicket: 'Edit ticket',
+  removeTicket: 'Remove ticket',
+  ticketHelp:
+    'Keep the ticket of this investigation here, as your ticket system shows it. Everyone who can read the investigation sees it.',
+  ticketIdHelp: 'The number or name, such as INC0010023.',
+  ticketRequired: 'Enter the ticket',
+  ticketUrl: 'Address',
+  ticketUrlHelp: 'Optional. PMM links the ticket to it.',
+  ticketUrlInvalid:
+    'Enter an http or https URL without a user name or a password',
   delete: 'Delete',
   deleteTitle: 'Delete investigation',
   deleteMessage: (title: string) => `Delete "${title}"? This can't be undone.`,

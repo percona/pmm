@@ -15,9 +15,19 @@
 
 package grpc
 
-import "context"
+import (
+	"context"
+
+	"github.com/percona/pmm/managed/models"
+)
 
 // grafanaClient is a subset of methods of grafana.Client used by this package.
 type grafanaClient interface {
 	IsEditor(ctx context.Context) (bool, error)
+}
+
+// queryActions is a subset of methods of agents.ActionsService that run a query on a service.
+type queryActions interface {
+	StartMySQLQuerySelectAction(ctx context.Context, id, pmmAgentID, dsn, query string, files map[string]string, tdp *models.DelimiterPair, tlsSkipVerify bool) error
+	StartPostgreSQLQuerySelectAction(ctx context.Context, id, pmmAgentID, dsn, query string) error
 }

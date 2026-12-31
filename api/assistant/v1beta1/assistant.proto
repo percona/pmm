@@ -524,6 +524,12 @@ message Investigation {
   string confidence = 19;
   // Why the confidence is not higher or lower.
   string confidence_reason = 20 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // UIDs of the Grafana alert rules whose alerts it is about.
+  repeated string alert_rule_uids = 21;
+  // Name of its ticket in another system, such as INC0010023. Empty without a ticket.
+  string ticket_id = 22 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // Address of the ticket. Empty if it is not known.
+  string ticket_url = 23 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
 }
 
 message ListInvestigationsRequest {
@@ -558,6 +564,13 @@ message ListInvestigationsRequest {
   string conversation_id = 7 [(validate.rules).string = {
     uuid: true
     ignore_empty: true
+  }];
+  // Return only investigations about an alert of one of these Grafana alert rules.
+  repeated string alert_rule_uids = 8 [(validate.rules).repeated = {
+    max_items: 100
+    items: {
+      string: {pattern: "^[0-9A-Za-z_-]{1,40}$"}
+    }
   }];
 }
 
@@ -639,6 +652,13 @@ message CreateInvestigationRequest {
     (validate.rules).string.max_len = 1000,
     (extensions.v1.sensitive) = REDACT_TYPE_FULL
   ];
+  // UIDs of the Grafana alert rules whose alerts it is about.
+  repeated string alert_rule_uids = 14 [(validate.rules).repeated = {
+    max_items: 20
+    items: {
+      string: {pattern: "^[0-9A-Za-z_-]{1,40}$"}
+    }
+  }];
 }
 
 message CreateInvestigationResponse {
@@ -693,6 +713,16 @@ message UpdateInvestigationRequest {
   // is gone. If the chat holds data that the caller read with other permissions than when the investigation was saved, the
   // investigation becomes private, and stays so.
   bool from_conversation = 12;
+  // Name of its ticket in another system, such as INC0010023; empty to remove the ticket with its address.
+  optional string ticket_id = 13 [
+    (validate.rules).string.max_len = 100,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
+  // Address of the ticket, with http or https; empty if it is not known. It needs a ticket ID.
+  optional string ticket_url = 14 [
+    (validate.rules).string.max_len = 2048,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
 }
 
 message UpdateInvestigationResponse {

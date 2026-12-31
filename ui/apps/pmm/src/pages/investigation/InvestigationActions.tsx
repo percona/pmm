@@ -1,4 +1,5 @@
 import AutoAwesome from '@mui/icons-material/AutoAwesome';
+import AddLink from '@mui/icons-material/AddLink';
 import DeleteOutline from '@mui/icons-material/DeleteOutline';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import Button from '@mui/material/Button';
@@ -21,6 +22,7 @@ import { useAssistantAvailable } from 'webmcp/assistant/useAssistantAvailable';
 import { EditDialog } from './EditDialog';
 import { Messages } from './InvestigationPage.messages';
 import { askPrompt } from './InvestigationPage.utils';
+import { TicketDialog } from './TicketDialog';
 
 interface InvestigationActionsProps {
   investigation: Investigation;
@@ -43,6 +45,7 @@ export const InvestigationActions: FC<InvestigationActionsProps> = ({
     shared,
     canDelete,
     conversationId,
+    ticketId,
   } = investigation;
   const navigate = useNavigate();
   const { openChat, askInNewChat } = useAssistant();
@@ -50,6 +53,7 @@ export const InvestigationActions: FC<InvestigationActionsProps> = ({
   const { mutate: update, isPending: isUpdating } = useUpdateInvestigation();
   const { mutateAsync: remove } = useDeleteInvestigation();
   const [isEditing, setIsEditing] = useState(false);
+  const [isEditingTicket, setIsEditingTicket] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
   const confirmDelete = async () => {
@@ -106,6 +110,13 @@ export const InvestigationActions: FC<InvestigationActionsProps> = ({
           >
             {Messages.edit}
           </Button>
+          <Button
+            size="small"
+            startIcon={<AddLink />}
+            onClick={() => setIsEditingTicket(true)}
+          >
+            {ticketId ? Messages.editTicket : Messages.addTicket}
+          </Button>
         </>
       )}
       <ExportButtons
@@ -113,6 +124,9 @@ export const InvestigationActions: FC<InvestigationActionsProps> = ({
         toText={() => toMarkdown(investigation, evidence)}
         onPrint={onPrint}
         linkHelp={shared ? Messages.ticketLink : Messages.privateTicketLink}
+        onTicketOpened={
+          isAuthor && !ticketId ? () => setIsEditingTicket(true) : undefined
+        }
       />
       {canDelete && (
         <Button
@@ -128,6 +142,12 @@ export const InvestigationActions: FC<InvestigationActionsProps> = ({
         <EditDialog
           investigation={investigation}
           onClose={() => setIsEditing(false)}
+        />
+      )}
+      {isEditingTicket && (
+        <TicketDialog
+          investigation={investigation}
+          onClose={() => setIsEditingTicket(false)}
         />
       )}
       <DeleteModal

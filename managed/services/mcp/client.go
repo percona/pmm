@@ -343,6 +343,18 @@ func (c *client) CancelAction(ctx context.Context, auth callerAuth, actionID str
 	return c.do(ctx, auth, http.MethodPost, "v1/actions:cancelAction", nil, actions_service.CancelActionBody{ActionID: actionID}, &out, 0)
 }
 
+func (c *client) GetClientConnections(ctx context.Context, auth callerAuth, serviceID string) ([]clientConnections, error) {
+	var out struct {
+		Clients []clientConnections `json:"clients"`
+	}
+	body := actions_service.GetClientConnectionsBody{ServiceID: serviceID}
+	err := c.do(ctx, auth, http.MethodPost, "v1/actions:getClientConnections", nil, body, &out, 0)
+	if err != nil {
+		return nil, err
+	}
+	return out.Clients, nil
+}
+
 // GetDatasourceByName returns the Grafana datasource with the given name.
 func (c *client) GetDatasourceByName(ctx context.Context, auth callerAuth, name string) (*datasource, error) {
 	var out datasource

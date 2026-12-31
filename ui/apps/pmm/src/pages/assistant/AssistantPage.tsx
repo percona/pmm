@@ -13,9 +13,11 @@ import { DeleteAllChats } from 'webmcp/assistant/history/DeleteAllChats';
 import { RecentChats } from 'webmcp/assistant/history/RecentChats';
 import { RecentInvestigations } from 'webmcp/assistant/investigations/RecentInvestigations';
 import { useAssistantAvailable } from 'webmcp/assistant/useAssistantAvailable';
+import { FiringAlerts } from './alerts/FiringAlerts';
 import { Messages } from './AssistantPage.messages';
 import { SavedPages } from './SavedPages';
 
+const MAX_ALERTS = 5;
 const MAX_PAGES = 5;
 const MAX_INVESTIGATIONS = 5;
 const MAX_CHATS = 5;
@@ -55,6 +57,11 @@ export const AssistantPage: FC = () => {
         <Paper variant="outlined" sx={{ p: 2 }}>
           <AskBox />
         </Paper>
+        {available && settings?.alertingEnabled && (
+          <Paper variant="outlined" sx={{ p: 2 }}>
+            <FiringAlerts max={MAX_ALERTS} />
+          </Paper>
+        )}
         {/* What is saved stays there while the assistant is off. */}
         <Paper variant="outlined" sx={{ p: 2 }}>
           <SavedPages max={MAX_PAGES} />

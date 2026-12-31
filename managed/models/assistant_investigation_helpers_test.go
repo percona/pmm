@@ -63,6 +63,9 @@ func TestAssistantInvestigations(t *testing.T) {
 		if investigation.ServiceNames == nil {
 			investigation.ServiceNames = []string{}
 		}
+		if investigation.AlertRuleUIDs == nil {
+			investigation.AlertRuleUIDs = []string{}
+		}
 		if investigation.Timeline == nil {
 			investigation.Timeline = models.AssistantTimeline{}
 		}
@@ -101,7 +104,7 @@ func TestAssistantInvestigations(t *testing.T) {
 		i := create(t, author, &models.AssistantInvestigation{
 			Author: "alice", Title: "Slow orders", Summary: "s", RootCause: "r", Fix: "f",
 			Timeline: testTimeline, Confidence: "medium", ConfidenceReason: "c",
-			ServiceNames: []string{"mysql-1", "pg 'a, b'"}, Shared: true, Drafted: true, ConversationID: newAssistantChat(t, db, author),
+			ServiceNames: []string{"mysql-1", "pg 'a, b'"}, AlertRuleUIDs: []string{"rule-1", "rule_2"}, Shared: true, Drafted: true, ConversationID: newAssistantChat(t, db, author),
 		})
 		assert.Equal(t, models.AssistantUser{ID: i.UserID, Filters: i.AuthorFilters, Role: i.AuthorRole}, author)
 		assert.True(t, i.Shareable)
@@ -138,10 +141,13 @@ func TestAssistantInvestigations(t *testing.T) {
 		chat := newAssistantChat(t, db, aliceNow)
 		for n, i := range []*models.AssistantInvestigation{
 			{UserID: alice, Title: "Slow ORDERS", ServiceNames: []string{"mysql-1", "mysql-2"}},
-			{UserID: alice, Title: "Disk", Summary: "100% full", Status: models.AssistantInvestigationStatusResolved, ServiceNames: []string{"pg_1"}},
+			{UserID: alice, Title: "Disk", Summary: "100% full", Status: models.AssistantInvestigationStatusResolved, ServiceNames: []string{"pg_1"}, AlertRuleUIDs: []string{"rule-2"}},
 			{UserID: alice, Title: "Shared by me", RootCause: "orders index", Shared: true, ServiceNames: []string{"mysql-1"}},
-			{UserID: bob, Title: "Private of Bob", Fix: "orders"},
-			{UserID: bob, Title: "Shared by Bob", Fix: "Add an index on orders", Shared: true, ServiceNames: []string{"mysql-1"}},
+			{UserID: bob, Title: "Private of Bob", Fix: "orders", AlertRuleUIDs: []string{"rule-1"}},
+			{
+				UserID: bob, Title: "Shared by Bob", Fix: "Add an index on orders", Shared: true, ServiceNames: []string{"mysql-1"},
+				AlertRuleUIDs: []string{"rule-1", "rule-3"},
+			},
 			{
 				UserID: alice, Title: "Locks", ConfidenceReason: "Only one deadlock", ConversationID: chat,
 				Timeline: models.AssistantTimeline{{Text: "Deploy"}, {Text: "First \"<timeout>\""}},
@@ -151,6 +157,10 @@ func TestAssistantInvestigations(t *testing.T) {
 				i.ConversationID = newAssistantChat(t, db, newAssistantViewer(i.UserID))
 			}
 			create(t, newAssistantViewer(i.UserID), i)
+			if i.Title == "Locks" {
+				_, err := update(aliceNow, i.ID, &models.UpdateAssistantInvestigationParams{TicketID: new(models.AssistantText("INC0010023"))})
+				require.NoError(t, err)
+			}
 			setUpdatedAt(t, i.ID, now.Add(-time.Duration(n)*time.Minute))
 		}
 
@@ -172,9 +182,13 @@ func TestAssistantInvestigations(t *testing.T) {
 			"SearchReason":  {params{Search: "DEADLOCK"}, []string{"Locks"}},
 			"SearchEvent":   {params{Search: `"<Timeout>"`}, []string{"Locks"}},
 			// Of the timeline, only the texts are searched.
-			"SearchJSON": {params{Search: "0001-01"}, []string{}},
-			"Chat":       {params{ConversationID: *chat}, []string{"Locks"}},
-			"Everything": {params{Scope: "mine", Status: "open", ServiceName: "mysql-1", Search: "index"}, []string{"Shared by me"}},
+			"SearchJSON":   {params{Search: "0001-01"}, []string{}},
+			"SearchTicket": {params{Search: "inc0010"}, []string{"Locks"}},
+			"Chat":         {params{ConversationID: *chat}, []string{"Locks"}},
+			"AlertRule":    {params{AlertRuleUIDs: []string{"rule-1"}}, []string{"Shared by Bob"}},
+			"AlertRules":   {params{AlertRuleUIDs: []string{"rule-3", "rule-2", "rule"}}, []string{"Disk", "Shared by Bob"}},
+			"NoAlertRules": {params{Search: "disk", AlertRuleUIDs: []string{}}, []string{"Disk"}},
+			"Everything":   {params{Scope: "mine", Status: "open", ServiceName: "mysql-1", Search: "index"}, []string{"Shared by me"}},
 		} {
 			investigations, err := models.FindAssistantInvestigations(q, aliceNow, tt.params, 0, 0)
 			require.NoError(t, err)
@@ -248,6 +262,46 @@ func TestAssistantInvestigations(t *testing.T) {
 		found, err := models.FindAssistantInvestigation(q, aliceNow, i.ID)
 		require.NoError(t, err)
 		assert.Equal(t, &want, found)
+	})
+
+	t.Run("Ticket", func(t *testing.T) {
+		const (
+			address = "https://tickets.example.com/INC0010023?a=b c"
+			notURL  = "invalid argument: the address of the ticket must be an http or https URL"
+			user    = "invalid argument: the address of the ticket can't have a user name or a password"
+			noName  = "invalid argument: the address of a ticket needs the ticket's name"
+		)
+		i := create(t, aliceNow, &models.AssistantInvestigation{Title: "T"})
+		for _, tt := range []struct {
+			id, url         *models.AssistantText
+			wantID, wantURL models.AssistantText
+			wantErr         string
+		}{
+			{url: new(models.AssistantText(address)), wantErr: noName},
+			{url: new(models.AssistantText(" "))},
+			{id: new(models.AssistantText(" INC\n 1 ")), wantID: "INC 1"},
+			{url: new(models.AssistantText(" " + address + "\n")), wantID: "INC 1", wantURL: address},
+			{id: new(models.AssistantText("INC2")), wantID: "INC2", wantURL: address},
+			{wantID: "INC2", wantURL: address},
+			{url: new(models.AssistantText("javascript:alert(1)")), wantID: "INC2", wantURL: address, wantErr: notURL},
+			{url: new(models.AssistantText("https:///INC2")), wantID: "INC2", wantURL: address, wantErr: notURL},
+			{url: new(models.AssistantText("https://tickets.example.com/\nINC2")), wantID: "INC2", wantURL: address, wantErr: notURL},
+			{url: new(models.AssistantText("https://a:b@tickets.example.com/")), wantID: "INC2", wantURL: address, wantErr: user},
+			{id: new(models.AssistantText("")), url: new(models.AssistantText(address)), wantID: "INC2", wantURL: address, wantErr: noName},
+			{url: new(models.AssistantText("")), wantID: "INC2"},
+			{id: new(models.AssistantText("INC3")), url: new(models.AssistantText("http://localhost:8080/3")), wantID: "INC3", wantURL: "http://localhost:8080/3"},
+			{id: new(models.AssistantText(" \n"))},
+		} {
+			_, err := update(aliceNow, i.ID, &models.UpdateAssistantInvestigationParams{TicketID: tt.id, TicketURL: tt.url})
+			if tt.wantErr == "" {
+				require.NoError(t, err)
+			} else {
+				require.EqualError(t, err, tt.wantErr)
+			}
+			found, err := models.FindAssistantInvestigation(q, aliceNow, i.ID)
+			require.NoError(t, err)
+			assert.Equal(t, []string{string(tt.wantID), string(tt.wantURL)}, []string{string(found.TicketID), string(found.TicketURL)})
+		}
 	})
 
 	t.Run("Similar", func(t *testing.T) {
@@ -341,7 +395,8 @@ func TestAssistantInvestigations(t *testing.T) {
 		_, err := db.Exec(`
 			INSERT INTO assistant_investigations
 			SELECT 'i' || n, user_id, author, title, status, summary, root_cause, fix, evidence, service_names, shared, author_filters, author_role,
-				shareable, drafted, conversation_id, created_at, updated_at, timeline, confidence, confidence_reason, query_ids
+				shareable, drafted, conversation_id, created_at, updated_at, timeline, confidence, confidence_reason, query_ids, alert_rule_uids,
+				ticket_id, ticket_url
 			FROM assistant_investigations, generate_series(2, $1) n`, models.MaxAssistantInvestigations)
 		require.NoError(t, err)
 
@@ -367,7 +422,8 @@ func TestAssistantInvestigationSharing(t *testing.T) {
 
 	save := func(user models.AssistantUser, shared bool, conversationID *string) (*models.AssistantInvestigation, error) {
 		i := &models.AssistantInvestigation{
-			Title: "T", Summary: "s", Status: "open", Evidence: `[]`, ServiceNames: []string{}, Shared: shared, ConversationID: conversationID,
+			Title: "T", Summary: "s", Status: "open", Evidence: `[]`, ServiceNames: []string{}, AlertRuleUIDs: []string{}, Shared: shared,
+			ConversationID: conversationID,
 		}
 		return i, db.InTransaction(func(tx *reform.TX) error { return models.CreateAssistantInvestigation(tx, user, i) })
 	}
@@ -699,6 +755,7 @@ func TestAssistantInvestigationSharing(t *testing.T) {
 			resolved := models.AssistantInvestigationStatusResolved
 			for _, params := range []models.UpdateAssistantInvestigationParams{
 				{Status: &resolved, Title: &i.Title, Summary: &i.Summary},
+				{TicketID: new(models.AssistantText("INC1")), TicketURL: new(models.AssistantText("https://tickets.example.com/1"))},
 				{Shared: new(false)},
 				{Shared: new(true), Status: new(models.AssistantInvestigationStatusOpen)},
 			} {

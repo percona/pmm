@@ -49,6 +49,8 @@ export const toMarkdown = (
     confidenceReason,
     fix,
     serviceNames,
+    ticketId,
+    ticketUrl,
     updatedAt,
   } = investigation;
   const { fields } = Messages;
@@ -60,6 +62,11 @@ export const toMarkdown = (
     `- ${Messages.columns.status}: ${Messages.statuses[status]}`,
     ...(serviceNames.length > 0
       ? [`- ${Messages.services}: ${serviceNames.map(plain).join(', ')}`]
+      : []),
+    ...(ticketId
+      ? [
+          `- ${Messages.ticket}: ${plain(ticketId)}${ticketUrl && ` (${code(ticketUrl)})`}`,
+        ]
       : []),
     `- ${plain(Messages.savedBy(investigation))}`,
     `- ${Messages.columns.updated}: ${updatedAt}`,

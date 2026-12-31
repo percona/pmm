@@ -826,6 +826,14 @@
                   "description": "Why the confidence is not higher or lower.",
                   "type": "string",
                   "x-order": 12
+                },
+                "alert_rule_uids": {
+                  "description": "UIDs of the Grafana alert rules whose alerts it is about.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "x-order": 13
                 }
               }
             }
@@ -953,6 +961,24 @@
                       "description": "Why the confidence is not higher or lower.",
                       "type": "string",
                       "x-order": 19
+                    },
+                    "alert_rule_uids": {
+                      "description": "UIDs of the Grafana alert rules whose alerts it is about.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 20
+                    },
+                    "ticket_id": {
+                      "description": "Name of its ticket in another system, such as INC0010023. Empty without a ticket.",
+                      "type": "string",
+                      "x-order": 21
+                    },
+                    "ticket_url": {
+                      "description": "Address of the ticket. Empty if it is not known.",
+                      "type": "string",
+                      "x-order": 22
                     }
                   },
                   "x-order": 0
@@ -1132,6 +1158,24 @@
                       "description": "Why the confidence is not higher or lower.",
                       "type": "string",
                       "x-order": 19
+                    },
+                    "alert_rule_uids": {
+                      "description": "UIDs of the Grafana alert rules whose alerts it is about.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 20
+                    },
+                    "ticket_id": {
+                      "description": "Name of its ticket in another system, such as INC0010023. Empty without a ticket.",
+                      "type": "string",
+                      "x-order": 21
+                    },
+                    "ticket_url": {
+                      "description": "Address of the ticket. Empty if it is not known.",
+                      "type": "string",
+                      "x-order": 22
                     }
                   },
                   "x-order": 0
@@ -1278,6 +1322,18 @@
                   "description": "True if the texts or the evidence take in newer answers of the chat that the investigation was saved from. It fails if that chat\nis gone. If the chat holds data that the caller read with other permissions than when the investigation was saved, the\ninvestigation becomes private, and stays so.",
                   "type": "boolean",
                   "x-order": 10
+                },
+                "ticket_id": {
+                  "description": "Name of its ticket in another system, such as INC0010023; empty to remove the ticket with its address.",
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 11
+                },
+                "ticket_url": {
+                  "description": "Address of the ticket, with http or https; empty if it is not known. It needs a ticket ID.",
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 12
                 }
               }
             }
@@ -1405,6 +1461,24 @@
                       "description": "Why the confidence is not higher or lower.",
                       "type": "string",
                       "x-order": 19
+                    },
+                    "alert_rule_uids": {
+                      "description": "UIDs of the Grafana alert rules whose alerts it is about.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 20
+                    },
+                    "ticket_id": {
+                      "description": "Name of its ticket in another system, such as INC0010023. Empty without a ticket.",
+                      "type": "string",
+                      "x-order": 21
+                    },
+                    "ticket_url": {
+                      "description": "Address of the ticket. Empty if it is not known.",
+                      "type": "string",
+                      "x-order": 22
                     }
                   },
                   "x-order": 0
@@ -1642,6 +1716,24 @@
                         "description": "Why the confidence is not higher or lower.",
                         "type": "string",
                         "x-order": 19
+                      },
+                      "alert_rule_uids": {
+                        "description": "UIDs of the Grafana alert rules whose alerts it is about.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "x-order": 20
+                      },
+                      "ticket_id": {
+                        "description": "Name of its ticket in another system, such as INC0010023. Empty without a ticket.",
+                        "type": "string",
+                        "x-order": 21
+                      },
+                      "ticket_url": {
+                        "description": "Address of the ticket. Empty if it is not known.",
+                        "type": "string",
+                        "x-order": 22
                       }
                     }
                   },
@@ -1738,6 +1830,14 @@
                   "description": "Return only the caller's own investigations that were saved from this chat.",
                   "type": "string",
                   "x-order": 6
+                },
+                "alert_rule_uids": {
+                  "description": "Return only investigations about an alert of one of these Grafana alert rules.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "x-order": 7
                 }
               }
             }
@@ -1880,6 +1980,24 @@
                         "description": "Why the confidence is not higher or lower.",
                         "type": "string",
                         "x-order": 19
+                      },
+                      "alert_rule_uids": {
+                        "description": "UIDs of the Grafana alert rules whose alerts it is about.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "x-order": 20
+                      },
+                      "ticket_id": {
+                        "description": "Name of its ticket in another system, such as INC0010023. Empty without a ticket.",
+                        "type": "string",
+                        "x-order": 21
+                      },
+                      "ticket_url": {
+                        "description": "Address of the ticket. Empty if it is not known.",
+                        "type": "string",
+                        "x-order": 22
                       }
                     }
                   },

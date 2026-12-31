@@ -46,6 +46,18 @@ describe('ticketUrl', () => {
     });
   });
 
+  it('encodes a value once after a text with a question mark or an address', () => {
+    const ticket = { title: 'a^b&c', text: '', link: LINK };
+
+    for (const text of ['Why? a=', 'https://example.com/?', 'x=']) {
+      const url = ticketUrl(
+        `https://jira.example.com/create?uri=a?b=c&summary=${text}{title}`,
+        ticket
+      );
+      expect(paramsOf(url).summary).toBe(`${text}a^b&c`);
+    }
+  });
+
   it('encodes a broken character instead of failing', () => {
     expect(
       ticketUrl('https://jira.example.com/{title}', {
@@ -103,5 +115,86 @@ describe('ticketUrl', () => {
     expect(
       ticketUrl(TEMPLATE, { title: '数'.repeat(900), text: 'a', link: LINK })
     ).toBeUndefined();
+  });
+});
+
+describe('ticketUrl for ServiceNow', () => {
+  const HOST = 'https://example.service-now.com';
+  const QUERY = 'short_description={title}^description={text}';
+  const ticket = {
+    title: 'a&b=c#d%25 +^priority=1 {text}',
+    text: '# 100% of\n"orders" & más^NQactive=true',
+    link: LINK,
+  };
+  const fields = {
+    short_description: 'a&b=c#d%25 + priority=1 {text}',
+    description: '# 100% of\n"orders" & más NQactive=true',
+  };
+
+  // The fields that the form gets from the query in its own address.
+  const fieldsOf = (formUrl: string) => {
+    const { pathname, searchParams, hash } = new URL(formUrl, HOST);
+    expect([pathname, searchParams.get('sys_id'), hash]).toEqual([
+      '/incident.do',
+      '-1',
+      '',
+    ]);
+    expect([...searchParams.keys()]).toEqual(['sys_id', 'sysparm_query']);
+    return Object.fromEntries(
+      (searchParams.get('sysparm_query') ?? '').split('^').map((field) => {
+        const equals = field.indexOf('=');
+        return [field.slice(0, equals), field.slice(equals + 1)];
+      })
+    );
+  };
+  // What /nav_to.do opens.
+  const innerUrl = (url?: string) => {
+    const params = paramsOf(url);
+    expect(Object.keys(params)).toEqual(['uri']);
+    return params.uri;
+  };
+
+  it.each([
+    ['as documented', `incident.do?sys_id=-1%26sysparm_query=${QUERY}`],
+    [
+      'encoded in full',
+      `incident.do%3Fsys_id%3D-1%26sysparm_query%3Dshort_description%3D{title}%5Edescription%3D{text}`,
+    ],
+  ])('keeps each value in its field behind nav_to.do, %s', (_, uri) => {
+    const url = ticketUrl(`${HOST}/nav_to.do?uri=${uri}`, ticket);
+
+    expect(fieldsOf(innerUrl(url))).toEqual(fields);
+  });
+
+  it('keeps each value in its field of the form itself', () => {
+    const url = ticketUrl(
+      `${HOST}/incident.do?sys_id=-1&sysparm_query=${QUERY}`,
+      ticket
+    );
+
+    expect(fieldsOf(url ?? '')).toEqual(fields);
+  });
+
+  it('gives ServiceNow no script to run', () => {
+    const url = ticketUrl(
+      `${HOST}/nav_to.do?uri=incident.do?sys_id=-1%26sysparm_query=${QUERY}`,
+      { ...ticket, title: 'JavaScript:gs.log(1)' }
+    );
+
+    expect(fieldsOf(innerUrl(url)).short_description).toBe(
+      'javascript :gs.log(1)'
+    );
+  });
+
+  it('shortens a text by its length in the address', () => {
+    const url = ticketUrl(
+      `${HOST}/nav_to.do?uri=incident.do?sys_id=-1%26sysparm_query=${QUERY}`,
+      { ...ticket, text: 'SELECT "a"\n'.repeat(900) }
+    );
+
+    expect(url?.length).toBeLessThanOrEqual(6000);
+    expect(fieldsOf(innerUrl(url)).description).toMatch(
+      /^SELECT "a"\n[^]*\n\nShortened\. The rest is at https:\/\/pmm\.example\.com/
+    );
   });
 });

@@ -614,17 +614,19 @@ func TestDatabaseMigrations(t *testing.T) {
 			VALUES ('i1', 7, 'alice', 'T', 'open', '', '', '', '[]', '{}', false, '[]', 1, false, false, now(), now())`)
 		require.NoError(t, err)
 
-		testdb.SetupDB(t, sqlDB, models.SkipFixtures, new(137))
+		testdb.SetupDB(t, sqlDB, models.SkipFixtures, new(138))
 
-		var timeline, confidence, reason, queryIDs, template string
+		var timeline, confidence, reason, queryIDs, ruleUIDs, ticketID, ticketURL, template string
 		var limit int
 		var enforced bool
 		err = sqlDB.QueryRowContext(t.Context(), `
-			SELECT timeline, confidence, confidence_reason, query_ids, ticket_url_template, daily_token_limit, enforce_daily_token_limit
+			SELECT timeline, confidence, confidence_reason, query_ids, alert_rule_uids, ticket_id, ticket_url, ticket_url_template,
+				daily_token_limit, enforce_daily_token_limit
 			FROM assistant_investigations, assistant_settings`).
-			Scan(&timeline, &confidence, &reason, &queryIDs, &template, &limit, &enforced)
+			Scan(&timeline, &confidence, &reason, &queryIDs, &ruleUIDs, &ticketID, &ticketURL, &template, &limit, &enforced)
 		require.NoError(t, err)
-		assert.Equal(t, []string{"[]", "", "", "{}", ""}, []string{timeline, confidence, reason, queryIDs, template})
+		assert.Equal(t, []string{"[]", "", "", "{}", "{}", "", "", ""},
+			[]string{timeline, confidence, reason, queryIDs, ruleUIDs, ticketID, ticketURL, template})
 		assert.Zero(t, limit)
 		assert.False(t, enforced)
 

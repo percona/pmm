@@ -39,7 +39,7 @@ Draw: timeseries of the lag. Recommend: smaller transactions, more parallel work
 - MySQL: mysql_global_status_threads_connected / on (service_name) mysql_global_variables_max_connections; mysql_global_status_max_used_connections (since the restart); increase(mysql_global_status_connection_errors_total{error="max_connections"}[1h]): clients refused.
 - PostgreSQL: sum by (state) (pg_stat_activity_count) against pg_settings_max_connections; pg_stat_activity_max_tx_duration{state="idle in transaction"} in seconds.
 - MongoDB: mongodb_connections by state: current, available, active.
-3. Who uses them: pmm_top_queries with group_by username, then client_host (empty when QAN reads the Performance Schema).
+3. Who uses them: pmm_client_connections (MySQL, PostgreSQL; now). total_connections on MySQL names who opened many since the restart; a monitoring user's is high normally. If refused or empty: pmm_top_queries by username. PostgreSQL history: sum by (usename) (pg_stat_activity_count).
 Conclude:
 - PMM's alert templates fire at 80% of the maximum. Refused clients are an outage, whatever the average.
 - Many connected and few running: idle clients or pools that are too large.

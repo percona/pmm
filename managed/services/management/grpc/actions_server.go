@@ -37,6 +37,7 @@ type actionsServer struct {
 	actionsv1.UnimplementedActionsServiceServer
 
 	a             *agents.ActionsService
+	queries       queryActions
 	db            *reform.DB
 	grafanaClient grafanaClient
 	l             *logrus.Entry
@@ -50,7 +51,7 @@ var (
 // NewActionsServer creates Management Actions Server.
 func NewActionsServer(a *agents.ActionsService, db *reform.DB, grafanaClient grafanaClient) actionsv1.ActionsServiceServer { //nolint:ireturn
 	l := logrus.WithField("component", "actions.go")
-	return &actionsServer{a: a, db: db, grafanaClient: grafanaClient, l: l}
+	return &actionsServer{a: a, queries: a, db: db, grafanaClient: grafanaClient, l: l}
 }
 
 // GetAction gets an action result.

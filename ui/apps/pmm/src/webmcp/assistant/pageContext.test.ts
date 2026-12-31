@@ -83,6 +83,7 @@ describe('pageContextOf', () => {
         label: 'Investigate this alert',
         prompt:
           'Investigate the alert rule on this page (UID u1): which of its alerts fire and since when, their likely cause with data from before and after they started, and the fix.',
+        alertRuleUids: ['u1'],
       },
       starters: Messages.starters.alert,
     });
@@ -94,6 +95,7 @@ describe('pageContextOf', () => {
     expect(at(RULE_PAGE, '', rule).subject).toEqual({
       label: 'Investigate this alert',
       prompt: alertPrompt(alertSubject(rule, rule.alerts[1])),
+      alertRuleUids: ['u1'],
     });
   });
 

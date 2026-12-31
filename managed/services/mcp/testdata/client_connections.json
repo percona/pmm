@@ -1,0 +1,7 @@
+{
+  "clients": [
+    {"user": "shop", "host": "10.0.0.5", "program": "orders\nworker", "connections": "40", "idle": "38", "idle_in_transaction": "0", "longest_idle_seconds": "620", "total_connections": "9000"},
+    {"user": "pmm", "host": "localhost", "program": "", "connections": "3", "idle": "2", "idle_in_transaction": "0", "longest_idle_seconds": "5", "total_connections": "150000"},
+    {"user": "batch", "host": "10.0.0.6", "program": "", "connections": "0", "idle": "0", "idle_in_transaction": "0", "longest_idle_seconds": "0", "total_connections": "70000"}
+  ]
+}

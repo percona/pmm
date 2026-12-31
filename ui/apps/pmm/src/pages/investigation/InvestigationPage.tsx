@@ -30,6 +30,7 @@ import { Messages as InvestigationMessages } from 'webmcp/assistant/investigatio
 import { InvestigationText } from 'webmcp/assistant/investigations/InvestigationText';
 import { SimilarInvestigations } from 'webmcp/assistant/investigations/SimilarInvestigations';
 import { StatusChip } from 'webmcp/assistant/investigations/StatusChip';
+import { TicketName } from 'webmcp/assistant/investigations/TicketName';
 import { TimelineList } from 'webmcp/assistant/investigations/TimelineList';
 import { LoadError } from 'webmcp/assistant/LoadError';
 import { Section } from 'webmcp/assistant/Section';
@@ -75,6 +76,8 @@ const Details: FC<{ saved: SavedInvestigation }> = ({
     investigationId,
     status,
     serviceNames,
+    ticketId,
+    ticketUrl,
     timeline,
     isAuthor,
     createdAt,
@@ -104,11 +107,17 @@ const Details: FC<{ saved: SavedInvestigation }> = ({
     <Printable title={investigation.title} isPrinting={isPrinting}>
       <Stack gap={3}>
         <Stack gap={1}>
-          <Stack direction="row" flexWrap="wrap" gap={1}>
+          <Stack direction="row" flexWrap="wrap" alignItems="center" gap={1}>
             <StatusChip status={status} />
             {serviceNames.map((name) => (
               <Chip key={name} size="small" label={name} />
             ))}
+            {ticketId && (
+              <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                {`${InvestigationMessages.ticket}: `}
+                <TicketName ticketId={ticketId} ticketUrl={ticketUrl} />
+              </Typography>
+            )}
           </Stack>
           <Typography variant="body2" color="text.secondary">
             {`${InvestigationMessages.savedBy(investigation)} · ${Messages.times(created, updated)}`}

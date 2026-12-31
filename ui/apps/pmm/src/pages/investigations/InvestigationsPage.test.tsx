@@ -24,6 +24,8 @@ const OTHER: Investigation = {
   title: '<b>Disk full</b>',
   status: 'resolved',
   serviceNames: ['pg1', 'pg2'],
+  ticketId: 'INC0010023',
+  ticketUrl: 'https://tickets.example.com/1',
   author: 'viewer1',
   isAuthor: false,
   shared: true,
@@ -67,6 +69,10 @@ describe('InvestigationsPage', () => {
     const other = await rowOf('<b>Disk full</b>');
     expect(other.getByText('Resolved')).toBeInTheDocument();
     expect(other.getByText('pg2')).toBeInTheDocument();
+    expect(other.getByRole('link', { name: 'INC0010023' })).toHaveAttribute(
+      'href',
+      'https://tickets.example.com/1'
+    );
     expect(other.getByText('viewer1')).toBeInTheDocument();
     expect(lastSearch()).toEqual({ pageIndex: 0, pageSize: 25 });
   });

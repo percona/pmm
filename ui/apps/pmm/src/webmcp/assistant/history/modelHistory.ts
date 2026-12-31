@@ -11,6 +11,8 @@ const MAX_OLD_RESULT = 200;
 // What the chat keeps with a question, besides what it shows.
 export interface QuestionData {
   asPage?: boolean;
+  // The Grafana alert rules whose alerts it is about.
+  alertRuleUids?: string[];
 }
 
 // What the adapter keeps with an answer, besides what the chat shows.
@@ -22,6 +24,9 @@ export interface AnswerData {
   // Missing when the provider sent none.
   usage?: AnswerUsage;
 }
+
+export const questionData = ({ metadata }: ChatMessage) =>
+  (metadata ?? {}) as QuestionData;
 
 export const answerData = ({ metadata }: ChatMessage) =>
   (metadata ?? {}) as AnswerData;

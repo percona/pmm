@@ -91,6 +91,10 @@ var rules = map[string]role{
 	"/actions.v1.ActionsService/StartPTSummaryAction": editor,
 	"/v1/actions:startNodeAction":                     editor,
 
+	// Client connections name the users and hosts of a database, as the pt-*-summary output does.
+	"/actions.v1.ActionsService/GetClientConnections": editor,
+	"/v1/actions:getClientConnections":                editor,
+
 	"/v1/alerting":                    viewer,
 	"/v1/alerting/rules":              editor,
 	"/v1/alerting/thresholds":         admin,

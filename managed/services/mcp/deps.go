@@ -224,6 +224,18 @@ type templateExpression struct {
 	Expression string `json:"expression"`
 }
 
+// clientConnections is one client of POST /v1/actions:getClientConnections, whose numbers are JSON strings.
+type clientConnections struct {
+	User               string `json:"user"`
+	Host               string `json:"host"`
+	Program            string `json:"program"`
+	Connections        int64  `json:"connections,string"`
+	Idle               int64  `json:"idle,string"`
+	IdleInTransaction  int64  `json:"idle_in_transaction,string"`
+	LongestIdleSeconds int64  `json:"longest_idle_seconds,string"`
+	TotalConnections   int64  `json:"total_connections,string"`
+}
+
 // grafanaAlert is one firing, recovering or pending alert of a rule that Grafana's rules API returned to the caller.
 type grafanaAlert struct {
 	RuleUID     string
@@ -273,6 +285,7 @@ type pmmAPI interface {
 	StartServiceAction(ctx context.Context, auth callerAuth, body actions_service.StartServiceActionBody) (*actions_service.StartServiceActionOKBody, error)
 	GetAction(ctx context.Context, auth callerAuth, actionID string) (*actions_service.GetActionOKBody, error)
 	CancelAction(ctx context.Context, auth callerAuth, actionID string) error
+	GetClientConnections(ctx context.Context, auth callerAuth, serviceID string) ([]clientConnections, error)
 	GetDatasourceByName(ctx context.Context, auth callerAuth, name string) (*datasource, error)
 	QueryInstant(ctx context.Context, auth callerAuth, uid string, r promRequest) ([]metricSample, error)
 	QueryRange(ctx context.Context, auth callerAuth, uid string, r promRequest) ([]metricSeries, error)

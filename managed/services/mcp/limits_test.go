@@ -856,7 +856,7 @@ func TestSchemaByNameLookupSharesMetricCaps(t *testing.T) {
 }
 
 // TestLookupPanicReleasesSlot pins that a panic in the query lookup of pmm_get_explain, or in the service lookup of
-// pmm_get_schema with named tables, gives the lookup's metric-call slot back.
+// pmm_get_schema with named tables or of pmm_client_connections, gives the lookup's metric-call slot back.
 func TestLookupPanicReleasesSlot(t *testing.T) {
 	t.Parallel()
 
@@ -864,8 +864,9 @@ func TestLookupPanicReleasesSlot(t *testing.T) {
 		tool string
 		args map[string]any
 	}{
-		"QueryLookup":   {tool: "pmm_get_explain", args: map[string]any{"queryid": "QID-AAA"}},
-		"ServiceLookup": {tool: "pmm_get_schema", args: map[string]any{"service_id": "svc-1", "database": "shop", "tables": []string{"customers"}}},
+		"QueryLookup":       {tool: "pmm_get_explain", args: map[string]any{"queryid": "QID-AAA"}},
+		"ServiceLookup":     {tool: "pmm_get_schema", args: map[string]any{"service_id": "svc-1", "database": "shop", "tables": []string{"customers"}}},
+		"ConnectionsLookup": {tool: "pmm_client_connections", args: map[string]any{"service_id": "svc-1"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

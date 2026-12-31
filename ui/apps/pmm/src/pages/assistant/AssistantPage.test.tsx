@@ -21,6 +21,9 @@ vi.mock('webmcp/assistant/useAssistantAvailable', () => ({
   useAssistantAvailable: () => assistant.available,
 }));
 vi.mock('pages/home/ask/AskBox', () => ({ AskBox: () => <div>ask</div> }));
+vi.mock('./alerts/FiringAlerts', () => ({
+  FiringAlerts: ({ max }: { max: number }) => <div>{`${max} alerts`}</div>,
+}));
 vi.mock('./SavedPages', () => ({
   SavedPages: ({ max }: { max: number }) => <div>{`${max} pages`}</div>,
 }));
@@ -33,18 +36,20 @@ vi.mock('webmcp/assistant/investigations/RecentInvestigations', () => ({
   ),
 }));
 
-const renderPage = (mcpEnabled = true) =>
+const renderPage = ({ mcpEnabled = true, alertingEnabled = true } = {}) =>
   render(
     <TestWrapper>
       <AssistantProvider>
         {wrapWithQueryProvider(
-          wrapWithSettings(<AssistantPage />, { settings: { mcpEnabled } })
+          wrapWithSettings(<AssistantPage />, {
+            settings: { mcpEnabled, alertingEnabled },
+          })
         )}
       </AssistantProvider>
     </TestWrapper>
   );
 
-const SECTIONS = ['ask', '5 pages', '5 investigations', '5 chats'];
+const SECTIONS = ['ask', '5 alerts', '5 pages', '5 investigations', '5 chats'];
 const sections = () =>
   screen
     .getAllByText((text) => SECTIONS.includes(text))
@@ -67,11 +72,22 @@ describe('AssistantPage', () => {
   });
 
   it('names no Home page where PMM has none', () => {
-    renderPage(false);
+    renderPage({ mcpEnabled: false });
 
     expect(
       screen.queryByRole('link', { name: 'Home page' })
     ).not.toBeInTheDocument();
+  });
+
+  it('has no alerts while alerting is off', () => {
+    renderPage({ alertingEnabled: false });
+
+    expect(sections()).toEqual([
+      'ask',
+      '5 pages',
+      '5 investigations',
+      '5 chats',
+    ]);
   });
 
   it('keeps the pages and investigations when the assistant is off', () => {
