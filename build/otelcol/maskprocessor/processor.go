@@ -17,6 +17,7 @@ package maskprocessor
 
 import (
 	"context"
+	"regexp"
 	"strings"
 
 	"go.opentelemetry.io/collector/pdata/pcommon"
@@ -28,6 +29,30 @@ import (
 
 // maxDepth is how deep maps and lists are read. A value below is masked as a whole.
 const maxDepth = 32
+
+// ownFields are the forms of the values that PMM sets or has checked, by name. A value of its form is stored as it is, because
+// PMM finds the logs by it. It can't hold a secret of a sender.
+type ownFields map[string]*regexp.Regexp
+
+var (
+	uuidForm      = regexp.MustCompile(`^(?i:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})\z`)
+	ownOfResource = ownFields{
+		"pmm.node_id":           regexp.MustCompile(uuidForm.String() + `|^pmm-server\z`),
+		"pmm.sent_node_id":      regexp.MustCompile(uuidForm.String() + `|^pmm-server\z`),
+		"pmm.service_id":        uuidForm,
+		"pmm.log_source_id":     uuidForm,
+		"pmm.identity_verified": regexp.MustCompile(`^(true|false)\z`),
+	}
+	ownOfRecord = ownFields{
+		"log.file.record_number": regexp.MustCompile(`^[0-9]{1,12}\z`),
+		"pmm.original_timestamp": regexp.MustCompile(`^[0-9]{19,20}\z`),
+	}
+)
+
+func (o ownFields) has(name, text string) bool {
+	form, ok := o[name]
+	return ok && form.MatchString(text)
+}
 
 type masker interface {
 	Text(s string) string
@@ -43,7 +68,7 @@ type maskProcessor struct {
 func (p *maskProcessor) processLogs(_ context.Context, ld plog.Logs) (plog.Logs, error) {
 	for _, rl := range ld.ResourceLogs().All() {
 		p.orDrop("resource", func() {
-			p.fields(rl.Resource().Attributes(), 0)
+			p.fields(rl.Resource().Attributes(), 0, ownOfResource)
 			rl.SetSchemaUrl(p.masker.Text(rl.SchemaUrl()))
 		}, func() {
 			rl.Resource().Attributes().Clear()
@@ -51,7 +76,7 @@ func (p *maskProcessor) processLogs(_ context.Context, ld plog.Logs) (plog.Logs,
 		})
 		for _, sl := range rl.ScopeLogs().All() {
 			p.orDrop("scope", func() {
-				p.fields(sl.Scope().Attributes(), 0)
+				p.fields(sl.Scope().Attributes(), 0, nil)
 				sl.Scope().SetName(p.masker.Text(sl.Scope().Name()))
 				sl.Scope().SetVersion(p.masker.Text(sl.Scope().Version()))
 				sl.SetSchemaUrl(p.masker.Text(sl.SchemaUrl()))
@@ -62,7 +87,7 @@ func (p *maskProcessor) processLogs(_ context.Context, ld plog.Logs) (plog.Logs,
 			for _, lr := range sl.LogRecords().All() {
 				p.orDrop("record", func() {
 					p.value(lr.Body(), 0)
-					p.fields(lr.Attributes(), 0)
+					p.fields(lr.Attributes(), 0, ownOfRecord)
 					lr.SetSeverityText(p.masker.Text(lr.SeverityText()))
 					lr.SetEventName(p.masker.Text(lr.EventName()))
 				}, func() {
@@ -97,7 +122,7 @@ func (p *maskProcessor) value(v pcommon.Value, depth int) {
 			v.SetStr(mask.Mark)
 			return
 		}
-		p.fields(v.Map(), depth+1)
+		p.fields(v.Map(), depth+1, nil)
 	case pcommon.ValueTypeSlice:
 		if depth >= maxDepth {
 			v.SetStr(mask.Mark)
@@ -110,7 +135,7 @@ func (p *maskProcessor) value(v pcommon.Value, depth int) {
 	}
 }
 
-func (p *maskProcessor) fields(m pcommon.Map, depth int) {
+func (p *maskProcessor) fields(m pcommon.Map, depth int, own ownFields) {
 	names, texts := make([]string, 0, m.Len()), make([]string, 0, m.Len())
 	for name, v := range m.All() {
 		names = append(names, name)
@@ -118,8 +143,9 @@ func (p *maskProcessor) fields(m pcommon.Map, depth int) {
 	}
 	secrets := p.masker.SecretFields(names, texts)
 	var i int
-	for _, v := range m.All() {
+	for name, v := range m.All() {
 		switch {
+		case own.has(name, texts[i]):
 		case !secrets[i]:
 			p.value(v, depth)
 		case v.Type() != pcommon.ValueTypeEmpty && (v.Type() != pcommon.ValueTypeStr || v.Str() != ""):

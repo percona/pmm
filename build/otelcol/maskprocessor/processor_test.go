@@ -16,6 +16,7 @@
 package maskprocessor
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -165,6 +166,57 @@ func TestValues(t *testing.T) {
 			a, _ := lr.Attributes().Get("a")
 			assert.Equal(t, tc.want, a.AsRaw())
 		})
+	}
+}
+
+// The rules of an admin must not change the attributes that PMM finds the logs by. A value that has another form than those of
+// PMM is masked as anywhere else, so a sender can't store a secret under these names.
+func TestAttributesOfPMM(t *testing.T) {
+	t.Parallel()
+
+	const id, number = "4f3c1d20-8b1e-4c1a-9d3b-123456789012", "1234567"
+	resource := map[string]any{
+		"pmm.node_id": id, "pmm.service_id": id, "pmm.log_source_id": id, "pmm.sent_node_id": "pmm-server", "pmm.identity_verified": "true",
+	}
+	record := map[string]any{"log.file.record_number": number, "pmm.original_timestamp": "1798675200000000000"}
+	send := func(resource, record map[string]any) (map[string]any, map[string]any) {
+		ld, lr := newLogs()
+		require.NoError(t, ld.ResourceLogs().At(0).Resource().Attributes().FromRaw(resource))
+		require.NoError(t, lr.Attributes().FromRaw(record))
+		cfg := &Config{Names: []string{"node_id", "record_number"}, Patterns: []string{`[0-9]{6}`, `true|server`}}
+		rl := process(t, cfg, ld).ResourceLogs().At(0)
+		return rl.Resource().Attributes().AsRaw(), rl.ScopeLogs().At(0).LogRecords().At(0).Attributes().AsRaw()
+	}
+
+	gotResource, gotRecord := send(resource, record)
+	assert.Equal(t, resource, gotResource)
+	assert.Equal(t, record, gotRecord)
+
+	_, gotRecord = send(nil, map[string]any{"log.file.record_number": int64(1234567)})
+	assert.Equal(t, map[string]any{"log.file.record_number": int64(1234567)}, gotRecord)
+
+	// The names mean something only in their place.
+	gotResource, gotRecord = send(record, resource)
+	for _, m := range []map[string]any{gotResource, gotRecord} {
+		for name, v := range m {
+			assert.Contains(t, v, mask.Mark, name)
+		}
+	}
+
+	for _, value := range []any{leak, "badge 123456", id + " 123456", id + "\n", "123456", int64(123456), "4111111111111111", number + "a", map[string]any{"a": "123456"}} {
+		if value == "123456" || value == int64(123456) {
+			// This is a good number of a record.
+			gotResource, _ = send(map[string]any{"pmm.node_id": value, "pmm.service_id": value}, nil)
+			gotRecord = nil
+		} else {
+			gotResource, gotRecord = send(map[string]any{"pmm.node_id": value, "pmm.service_id": value},
+				map[string]any{"log.file.record_number": value, "pmm.original_timestamp": value})
+		}
+		for _, m := range []map[string]any{gotResource, gotRecord} {
+			for name, v := range m {
+				assert.Contains(t, fmt.Sprint(v), mask.Mark, "%s: %v", name, value)
+			}
+		}
 	}
 }
 

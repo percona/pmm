@@ -520,6 +520,26 @@ func TestContractMaskRulesOfTheAdmin(t *testing.T) {
 	}, 30*time.Second)
 }
 
+// TestContractAttributesOfPMM checks that a rule of an admin doesn't change what the logs are found by.
+func TestContractAttributesOfPMM(t *testing.T) {
+	t.Parallel()
+
+	db := oteltest.NewContractDB(t)
+	params := contractParams(t, db)
+	params.MaskPatterns = []string{`[0-9]{7}`}
+	c := startCollector(t, params)
+
+	const node, service = "4f3c1d20-8b1e-4c1a-9d3b-123456789012", "12345678-8b1e-4c1a-9d3b-0123456789ab"
+	r := now("a log of a service")
+	r.resource = map[string]any{"pmm.node_id": node, "pmm.service_id": service, "pmm.log_source_id": service, "host.id": node}
+	r.attributes = map[string]any{"log.file.record_number": "1234567", "n": "1234567"}
+	require.Equal(t, http.StatusOK, c.postLogs(t, r))
+	requireStored(t, db, []string{"a log of a service"}, 30*time.Second)
+	assert.Equal(t, []string{node + " " + service + " " + service + " 1234567 [REDACTED] 4f3c1d20-8b1e-4c1a-9d3b-[REDACTED]"}, strs(t, db,
+		"SELECT concat(PmmNodeId, ' ', PmmServiceId, ' ', PmmLogSourceId, ' ', toString(RecordNumber), ' ', LogAttributes['n'], ' ', "+
+			"ResourceAttributes['host.id']) FROM "+db.Database+".logs"))
+}
+
 // TestContractMaskEveryField sends a secret in every field of a request and looks for it in every column.
 func TestContractMaskEveryField(t *testing.T) {
 	t.Parallel()
