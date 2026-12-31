@@ -535,6 +535,9 @@ func TestCreateRuleMultiExpression(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, captured)
 
+		// A query that fails or times out on PMM Server must keep the rule's last state.
+		assert.Equal(t, "KeepLast", captured.GrafanaAlert.ExecErrState)
+
 		// Condition and the three data nodes (A/B queries + C math) with the right datasources.
 		assert.Equal(t, "C", captured.GrafanaAlert.Condition)
 		require.Len(t, captured.GrafanaAlert.Data, 3)

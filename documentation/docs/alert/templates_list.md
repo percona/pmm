@@ -82,7 +82,7 @@ Whether the component alerts fire depends on which component fails and how:
 
 | Situation | What to expect |
 |-----------|----------------|
-| VictoriaMetrics or Grafana is down everywhere | These alerts can't fire, because Grafana evaluates them using data from VictoriaMetrics. Instead, every alert rule shows a data source error at the same time. To catch a full outage, monitor PMM from outside. |
+| VictoriaMetrics or Grafana is down everywhere | These alerts can't fire, because Grafana evaluates them using data from VictoriaMetrics. If VictoriaMetrics is down, the built-in alert rules resolve, and rules that you create from a template act as described in [When a rule can't be evaluated](alert_rules.md#when-a-rule-cant-be-evaluated). If Grafana is down, no alert rule is evaluated, and PMM sends no notifications. To catch a full outage, monitor PMM from outside. |
 | One VictoriaMetrics component or one Grafana instance fails on a PMM HA Cluster | The matching alert fires while the other components keep working. |
 | ClickHouse or the QAN API is down | The matching alert always fires, because VictoriaMetrics keeps running and records the failure. |
 | A VictoriaMetrics or ClickHouse pod on a PMM HA Cluster isn't monitored by the `pmm-ha` Helm chart | The alert for that pod stays silent instead of firing. |
