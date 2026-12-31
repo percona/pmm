@@ -15,8 +15,13 @@
 package channel
 
 import (
+	"errors"
+	"io"
 	"testing"
+	"time"
 
+	"github.com/sirupsen/logrus"
+	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
@@ -72,4 +77,69 @@ func TestRTAChannelSendInvalidUTF8(t *testing.T) {
 	assert.Equal(t, "SELECT 'caf�'", query.QueryText)
 	assert.Equal(t, "caf�", query.GetPostgresqlPayload().DatabaseName)
 	assert.Equal(t, "SELECT 'caf�'", query.GetPostgresqlPayload().BlockedBy[0].BlockingQuery)
+}
+
+func TestRTAChannelSendAfterClose(t *testing.T) {
+	stream := &marshalingStream{}
+	c := NewRTAChannel(stream)
+
+	select {
+	case <-c.Closed():
+		t.Fatal("a new channel is closed")
+	default:
+	}
+
+	errClosed := errors.New("closed by the test")
+	c.close(errClosed)
+
+	sent := make(chan struct{})
+	go func() {
+		defer close(sent)
+		c.Send(&rtav1.CollectRequest{})
+		c.Send(&rtav1.CollectRequest{})
+	}()
+
+	select {
+	case <-sent:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Send blocks on a closed channel")
+	}
+
+	select {
+	case <-c.Closed():
+	default:
+		t.Fatal("Closed does not report the closed channel")
+	}
+
+	require.ErrorIs(t, c.Wait(), errClosed)
+	assert.Empty(t, stream.sent)
+}
+
+// refusedStream is a stream that the server has ended with errRefused.
+type refusedStream struct {
+	grpc.ClientStream
+}
+
+var errRefused = errors.New("refused by the test")
+
+func (refusedStream) Send(*rtav1.CollectRequest) error {
+	return io.EOF
+}
+
+func (refusedStream) CloseAndRecv() (*rtav1.CollectResponse, error) {
+	return nil, errRefused
+}
+
+// TestRTAChannelFailureLeftToTheCaller checks that the channel does not log a lost stream itself, because the client
+// opens it again and again, and that it hands the server's reason to the client.
+func TestRTAChannelFailureLeftToTheCaller(t *testing.T) {
+	logger, hook := logrustest.NewNullLogger()
+	c := NewRTAChannel(refusedStream{})
+	c.l = logrus.NewEntry(logger)
+
+	c.Send(&rtav1.CollectRequest{})
+
+	require.ErrorIs(t, c.Wait(), io.EOF)
+	require.ErrorIs(t, c.ServerError(), errRefused)
+	assert.Empty(t, hook.AllEntries())
 }
