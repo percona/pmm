@@ -492,14 +492,13 @@ func TestContractMaskAndSchema(t *testing.T) {
 	require.ErrorIs(t, dial(t, "127.0.0.1:4317"), syscall.ECONNREFUSED)
 }
 
-// TestContractMaskEveryField sends a secret in every field of a request and looks for it in every column.
 func TestContractMaskRulesOfTheAdmin(t *testing.T) {
 	t.Parallel()
 
 	db := oteltest.NewContractDB(t)
 	params := contractParams(t, db)
 	params.MaskNames = []string{"Badge_No"}
-	params.MaskPatterns = []string{`EMP-\d{6}$`}
+	params.MaskPatterns = []string{`EMP-\d{6}$`, "\nCARD-[0-9]+", " a\nb"}
 	c := startCollector(t, params)
 
 	id := "contract-" + uuid.NewString()
@@ -509,6 +508,7 @@ func TestContractMaskRulesOfTheAdmin(t *testing.T) {
 		record{body: id + " seen EMP-123456 again", time: time.Now()},
 		record{body: id + " password=hunter2", time: time.Now()},
 		record{body: map[string]any{"badge_no": "4711", "id": id}, time: time.Now()},
+		record{body: id + " paid\nCARD-4711", time: time.Now()},
 	))
 	requireStored(t, db, []string{
 		id + " badge_no=[REDACTED]",
@@ -516,9 +516,11 @@ func TestContractMaskRulesOfTheAdmin(t *testing.T) {
 		id + " seen EMP-123456 again",
 		id + " password=[REDACTED]",
 		`{"badge_no":"[REDACTED]","id":"` + id + `"}`,
+		id + " paid[REDACTED]",
 	}, 30*time.Second)
 }
 
+// TestContractMaskEveryField sends a secret in every field of a request and looks for it in every column.
 func TestContractMaskEveryField(t *testing.T) {
 	t.Parallel()
 

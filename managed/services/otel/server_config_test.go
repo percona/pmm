@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -93,6 +94,23 @@ func TestServerCollectorConfigMaskRules(t *testing.T) {
 		"names":    []any{"badge_no", "123"},
 		"patterns": []any{`^EMP-\d{6}$$`, `$${env:HOME}: "x"`},
 	}, lookup(t, parsedConfig(t, p), "processors", "pmm_mask"))
+}
+
+// The collector must read each pattern that PMM accepts as it is.
+func TestServerCollectorConfigMaskPatternsRoundTrip(t *testing.T) {
+	t.Parallel()
+
+	for _, pattern := range []string{
+		"\nEMP-[0-9]{6}", " a\nb", "\n", " \n ", "a\n", "a\n\n", "\ta\nb", "a\r\nb", "\r", "\n  a\n b", "\n- a: b", "#a\nb", "a\u2028b", "\u0085a\nb", "\ufeffa\nb",
+		"\x01\nb", "\x7f", " a ", "- a", "a: b", "a #b", `"a`, "'a", "%a", "@a", "`a", "&a", "*a|b", "!a", "|a", ">a", "{a}", "[a]", "null", "true", "1", "0x1F", "~", "=", "ż😀\na",
+		strings.Repeat("a b ", 100) + "\n" + strings.Repeat(" ", 90) + "a",
+	} {
+		p := testParams
+		p.MaskPatterns, p.Password = []string{pattern}, pattern
+		cfg := parsedConfig(t, p)
+		assert.Equal(t, []any{pattern}, lookup(t, cfg, "processors", "pmm_mask", "patterns"), "%q", pattern)
+		assert.Equal(t, pattern, lookup(t, cfg, "exporters", "clickhouse", "password"), "%q", pattern)
+	}
 }
 
 func TestServerCollectorConfigHasNoGRPC(t *testing.T) {

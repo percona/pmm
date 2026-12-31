@@ -69,6 +69,18 @@ type ServerConfigParams struct {
 	MaskPatterns []string
 }
 
+// anyText is a text of a user, which can have line breaks. The YAML package writes a block for these, which isn't valid
+// when the text starts with a blank or a line break.
+type anyText string
+
+// MarshalYAML implements yaml.Marshaler.
+func (t anyText) MarshalYAML() (any, error) { //nolint:unparam
+	if !strings.ContainsAny(string(t), "\n\r\u0085\u2028\u2029") {
+		return string(t), nil
+	}
+	return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: string(t), Style: yaml.DoubleQuotedStyle}, nil
+}
+
 type collectorConfig struct {
 	Receivers  receivers      `yaml:"receivers"`
 	Processors map[string]any `yaml:"processors"`
@@ -122,8 +134,8 @@ type filterConfig struct {
 }
 
 type maskConfig struct {
-	Names    []string `yaml:"names,omitempty"`
-	Patterns []string `yaml:"patterns,omitempty"`
+	Names    []string  `yaml:"names,omitempty"`
+	Patterns []anyText `yaml:"patterns,omitempty"`
 }
 
 type exporters struct {
@@ -134,7 +146,7 @@ type clickHouseExporter struct {
 	Endpoint       string         `yaml:"endpoint"`
 	Database       string         `yaml:"database"`
 	Username       string         `yaml:"username"`
-	Password       string         `yaml:"password"`
+	Password       anyText        `yaml:"password"`
 	LogsTableName  string         `yaml:"logs_table_name"`
 	CreateSchema   bool           `yaml:"create_schema"`
 	Timeout        string         `yaml:"timeout"`
@@ -239,7 +251,7 @@ func ServerCollectorConfig(p ServerConfigParams) ([]byte, error) {
 		Endpoint:      escapeConfmap("tcp://" + p.ClickHouseAddr + "?dial_timeout=10s"),
 		Database:      escapeConfmap(p.Database),
 		Username:      escapeConfmap(p.Username),
-		Password:      escapeConfmap(p.Password),
+		Password:      anyText(escapeConfmap(p.Password)),
 		LogsTableName: logsTable,
 		Timeout:       "10s",
 		RetryOnFailure: retryOnFailure{
@@ -318,7 +330,7 @@ func processors(p ServerConfigParams) map[string]any {
 			LogConditions: []string{fmt.Sprintf(`log.time < Now() - Duration("%dh")`, uint64(p.LogsRetentionDays)*24)}, //nolint:mnd
 		},
 
-		pmmMask: maskConfig{Names: escapeConfmaps(p.MaskNames), Patterns: escapeConfmaps(p.MaskPatterns)},
+		pmmMask: maskProcessorConfig(p),
 	}
 }
 
@@ -335,10 +347,11 @@ func escapeConfmap(s string) string {
 	return strings.ReplaceAll(s, "$", "$$")
 }
 
-func escapeConfmaps(list []string) []string {
-	res := make([]string, len(list))
-	for i, s := range list {
-		res[i] = escapeConfmap(s)
+func maskProcessorConfig(p ServerConfigParams) maskConfig {
+	patterns := make([]anyText, len(p.MaskPatterns))
+	for i, pattern := range p.MaskPatterns {
+		patterns[i] = anyText(escapeConfmap(pattern))
 	}
-	return res
+	// A name can't have a dollar sign.
+	return maskConfig{Names: p.MaskNames, Patterns: patterns}
 }
