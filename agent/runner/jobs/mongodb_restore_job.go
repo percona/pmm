@@ -230,9 +230,9 @@ func (j *MongoDBRestoreJob) startRestore(ctx context.Context, backupName string)
 
 		var cmdErr error
 		if j.pitrTimestamp.Unix() == 0 {
-			cmdErr = execPBMCommand(ctx, j.dbURL, &restoreOutput, "restore", backupName)
+			cmdErr = execPBMCommand(ctx, j.dbURL, &restoreOutput, "restore", backupName, "--yes")
 		} else {
-			cmdErr = execPBMCommand(ctx, j.dbURL, &restoreOutput, "restore", "--time="+j.pitrTimestamp.Format("2006-01-02T15:04:05"))
+			cmdErr = execPBMCommand(ctx, j.dbURL, &restoreOutput, "restore", "--time="+j.pitrTimestamp.Format("2006-01-02T15:04:05"), "--yes")
 		}
 
 		if cmdErr != nil {
