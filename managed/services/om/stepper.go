@@ -21,6 +21,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/percona/pmm/managed/models"
@@ -28,8 +29,8 @@ import (
 
 const bootstrapPollInterval = 15 * time.Second
 
-// bootstrapInventoryRefreshWindow bounds how long a registered run waits in the sweep for the inventory
-// app to show its service, so a host whose service never appears cannot pin the run there forever.
+// bootstrapInventoryRefreshWindow bounds how long after a run ends PMM keeps asking the inventory app to
+// scan its hosts, so a host that never answers is not asked forever.
 const bootstrapInventoryRefreshWindow = 5 * time.Minute
 
 // A run with no finish time cannot be aged, so it is not held.
@@ -76,6 +77,7 @@ func (s *Service) stepBootstrapTick(ctx context.Context) {
 		return
 	}
 	s.stepBootstrapRuns(ctx)
+	s.rescanRolledBackHosts(ctx)
 }
 
 // Succeeded runs stay SUCCEEDED forever, so skipping the ones PMM already registered keeps the sweep bounded.
@@ -268,6 +270,52 @@ func (s *Service) completeSucceededRun(ctx context.Context, run *extensionsBoots
 	if err != nil {
 		s.l.Warnf("bootstrap run %s: registered every host, but failed to record it: %s", run.ID, err)
 	}
+}
+
+// rescanRolledBackHosts requests a scan of each host whose stored scan predates the end of its rollback,
+// as that scan may still list the MongoDB the rollback removed and so refuse the host another install.
+func (s *Service) rescanRolledBackHosts(ctx context.Context) {
+	runs, err := s.bootstrap.listRuns(ctx, bootstrapRunRolledBack, 0)
+	if err != nil {
+		s.l.Warnf("failed to list rolled back bootstrap runs: %s", err)
+		return
+	}
+	now := time.Now()
+	runs = slices.DeleteFunc(runs, func(run extensionsBootstrapRun) bool {
+		return !refreshRetryWindowOpen(&run, now)
+	})
+	if len(runs) == 0 {
+		return
+	}
+
+	hostsByExecutor, err := s.inventoryHostsByExecutor(ctx)
+	if err != nil {
+		s.l.Warnf("failed to look up the inventory app's hosts after a rollback: %s", err)
+		return
+	}
+	var outdated []string
+	for _, run := range runs {
+		for _, host := range run.Hosts {
+			inventoryHost, ok := hostsByExecutor[host.Host]
+			if ok && !scannedAfter(inventoryHost, *run.FinishedAt) && !slices.Contains(outdated, inventoryHost.NodeID) {
+				outdated = append(outdated, inventoryHost.NodeID)
+			}
+		}
+	}
+	if len(outdated) > 0 {
+		s.triggerScopedInventoryRefresh(ctx, outdated)
+	}
+}
+
+// scannedAfter reads the scan's own time: last_success_at is when the result was stored, which can be
+// long after the host was read.
+func scannedAfter(host extensionsHost, at time.Time) bool {
+	stamp, ok := host.Observed[observedCollectedAt].(string)
+	if !ok {
+		return false
+	}
+	collectedAt, err := time.Parse(time.RFC3339, stamp)
+	return err == nil && collectedAt.After(at)
 }
 
 func (s *Service) paramsForStep(ctx context.Context, runID, stepName string) (map[string]string, error) {
