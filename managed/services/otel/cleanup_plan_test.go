@@ -105,7 +105,7 @@ func TestPlanCleanup(t *testing.T) {
 			t.Parallel()
 
 			p := PlanCleanup(tc.in)
-			var ids []string
+			var ids []string //nolint:prealloc
 			for _, d := range p.Drop {
 				ids = append(ids, d.ID)
 			}
@@ -190,7 +190,7 @@ func TestPlanMakeRoom(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			var ids []string
+			var ids []string //nolint:prealloc
 			for _, p := range PlanMakeRoom(tc.partitions, tc.disk, today) {
 				ids = append(ids, p.ID)
 			}

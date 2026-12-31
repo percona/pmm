@@ -34,6 +34,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -238,19 +239,20 @@ func dial(t *testing.T, addr string) error {
 	return conn.Close()
 }
 
-// usedAddrs has the results of freeAddr, because the system can give a closed port to the next test before a collector takes it.
-var usedAddrs sync.Map
+// lastPort is the last port that freeAddr tried. Linux uses the ports from 32768 on for outgoing connections, which could
+// take a free one before a collector does.
+var lastPort atomic.Int32
 
 func freeAddr(t *testing.T) string {
 	t.Helper()
 
 	for {
-		l, err := net.Listen("tcp", "127.0.0.1:0") //nolint:noctx
-		require.NoError(t, err)
-		require.NoError(t, l.Close())
-		addr := l.Addr().String()
-		_, used := usedAddrs.LoadOrStore(addr, struct{}{})
-		if !used {
+		port := 20000 + lastPort.Add(1)
+		require.Less(t, port, int32(32768), "no free port")
+		addr := fmt.Sprintf("127.0.0.1:%d", port)
+		l, err := net.Listen("tcp", addr) //nolint:noctx
+		if err == nil {
+			require.NoError(t, l.Close())
 			return addr
 		}
 	}
