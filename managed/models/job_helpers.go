@@ -42,7 +42,7 @@ func FindJobByID(q *reform.Querier, id string) (*Job, error) {
 	err := q.Reload(res)
 	if err != nil {
 		if errors.Is(err, reform.ErrNoRows) {
-			return nil, status.Errorf(codes.NotFound, "Job with ID %q not found.", id)
+			return nil, status.Errorf(codes.NotFound, "Job with ID %s not found.", id)
 		}
 		return nil, err
 	}

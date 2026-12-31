@@ -78,7 +78,7 @@ func (tr *TemplateRenderer) RenderFiles(templateParams map[string]any) (map[stri
 	for name := range tr.TextFiles {
 		// avoid /, .., ., \, and other special symbols
 		if !textFileRE.MatchString(name) {
-			return nil, fmt.Errorf("invalid text file name %q", name)
+			return nil, fmt.Errorf("invalid text file name '%s'", name)
 		}
 
 		path := filepath.Join(tr.TempDir, name)

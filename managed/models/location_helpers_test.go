@@ -374,7 +374,7 @@ func TestCreateBackupLocationValidation(t *testing.T) {
 					},
 				},
 			},
-			errorMsg: "rpc error: code = InvalidArgument desc = Specified folder in non-canonical format, canonical would be: \"/root\".",
+			errorMsg: "rpc error: code = InvalidArgument desc = Specified folder in non-canonical format, canonical would be: '/root'.",
 		},
 		{
 			name: "client config - not absolute path",

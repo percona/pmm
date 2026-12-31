@@ -140,7 +140,7 @@ func TestValidateMultiExpressionStepsErrors(t *testing.T) {
 		{
 			name:    "condition does not resolve to a ref_id",
 			tmpl:    base([]TemplateQuery{{RefID: "A", Expr: "up"}}, nil, "Z"),
-			wantErr: "does not match any query or expression ref_id",
+			wantErr: "template condition 'Z' does not match any query or expression ref_id",
 		},
 		{
 			name:    "duplicate ref_id within queries",
@@ -160,7 +160,7 @@ func TestValidateMultiExpressionStepsErrors(t *testing.T) {
 		{
 			name:    "unsupported expression type",
 			tmpl:    base([]TemplateQuery{{RefID: "A", Expr: "up"}}, []TemplateExpression{{RefID: "C", Type: "threshold", Expression: "$A"}}, "C"),
-			wantErr: "unsupported type",
+			wantErr: "template expression C has unsupported type 'threshold'",
 		},
 		{
 			name:    "unknown query datasource",

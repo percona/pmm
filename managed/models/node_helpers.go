@@ -43,7 +43,7 @@ func checkUniqueNodeID(q *reform.Querier, id string) error {
 		return err
 	}
 
-	return status.Errorf(codes.AlreadyExists, "Node with ID %q already exists.", id)
+	return status.Errorf(codes.AlreadyExists, "Node with ID %s already exists.", id)
 }
 
 func checkUniqueNodeName(q *reform.Querier, name string) error {
@@ -335,7 +335,7 @@ func removeNode(q *reform.Querier, id string, mode RemoveMode, allowPMMServerNod
 	if len(structs) != 0 {
 		switch mode {
 		case RemoveRestrict:
-			return status.Errorf(codes.FailedPrecondition, "Node with ID %q has agents.", id)
+			return status.Errorf(codes.FailedPrecondition, "Node with ID %s has agents.", id)
 		case RemoveCascade:
 			for _, str := range structs {
 				agentID := str.(*Agent).AgentID //nolint:forcetypeassert
@@ -357,7 +357,7 @@ func removeNode(q *reform.Querier, id string, mode RemoveMode, allowPMMServerNod
 	if len(structs) != 0 {
 		switch mode {
 		case RemoveRestrict:
-			return status.Errorf(codes.FailedPrecondition, "Node with ID %q has pmm-agent.", id)
+			return status.Errorf(codes.FailedPrecondition, "Node with ID %s has pmm-agent.", id)
 		case RemoveCascade:
 			for _, str := range structs {
 				agentID := str.(*Agent).AgentID //nolint:forcetypeassert
@@ -379,7 +379,7 @@ func removeNode(q *reform.Querier, id string, mode RemoveMode, allowPMMServerNod
 	if len(structs) != 0 {
 		switch mode {
 		case RemoveRestrict:
-			return status.Errorf(codes.FailedPrecondition, "Node with ID %q has services.", id)
+			return status.Errorf(codes.FailedPrecondition, "Node with ID %s has services.", id)
 		case RemoveCascade:
 			for _, str := range structs {
 				serviceID := str.(*Service).ServiceID //nolint:forcetypeassert
@@ -496,7 +496,7 @@ func RemoveStaleHANode(q *reform.Querier, nodeID string) error {
 		return err
 	}
 	if len(monitored) != 0 {
-		return status.Errorf(codes.FailedPrecondition, "HA Node with ID %q still monitors services.", nodeID)
+		return status.Errorf(codes.FailedPrecondition, "HA Node with ID %s still monitors services.", nodeID)
 	}
 
 	return removeNode(q, nodeID, RemoveCascade, true)

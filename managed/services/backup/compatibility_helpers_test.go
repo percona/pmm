@@ -16,7 +16,6 @@
 package backup
 
 import (
-	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -520,9 +519,10 @@ func TestMySQLSoftwaresInstalledAndCompatible(t *testing.T) {
 
 func TestMongoDBBackupSoftwareInstalledAndCompatible(t *testing.T) {
 	for _, test := range []struct {
-		name  string
-		input map[models.SoftwareName]string
-		err   error
+		name      string
+		input     map[models.SoftwareName]string
+		err       error
+		errString string
 	}{
 		{
 			name: "successful",
@@ -530,7 +530,6 @@ func TestMongoDBBackupSoftwareInstalledAndCompatible(t *testing.T) {
 				models.SoftwareName("mongodb"): "6.0.2",
 				models.SoftwareName("pbm"):     "2.0.1",
 			},
-			err: nil,
 		},
 		{
 			name: "incompatible pbm",
@@ -538,7 +537,16 @@ func TestMongoDBBackupSoftwareInstalledAndCompatible(t *testing.T) {
 				models.SoftwareName("mongodb"): "6.0.2",
 				models.SoftwareName("pbm"):     "1.8.0",
 			},
-			err: fmt.Errorf("installed pbm version %q, min required pbm version %q: %w", "1.8.0", pbmMinSupportedVersion, ErrIncompatiblePBM),
+			err:       ErrIncompatiblePBM,
+			errString: "installed pbm version 1.8.0, min required pbm version 2.0.1: incompatible pbm",
+		},
+		{
+			name: "malformed pbm version",
+			input: map[models.SoftwareName]string{
+				models.SoftwareName("mongodb"): "6.0.2",
+				models.SoftwareName("pbm"):     "not-a-version",
+			},
+			errString: "malformed version: not-a-version",
 		},
 		{
 			name: "pbm not installed",
@@ -546,7 +554,8 @@ func TestMongoDBBackupSoftwareInstalledAndCompatible(t *testing.T) {
 				models.SoftwareName("mongodb"): "6.0.2",
 				models.SoftwareName("pbm"):     "",
 			},
-			err: fmt.Errorf("software %q is not installed: %w", "pbm", ErrIncompatibleService),
+			err:       ErrIncompatibleService,
+			errString: "software pbm is not installed: incompatible service",
 		},
 		{
 			name: "mongod not installed",
@@ -554,16 +563,22 @@ func TestMongoDBBackupSoftwareInstalledAndCompatible(t *testing.T) {
 				models.SoftwareName("mongodb"): "",
 				models.SoftwareName("pbm"):     "2.0.1",
 			},
-			err: fmt.Errorf("software %q is not installed: %w", "mongodb", ErrIncompatibleService),
+			err:       ErrIncompatibleService,
+			errString: "software mongodb is not installed: incompatible service",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			err := mongoDBBackupSoftwareInstalledAndCompatible(test.input)
-			if test.err != nil {
-				require.Error(t, err)
-				require.Equal(t, test.err.Error(), err.Error())
-			} else {
+			if test.errString == "" {
 				require.NoError(t, err)
+
+				return
+			}
+
+			require.Error(t, err)
+			require.Equal(t, test.errString, err.Error())
+			if test.err != nil {
+				require.ErrorIs(t, err, test.err)
 			}
 		})
 	}

@@ -35,7 +35,7 @@ func FindActionResultByID(q *reform.Querier, id string) (*ActionResult, error) {
 	err := q.Reload(res)
 	if err != nil {
 		if errors.Is(err, reform.ErrNoRows) {
-			return nil, status.Errorf(codes.NotFound, "ActionResult with ID %q not found.", id)
+			return nil, status.Errorf(codes.NotFound, "ActionResult with ID %s not found.", id)
 		}
 		return nil, err
 	}

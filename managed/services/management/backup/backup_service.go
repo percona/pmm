@@ -794,7 +794,7 @@ func isFolderSafe(path string) error {
 
 	canonical := filepath.Clean(path)
 	if canonical != path {
-		return status.Errorf(codes.InvalidArgument, "Specified folder in non-canonical format, canonical would be: %q.", canonical)
+		return status.Errorf(codes.InvalidArgument, "Specified folder in non-canonical format, canonical would be: '%s'.", canonical)
 	}
 
 	if strings.HasPrefix(path, "/") {

@@ -48,7 +48,7 @@ test.describe(
       removeList.push('PMM-T224');
       // @ts-ignore
       await out.outContains(
-        'Configuration error: environment variable \\"PMM_DATA_RETENTION=48\\" has invalid duration 48',
+        "Configuration error: environment variable 'PMM_DATA_RETENTION=48' has invalid duration 48",
       );
     });
 

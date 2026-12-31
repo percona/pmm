@@ -213,7 +213,7 @@ func ipIsPrivate(args ...any) (any, error) {
 		// check if string was in CIDR notation
 		_, ipNet, err := net.ParseCIDR(ip)
 		if err != nil {
-			log.Errorf("invalid ip/network address: %q", ip)
+			log.Errorf("invalid ip/network address: '%s'", ip)
 			return nil, nil //nolint:nilnil,nilerr
 		}
 		ones, bits := ipNet.Mask.Size()

@@ -46,7 +46,7 @@ func checkServiceUniqueID(q *reform.Querier, id string) error {
 		return err
 	}
 
-	return status.Errorf(codes.AlreadyExists, "Service with ID %q already exists.", id)
+	return status.Errorf(codes.AlreadyExists, "Service with ID %s already exists.", id)
 }
 
 func checkServiceUniqueName(q *reform.Querier, name string) error {
@@ -298,11 +298,11 @@ func AddNewService(q *reform.Querier, serviceType ServiceType, params *AddDBMSSe
 			return nil, err
 		}
 		if params.ExternalGroup != "" {
-			return nil, status.Errorf(codes.InvalidArgument, "The external group is not allowed for service type: %q.", serviceType)
+			return nil, status.Errorf(codes.InvalidArgument, "The external group is not allowed for service type: %s.", serviceType)
 		}
 	case HAProxyServiceType:
 		if params.ExternalGroup != "" {
-			return nil, status.Errorf(codes.InvalidArgument, "The external group is not allowed for service type: %q.", serviceType)
+			return nil, status.Errorf(codes.InvalidArgument, "The external group is not allowed for service type: %s.", serviceType)
 		}
 	case ExternalServiceType:
 		if params.ExternalGroup == "" {
@@ -310,7 +310,7 @@ func AddNewService(q *reform.Querier, serviceType ServiceType, params *AddDBMSSe
 			params.ExternalGroup = "external"
 		}
 	default:
-		return nil, status.Errorf(codes.InvalidArgument, "Unknown service type: %q.", serviceType)
+		return nil, status.Errorf(codes.InvalidArgument, "Unknown service type: %s.", serviceType)
 	}
 
 	id := uuid.New().String()
@@ -403,19 +403,19 @@ func RemoveService(q *reform.Querier, id string, mode RemoveMode) error { //noli
 	switch mode {
 	case RemoveRestrict:
 		if len(agents) != 0 {
-			return status.Errorf(codes.FailedPrecondition, "Service with ID %q has agents.", id)
+			return status.Errorf(codes.FailedPrecondition, "Service with ID %s has agents.", id)
 		}
 
 		if len(artifacts) != 0 {
-			return status.Errorf(codes.FailedPrecondition, "Service with ID %q has artifacts.", id)
+			return status.Errorf(codes.FailedPrecondition, "Service with ID %s has artifacts.", id)
 		}
 
 		if len(restoreItems) != 0 {
-			return status.Errorf(codes.FailedPrecondition, "Service with ID %q has restore history items.", id)
+			return status.Errorf(codes.FailedPrecondition, "Service with ID %s has restore history items.", id)
 		}
 
 		if len(tasks) != 0 {
-			return status.Errorf(codes.FailedPrecondition, "Service with ID %q has scheduled tasks.", id)
+			return status.Errorf(codes.FailedPrecondition, "Service with ID %s has scheduled tasks.", id)
 		}
 	case RemoveCascade:
 		for _, a := range agents {

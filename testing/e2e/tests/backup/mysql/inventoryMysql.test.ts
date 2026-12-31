@@ -223,7 +223,7 @@ pmmTest(
       await backupInventoryPage.inputs.backupName.fill(backupName);
       await backupInventoryPage.submitBackup();
       await expect(backupInventoryPage.messages.popUp).toContainText(
-        'software "mysqld" is not installed: incompatible service',
+        'software mysqld is not installed: incompatible service',
         { timeout: Timeouts.THIRTY_SECONDS },
       );
       await backupInventoryPage.buttons.closeAlert.click();
@@ -240,7 +240,7 @@ pmmTest(
         .assertSuccess();
       await backupInventoryPage.submitBackup();
       await expect(backupInventoryPage.messages.popUp).toContainText(
-        'software "xtrabackup" is not installed: xtrabackup is not installed',
+        'software xtrabackup is not installed: xtrabackup is not installed',
         { timeout: Timeouts.THIRTY_SECONDS },
       );
       await backupInventoryPage.buttons.closeAlert.click();
@@ -259,7 +259,7 @@ pmmTest(
         .assertSuccess();
       await backupInventoryPage.submitBackup();
       await expect(backupInventoryPage.messages.popUp).toContainText(
-        'software "qpress" is not installed: incompatible service',
+        'software qpress is not installed: incompatible service',
         { timeout: Timeouts.THIRTY_SECONDS },
       );
       await backupInventoryPage.buttons.closeAlert.click();

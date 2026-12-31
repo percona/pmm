@@ -113,7 +113,7 @@ func (v *Versioner) binaryVersion(
 
 	matches := versionRegexp.FindStringSubmatch(string(versionBytes))
 	if len(matches) != 2 { //nolint:mnd
-		return "", fmt.Errorf("cannot match version from output %q", string(versionBytes))
+		return "", fmt.Errorf("cannot match version from output '%s'", string(versionBytes))
 	}
 
 	return matches[1], nil

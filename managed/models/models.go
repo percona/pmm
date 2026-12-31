@@ -107,10 +107,10 @@ var labelNameRE = regexp.MustCompile("^[a-zA-Z_][a-zA-Z0-9_]*$")
 func prepareLabels(m map[string]string, removeEmptyValues bool) error {
 	for name, value := range m {
 		if !labelNameRE.MatchString(name) {
-			return status.Errorf(codes.InvalidArgument, "Invalid label name %q.", name)
+			return status.Errorf(codes.InvalidArgument, "Invalid label name '%s'.", name)
 		}
 		if strings.HasPrefix(name, "__") {
-			return status.Errorf(codes.InvalidArgument, "Invalid label name %q.", name)
+			return status.Errorf(codes.InvalidArgument, "Invalid label name '%s'.", name)
 		}
 
 		value = strings.TrimSpace(value)
@@ -179,7 +179,7 @@ func jsonScan(v, src any) error {
 	case nil:
 		return nil
 	default:
-		return fmt.Errorf("expected []byte or string, got %T (%q)", src, src)
+		return fmt.Errorf("expected []byte or string, got %T ('%s')", src, src)
 	}
 
 	err := json.Unmarshal(b, v)

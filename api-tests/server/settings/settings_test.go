@@ -335,7 +335,7 @@ func TestSettings(t *testing.T) {
 					Context: pmmapitests.Context,
 				})
 				pmmapitests.AssertAPIErrorf(t, err, 400, codes.InvalidArgument,
-					`Invalid argument: aws_partitions: partition "aws-123" is invalid.`)
+					`Invalid argument: aws_partitions: partition 'aws-123' is invalid.`)
 				assert.Empty(t, res)
 			})
 

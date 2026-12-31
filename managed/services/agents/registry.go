@@ -320,12 +320,12 @@ func (r *Registry) register(stream agentv1.AgentService_ConnectServer) (*pmmAgen
 		err := r.ping(pingCtx, currentAgent)
 		cancelPing()
 		if err == nil {
-			return nil, status.Errorf(codes.AlreadyExists, "pmm-agent with ID %q is already connected.", agentMD.ID)
+			return nil, status.Errorf(codes.AlreadyExists, "pmm-agent with ID %s is already connected.", agentMD.ID)
 		}
 
-		l.Warningf("Failed to ping pmm-agent with ID %q: %v", agentMD.ID, err)
+		l.Warningf("Failed to ping pmm-agent with ID %s: %v", agentMD.ID, err)
 		r.kickConn(ctx, currentAgent)
-		l.Warningf("pmm-agent with ID %q is kicked.", agentMD.ID)
+		l.Warningf("pmm-agent with ID %s is kicked.", agentMD.ID)
 	}
 	r.rw.Lock()
 	defer r.rw.Unlock()
@@ -335,7 +335,7 @@ func (r *Registry) register(stream agentv1.AgentService_ConnectServer) (*pmmAgen
 		// newer than the one we probed. It wins: overwriting it here would leave its handler
 		// running and its stream alive with no registry entry, which is the state that makes
 		// pmm-managed report a connected agent as disconnected (PMM-15310).
-		return nil, status.Errorf(codes.AlreadyExists, "pmm-agent with ID %q is already connected.", agentMD.ID)
+		return nil, status.Errorf(codes.AlreadyExists, "pmm-agent with ID %s is already connected.", agentMD.ID)
 	}
 
 	agent := &pmmAgentInfo{
@@ -384,24 +384,24 @@ func (r *Registry) authenticate(md *agentv1.AgentConnectMetadata, q *reform.Quer
 	agent, err := models.FindAgentByID(q, md.ID)
 	if err != nil {
 		if status.Code(err) == codes.NotFound {
-			return nil, status.Errorf(codes.PermissionDenied, "No Agent with ID %q.", md.ID)
+			return nil, status.Errorf(codes.PermissionDenied, "No Agent with ID %s.", md.ID)
 		}
 		return nil, fmt.Errorf("failed to find agent: %w", err)
 	}
 
 	if agent.AgentType != models.PMMAgentType {
-		return nil, status.Errorf(codes.PermissionDenied, "No pmm-agent with ID %q.", md.ID)
+		return nil, status.Errorf(codes.PermissionDenied, "No pmm-agent with ID %s.", md.ID)
 	}
 
 	runsOnNodeID := pointer.GetString(agent.RunsOnNodeID)
 	if runsOnNodeID == "" {
-		return nil, status.Errorf(codes.PermissionDenied, "Can't get 'runs_on_node_id' for pmm-agent with ID %q.", md.ID)
+		return nil, status.Errorf(codes.PermissionDenied, "Can't get 'runs_on_node_id' for pmm-agent with ID %s.", md.ID)
 	}
 
 	// Get agent version
 	agentVersion, err := version.Parse(md.Version)
 	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "Can't parse 'version' for pmm-agent with ID %q.", md.ID)
+		return nil, status.Errorf(codes.InvalidArgument, "Can't parse 'version' for pmm-agent with ID %s.", md.ID)
 	}
 
 	err = r.addOrRemoveVMAgent(q, md.ID, runsOnNodeID)
@@ -422,7 +422,7 @@ func (r *Registry) authenticate(md *agentv1.AgentConnectMetadata, q *reform.Quer
 
 	node, err := models.FindNodeByID(q, runsOnNodeID)
 	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "Can't retrieve node ID for pmm-agent with ID %q.", md.ID)
+		return nil, status.Errorf(codes.InvalidArgument, "Can't retrieve node ID for pmm-agent with ID %s.", md.ID)
 	}
 
 	return node, nil
@@ -535,7 +535,7 @@ func (r *Registry) addVMAgentToPMMAgent(q *reform.Querier, pmmAgentID, runsOnNod
 	}
 	vmAgent, err := models.FindAgents(q, models.AgentFilters{PMMAgentID: pmmAgentID, AgentType: new(models.VMAgentType)})
 	if err != nil {
-		return status.Errorf(codes.Internal, "Can't get 'vmAgent' for pmm-agent with ID %q", pmmAgentID)
+		return status.Errorf(codes.Internal, "Can't get 'vmAgent' for pmm-agent with ID %s", pmmAgentID)
 	}
 	if len(vmAgent) == 0 {
 		_, err = models.CreateAgent(q, models.VMAgentType, &models.CreateAgentParams{
@@ -546,7 +546,7 @@ func (r *Registry) addVMAgentToPMMAgent(q *reform.Querier, pmmAgentID, runsOnNod
 			},
 		})
 		if err != nil {
-			return fmt.Errorf("can't create 'vmAgent' for pmm-agent with ID %q: %w", pmmAgentID, err)
+			return fmt.Errorf("can't create 'vmAgent' for pmm-agent with ID %s: %w", pmmAgentID, err)
 		}
 	}
 	return nil
@@ -558,7 +558,7 @@ func (r *Registry) addNomadAgentToPMMAgent(q *reform.Querier, pmmAgentID, runsOn
 	}
 	nomadClient, err := models.FindAgents(q, models.AgentFilters{PMMAgentID: pmmAgentID, AgentType: new(models.NomadAgentType)})
 	if err != nil {
-		return status.Errorf(codes.Internal, "Can't get 'nomadClient' for pmm-agent with ID %q", pmmAgentID)
+		return status.Errorf(codes.Internal, "Can't get 'nomadClient' for pmm-agent with ID %s", pmmAgentID)
 	}
 	if len(nomadClient) == 0 {
 		_, err = models.CreateAgent(q, models.NomadAgentType, &models.CreateAgentParams{
@@ -566,7 +566,7 @@ func (r *Registry) addNomadAgentToPMMAgent(q *reform.Querier, pmmAgentID, runsOn
 			NodeID:     runsOnNodeID,
 		})
 		if err != nil {
-			return fmt.Errorf("can't create 'nomadClient' for pmm-agent with ID %q: %w", pmmAgentID, err)
+			return fmt.Errorf("can't create 'nomadClient' for pmm-agent with ID %s: %w", pmmAgentID, err)
 		}
 	}
 	return nil

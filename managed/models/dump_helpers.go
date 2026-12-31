@@ -41,7 +41,7 @@ func checkUniqueDumpID(q *reform.Querier, id string) error {
 		return err
 	}
 
-	return status.Errorf(codes.AlreadyExists, "Dump with id %q already exists.", id)
+	return status.Errorf(codes.AlreadyExists, "Dump with id %s already exists.", id)
 }
 
 // DumpFilters represents filters for dumps list.

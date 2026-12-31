@@ -227,7 +227,7 @@ func ReadFile(filePath string) (string, error) {
 
 	content, err := os.ReadFile(filepath.Clean(filePath))
 	if err != nil {
-		return "", fmt.Errorf("cannot load file in path %q: %w", filePath, err)
+		return "", fmt.Errorf("cannot load file in path '%s': %w", filePath, err)
 	}
 
 	return string(content), nil

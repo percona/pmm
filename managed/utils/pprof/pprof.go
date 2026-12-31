@@ -74,7 +74,7 @@ func Heap(gc bool) ([]byte, error) {
 
 	p := pprof.Lookup(profile)
 	if p == nil {
-		return nil, fmt.Errorf("profile cannot be found: %q", profile)
+		return nil, fmt.Errorf("profile cannot be found: '%s'", profile)
 	}
 
 	if gc {

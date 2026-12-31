@@ -217,7 +217,7 @@ func TestStartBackup(t *testing.T) {
 					TestName:   "folder in non-canonical format",
 					BackupName: "normal_name",
 					Folder:     "some_folder/../../../../root",
-					ErrString:  "rpc error: code = InvalidArgument desc = Specified folder in non-canonical format, canonical would be: \"../../../root\".",
+					ErrString:  "rpc error: code = InvalidArgument desc = Specified folder in non-canonical format, canonical would be: '../../../root'.",
 				},
 			}
 

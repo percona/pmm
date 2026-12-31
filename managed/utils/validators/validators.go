@@ -80,7 +80,7 @@ func ValidateAWSPartitions(partitions []string) error {
 
 	for _, p := range partitions {
 		if !slices.Contains(AWSPartitions(), p) {
-			return fmt.Errorf("aws_partitions: partition %q is invalid", p)
+			return fmt.Errorf("aws_partitions: partition '%s' is invalid", p)
 		}
 	}
 

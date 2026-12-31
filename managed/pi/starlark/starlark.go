@@ -254,7 +254,7 @@ func getField(m map[string]any, key string) (string, error) {
 
 	s, ok := v.(string)
 	if !ok {
-		return "", fmt.Errorf("%[1]q has wrong type: %[2]T (%[2]v)", key, v)
+		return "", fmt.Errorf("'%[1]s' has wrong type: %[2]T (%[2]v)", key, v)
 	}
 
 	return s, nil

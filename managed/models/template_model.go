@@ -179,7 +179,7 @@ func (s *Severity) Scan(src any) error {
 		*s = Severity(cs)
 		return nil
 	default:
-		return fmt.Errorf("expected string, got %T (%q)", src, src)
+		return fmt.Errorf("expected string, got %T ('%s')", src, src)
 	}
 }
 

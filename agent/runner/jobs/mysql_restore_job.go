@@ -480,7 +480,7 @@ func getMysqlServiceName(ctx context.Context) (string, error) {
 	cmd := exec.CommandContext(ctx, "systemctl", "list-unit-files", "--type=service")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		return "", fmt.Errorf("failed to list system services, output %q: %w", string(output), err)
+		return "", fmt.Errorf("failed to list system services, output '%s': %w", string(output), err)
 	}
 
 	if serviceName := mysqlServiceRegex.Find(output); serviceName != nil {

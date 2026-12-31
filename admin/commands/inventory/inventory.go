@@ -138,7 +138,7 @@ func formatTypeValue(acceptableTypeValues map[string][]string, input string) (*s
 			}
 		}
 	}
-	return nil, fmt.Errorf("unexpected type value %q", input)
+	return nil, fmt.Errorf("unexpected type value '%s'", input)
 }
 
 // RunCmd is a stub that allows to display the InventoryCommand's help.
