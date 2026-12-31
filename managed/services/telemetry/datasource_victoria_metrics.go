@@ -17,6 +17,7 @@ package telemetry
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	telemetryv1 "github.com/percona/platform/gen/telemetry/generic"
@@ -25,6 +26,21 @@ import (
 	"github.com/prometheus/common/model"
 	"github.com/sirupsen/logrus"
 )
+
+const (
+	otherValue = "other"
+	noneValue  = "none"
+)
+
+func restrictValue(value string, allowed []string) string {
+	if value == "" {
+		return noneValue
+	}
+	if !slices.Contains(allowed, value) {
+		return otherValue
+	}
+	return value
+}
 
 type dataSourceVictoriaMetrics struct {
 	l      *logrus.Entry
@@ -79,10 +95,13 @@ func (d *dataSourceVictoriaMetrics) FetchMetrics(ctx context.Context, config Con
 	for _, v := range result.(model.Vector) { //nolint:forcetypeassert
 		for _, configItem := range config.Data {
 			if configItem.Label != "" {
-				value := v.Metric[model.LabelName(configItem.Label)]
+				value := string(v.Metric[model.LabelName(configItem.Label)])
+				if len(configItem.AllowedValues) > 0 {
+					value = restrictValue(value, configItem.AllowedValues)
+				}
 				metrics = append(metrics, &telemetryv1.GenericReport_Metric{
 					Key:   configItem.MetricName,
-					Value: string(value),
+					Value: value,
 				})
 			}
 

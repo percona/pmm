@@ -66,8 +66,12 @@ not start with `@advisors`, which `--grep` would also match.
 with debug telemetry every 15 s, and read the reports it logs as "Telemetry captured". It monitors the
 `ps_pmm_*` container from `pmm-framework --database ps=8.4` twice, as two remote services.
 
-`@server-telemetry` tests start their own PMM Server, `pmm-server-api-usage-telemetry` on port 461,
-with debug telemetry every 15 s, and read the reports it logs as "Telemetry captured". They need no database.
+`@server-telemetry` tests start their own PMM Server with debug telemetry every 15 s, and read the reports it
+logs as "Telemetry captured". The API usage test runs `pmm-server-api-usage-telemetry` on port 461 and needs no
+database. The node type and external services tests run `pmm-server-external-services-telemetry` on port 462. They
+monitor the `ps_pmm_*` container from `pmm-framework --database ps=8.4` twice, as two remote services, and add
+`valkey/valkey:8` with `oliver006/redis_exporter` and four busybox containers serving fixed `/metrics` text as
+external services.
 
 `@advisor-databases` tests start their own `mysql:5.7`, `mongo:8.2` and `postgres:17` containers, plus MySQL 8.0 to
 26.x, Percona Server 8.4 and 9.7 and MariaDB 10.11 and 11.8 containers for the replica Advisor test, on the

@@ -140,10 +140,11 @@ const (
 
 // ConfigData is a telemetry data config.
 type ConfigData struct {
-	MetricName string `yaml:"metric_name"`
-	Label      string `yaml:"label"`
-	Value      string `yaml:"value"`
-	Column     string `yaml:"column"`
+	MetricName    string   `yaml:"metric_name"`
+	Label         string   `yaml:"label"`
+	Value         string   `yaml:"value"`
+	Column        string   `yaml:"column"`
+	AllowedValues []string `yaml:"allowed_values"`
 }
 
 func (c *Config) mapByColumn() map[string][]ConfigData {
@@ -278,6 +279,12 @@ func (c *ServiceConfig) validateConfig(cfgs []FileConfig) error {
 				return fmt.Errorf("telemetry config ID duplication: %s", each.ID)
 			}
 			ids[each.ID] = true
+
+			for _, item := range each.Data {
+				if len(item.AllowedValues) > 0 && (each.Source != string(dsVM) || item.Label == "") {
+					return fmt.Errorf("telemetry config %s: allowed_values of %s requires a %s source and a label", each.ID, item.MetricName, dsVM)
+				}
+			}
 		}
 	}
 	return nil
