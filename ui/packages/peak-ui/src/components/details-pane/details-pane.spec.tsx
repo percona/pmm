@@ -155,6 +155,33 @@ describe('DetailsPane', () => {
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
   });
 
+  it('shows extra actions before the arrows', () => {
+    const onRefresh = vi.fn();
+    renderPane({
+      navigation: navigation(),
+      actions: [
+        {
+          label: 'Refresh',
+          icon: <span />,
+          onClick: onRefresh,
+          buttonProps: { 'data-testid': 'refresh' },
+        },
+        { label: 'Pin', icon: <span />, onClick: vi.fn(), disabled: true },
+      ],
+    });
+
+    fireEvent.click(screen.getByTestId('refresh'));
+
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('refresh')).toHaveAccessibleName('Refresh');
+    expect(screen.getByRole('button', { name: 'Pin' })).toBeDisabled();
+    expect(
+      screen
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label'))
+    ).toEqual(['Refresh', 'Pin', 'Previous', 'Next', 'Close details']);
+  });
+
   it('names the buttons from labels and passes button props through', () => {
     renderPane({
       navigation: navigation(),
