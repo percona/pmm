@@ -175,6 +175,20 @@ describe('TimeSeriesChart', () => {
     }
   );
 
+  it('shows the label of a tick at the end of the time axis in full', () => {
+    measureText();
+    const { container } = renderInTheme(
+      <TimeSeriesChart
+        title="Oplog"
+        series={[oplog]}
+        timeZone="utc"
+        width={400}
+      />
+    );
+
+    expect(xTicks(container).at(-1)).toBe('03:00');
+  });
+
   it('formats the value axis and the tooltip with the given formatters', async () => {
     const { container } = renderInTheme(
       <TimeSeriesChart

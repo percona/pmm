@@ -6,9 +6,10 @@ export const TIME_SERIES_CHART_TICKS = 5;
 export const TIME_SERIES_CHART_LABEL_FONT_SIZE = 12;
 export const TIME_SERIES_CHART_LABEL_SPACE = 12;
 export const DAY_MS = 24 * 60 * 60 * 1000;
+// The right side has room for half the label of a tick at the end of the time axis, which x-charts cuts otherwise.
 export const TIME_SERIES_CHART_MARGIN = {
   top: 8,
-  right: 8,
+  right: 24,
   bottom: 0,
   left: 0,
 };
