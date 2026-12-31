@@ -624,7 +624,7 @@ func pushMetrics(q *reform.Querier, exporter *models.Agent, mode managementv1.Me
 		pmmAgentID = agents[0].AgentID
 	}
 
-	mode, err := supportedMetricsMode(mode, pmmAgentID)
+	mode, err := supportedMetricsMode(q, mode, pmmAgentID)
 	if err != nil {
 		return false, err
 	}

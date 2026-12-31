@@ -148,10 +148,27 @@ func TestRegisterBootstrapHost(t *testing.T) {
 			"a bootstrapped host's exporter must push; pull needs inbound reachability OM cannot assume")
 	})
 
-	t.Run("keeps pull mode for an exporter on PMM Server's own agent", func(t *testing.T) {
-		// supportedMetricsMode refuses push for pmm-agent on PMM Server.
-		assert.False(t, pushMetricsFor(models.PMMServerAgentID))
-		assert.True(t, pushMetricsFor("some-other-agent-id"))
+	t.Run("keeps pull mode for an exporter of a pmm-agent on a PMM Server Node", func(t *testing.T) {
+		// supportedMetricsMode refuses push for a pmm-agent on a PMM Server Node.
+		db := storeTestDB(t)
+		_, hostPMMAgentID := registerTestNode(t, db, "node00")
+		serverNode, err := models.CreateNode(db.Querier, models.ContainerNodeType, &models.CreateNodeParams{
+			NodeName:        "pmm-server-ha-2",
+			IsPMMServerNode: true,
+		})
+		require.NoError(t, err)
+		serverPMMAgent, err := models.CreatePMMAgent(db.Querier, serverNode.NodeID, nil)
+		require.NoError(t, err)
+
+		for pmmAgentID, expected := range map[string]bool{
+			models.PMMServerAgentID: false,
+			serverPMMAgent.AgentID:  false,
+			hostPMMAgentID:          true,
+		} {
+			push, err := pushMetricsFor(db.Querier, pmmAgentID)
+			require.NoError(t, err)
+			assert.Equal(t, expected, push, pmmAgentID)
+		}
 	})
 
 	t.Run("pushes a state update for the host's pmm-agent on a fresh registration", func(t *testing.T) {
