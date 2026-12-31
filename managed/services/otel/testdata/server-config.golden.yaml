@@ -77,6 +77,7 @@ extensions:
         compaction:
             on_start: true
             directory: /srv/otelcol/server-queue
+            cleanup_on_start: true
         fsync: true
         recreate: true
 service:

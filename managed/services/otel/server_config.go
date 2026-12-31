@@ -193,6 +193,8 @@ type fileStorageConfig struct {
 type storageCompaction struct {
 	OnStart   bool   `yaml:"on_start"`
 	Directory string `yaml:"directory"`
+	// CleanupOnStart removes the files (tempdb*) of a compaction that was killed.
+	CleanupOnStart bool `yaml:"cleanup_on_start"`
 }
 
 type service struct {
@@ -271,7 +273,7 @@ func ServerCollectorConfig(p ServerConfigParams) ([]byte, error) {
 	queueDir := escapeConfmap(p.QueueDir)
 	cfg.Extensions.FileStorage = fileStorageConfig{
 		Directory:  queueDir,
-		Compaction: storageCompaction{OnStart: true, Directory: queueDir},
+		Compaction: storageCompaction{OnStart: true, Directory: queueDir, CleanupOnStart: true},
 		FSync:      true,
 		Recreate:   true,
 	}

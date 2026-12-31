@@ -644,6 +644,21 @@ func TestContractQueueSurvivesKill(t *testing.T) {
 	testQueueSurvives(t, func(c *collector) { c.kill() })
 }
 
+// TestContractRemovesFilesOfAKilledCompaction checks that the temporary file of the queue, which can be as large, doesn't stay.
+func TestContractRemovesFilesOfAKilledCompaction(t *testing.T) {
+	t.Parallel()
+
+	db := oteltest.NewContractDB(t)
+	params := contractParams(t, db)
+	left := filepath.Join(params.QueueDir, "tempdb123456")
+	require.NoError(t, os.WriteFile(left, make([]byte, 1<<20), 0o600))
+	startCollector(t, params)
+	assert.NoFileExists(t, left)
+	files, err := filepath.Glob(filepath.Join(params.QueueDir, "*"))
+	require.NoError(t, err)
+	assert.Len(t, files, 1)
+}
+
 // testQueueSurvives ends the collector while ClickHouse is away and checks that the next one stores what it accepted.
 func testQueueSurvives(t *testing.T, end func(c *collector)) {
 	t.Helper()
