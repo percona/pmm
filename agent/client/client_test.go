@@ -19,12 +19,14 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/sirupsen/logrus"
+	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -972,6 +974,38 @@ func TestRTAChannelDelayGrows(t *testing.T) {
 		previous, last = last, <-opened
 	}
 	assert.Greater(t, last.Sub(previous), minLastGap)
+}
+
+// TestRTAChannelOutageLoggedOnce checks that an outage of the RTA stream does not add log lines with each attempt.
+func TestRTAChannelOutageLoggedOnce(t *testing.T) {
+	t.Parallel()
+
+	const attempts = 5
+
+	logger, hook := logrustest.NewNullLogger()
+	var streams atomic.Int32
+	done := make(chan struct{})
+	configure := func(c *Client) {
+		c.l = logrus.NewEntry(logger)
+		c.rtaBackoff = backoff.New(10*time.Millisecond, 10*time.Millisecond)
+	}
+	rt := startRTATest(t, configure, func(rtav1.CollectorService_CollectServer) error {
+		if streams.Add(1) == attempts {
+			close(done)
+		}
+		return status.Error(codes.Unavailable, "refused by the test")
+	})
+
+	rt.sendUntil(t, done)
+
+	var lines []string
+	for _, e := range hook.AllEntries() {
+		if e.Level <= logrus.InfoLevel && strings.Contains(e.Message, "Real-Time Analytics") {
+			lines = append(lines, e.Message)
+		}
+	}
+	// Two lines for the first stream, and one when it is lost.
+	assert.Len(t, lines, 3, strings.Join(lines, "\n"))
 }
 
 // growDelay makes the next delay of b longer than any test runs.

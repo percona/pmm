@@ -196,7 +196,7 @@ func (c *Client) Run(ctx context.Context) error {
 				// create a separate gRPC stream to RTA service only after successfully connecting to Agent service.
 				// RTA stream shares the same underlying connection with Agent service.
 				rtaServiceDialCtx, rtaServiceDialCancel := context.WithTimeout(ctx, c.dialTimeout)
-				rtaChannel, rtaServiceDialErr = createChannelToRealTimeAnalyticsService(rtaServiceDialCtx, sharedConn, cfg, c.l)
+				rtaChannel, rtaServiceDialErr = createChannelToRealTimeAnalyticsService(rtaServiceDialCtx, sharedConn, cfg, c.l, logrus.InfoLevel)
 
 				rtaServiceDialCancel()
 
@@ -531,6 +531,7 @@ func (c *Client) processRTAChannel(ctx context.Context, conn *grpc.ClientConn) {
 	c.rw.RUnlock()
 
 	opened := time.Now()
+	down := false // whether the current outage is logged already
 	for {
 		select {
 		case <-rtaChannel.Closed():
@@ -540,9 +541,16 @@ func (c *Client) processRTAChannel(ctx context.Context, conn *grpc.ClientConn) {
 
 		if time.Since(opened) > c.rtaStableTime {
 			c.rtaBackoff.Reset()
+			down = false
 		}
 		delay := c.rtaBackoff.Delay()
-		c.l.Warnf("Real-Time Analytics channel is closed: %v. Opening it again in %s.", rtaChannel.Wait(), delay)
+		// A new stream looks open even when the server refuses it, so only one that stayed open ends the outage.
+		level := logrus.WarnLevel
+		if down {
+			level = logrus.DebugLevel
+		}
+		down = true
+		c.l.Logf(level, "Real-Time Analytics channel is closed: %v. Opening it again in %s.", rtaChannel.Wait(), delay)
 
 		select {
 		case <-time.After(delay):
@@ -552,10 +560,11 @@ func (c *Client) processRTAChannel(ctx context.Context, conn *grpc.ClientConn) {
 
 		opened = time.Now()
 		dialCtx, dialCancel := context.WithTimeout(ctx, c.dialTimeout)
-		newChannel, err := createChannelToRealTimeAnalyticsService(dialCtx, conn, c.cfg.Get(), c.l)
+		newChannel, err := createChannelToRealTimeAnalyticsService(dialCtx, conn, c.cfg.Get(), c.l, logrus.DebugLevel)
 		dialCancel()
 		if err != nil {
-			// Already logged. The old channel is still closed, so the loop waits and tries again.
+			// The old channel is still closed, so the loop waits and tries again.
+			c.l.Debugf("Failed to open the Real-Time Analytics channel: %s.", err)
 			continue
 		}
 
@@ -1150,7 +1159,14 @@ func createChannelToAgentService(dialCtx context.Context, conn *grpc.ClientConn,
 
 // createChannelToRealTimeAnalyticsService tries to create a uni-directional communication channel to the Real-Time Analytics service using the provided gRPC connection.
 // The Agents service uses the same connection, so it stays open on failure: closing it is up to the caller.
-func createChannelToRealTimeAnalyticsService(dialCtx context.Context, conn *grpc.ClientConn, cfg *config.Config, l *logrus.Entry) (*channel.RTAChannel, error) {
+// So is logging the failure. The progress messages are logged at the given level.
+func createChannelToRealTimeAnalyticsService(
+	dialCtx context.Context,
+	conn *grpc.ClientConn,
+	cfg *config.Config,
+	l *logrus.Entry,
+	level logrus.Level,
+) (*channel.RTAChannel, error) {
 	// gRPC stream is created without lifetime timeout.
 	// However, we need to cancel it if communication channel can't be established
 	// when pmm-managed is down. A separate timer is used for that.
@@ -1163,7 +1179,7 @@ func createChannelToRealTimeAnalyticsService(dialCtx context.Context, conn *grpc
 	streamCancelT := time.AfterFunc(time.Until(d), streamCancel)
 	defer streamCancelT.Stop()
 
-	l.Infof("Establishing client streaming communication channel to Real-Time Analytics Service at %s ...", cfg.Server.FilteredURL())
+	l.Logf(level, "Establishing client streaming communication channel to Real-Time Analytics Service at %s ...", cfg.Server.FilteredURL())
 
 	start := time.Now()
 	streamCtx = agentv1.AddAgentConnectMetadata(streamCtx, &agentv1.AgentConnectMetadata{
@@ -1173,13 +1189,12 @@ func createChannelToRealTimeAnalyticsService(dialCtx context.Context, conn *grpc
 	// Send the RPC compressed.
 	stream, err := rtav1.NewCollectorServiceClient(conn).Collect(streamCtx, grpc.UseCompressor(grpc_gzip.Name)) //nolint:contextcheck
 	if err != nil {
-		l.Errorf("Failed to establish client streaming communication channel to Real-Time Analytics Service: %s.", err)
 		streamCancel()
 
 		return nil, fmt.Errorf("failed to connect: %w", err)
 	}
 
-	l.Logf(logrus.InfoLevel, "Client streaming communication channel to Real-Time Analytics Service established in %s.",
+	l.Logf(level, "Client streaming communication channel to Real-Time Analytics Service established in %s.",
 		time.Since(start))
 
 	return channel.NewRTAChannel(stream), nil
