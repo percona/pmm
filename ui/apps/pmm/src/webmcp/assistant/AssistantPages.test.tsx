@@ -14,6 +14,7 @@ import { failure, PAGE } from './pages/testPage';
 import {
   answered,
   answerWith,
+  asked,
   callTool,
   openPanel,
   questions,
@@ -243,7 +244,7 @@ it('asks for a page without a word about it in the chat', async () => {
 
   expect(lastMessages().at(-1)).toEqual({
     role: 'user',
-    content: 'How is db1?\n\n(Answer with a page.)',
+    content: asked('How is db1?', '(Answer with a page.)'),
   });
   expect(questions()).toEqual([expect.stringContaining('How is db1?')]);
   expect(questions()[0]).not.toContain('page');

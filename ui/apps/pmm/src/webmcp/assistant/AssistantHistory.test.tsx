@@ -16,10 +16,12 @@ import {
 } from 'api/assistant';
 import { AxiosError, type AxiosResponse } from 'axios';
 import type { Conversation, ConversationMessage } from 'types/assistant.types';
+import { TEST_USER_ADMIN } from 'utils/testStubs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   answered,
   answerWith,
+  asked,
   callTool,
   event,
   openPanel,
@@ -169,6 +171,27 @@ const holdAnswer = () => {
 };
 
 describe('saving', () => {
+  it('shows when a message was sent in the time zone of the user', async () => {
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2026-12-31T01:31:00Z'),
+    });
+    try {
+      answerWith();
+      renderAssistant({
+        ...TEST_USER_ADMIN,
+        preferences: { timezone: 'Asia/Kolkata' },
+      });
+      openPanel();
+      sendInPanel('Why is db1 slow?');
+      await answered();
+
+      expect(questions()).toEqual([expect.stringContaining('07:01')]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('saves each exchange once its answer ends, and remembers only the ID', async () => {
     renderAssistant();
     openPanel();
@@ -183,7 +206,7 @@ describe('saving', () => {
       [expect.objectContaining({ type: 'text', text: 'Done.' })],
     ]);
     expect(JSON.parse(messages[1].apiMessages)).toEqual([
-      { role: 'user', content: 'Why is db1 slow?' },
+      { role: 'user', content: asked('Why is db1 slow?') },
       { role: 'assistant', content: 'Done.' },
     ]);
     await waitFor(() =>
@@ -201,9 +224,9 @@ describe('saving', () => {
       { position: 2, messages: expect.any(Array) },
     ]);
     expect(lastRequest().messages.slice(1)).toEqual([
-      { role: 'user', content: 'Why is db1 slow?' },
+      { role: 'user', content: asked('Why is db1 slow?') },
       { role: 'assistant', content: 'Done.' },
-      { role: 'user', content: 'And db2?' },
+      { role: 'user', content: asked('And db2?') },
     ]);
     expect(get).not.toHaveBeenCalled();
   });
@@ -324,7 +347,7 @@ describe('the current chat', () => {
     expect(lastRequest().messages.slice(1)).toEqual([
       { role: 'user', content: 'An old question?' },
       { role: 'assistant', content: 'An old answer.' },
-      { role: 'user', content: 'And now?' },
+      { role: 'user', content: asked('And now?') },
     ]);
     await waitFor(() => expect(append).toHaveBeenCalledOnce());
     expect(append.mock.calls[0].slice(0, 2)).toEqual([

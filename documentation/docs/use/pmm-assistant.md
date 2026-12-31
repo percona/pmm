@@ -16,6 +16,7 @@ PMM Assistant is off until an administrator turns it on. While it is on, PMM Ser
 - the configuration of database servers
 - the names of services, nodes, databases, users and client hosts
 - the address and time range of the page that you have open
+- your time zone, and the time of each question
 - the texts of saved investigations that you can read, also those that other users share
 
 Use a provider that you may share this data with, or run the model yourself. For what PMM stores itself, see [Data handling in PMM](../reference/personal_data_handling.md).
@@ -109,6 +110,8 @@ Click the button in the lower right corner of PMM, and type your question. The a
 - **Guided checks** follow a procedure for slow queries, replication lag, connections, locks, memory or disk, with the metrics that PMM collects for MySQL, PostgreSQL and MongoDB.
 
 An answer can include charts, key numbers, and queries from Query Analytics. A chart shows the period that its data covers, and it doesn't update after the answer. To open the same data in PMM, click **Open in Query Analytics** or, for metrics, **Open in Explore**, which needs at least the Editor role.
+
+The times in answers and charts are in the time zone of your PMM profile, or in that of your browser if you didn't set one. When you name a time in a question, use the same time zone.
 
 The table under a chart shows the lowest, average, highest and last value of each line. If the level of a line changed for good in that period, PMM shows when, and the typical value before and after. PMM calculates these numbers from the points of the chart, not the model. It leaves out short peaks, regular ups and downs, and changes under 20%, so a chart without such a line can still show something worth a look.
 

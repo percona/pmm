@@ -28,6 +28,7 @@ import {
   describeView,
   isGrafanaPath,
   qanQueryPath,
+  toGrafanaTime,
   toRouterPath,
 } from './uiState';
 import { useOpenPath } from './useOpenPath';
@@ -179,11 +180,12 @@ const UiTools: FC = () => {
           },
           from: {
             type: 'string',
-            description: 'Start, in Grafana syntax (now-6h) or Unix ms.',
+            description:
+              'Start, in Grafana syntax (now-6h), RFC 3339 or Unix ms.',
           },
           to: {
             type: 'string',
-            description: 'End, in Grafana syntax (now) or Unix ms.',
+            description: 'End, in Grafana syntax (now), RFC 3339 or Unix ms.',
           },
           details_tab: {
             type: 'string',
@@ -203,8 +205,10 @@ const UiTools: FC = () => {
         return openPath(
           qanQueryPath({
             queryid,
-            from: String(input.from ?? onScreen.get('from') ?? 'now-12h'),
-            to: String(input.to ?? onScreen.get('to') ?? 'now'),
+            from: toGrafanaTime(
+              String(input.from ?? onScreen.get('from') ?? 'now-12h')
+            ),
+            to: toGrafanaTime(String(input.to ?? onScreen.get('to') ?? 'now')),
             serviceName: input.service_name
               ? String(input.service_name)
               : undefined,
@@ -221,7 +225,7 @@ const UiTools: FC = () => {
       name: 'pmm_ui_set_time_range',
       title: 'Set the dashboard time range',
       description:
-        'Change the time range of the dashboard or Query Analytics page open in the PMM tab. Use Grafana time syntax (now-6h, now) or Unix milliseconds.',
+        'Change the time range of the dashboard or Query Analytics page open in the PMM tab. Use Grafana time syntax (now-6h, now), RFC 3339 or Unix milliseconds.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -238,8 +242,8 @@ const UiTools: FC = () => {
           );
         }
         const params = new URLSearchParams(location.search);
-        params.set('from', String(input.from));
-        params.set('to', String(input.to));
+        params.set('from', toGrafanaTime(String(input.from)));
+        params.set('to', toGrafanaTime(String(input.to)));
         const path = `${location.pathname}?${params.toString()}`;
         // QAN closes the selected query when its time range changes under it, so it is reopened at the new range.
         if (

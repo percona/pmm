@@ -49,7 +49,10 @@ describe('describeView', () => {
     expect(view).toMatchObject({
       page: 'dashboard',
       dashboard_uid: 'mysql-instance-summary',
-      time_range: { from: '1700000000000', to: '1700003600000' },
+      time_range: {
+        from: '2023-11-14T22:13:20.000Z',
+        to: '2023-11-14T23:13:20.000Z',
+      },
       variables: {},
     });
     expect(view.qan).toBeUndefined();

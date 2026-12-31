@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import en from 'zod/v4/locales/en.js';
+import { RFC3339 } from '../localTimes';
 
 const MINUTE_MS = 60_000;
 export const DAY_MS = 24 * 60 * MINUTE_MS;
@@ -244,8 +245,6 @@ export const timeBeforeNow = (expression: string) => {
         UNIT_MS[relative[2].toLowerCase() as keyof typeof UNIT_MS]
     : undefined;
 };
-const RFC3339 =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/i;
 
 // The same expressions as the period_from and period_to of PMM's /mcp tools.
 const parseTime = (name: string, value: unknown, now: number) => {

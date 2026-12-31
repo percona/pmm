@@ -109,6 +109,21 @@ describe('pmm_ui_set_time_range', () => {
     expect(frame.getAttribute('src')).toBeNull();
   });
 
+  it('takes times with an offset, which the links of Grafana do not have', async () => {
+    await setup('/graph/d/node-summary/node?from=now-1h&to=now');
+
+    setTimeRange({
+      from: '2026-12-30T22:00:00-03:00',
+      to: '2026-12-31T02:00:00Z',
+    });
+
+    await waitFor(() =>
+      expect(path).toBe(
+        '/graph/d/node-summary/node?from=1798678800000&to=1798682400000'
+      )
+    );
+  });
+
   it('answers an error when no dashboard is open', async () => {
     await setup('/inventory/services');
 

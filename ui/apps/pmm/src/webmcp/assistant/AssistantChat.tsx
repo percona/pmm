@@ -1,11 +1,13 @@
 import { ChatBox } from '@mui/x-chat';
 import type { ChatOnFinish } from '@mui/x-chat/headless';
 import { useRefreshMyUsage } from 'hooks/api/useAssistant';
+import { useTimezone } from 'hooks/utils/useTimezone';
 import { type FC, useCallback, useMemo } from 'react';
 import type { SavedConversation } from 'types/assistant.types';
 import { AskAboutThis } from './AskAboutThis';
 import { Messages } from './Assistant.messages';
 import { BLOCK_CLASS } from './blocks/BlockCard';
+import { formatTime } from './blocks/blocks.utils';
 import { createShowBlockTool } from './blocks/showBlockTool';
 import {
   createChatCompletionsAdapter,
@@ -46,9 +48,11 @@ export const AssistantChat: FC<{ saved?: SavedConversation }> = ({ saved }) => {
   const { initialMessages, onFinish, saveError, save, getConversationId } =
     useChatSaver(saved);
   const pageTools = usePageTools(getConversationId);
+  const timezone = useTimezone();
   const adapter = useMemo(
     () =>
       createChatCompletionsAdapter({
+        timezone,
         createPanelTools: () => [
           createShowBlockTool(),
           createGuideTool(),
@@ -56,7 +60,14 @@ export const AssistantChat: FC<{ saved?: SavedConversation }> = ({ saved }) => {
           ...pageTools.map(toPanelTool),
         ],
       }),
-    [pageTools]
+    [pageTools, timezone]
+  );
+  const localeText = useMemo(
+    () => ({
+      messageTimestampLabel: (time: string) =>
+        formatTime(time, timezone, new Date()),
+    }),
+    [timezone]
   );
   const { scrollerRef, contentRef } = useStickToBottom();
   const refreshMyUsage = useRefreshMyUsage();
@@ -87,6 +98,7 @@ export const AssistantChat: FC<{ saved?: SavedConversation }> = ({ saved }) => {
           },
         },
       }}
+      localeText={localeText}
       roleDisplayNames={{ user: Messages.you, assistant: Messages.title }}
       // Neither side has a picture, and the avatar column takes a fifth of the panel.
       slots={{

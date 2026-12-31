@@ -1,5 +1,5 @@
 import type { ChatMessage, ChatMessageChunk } from '@mui/x-chat/headless';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AS_PAGE_NOTE,
   createChatCompletionsAdapter,
@@ -21,6 +21,18 @@ const pageTool = (name: string, inputSchema: object | null = null) =>
     origin: 'https://pmm.test',
     annotations: null,
   }) as WebMCP.Tool;
+
+const TIMEZONE = 'America/Montevideo';
+const NOW = new Date('2026-12-31T01:31:00Z');
+const asked = (question: string) =>
+  `${question}\n\n(Asked at 2026-12-30T22:31:00-03:00, America/Montevideo.)`;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const userMessage = (text: string): ChatMessage => ({
   id: 'u1',
@@ -120,6 +132,7 @@ const setup = (
     executeTool: vi.fn(async () => '{"page":"qan"}'),
   };
   const adapter = createChatCompletionsAdapter({
+    timezone: TIMEZONE,
     getModelContext: () => context,
     createPanelTools,
     fetch,
@@ -218,7 +231,7 @@ describe('createChatCompletionsAdapter', () => {
       type: 'message-metadata',
       metadata: {
         apiMessages: [
-          { role: 'user', content: 'What am I looking at?' },
+          { role: 'user', content: asked('What am I looking at?') },
           {
             role: 'assistant',
             content: null,
@@ -249,12 +262,12 @@ describe('createChatCompletionsAdapter', () => {
     expect(requests[0].body).toMatchObject({
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
-        { role: 'user', content: 'What am I looking at?' },
+        { role: 'user', content: asked('What am I looking at?') },
       ],
       tools: [{ type: 'function', function: { name: 'pmm_ui_current_view' } }],
     });
     expect(requests[1].body.messages.slice(1)).toEqual([
-      { role: 'user', content: 'What am I looking at?' },
+      { role: 'user', content: asked('What am I looking at?') },
       {
         role: 'assistant',
         content: null,
@@ -277,6 +290,27 @@ describe('createChatCompletionsAdapter', () => {
       },
       { role: 'tool', tool_call_id: 'call-1', content: '{"page":"qan"}' },
     ]);
+  });
+
+  it('gives the model the times of a result in the time zone of the user, and the chat as they came', async () => {
+    const { adapter, context, requests } = setup([
+      toolReply('call-1', 'pmm_ui_current_view', '{}'),
+      textReply('It began at 22:10.'),
+    ]);
+    context.executeTool.mockResolvedValueOnce('{"at":"2026-12-31T01:10:00Z"}');
+
+    const chunks = await readAll(await send(adapter, 'Since when?'));
+
+    expect(requests[1].body.messages.at(-1)).toEqual({
+      role: 'tool',
+      tool_call_id: 'call-1',
+      content: '{"at":"2026-12-30T22:10:00-03:00"}',
+    });
+    expect(chunks).toContainEqual({
+      type: 'tool-output-available',
+      toolCallId: 'call-1',
+      output: { at: '2026-12-31T01:10:00Z' },
+    });
   });
 
   it('gives the output of a panel tool to the chat and its text to the model', async () => {
@@ -449,7 +483,7 @@ describe('createChatCompletionsAdapter', () => {
       })
     );
 
-    const content = `How is db1?\n\n${AS_PAGE_NOTE}`;
+    const content = `${asked('How is db1?')}\n\n${AS_PAGE_NOTE}`;
     expect(requests[0].body.messages.at(-1)).toEqual({ role: 'user', content });
     expect(chunks).toContainEqual({
       type: 'message-metadata',
@@ -559,7 +593,7 @@ describe('createChatCompletionsAdapter', () => {
   it('sends the finished exchanges of the chat before the question', async () => {
     const { adapter, requests } = setup([textReply('ok')]);
     const apiMessages = [
-      { role: 'user', content: 'first' },
+      { role: 'user', content: asked('first') },
       { role: 'assistant', content: 'one' },
     ];
     const question = userMessage('second');
@@ -578,7 +612,7 @@ describe('createChatCompletionsAdapter', () => {
 
     expect(requests[0].body.messages.slice(1)).toEqual([
       ...apiMessages,
-      { role: 'user', content: 'second' },
+      { role: 'user', content: asked('second') },
     ]);
   });
 
@@ -629,7 +663,7 @@ describe('createChatCompletionsAdapter', () => {
       type: 'message-metadata',
       metadata: {
         apiMessages: [
-          { role: 'user', content: 'hi' },
+          { role: 'user', content: asked('hi') },
           { role: 'assistant', content: 'Part' },
         ],
       },
@@ -825,6 +859,7 @@ describe('createChatCompletionsAdapter', () => {
 
   it('needs the tools of the page', async () => {
     const adapter = createChatCompletionsAdapter({
+      timezone: TIMEZONE,
       getModelContext: () => undefined,
     });
 

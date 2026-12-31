@@ -5,6 +5,7 @@ import {
   PMM_BASE_PATH,
   PMM_LOGOUT_URL,
 } from 'lib/constants';
+import { RFC3339 } from './assistant/localTimes';
 
 const DASHBOARD_PATH = /^\/graph\/d\/([^/]+)/;
 const ALERT_RULE_PATH = /^\/graph\/alerting\/grafana\/([^/]+)\/view/;
@@ -21,6 +22,7 @@ export interface UiView {
   dashboard_uid?: string;
   alert_rule_uid?: string;
   assistant_page_id?: string;
+  // In Grafana syntax (now-6h) or RFC 3339.
   time_range?: { from: string; to: string };
   variables: Record<string, string[]>;
   qan?: {
@@ -46,6 +48,18 @@ const pageOf = (
     return 'pmm';
   }
   return dashboardUid === QAN_UID ? 'qan' : 'dashboard';
+};
+
+const UNIX_MS = /^\d{12,13}$/;
+
+// Grafana links have Unix milliseconds, which models get wrong when they turn them into a date.
+const fromGrafanaTime = (time: string) =>
+  UNIX_MS.test(time) ? new Date(Number(time)).toISOString() : time;
+
+// Grafana's links don't take an offset.
+export const toGrafanaTime = (time: string) => {
+  const ms = RFC3339.test(time.trim()) ? Date.parse(time) : NaN;
+  return Number.isNaN(ms) ? time : String(ms);
 };
 
 // The page that a notification links to. Anyone can write such a link, so only the UID of the rule is taken from it.
@@ -92,7 +106,10 @@ export const describeView = (
     dashboard_uid: dashboardUid,
     alert_rule_uid: alertRuleUid,
     assistant_page_id: assistantPageId,
-    time_range: from && to ? { from, to } : undefined,
+    time_range:
+      from && to
+        ? { from: fromGrafanaTime(from), to: fromGrafanaTime(to) }
+        : undefined,
     variables,
   };
 

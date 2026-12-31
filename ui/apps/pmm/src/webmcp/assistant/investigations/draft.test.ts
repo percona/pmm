@@ -107,10 +107,29 @@ describe('draftInvestigation', () => {
     const { role, content } = body.messages[1];
     expect(role).toBe('user');
     expect(content).toMatch(
-      /^It is 2026-12-30T10:00:00-05:00 in the time zone of the user, America\/New_York\.\n\nQuestion of 2026-12-30T14:10:00Z\n\nUser: Why is db1 slow\?\n\nTool result: rows x+/
+      /^It is 2026-12-30T10:00:00-05:00 in the time zone of the user, America\/New_York\.\n\nQuestion of 2026-12-30T09:10:00-05:00\n\nUser: Why is db1 slow\?\n\nTool result: rows x+/
     );
     expect(content).toMatch(/\n\nAssistant: An index is missing\.$/);
     expect(content).not.toContain('end');
+  });
+
+  it('gives the model the times of the chat in the time zone of the user', async () => {
+    const fetch = reply(event({ content: JSON.stringify(DRAFT) }, 'stop'));
+
+    await draftInvestigation(
+      exchange([
+        {
+          role: 'tool',
+          tool_call_id: 't1',
+          content: 'at 2026-12-30T14:05:00Z',
+        },
+      ]),
+      options()
+    );
+
+    expect(sent(fetch)[1]).toContain(
+      'Tool result: at 2026-12-30T09:05:00-05:00'
+    );
   });
 
   it('keeps the end of a long chat', async () => {
@@ -169,7 +188,7 @@ describe('draftInvestigation for an update', () => {
     const [system, content] = sent(fetch);
     expect(system).toBe(UPDATE_PROMPT);
     const [, record, older, last] =
-      /\n\nRecord: (.*)\n\nQuestion of 2026-12-30T14:10:00Z\n\n(.*)\n\n--- Newer answers ---\n\n(.*)$/s.exec(
+      /\n\nRecord: (.*)\n\nQuestion of 2026-12-30T09:10:00-05:00\n\n(.*)\n\n--- Newer answers ---\n\n(.*)$/s.exec(
         content
       ) ?? [];
     expect(JSON.parse(record)).toEqual({
@@ -183,7 +202,7 @@ describe('draftInvestigation for an update', () => {
     });
     expect(older).toMatch(/An index is missing\.$/);
     expect(last).toBe(
-      'Question of 2026-12-30T14:50:00Z\n\nUser: And now?\n\nAssistant: It is fast again.'
+      'Question of 2026-12-30T09:50:00-05:00\n\nUser: And now?\n\nAssistant: It is fast again.'
     );
   });
 

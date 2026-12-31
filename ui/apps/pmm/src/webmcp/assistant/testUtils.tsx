@@ -7,7 +7,7 @@ import {
   wrapWithSettings,
 } from 'utils/testUtils';
 import { TestWrapper } from 'utils/testWrapper';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import { Assistant } from './Assistant';
 import { AssistantProvider, useAssistant } from './assistantContext';
 
@@ -36,6 +36,17 @@ export const answerWith = (...replies: string[]) => {
     vi.fn(async () => new Response(queue.shift()))
   );
 };
+
+// A question as the model gets it, with the time it was asked.
+export const asked = (question: string, note = '') =>
+  expect.stringMatching(
+    new RegExp(
+      `^${[question, '(Asked at TIME, UTC.)', ...(note ? [note] : [])]
+        .join('\n\n')
+        .replace(/[.?()]/g, '\\$&')
+        .replace('TIME', '\\S+')}$`
+    )
+  );
 
 export const answered = () => screen.findByText('Done.');
 
