@@ -12,6 +12,7 @@ import { HISTOGRAM_HEIGHT, HISTOGRAM_MARGIN, MetricsTabs } from './Metrics.const
 import { MetricsProps } from './Metrics.types';
 import { getStyles } from './Metrics.styles';
 import { useHistogram } from './hooks/useHistogram';
+import { getPerQueryValue } from './Metrics.utils';
 import { TopQuery } from '../TopQuery/TopQuery';
 import { BarChart } from '../../BarChart/BarChart';
 import { OVERLAY_LOADER_SIZE } from '../Details.constants';
@@ -91,7 +92,7 @@ const Metrics: FC<MetricsProps> = ({
         <span className={styles.perQueryStats}>
           {item.metric.avg
             ? humanize.transform(item.metric.avg, item.pipeTypes.perQueryStatsPipe)
-            : (+item.metric.sum / +item.queryCount).toFixed(2) || '0'}
+            : getPerQueryValue(item.metric.sum, item.queryCount)}
         </span>
         {!!item.isLatencyChart && <Latency {...latencyChartProps} />}
       </div>
