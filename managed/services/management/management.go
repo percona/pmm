@@ -108,7 +108,7 @@ func nodeType(inputNodeType inventoryv1.NodeType) (models.NodeType, error) {
 	case inventoryv1.NodeType_NODE_TYPE_REMOTE_NODE:
 		return models.RemoteNodeType, nil
 	default:
-		return "", status.Errorf(codes.InvalidArgument, "Unsupported Node type %q.", inputNodeType)
+		return "", status.Errorf(codes.InvalidArgument, "Unsupported Node type %s.", inputNodeType)
 	}
 }
 

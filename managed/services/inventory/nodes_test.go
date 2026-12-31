@@ -75,7 +75,7 @@ func TestNodes(t *testing.T) {
 		_, err = ns.Remove(ctx, "00000000-0000-4000-8000-000000000005", false)
 		require.NoError(t, err)
 		getNodeResponse, err = ns.Get(ctx, &inventoryv1.GetNodeRequest{NodeId: "00000000-0000-4000-8000-000000000005"})
-		tests.AssertGRPCError(t, status.New(codes.NotFound, `Node with ID "00000000-0000-4000-8000-000000000005" not found.`), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, `Node with ID 00000000-0000-4000-8000-000000000005 not found.`), err)
 		assert.Nil(t, getNodeResponse)
 	})
 
@@ -225,7 +225,7 @@ func TestNodes(t *testing.T) {
 		require.NoError(t, err)
 
 		_, err = ns.AddRemoteRDSNode(ctx, &inventoryv1.AddRemoteRDSNodeParams{NodeName: "test2", Region: "test-region", Address: "test", InstanceId: "test-instance-2"})
-		expected := status.New(codes.AlreadyExists, `Node with address "test" and region "test-region" already exists.`)
+		expected := status.New(codes.AlreadyExists, `Node with address 'test' and region 'test-region' already exists.`)
 		tests.AssertGRPCError(t, expected, err)
 	})
 
@@ -267,7 +267,7 @@ func TestNodes(t *testing.T) {
 		defer teardown(t)
 
 		_, err := ns.Remove(ctx, "no-such-id", false)
-		tests.AssertGRPCError(t, status.New(codes.NotFound, `Node with ID "no-such-id" not found.`), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, `Node with ID no-such-id not found.`), err)
 	})
 
 	t.Run("RemovePMMServerNode", func(t *testing.T) {
@@ -302,7 +302,7 @@ func TestNodes(t *testing.T) {
 		require.NoError(t, err)
 
 		_, err = ns.Get(ctx, &inventoryv1.GetNodeRequest{NodeId: nodeID})
-		tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf("Node with ID %q not found.", nodeID)), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf("Node with ID %s not found.", nodeID)), err)
 	})
 
 	t.Run("RemoveReportsAServiceAccountWhichCouldNotBeDeleted", func(t *testing.T) {
@@ -328,7 +328,7 @@ func TestNodes(t *testing.T) {
 		assert.Contains(t, warning, "still live")
 
 		_, err = ns.Get(ctx, &inventoryv1.GetNodeRequest{NodeId: nodeID})
-		tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf("Node with ID %q not found.", nodeID)), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf("Node with ID %s not found.", nodeID)), err)
 	})
 
 	t.Run("RemoveDoesNotAskGrafanaAboutANodeWhichCannotHaveAnAccount", func(t *testing.T) {
@@ -457,7 +457,7 @@ func TestNodes(t *testing.T) {
 			require.NoError(t, err)
 
 			_, err = ns.Get(ctx, &inventoryv1.GetNodeRequest{NodeId: nodeID})
-			tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf("Node with ID %q not found.", nodeID)), err)
+			tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf("Node with ID %s not found.", nodeID)), err)
 		})
 	})
 }
@@ -500,7 +500,7 @@ func TestAddNode(t *testing.T) {
 		_, err = ns.Remove(ctx, nodeID, false)
 		require.NoError(t, err)
 		getNodeResponse, err = ns.Get(ctx, &inventoryv1.GetNodeRequest{NodeId: nodeID})
-		tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf("Node with ID %q not found.", nodeID)), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf("Node with ID %s not found.", nodeID)), err)
 		assert.Nil(t, getNodeResponse)
 	})
 
@@ -636,7 +636,7 @@ func TestAddNode(t *testing.T) {
 		_, err = ns.Remove(ctx, nodeID1, false)
 		require.NoError(t, err)
 		getNodeResponse, err = ns.Get(ctx, &inventoryv1.GetNodeRequest{NodeId: nodeID1})
-		tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf("Node with ID %q not found.", nodeID1)), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf("Node with ID %s not found.", nodeID1)), err)
 		assert.Nil(t, getNodeResponse)
 	})
 
@@ -656,7 +656,7 @@ func TestAddNode(t *testing.T) {
 				RemoteRds: &inventoryv1.AddRemoteRDSNodeParams{NodeName: "test2", Region: "test-region", Address: "test", InstanceId: "test-instance-2"},
 			},
 		})
-		expected := status.New(codes.AlreadyExists, `Node with address "test" and region "test-region" already exists.`)
+		expected := status.New(codes.AlreadyExists, `Node with address 'test' and region 'test-region' already exists.`)
 		tests.AssertGRPCError(t, expected, err)
 	})
 

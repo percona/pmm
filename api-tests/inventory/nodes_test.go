@@ -142,7 +142,7 @@ func TestGetNode(t *testing.T) {
 			Context: pmmapitests.Context,
 		}
 		res, err := client.Default.NodesService.GetNode(params)
-		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Node with ID \"pmm-not-found\" not found.")
+		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Node with ID pmm-not-found not found.")
 		assert.Nil(t, res)
 	})
 
@@ -470,7 +470,7 @@ func TestRemoveNode(t *testing.T) {
 			NodeID:  node.Generic.NodeID,
 			Context: pmmapitests.Context,
 		})
-		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Node with ID %q not found.", node.Generic.NodeID)
+		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Node with ID %s not found.", node.Generic.NodeID)
 		assert.Nil(t, getServiceResp)
 
 		listAgentsOK, err = client.Default.ServicesService.ListServices(&services.ListServicesParams{
@@ -527,14 +527,14 @@ func TestRemoveNode(t *testing.T) {
 			NodeID:  node.Generic.NodeID,
 			Context: pmmapitests.Context,
 		})
-		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Node with ID %q not found.", node.Generic.NodeID)
+		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Node with ID %s not found.", node.Generic.NodeID)
 		assert.Nil(t, getServiceResp)
 
 		listAgentsOK, err := client.Default.AgentsService.ListAgents(&agents.ListAgentsParams{
 			NodeID:  new(node.Generic.NodeID),
 			Context: pmmapitests.Context,
 		})
-		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Node with ID %q not found.", node.Generic.NodeID)
+		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Node with ID %s not found.", node.Generic.NodeID)
 		assert.Nil(t, listAgentsOK)
 	})
 
@@ -546,7 +546,7 @@ func TestRemoveNode(t *testing.T) {
 			NodeID:  nodeID,
 			Context: context.Background(),
 		})
-		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, `Node with ID %q not found.`, nodeID)
+		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, `Node with ID %s not found.`, nodeID)
 		assert.Nil(t, removeResp)
 	})
 

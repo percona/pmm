@@ -230,7 +230,7 @@ curl -X GET "https://your-pmm-server/v1/realtimeanalytics/sessions?cluster_name=
 ```json
 {
   "code": 5,
-  "message": "Service with ID '...' not found",
+  "message": "Service with ID <ID> not found.",
   "details": []
 }
 ```
@@ -241,7 +241,7 @@ curl -X GET "https://your-pmm-server/v1/realtimeanalytics/sessions?cluster_name=
 
 If PMM can't start a session, the request fails with an HTTP status and an error message. Match the message to its cause and fix it. PMM stops at the first check that fails, so after you fix one cause, you might get a different message:
 
-- HTTP `404`: `Service with ID "<ID>" not found.`
+- HTTP `404`: `Service with ID <ID> not found.`
 
     Check the service ID, or [list the services you can monitor](ref:list-rta-services) to get the correct one.
 

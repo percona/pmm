@@ -599,7 +599,7 @@ func TestUpdateService(t *testing.T) {
 				Mongodb: &managementv1.UpdateMongoDBServiceParams{},
 			},
 		})
-		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with name "no-such-service" not found.`), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with name 'no-such-service' not found.`), err)
 	})
 
 	t.Run("NoServiceParams", func(t *testing.T) {

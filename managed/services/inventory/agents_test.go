@@ -693,7 +693,7 @@ func TestAgents(t *testing.T) {
 			PmmAgentId: pmmAgent.GetPmmAgent().AgentId,
 			ServiceId:  "no-such-id",
 		})
-		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID "no-such-id" not found.`), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID no-such-id not found.`), err)
 	})
 
 	t.Run("RemoveNotFound", func(t *testing.T) {

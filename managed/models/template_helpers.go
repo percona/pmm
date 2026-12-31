@@ -41,7 +41,7 @@ func checkUniqueTemplateName(q *reform.Querier, name string) error {
 		return err
 	}
 
-	return status.Errorf(codes.AlreadyExists, "Template with name %q already exists.", name)
+	return status.Errorf(codes.AlreadyExists, "Template with name '%s' already exists.", name)
 }
 
 // FindTemplates returns saved notification rule templates.
@@ -69,7 +69,7 @@ func FindTemplateByName(q *reform.Querier, name string) (*Template, error) {
 	err := q.Reload(template)
 	if err != nil {
 		if errors.Is(err, reform.ErrNoRows) {
-			return nil, status.Errorf(codes.NotFound, "Template with name %q not found.", name)
+			return nil, status.Errorf(codes.NotFound, "Template with name '%s' not found.", name)
 		}
 		return nil, err
 	}

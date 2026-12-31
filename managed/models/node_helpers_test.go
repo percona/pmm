@@ -269,7 +269,7 @@ func TestNodeHelpers(t *testing.T) {
 		tests.AssertGRPCError(t, status.New(codes.PermissionDenied, `PMM Server node can't be removed.`), err)
 
 		err = models.RemoveNode(q, "NoSuchNode", models.RemoveRestrict)
-		tests.AssertGRPCError(t, status.New(codes.NotFound, `Node with ID "NoSuchNode" not found.`), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, `Node with ID NoSuchNode not found.`), err)
 
 		err = models.RemoveNode(q, "GenericNode", models.RemoveRestrict)
 		tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, `Node with ID "GenericNode" has agents.`), err)

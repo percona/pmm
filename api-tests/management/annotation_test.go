@@ -72,7 +72,7 @@ func TestAddAnnotation(t *testing.T) {
 			Context: pmmapitests.Context,
 		}
 		_, err := client.Default.ManagementService.AddAnnotation(params)
-		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, `Service with name "no-service" not found.`)
+		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, `Service with name 'no-service' not found.`)
 	})
 
 	t.Run("Non-existent node", func(t *testing.T) {
@@ -86,7 +86,7 @@ func TestAddAnnotation(t *testing.T) {
 			Context: pmmapitests.Context,
 		}
 		_, err := client.Default.ManagementService.AddAnnotation(params)
-		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, `Node with name "no-node" not found.`)
+		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, `Node with name 'no-node' not found.`)
 	})
 
 	t.Run("Tag length exceeded", func(t *testing.T) {

@@ -175,7 +175,7 @@ func TestGetService(t *testing.T) {
 			Context:   pmmapitests.Context,
 		}
 		res, err := client.Default.ServicesService.GetService(params)
-		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Service with ID \"pmm-not-found\" not found.")
+		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Service with ID pmm-not-found not found.")
 		assert.Nil(t, res)
 	})
 
@@ -268,14 +268,14 @@ func TestRemoveService(t *testing.T) {
 			ServiceID: serviceID,
 			Context:   pmmapitests.Context,
 		})
-		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Service with ID %q not found.", serviceID)
+		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Service with ID %s not found.", serviceID)
 		assert.Nil(t, getServiceResp)
 
 		listAgentsOK, err := client.Default.AgentsService.ListAgents(&agents.ListAgentsParams{
 			ServiceID: new(serviceID),
 			Context:   pmmapitests.Context,
 		})
-		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Service with ID %q not found.", serviceID)
+		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, "Service with ID %s not found.", serviceID)
 		assert.Nil(t, listAgentsOK)
 	})
 
@@ -288,7 +288,7 @@ func TestRemoveService(t *testing.T) {
 			Context:   pmmapitests.Context,
 		}
 		res, err := client.Default.ServicesService.RemoveService(params)
-		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, `Service with ID %q not found.`, serviceID)
+		pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, `Service with ID %s not found.`, serviceID)
 		assert.Nil(t, res)
 	})
 
@@ -374,7 +374,7 @@ func TestMySQLService(t *testing.T) {
 			Context: pmmapitests.Context,
 		}
 		res, err = client.Default.ServicesService.AddService(params)
-		pmmapitests.AssertAPIErrorf(t, err, 409, codes.AlreadyExists, "Service with name %q already exists.", serviceName)
+		pmmapitests.AssertAPIErrorf(t, err, 409, codes.AlreadyExists, "Service with name '%s' already exists.", serviceName)
 		if !assert.Nil(t, res) {
 			pmmapitests.RemoveServices(t, res.Payload.Mysql.ServiceID)
 		}
@@ -576,7 +576,7 @@ func TestMongoDBService(t *testing.T) {
 			Context: pmmapitests.Context,
 		}
 		res1, err := client.Default.ServicesService.AddService(params)
-		pmmapitests.AssertAPIErrorf(t, err, 409, codes.AlreadyExists, "Service with name %q already exists.", serviceName)
+		pmmapitests.AssertAPIErrorf(t, err, 409, codes.AlreadyExists, "Service with name '%s' already exists.", serviceName)
 		if !assert.Nil(t, res1) {
 			pmmapitests.RemoveServices(t, res1.Payload.Mongodb.ServiceID)
 		}
@@ -787,7 +787,7 @@ func TestPostgreSQLService(t *testing.T) {
 			Context: pmmapitests.Context,
 		}
 		res1, err := client.Default.ServicesService.AddService(params)
-		pmmapitests.AssertAPIErrorf(t, err, 409, codes.AlreadyExists, "Service with name %q already exists.", serviceName)
+		pmmapitests.AssertAPIErrorf(t, err, 409, codes.AlreadyExists, "Service with name '%s' already exists.", serviceName)
 		if !assert.Nil(t, res1) {
 			pmmapitests.RemoveServices(t, res1.Payload.Postgresql.ServiceID)
 		}
@@ -989,7 +989,7 @@ func TestProxySQLService(t *testing.T) {
 			Context: pmmapitests.Context,
 		}
 		res1, err := client.Default.ServicesService.AddService(params)
-		pmmapitests.AssertAPIErrorf(t, err, 409, codes.AlreadyExists, "Service with name %q already exists.", serviceName)
+		pmmapitests.AssertAPIErrorf(t, err, 409, codes.AlreadyExists, "Service with name '%s' already exists.", serviceName)
 		if !assert.Nil(t, res1) {
 			pmmapitests.RemoveServices(t, res1.Payload.Proxysql.ServiceID)
 		}
@@ -1236,7 +1236,7 @@ func TestExternalService(t *testing.T) {
 			Context: pmmapitests.Context,
 		}
 		res1, err := client.Default.ServicesService.AddService(params)
-		pmmapitests.AssertAPIErrorf(t, err, 409, codes.AlreadyExists, "Service with name %q already exists.", serviceName)
+		pmmapitests.AssertAPIErrorf(t, err, 409, codes.AlreadyExists, "Service with name '%s' already exists.", serviceName)
 		if !assert.Nil(t, res1) {
 			pmmapitests.RemoveServices(t, res1.Payload.External.ServiceID)
 		}

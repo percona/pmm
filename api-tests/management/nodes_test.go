@@ -171,7 +171,7 @@ func TestNodeRegister(t *testing.T) {
 				Body:    body,
 			}
 			_, err := client.Default.ManagementService.RegisterNode(&params)
-			wantErr := fmt.Sprintf("Node with address %q and region %q already exists.", body.Address, body.Region)
+			wantErr := fmt.Sprintf("Node with address '%s' and region '%s' already exists.", body.Address, body.Region)
 			pmmapitests.AssertAPIErrorf(t, err, 409, codes.AlreadyExists, wantErr)
 		})
 
@@ -470,7 +470,7 @@ func TestNodeRegister(t *testing.T) {
 			},
 		}
 		registerOK, err := client.Default.ManagementService.RegisterNode(&params)
-		pmmapitests.AssertAPIErrorf(t, err, 400, codes.InvalidArgument, `Unsupported Node type "NODE_TYPE_UNSPECIFIED".`)
+		pmmapitests.AssertAPIErrorf(t, err, 400, codes.InvalidArgument, `Unsupported Node type NODE_TYPE_UNSPECIFIED.`)
 		require.Nil(t, registerOK)
 	})
 }

@@ -177,7 +177,7 @@ pmmTest(
     await storageLocationsPage.fillS3Location(location.name);
     await storageLocationsPage.buttons.addLocation.click();
     await expect(storageLocationsPage.messages.popUp).toContainText(
-      `Location with name "${location.name}" already exists.`,
+      `Location with name '${location.name}' already exists.`,
       { timeout: Timeouts.THIRTY_SECONDS },
     );
   },
@@ -232,7 +232,7 @@ pmmTest(
     await storageLocationsPage.openDeleteModal(location.name);
     await storageLocationsPage.buttons.confirmDelete.click();
     await expect(storageLocationsPage.messages.popUp).toContainText(
-      `backup location with ID "${locationId}" has artifacts.`,
+      `backup location with ID ${locationId} has artifacts.`,
       { timeout: Timeouts.THIRTY_SECONDS },
     );
   },
@@ -369,7 +369,7 @@ pmmTest(
       });
       await storageLocationsPage.buttons.confirmDelete.click();
       await expect(storageLocationsPage.messages.popUp).toContainText(
-        `backup location with ID "${locationId}" has artifacts.`,
+        `backup location with ID ${locationId} has artifacts.`,
         { timeout: Timeouts.THIRTY_SECONDS },
       );
       await storageLocationsPage.buttons.closeAlert.click();

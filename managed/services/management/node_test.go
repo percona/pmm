@@ -158,7 +158,7 @@ func TestNodeService(t *testing.T) {
 				Reregister: false,
 			})
 
-			tests.AssertGRPCError(t, status.New(codes.AlreadyExists, `Node with address "some.address.org" and region "region" already exists.`), err)
+			tests.AssertGRPCError(t, status.New(codes.AlreadyExists, `Node with address 'some.address.org' and region 'region' already exists.`), err)
 		})
 
 		t.Run("Reregister-force", func(t *testing.T) {
@@ -262,7 +262,7 @@ func TestNodeService(t *testing.T) {
 			require.ErrorIs(t, err, errGrafana)
 
 			_, err = models.FindNodeByName(s.db.Querier, nodeName)
-			tests.AssertGRPCError(t, status.Newf(codes.NotFound, "Node with name %q not found.", nodeName), err)
+			tests.AssertGRPCError(t, status.Newf(codes.NotFound, "Node with name '%s' not found.", nodeName), err)
 		})
 
 		t.Run("Unregister-protected", func(t *testing.T) {
@@ -757,7 +757,7 @@ func TestNodeService(t *testing.T) {
 			})
 
 			assert.Nil(t, node)
-			tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf("Node with ID %q not found.", nodeID)), err)
+			tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf("Node with ID %s not found.", nodeID)), err)
 		})
 
 		t.Run("should return an error if the node_id parameter is empty", func(t *testing.T) {

@@ -238,7 +238,7 @@ func TestModifyTemplatesAPI(t *testing.T) {
 				},
 				Context: pmmapitests.Context,
 			})
-			pmmapitests.AssertAPIErrorf(t, err, 409, codes.AlreadyExists, fmt.Sprintf("Template with name \"%s\" already exists.", name))
+			pmmapitests.AssertAPIErrorf(t, err, 409, codes.AlreadyExists, fmt.Sprintf("Template with name '%s' already exists.", name))
 		})
 
 		t.Run("invalid yaml", func(t *testing.T) {
@@ -317,7 +317,7 @@ func TestModifyTemplatesAPI(t *testing.T) {
 				},
 				Context: pmmapitests.Context,
 			})
-			pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, fmt.Sprintf("Template with name \"%s\" not found.", name))
+			pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, fmt.Sprintf("Template with name '%s' not found.", name))
 		})
 
 		t.Run("invalid yaml", func(t *testing.T) {
@@ -411,7 +411,7 @@ func TestModifyTemplatesAPI(t *testing.T) {
 				Name:    name,
 				Context: pmmapitests.Context,
 			})
-			pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, fmt.Sprintf("Template with name \"%s\" not found.", name))
+			pmmapitests.AssertAPIErrorf(t, err, 404, codes.NotFound, fmt.Sprintf("Template with name '%s' not found.", name))
 		})
 	})
 }

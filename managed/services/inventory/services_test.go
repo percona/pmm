@@ -137,7 +137,7 @@ func TestServices(t *testing.T) {
 		err = ss.Remove(ctx, "00000000-0000-4000-8000-000000000005", false)
 		require.NoError(t, err)
 		actualService, err = ss.Get(ctx, "00000000-0000-4000-8000-000000000005")
-		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID "00000000-0000-4000-8000-000000000005" not found.`), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID 00000000-0000-4000-8000-000000000005 not found.`), err)
 		assert.Nil(t, actualService)
 	})
 
@@ -191,7 +191,7 @@ func TestServices(t *testing.T) {
 		require.NoError(t, err)
 
 		_, err = ss.Get(ctx, mySQLService.ServiceId)
-		tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Service with ID "%s" not found.`, mySQLService.ServiceId)), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Service with ID %s not found.`, mySQLService.ServiceId)), err)
 
 		_, err = as.Get(ctx, rdsAgent.GetRdsExporter().AgentId)
 		tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Agent with ID %s not found.`, rdsAgent.GetRdsExporter().AgentId)), err)
@@ -200,7 +200,7 @@ func TestServices(t *testing.T) {
 		tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Agent with ID %s not found.`, mySQLAgent.GetMysqldExporter().AgentId)), err)
 
 		_, err = ns.Get(ctx, &inventoryv1.GetNodeRequest{NodeId: node.NodeId})
-		tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Node with ID "%s" not found.`, node.NodeId)), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Node with ID %s not found.`, node.NodeId)), err)
 	})
 
 	t.Run("AzureServiceRemoving", func(t *testing.T) {
@@ -252,7 +252,7 @@ func TestServices(t *testing.T) {
 		require.NoError(t, err)
 
 		_, err = ss.Get(ctx, mySQLService.ServiceId)
-		tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Service with ID "%s" not found.`, mySQLService.ServiceId)), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Service with ID %s not found.`, mySQLService.ServiceId)), err)
 
 		_, err = as.Get(ctx, azureAgent.GetAzureDatabaseExporter().AgentId)
 		tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Agent with ID %s not found.`, azureAgent.GetAzureDatabaseExporter().AgentId)), err)
@@ -261,7 +261,7 @@ func TestServices(t *testing.T) {
 		tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Agent with ID %s not found.`, mySQLAgent.GetMysqldExporter().AgentId)), err)
 
 		_, err = ns.Get(ctx, &inventoryv1.GetNodeRequest{NodeId: node.NodeId})
-		tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Node with ID "%s" not found.`, node.NodeId)), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Node with ID %s not found.`, node.NodeId)), err)
 	})
 
 	t.Run("BasicMySQLWithSocket", func(t *testing.T) {
@@ -299,7 +299,7 @@ func TestServices(t *testing.T) {
 		err = ss.Remove(ctx, "00000000-0000-4000-8000-000000000005", false)
 		require.NoError(t, err)
 		actualService, err = ss.Get(ctx, "00000000-0000-4000-8000-000000000005")
-		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID "00000000-0000-4000-8000-000000000005" not found.`), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID 00000000-0000-4000-8000-000000000005 not found.`), err)
 		assert.Nil(t, actualService)
 	})
 
@@ -374,7 +374,7 @@ func TestServices(t *testing.T) {
 		err = ss.Remove(ctx, "00000000-0000-4000-8000-000000000005", false)
 		require.NoError(t, err)
 		actualService, err = ss.Get(ctx, "00000000-0000-4000-8000-000000000005")
-		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID "00000000-0000-4000-8000-000000000005" not found.`), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID 00000000-0000-4000-8000-000000000005 not found.`), err)
 		assert.Nil(t, actualService)
 	})
 
@@ -416,7 +416,7 @@ func TestServices(t *testing.T) {
 			err = ss.Remove(ctx, "00000000-0000-4000-8000-000000000005", false)
 			require.NoError(t, err)
 			actualService, err = ss.Get(ctx, "00000000-0000-4000-8000-000000000005")
-			tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID "00000000-0000-4000-8000-000000000005" not found.`), err)
+			tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID 00000000-0000-4000-8000-000000000005 not found.`), err)
 			assert.Nil(t, actualService)
 		})
 
@@ -455,7 +455,7 @@ func TestServices(t *testing.T) {
 			err = ss.Remove(ctx, "00000000-0000-4000-8000-000000000005", false)
 			require.NoError(t, err)
 			actualService, err = ss.Get(ctx, "00000000-0000-4000-8000-000000000005")
-			tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID "00000000-0000-4000-8000-000000000005" not found.`), err)
+			tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID 00000000-0000-4000-8000-000000000005 not found.`), err)
 			assert.Nil(t, actualService)
 		})
 
@@ -534,7 +534,7 @@ func TestServices(t *testing.T) {
 			err = ss.Remove(ctx, "00000000-0000-4000-8000-000000000005", false)
 			require.NoError(t, err)
 			actualService, err = ss.Get(ctx, "00000000-0000-4000-8000-000000000005")
-			tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID "00000000-0000-4000-8000-000000000005" not found.`), err)
+			tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID 00000000-0000-4000-8000-000000000005 not found.`), err)
 			assert.Nil(t, actualService)
 		})
 
@@ -572,7 +572,7 @@ func TestServices(t *testing.T) {
 			err = ss.Remove(ctx, "00000000-0000-4000-8000-000000000005", false)
 			require.NoError(t, err)
 			actualService, err = ss.Get(ctx, "00000000-0000-4000-8000-000000000005")
-			tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID "00000000-0000-4000-8000-000000000005" not found.`), err)
+			tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID 00000000-0000-4000-8000-000000000005 not found.`), err)
 			assert.Nil(t, actualService)
 		})
 
@@ -650,7 +650,7 @@ func TestServices(t *testing.T) {
 		err = ss.Remove(ctx, "00000000-0000-4000-8000-000000000005", false)
 		require.NoError(t, err)
 		actualService, err = ss.Get(ctx, "00000000-0000-4000-8000-000000000005")
-		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID "00000000-0000-4000-8000-000000000005" not found.`), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID 00000000-0000-4000-8000-000000000005 not found.`), err)
 		assert.Nil(t, actualService)
 	})
 
@@ -688,7 +688,7 @@ func TestServices(t *testing.T) {
 		err = ss.Remove(ctx, "00000000-0000-4000-8000-000000000005", false)
 		require.NoError(t, err)
 		actualService, err = ss.Get(ctx, "00000000-0000-4000-8000-000000000005")
-		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID "00000000-0000-4000-8000-000000000005" not found.`), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID 00000000-0000-4000-8000-000000000005 not found.`), err)
 		assert.Nil(t, actualService)
 	})
 
@@ -758,7 +758,7 @@ func TestServices(t *testing.T) {
 		err = ss.Remove(ctx, "00000000-0000-4000-8000-000000000005", false)
 		require.NoError(t, err)
 		actualService, err = ss.Get(ctx, "00000000-0000-4000-8000-000000000005")
-		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID "00000000-0000-4000-8000-000000000005" not found.`), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID 00000000-0000-4000-8000-000000000005 not found.`), err)
 		assert.Nil(t, actualService)
 	})
 
@@ -796,7 +796,7 @@ func TestServices(t *testing.T) {
 		err = ss.Remove(ctx, "00000000-0000-4000-8000-000000000005", false)
 		require.NoError(t, err)
 		actualService, err = ss.Get(ctx, "00000000-0000-4000-8000-000000000005")
-		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID "00000000-0000-4000-8000-000000000005" not found.`), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID 00000000-0000-4000-8000-000000000005 not found.`), err)
 		assert.Nil(t, actualService)
 	})
 
@@ -828,7 +828,7 @@ func TestServices(t *testing.T) {
 			Address:     new("127.0.0.1"),
 			Port:        new(uint16(3306)),
 		})
-		tests.AssertGRPCError(t, status.New(codes.AlreadyExists, `Service with name "test-mysql" already exists.`), err)
+		tests.AssertGRPCError(t, status.New(codes.AlreadyExists, `Service with name 'test-mysql' already exists.`), err)
 	})
 
 	t.Run("AddNodeNotFound", func(t *testing.T) {
@@ -841,7 +841,7 @@ func TestServices(t *testing.T) {
 			Address:     new("127.0.0.1"),
 			Port:        new(uint16(3306)),
 		})
-		tests.AssertGRPCError(t, status.New(codes.NotFound, `Node with ID "no-such-id" not found.`), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, `Node with ID no-such-id not found.`), err)
 	})
 
 	t.Run("RemoveNotFound", func(t *testing.T) {
@@ -849,7 +849,7 @@ func TestServices(t *testing.T) {
 		defer teardown(t)
 
 		err := ss.Remove(ctx, "no-such-id", false)
-		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID "no-such-id" not found.`), err)
+		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID no-such-id not found.`), err)
 	})
 
 	t.Run("MongoDB", func(t *testing.T) {
@@ -887,7 +887,7 @@ func TestServices(t *testing.T) {
 			err = ss.Remove(ctx, "00000000-0000-4000-8000-000000000005", false)
 			require.NoError(t, err)
 			actualService, err = ss.Get(ctx, "00000000-0000-4000-8000-000000000005")
-			tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID "00000000-0000-4000-8000-000000000005" not found.`), err)
+			tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID 00000000-0000-4000-8000-000000000005 not found.`), err)
 			assert.Nil(t, actualService)
 		})
 

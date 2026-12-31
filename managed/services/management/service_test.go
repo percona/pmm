@@ -108,7 +108,7 @@ func TestServiceService(t *testing.T) {
 
 			response, err := s.RemoveService(ctx, &managementv1.RemoveServiceRequest{ServiceId: "some-service-name"})
 			assert.Nil(t, response)
-			tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with name "some-service-name" not found.`), err)
+			tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with name 'some-service-name' not found.`), err)
 		})
 
 		t.Run("Wrong service type", func(t *testing.T) {
@@ -163,7 +163,7 @@ func TestServiceService(t *testing.T) {
 
 			service, err = models.FindServiceByID(s.db.Querier, service.ServiceID)
 			assert.Nil(t, service)
-			tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID "00000000-0000-4000-8000-000000000005" not found.`), err)
+			tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID 00000000-0000-4000-8000-000000000005 not found.`), err)
 		})
 
 		t.Run("RDS", func(t *testing.T) {
@@ -209,7 +209,7 @@ func TestServiceService(t *testing.T) {
 			require.NoError(t, err)
 
 			_, err = models.FindServiceByID(s.db.Querier, service.ServiceID)
-			tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Service with ID "%s" not found.`, service.ServiceID)), err)
+			tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Service with ID %s not found.`, service.ServiceID)), err)
 
 			_, err = models.FindAgentByID(s.db.Querier, mysqldExporter.AgentID)
 			tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Agent with ID %s not found.`, mysqldExporter.AgentID)), err)
@@ -218,7 +218,7 @@ func TestServiceService(t *testing.T) {
 			tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Agent with ID %s not found.`, rdsExporter.AgentID)), err)
 
 			_, err = models.FindNodeByID(s.db.Querier, node.NodeID)
-			tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Node with ID "%s" not found.`, node.NodeID)), err)
+			tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Node with ID %s not found.`, node.NodeID)), err)
 		})
 
 		t.Run("Azure", func(t *testing.T) {
@@ -263,7 +263,7 @@ func TestServiceService(t *testing.T) {
 			require.NoError(t, err)
 
 			_, err = models.FindServiceByID(s.db.Querier, service.ServiceID)
-			tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Service with ID "%s" not found.`, service.ServiceID)), err)
+			tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Service with ID %s not found.`, service.ServiceID)), err)
 
 			_, err = models.FindAgentByID(s.db.Querier, mysqldExporter.AgentID)
 			tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Agent with ID %s not found.`, mysqldExporter.AgentID)), err)
@@ -272,7 +272,7 @@ func TestServiceService(t *testing.T) {
 			tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Agent with ID %s not found.`, azureExporter.AgentID)), err)
 
 			_, err = models.FindNodeByID(s.db.Querier, node.NodeID)
-			tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Node with ID "%s" not found.`, node.NodeID)), err)
+			tests.AssertGRPCError(t, status.New(codes.NotFound, fmt.Sprintf(`Node with ID %s not found.`, node.NodeID)), err)
 		})
 	})
 
