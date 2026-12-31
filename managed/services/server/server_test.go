@@ -447,12 +447,14 @@ func TestServer(t *testing.T) {
 			change  *serverv1.ChangeOtelSettings
 			trigger bool
 		}{
-			{&serverv1.ChangeOtelSettings{CollectorEnabled: new(false), DiskPauseEnabled: new(true)}, false},
+			{&serverv1.ChangeOtelSettings{CollectorEnabled: new(false), DiskPauseEnabled: new(true)}, true},
+			{&serverv1.ChangeOtelSettings{DiskPauseEnabled: new(false)}, false},
+			{&serverv1.ChangeOtelSettings{DiskPauseEnabled: new(true)}, false},
 			{&serverv1.ChangeOtelSettings{CollectorEnabled: new(true)}, true},
 			{&serverv1.ChangeOtelSettings{CollectorEnabled: new(true), LogsRetentionDays: new(uint32(4))}, false},
 			{&serverv1.ChangeOtelSettings{DiskPauseEnabled: new(false)}, true},
 			{&serverv1.ChangeOtelSettings{DiskPauseEnabled: new(true)}, true},
-			{&serverv1.ChangeOtelSettings{CollectorEnabled: new(false)}, false},
+			{&serverv1.ChangeOtelSettings{CollectorEnabled: new(false)}, true},
 		} {
 			cleaner := newMockOtelCleaner(t)
 			if c.trigger {

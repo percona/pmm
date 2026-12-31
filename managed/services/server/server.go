@@ -852,9 +852,9 @@ func (s *Server) ChangeSettings(ctx context.Context, req *serverv1.ChangeSetting
 		s.agentsState.RequestStateUpdate(ctx, internalPgQANAgentID)
 	}
 
-	if newSettings.IsOtelCollectorEnabled() && (!oldSettings.IsOtelCollectorEnabled() ||
-		newSettings.IsOtelDiskPauseEnabled() != oldSettings.IsOtelDiskPauseEnabled()) {
-		// The collector may be waiting for the answer.
+	if newSettings.IsOtelCollectorEnabled() != oldSettings.IsOtelCollectorEnabled() ||
+		newSettings.IsOtelCollectorEnabled() && newSettings.IsOtelDiskPauseEnabled() != oldSettings.IsOtelDiskPauseEnabled() {
+		// The collector may be waiting for the answer. When OTEL is off, the cleaner forgets the last one.
 		s.otelCleaner.Trigger()
 	}
 

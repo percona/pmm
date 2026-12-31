@@ -33,7 +33,7 @@ import (
 
 const (
 	cleanInterval = 2 * time.Minute
-	// Until the first check is stored, the collector waits.
+	// While OTEL is off, and until the first check is stored. The collector waits for that check.
 	firstCheckInterval = 10 * time.Second
 )
 
@@ -166,7 +166,7 @@ func (c *Cleaner) Run(ctx context.Context) {
 	}
 }
 
-// pass does all checks once. It returns false while the collector still waits for the first check.
+// pass does all checks once. It returns false while OTEL is off or the collector still waits for the first check.
 func (c *Cleaner) pass(ctx context.Context) (bool, error) {
 	q := c.db.WithContext(ctx)
 	settings, err := models.GetSettings(q)
@@ -177,14 +177,19 @@ func (c *Cleaner) pass(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if !settings.IsOtelCollectorEnabled() {
-		// Another PMM Server may use the same database, so nothing is deleted.
-		c.clearGauges()
-		return true, nil
-	}
 	state, err := models.GetOtelState(q)
 	if err != nil {
 		return false, err
+	}
+	if !settings.IsOtelCollectorEnabled() {
+		// Another PMM Server may use the same database, so nothing is deleted.
+		c.clearGauges()
+		if state.EvaluatedAt == nil {
+			return false, nil
+		}
+		// What the last check found can be wrong when OTEL is on again.
+		state.EvaluatedAt = nil
+		return false, models.SaveOtelState(q, state)
 	}
 
 	var errs []error

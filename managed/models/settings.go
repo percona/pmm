@@ -98,7 +98,7 @@ type OtelState struct {
 	// DiskPaused stays true until the disks have space again, also while PauseReason is another one.
 	DiskPaused      bool
 	DiskUsedPercent uint32
-	// EvaluatedAt is nil until the first check.
+	// EvaluatedAt is nil until the first check after OTEL was turned on.
 	EvaluatedAt *time.Time
 }
 

@@ -658,12 +658,54 @@ func TestCleanerIdleWhileOtelOff(t *testing.T) {
 	tc.overCap.Set(1)
 	tc.ingestPaused.Set(1)
 	tc.unreachable.Set(1)
-	tc.pg.ExpectQuery("SELECT settings FROM settings").WillReturnRows(row(disabledRow))
-	tc.requirePass(t)
+	// The collector must wait for a new check when OTEL is on again.
+	tc.expectStartWithDisk(disabledRow, models.OtelPausedByDatasource, true, true)
+	tc.pg.ExpectExec(updateState).WithArgs(models.OtelPausedByDatasource, true, 42, nil).WillReturnResult(sqlmock.NewResult(0, 1))
+	evaluated, err := tc.pass(t.Context())
+	require.NoError(t, err)
+	assert.False(t, evaluated)
 
 	assert.Zero(t, testutil.ToFloat64(tc.overCap))
 	assert.Zero(t, testutil.ToFloat64(tc.ingestPaused))
 	assert.Zero(t, testutil.ToFloat64(tc.unreachable))
+
+	// The state is stored once.
+	tc.expectStart(disabledRow, "", false)
+	_, err = tc.pass(t.Context())
+	require.NoError(t, err)
+
+	tc.expectStart(disabledRow, "", true)
+	tc.pg.ExpectExec(updateState).WithArgs("", false, 42, nil).WillReturnError(errors.New("connection refused"))
+	_, err = tc.pass(t.Context())
+	require.ErrorContains(t, err, "connection refused")
+}
+
+// In HA, the replica that turns OTEL on can't trigger the cleaner of the leader.
+func TestCleanerNoticesSoonThatOtelIsOn(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		tc := newTestCleaner(t, 1)
+		start := time.Now()
+		var checked time.Duration
+		tc.now = func() time.Time {
+			checked = time.Since(start)
+			return testNow
+		}
+		tc.expectStart(disabledRow, "", false)
+		tc.expectStart(enabledRow, "", false)
+		tc.expectRead(errNoRight)
+		tc.expectHost(0, 95, part{id: "20261010", size: 1})
+		tc.expectToday()
+		tc.expectState("disk", 95)
+
+		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+		defer cancel()
+		go tc.Run(ctx)
+		<-ctx.Done()
+		synctest.Wait()
+		assert.Equal(t, 10*time.Second, checked)
+	})
 }
 
 func TestCleanerPausesWhileDatasourceReadsLogs(t *testing.T) {
@@ -768,7 +810,13 @@ func TestCleanerLogsAFailureOnce(t *testing.T) {
 		for _, text := range []string{"port 1", "port 2", "", "port 3"} {
 			e := tc.pg.ExpectQuery("SELECT settings FROM settings")
 			if text == "" {
-				e.WillReturnRows(row(disabledRow))
+				e.WillReturnRows(row(enabledRow))
+				tc.pg.ExpectQuery("SELECT pause_reason, disk_paused, disk_used_percent, evaluated_at FROM otel_state").
+					WillReturnRows(row("", false, 42, testNow))
+				tc.expectRead(errNoRight)
+				tc.expectHost(0, 10, part{id: "20261010", size: 1})
+				tc.expectToday()
+				tc.expectState("", 10)
 				continue
 			}
 			e.WillReturnError(errors.New(text))
