@@ -227,6 +227,20 @@
                             {
                                 "id": "displayName",
                                 "value": "Lag (seconds)"
+                            },
+                            {
+                                "id": "mappings",
+                                "value": [
+                                    {
+                                        "options": {
+                                            "-1": {
+                                                "index": 0,
+                                                "text": "idle"
+                                            }
+                                        },
+                                        "type": "value"
+                                    }
+                                ]
                             }
                         ]
                     },
@@ -287,7 +301,7 @@
                 {
                     "editorMode": "code",
                     "exemplar": false,
-                    "expr": "max by (client_addr,state,sync_state)(max_over_time(pg_custom_stat_replication_flush_lag_seconds{environment=~\"$environment\",cluster=~\"$cluster\",node_name=~\"$node_name\"}[$__range]))\n",
+                    "expr": "(max by (client_addr,state,sync_state)(max_over_time(pg_custom_stat_replication_flush_lag_seconds{environment=~\"$environment\",cluster=~\"$cluster\",node_name=~\"$node_name\"}[$__range])) and on (client_addr,state,sync_state) max by (client_addr,state,sync_state)(last_over_time(pg_custom_stat_replication_replay_lsn_bytes{environment=~\"$environment\",cluster=~\"$cluster\",node_name=~\"$node_name\"}))) or on (client_addr,state,sync_state) (max by (client_addr,state,sync_state)(last_over_time(pg_custom_stat_replication_replay_lsn_bytes{environment=~\"$environment\",cluster=~\"$cluster\",node_name=~\"$node_name\"})) * 0 - 1)",
                     "format": "table",
                     "instant": true,
                     "legendFormat": "__auto",
