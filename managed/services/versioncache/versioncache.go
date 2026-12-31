@@ -38,7 +38,7 @@ var (
 
 // Versioner contains method for retrieving versions of different software.
 type Versioner interface {
-	GetVersions(pmmAgentID string, softwares []agents.Software) ([]agents.Version, error)
+	GetVersions(ctx context.Context, pmmAgentID string, softwares []agents.Software) ([]agents.Version, error)
 }
 
 // Service is responsible for caching service software versions in the DB.
@@ -142,7 +142,7 @@ func (s *Service) findServiceForUpdate() (*service, error) {
 
 // updateVersionsForNextService tries to find a service that needs update and performs update if such service is found.
 // Returns desired time interval to wait before next call of the updateVersionsForNextService.
-func (s *Service) updateVersionsForNextService() (time.Duration, error) {
+func (s *Service) updateVersionsForNextService(ctx context.Context) (time.Duration, error) {
 	serviceForUpdate, err := s.findServiceForUpdate()
 	if err != nil {
 		return minCheckInterval, err
@@ -157,7 +157,7 @@ func (s *Service) updateVersionsForNextService() (time.Duration, error) {
 		return minCheckInterval, fmt.Errorf("no required software found for service type %q: %w", serviceForUpdate.ServiceType, ErrInvalidArgument)
 	}
 
-	versions, err := s.v.GetVersions(serviceForUpdate.PMMAgentID, softwareList)
+	versions, err := s.v.GetVersions(ctx, serviceForUpdate.PMMAgentID, softwareList)
 	if err != nil {
 		return minCheckInterval, err
 	}
@@ -225,7 +225,7 @@ func (s *Service) Run(ctx context.Context) {
 
 		s.l.Infof("Updating versions...")
 
-		ca, err := s.updateVersionsForNextService()
+		ca, err := s.updateVersionsForNextService(ctx)
 		if err != nil {
 			s.l.Warn(err)
 		}

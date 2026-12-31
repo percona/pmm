@@ -48,14 +48,14 @@ func NewCompatibilityService(db *reform.DB, v versioner) *CompatibilityService {
 }
 
 // checkCompatibility contains compatibility checking logic.
-func (s *CompatibilityService) checkCompatibility(serviceModel *models.Service, agentModel *models.Agent) (string, error) {
+func (s *CompatibilityService) checkCompatibility(ctx context.Context, serviceModel *models.Service, agentModel *models.Agent) (string, error) {
 	softwareList := agents.GetRequiredBackupSoftwareList(serviceModel.ServiceType)
 	if len(softwareList) == 0 {
 		s.l.Infof("Required backup software is not specified for %s service type.", serviceModel.ServiceType)
 		return "", nil
 	}
 
-	svs, err := s.v.GetVersions(agentModel.AgentID, softwareList)
+	svs, err := s.v.GetVersions(ctx, agentModel.AgentID, softwareList)
 	if err != nil {
 		return "", err
 	}
@@ -172,7 +172,7 @@ func (s *CompatibilityService) CheckSoftwareCompatibilityForService(ctx context.
 		}
 	}
 
-	return s.checkCompatibility(serviceModel, agentModel)
+	return s.checkCompatibility(ctx, serviceModel, agentModel)
 }
 
 // FindArtifactCompatibleServices searches compatible services which can be used to restore an artifact to.

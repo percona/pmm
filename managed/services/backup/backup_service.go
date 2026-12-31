@@ -223,9 +223,9 @@ func (s *Service) PerformBackup(ctx context.Context, params PerformBackupParams)
 
 	switch svc.ServiceType {
 	case models.MySQLServiceType:
-		err = s.jobsService.StartMySQLBackupJob(job.ID, job.PMMAgentID, 0, name, dbConfig, locationConfig, params.Folder)
+		err = s.jobsService.StartMySQLBackupJob(ctx, job.ID, job.PMMAgentID, 0, name, dbConfig, locationConfig, params.Folder)
 	case models.MongoDBServiceType:
-		err = s.jobsService.StartMongoDBBackupJob(svc, job.ID, job.PMMAgentID, 0, name,
+		err = s.jobsService.StartMongoDBBackupJob(ctx, svc, job.ID, job.PMMAgentID, 0, name,
 			job.Data.MongoDBBackup.Mode, job.Data.MongoDBBackup.DataModel, locationConfig, params.Folder)
 	case models.PostgreSQLServiceType,
 		models.ProxySQLServiceType,
@@ -395,7 +395,7 @@ func (s *Service) RestoreBackup(ctx context.Context, serviceID, artifactID strin
 		return "", errTx
 	}
 
-	err = s.startRestoreJob(&params)
+	err = s.startRestoreJob(ctx, &params)
 	if err != nil {
 		return "", err
 	}
@@ -441,6 +441,7 @@ func (s *Service) SwitchMongoPITR(ctx context.Context, serviceID string, enabled
 	}
 
 	return s.agentService.PBMSwitchPITR(
+		ctx,
 		pmmAgentID,
 		dsn,
 		agent.Files(),
@@ -449,7 +450,7 @@ func (s *Service) SwitchMongoPITR(ctx context.Context, serviceID string, enabled
 	)
 }
 
-func (s *Service) startRestoreJob(params *restoreJobParams) error {
+func (s *Service) startRestoreJob(ctx context.Context, params *restoreJobParams) error {
 	locationConfig := &models.BackupLocationConfig{
 		FilesystemConfig: params.LocationModel.FilesystemConfig,
 		S3Config:         params.LocationModel.S3Config,
@@ -458,6 +459,7 @@ func (s *Service) startRestoreJob(params *restoreJobParams) error {
 	switch params.Service.ServiceType {
 	case models.MySQLServiceType:
 		return s.jobsService.StartMySQLRestoreBackupJob(
+			ctx,
 			params.JobID,
 			params.AgentID,
 			params.Service.ServiceID, // TODO: It seems that this parameter is redundant
@@ -468,6 +470,7 @@ func (s *Service) startRestoreJob(params *restoreJobParams) error {
 		)
 	case models.MongoDBServiceType:
 		return s.jobsService.StartMongoDBRestoreBackupJob(
+			ctx,
 			params.Service,
 			params.JobID,
 			params.AgentID,

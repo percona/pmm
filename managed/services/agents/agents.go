@@ -60,7 +60,7 @@ func (a *AgentService) Logs(ctx context.Context, pmmAgentID, agentID string, lim
 }
 
 // PBMSwitchPITR switches Point-in-Time Recovery feature for pbm on the pmm-agent.
-func (a *AgentService) PBMSwitchPITR(pmmAgentID, dsn string, files map[string]string, tdp *models.DelimiterPair, enabled bool) error {
+func (a *AgentService) PBMSwitchPITR(ctx context.Context, pmmAgentID, dsn string, files map[string]string, tdp *models.DelimiterPair, enabled bool) error {
 	agent, err := a.r.get(pmmAgentID)
 	if err != nil {
 		return err
@@ -76,7 +76,7 @@ func (a *AgentService) PBMSwitchPITR(pmmAgentID, dsn string, files map[string]st
 		Enabled: enabled,
 	}
 
-	_, err = agent.channel.SendAndWaitResponse(context.TODO(), req)
+	_, err = agent.channel.SendAndWaitResponse(ctx, req)
 	return err
 }
 

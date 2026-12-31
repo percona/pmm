@@ -94,11 +94,11 @@ func TestVersionCache(t *testing.T) {
 			{Version: "8.0.23"},
 			{Version: "1.1"},
 		}
-		versionerMock.On("GetVersions", agentID1, softwares).Return(versions1, nil).Once()
+		versionerMock.On("GetVersions", mock.Anything, agentID1, softwares).Return(versions1, nil).Once()
 
 		done := make(chan struct{}, 1)
 		mockGetVersions := func(oldVersions, newVersions []agents.Version, finish bool) {
-			versionerMock.On("GetVersions", agentID1, softwares).Return(newVersions, nil).Run(func(_ mock.Arguments) {
+			versionerMock.On("GetVersions", mock.Anything, agentID1, softwares).Return(newVersions, nil).Run(func(_ mock.Arguments) {
 				v, err := models.FindServiceSoftwareVersionsByServiceID(db.Querier, serviceID1)
 				require.NoError(t, err)
 				require.NotNil(t, v)
@@ -141,7 +141,7 @@ func TestVersionCache(t *testing.T) {
 		mockGetVersions(versions2, versions2, true)
 
 		// the test is finished, but make a universal mock for all the other version updates.
-		versionerMock.On("GetVersions", agentID1, softwares).Return(versions2, nil)
+		versionerMock.On("GetVersions", mock.Anything, agentID1, softwares).Return(versions2, nil)
 
 		ctx, cancel := context.WithCancel(t.Context())
 
@@ -218,7 +218,7 @@ func TestVersionCache(t *testing.T) {
 
 		versionerMock := &MockVersioner{}
 		cache := New(db, versionerMock)
-		nextCheck, err := cache.updateVersionsForNextService()
+		nextCheck, err := cache.updateVersionsForNextService(t.Context())
 		require.ErrorIs(t, err, ErrInvalidArgument)
 		assert.Equal(t, minCheckInterval, nextCheck)
 

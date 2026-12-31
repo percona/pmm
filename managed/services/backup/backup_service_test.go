@@ -156,7 +156,7 @@ func TestPerformBackup(t *testing.T) {
 						FilesystemConfig: tc.locationModel.FilesystemConfig,
 						S3Config:         tc.locationModel.S3Config,
 					}
-					mockedJobsService.On("StartMySQLBackupJob", mock.Anything, pointer.GetString(agent.PMMAgentID), time.Duration(0),
+					mockedJobsService.On("StartMySQLBackupJob", mock.Anything, mock.Anything, pointer.GetString(agent.PMMAgentID), time.Duration(0),
 						mock.Anything, mock.Anything, locationConfig, "artifact_folder").Return(nil).Once()
 				}
 
@@ -316,7 +316,7 @@ func TestRestoreBackup(t *testing.T) {
 				mockedCompatibilityService.On("CheckArtifactCompatibility", artifact.ID, tc.dbVersion).Return(tc.expectedError).Once()
 
 				if tc.expectedError == nil {
-					mockedJobsService.On("StartMySQLRestoreBackupJob", mock.Anything, pointer.GetString(agent.PMMAgentID),
+					mockedJobsService.On("StartMySQLRestoreBackupJob", mock.Anything, mock.Anything, pointer.GetString(agent.PMMAgentID),
 						pointer.GetString(agent.ServiceID), mock.Anything, artifact.Name, mock.Anything, artifactFolder).Return(nil).Once()
 				}
 				restoreID, err := backupService.RestoreBackup(ctx, pointer.GetString(agent.ServiceID), artifact.ID, time.Unix(0, 0))
@@ -412,11 +412,11 @@ func TestRestoreBackup(t *testing.T) {
 
 				if tc.expectedError == nil {
 					if len(tc.artifact.MetadataList) != 0 && tc.artifact.MetadataList[0].BackupToolData != nil {
-						mockedJobsService.On("StartMongoDBRestoreBackupJob", service, mock.Anything, pointer.GetString(agent.PMMAgentID),
+						mockedJobsService.On("StartMongoDBRestoreBackupJob", mock.Anything, service, mock.Anything, pointer.GetString(agent.PMMAgentID),
 							time.Duration(0), tc.artifact.Name, tc.artifact.MetadataList[0].BackupToolData.PbmMetadata.Name, tc.artifact.DataModel,
 							mock.Anything, time.Unix(0, 0), tc.artifact.Folder).Return(nil).Once()
 					} else {
-						mockedJobsService.On("StartMongoDBRestoreBackupJob", service, mock.Anything, pointer.GetString(agent.PMMAgentID),
+						mockedJobsService.On("StartMongoDBRestoreBackupJob", mock.Anything, service, mock.Anything, pointer.GetString(agent.PMMAgentID),
 							time.Duration(0), tc.artifact.Name, "", tc.artifact.DataModel,
 							mock.Anything, time.Unix(0, 0), tc.artifact.Folder).Return(nil).Once()
 					}
