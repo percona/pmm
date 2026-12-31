@@ -201,9 +201,10 @@ func (u *serviceUpdate) run(ctx context.Context, serviceID string) error {
 	return err
 }
 
-// loadAgents loads the Agents of the Service and finds its exporter.
+// loadAgents loads and locks the Agents of the Service, so that the update doesn't write back stale values, and
+// finds its exporter.
 func (u *serviceUpdate) loadAgents() error {
-	agents, err := models.FindAgents(u.q, models.AgentFilters{ServiceID: u.service.ServiceID})
+	agents, err := models.FindAgents(u.q, models.AgentFilters{ServiceID: u.service.ServiceID, ForUpdate: true})
 	if err != nil {
 		return err
 	}
