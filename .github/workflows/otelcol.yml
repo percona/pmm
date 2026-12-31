@@ -52,6 +52,9 @@ jobs:
           git add -N build/otelcol
           git diff --exit-code build/otelcol
 
+      - name: Test the masking processor
+        run: go -C build/otelcol/maskprocessor test -race ./...
+
       - name: Check the components
         run: build/otelcol/check-components.sh _build/otelcol
 

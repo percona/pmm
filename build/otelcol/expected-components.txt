@@ -3,6 +3,7 @@ exporters: otlp_http
 extensions: file_storage
 processors: filter
 processors: memory_limiter
+processors: pmm_mask
 processors: probabilistic_sampler
 processors: redaction
 processors: resource

@@ -1,0 +1,170 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package maskprocessor
+
+import (
+	"context"
+	"strings"
+
+	"go.opentelemetry.io/collector/pdata/pcommon"
+	"go.opentelemetry.io/collector/pdata/plog"
+	"go.uber.org/zap"
+
+	"github.com/percona/pmm/build/otelcol/maskprocessor/mask"
+)
+
+// maxDepth is how deep maps and lists are read. A value below is masked as a whole.
+const maxDepth = 32
+
+type masker interface {
+	Text(s string) string
+	SecretFields(names, texts []string) []bool
+	List(items []string) []string
+}
+
+type maskProcessor struct {
+	masker masker
+	logger *zap.Logger
+}
+
+func (p *maskProcessor) processLogs(_ context.Context, ld plog.Logs) (plog.Logs, error) {
+	for _, rl := range ld.ResourceLogs().All() {
+		p.orDrop("resource", func() {
+			p.fields(rl.Resource().Attributes(), 0)
+			rl.SetSchemaUrl(p.masker.Text(rl.SchemaUrl()))
+		}, func() {
+			rl.Resource().Attributes().Clear()
+			rl.SetSchemaUrl("")
+		})
+		for _, sl := range rl.ScopeLogs().All() {
+			p.orDrop("scope", func() {
+				p.fields(sl.Scope().Attributes(), 0)
+				sl.Scope().SetName(p.masker.Text(sl.Scope().Name()))
+				sl.Scope().SetVersion(p.masker.Text(sl.Scope().Version()))
+				sl.SetSchemaUrl(p.masker.Text(sl.SchemaUrl()))
+			}, func() {
+				pcommon.NewInstrumentationScope().CopyTo(sl.Scope())
+				sl.SetSchemaUrl("")
+			})
+			for _, lr := range sl.LogRecords().All() {
+				p.orDrop("record", func() {
+					p.value(lr.Body(), 0)
+					p.fields(lr.Attributes(), 0)
+					lr.SetSeverityText(p.masker.Text(lr.SeverityText()))
+					lr.SetEventName(p.masker.Text(lr.EventName()))
+				}, func() {
+					lr.Body().SetStr(mask.Mark)
+					lr.Attributes().Clear()
+					lr.SetSeverityText("")
+					lr.SetEventName("")
+				})
+			}
+		}
+	}
+	return ld, nil
+}
+
+// orDrop masks a part of the logs. It drops the content of the part when that fails.
+func (p *maskProcessor) orDrop(part string, maskPart, dropPart func()) {
+	defer func() {
+		cause := recover()
+		if cause != nil {
+			dropPart()
+			p.logger.Error("Failed to mask, so the content is not stored", zap.String("part", part), zap.Any("cause", cause), zap.Stack("stack"))
+		}
+	}()
+	maskPart()
+}
+
+func (p *maskProcessor) value(v pcommon.Value, depth int) {
+	switch v.Type() {
+	case pcommon.ValueTypeEmpty:
+	case pcommon.ValueTypeMap:
+		if depth >= maxDepth {
+			v.SetStr(mask.Mark)
+			return
+		}
+		p.fields(v.Map(), depth+1)
+	case pcommon.ValueTypeSlice:
+		if depth >= maxDepth {
+			v.SetStr(mask.Mark)
+			return
+		}
+		p.list(v.Slice(), depth+1)
+	default:
+		text := textOf(v)
+		setText(v, text, p.masker.Text(text))
+	}
+}
+
+func (p *maskProcessor) fields(m pcommon.Map, depth int) {
+	names, texts := make([]string, 0, m.Len()), make([]string, 0, m.Len())
+	for name, v := range m.All() {
+		names = append(names, name)
+		texts = append(texts, textOf(v))
+	}
+	secrets := p.masker.SecretFields(names, texts)
+	var i int
+	for _, v := range m.All() {
+		switch {
+		case !secrets[i]:
+			p.value(v, depth)
+		case v.Type() != pcommon.ValueTypeEmpty && (v.Type() != pcommon.ValueTypeStr || v.Str() != ""):
+			v.SetStr(mask.Mark)
+		}
+		i++
+	}
+}
+
+func (p *maskProcessor) list(items pcommon.Slice, depth int) {
+	texts := make([]string, 0, items.Len())
+	for _, v := range items.All() {
+		texts = append(texts, textOf(v))
+	}
+	masked := p.masker.List(texts)
+	for i, text := range masked {
+		v := items.At(i)
+		if text == texts[i] && (v.Type() == pcommon.ValueTypeMap || v.Type() == pcommon.ValueTypeSlice) {
+			p.value(v, depth)
+			continue
+		}
+		setText(v, texts[i], text)
+	}
+	var i int
+	items.RemoveIf(func(pcommon.Value) bool {
+		i++
+		return i > len(masked)
+	})
+}
+
+// textOf returns the text of a value, and an empty one for a map or a list.
+func textOf(v pcommon.Value) string {
+	switch v.Type() {
+	case pcommon.ValueTypeMap, pcommon.ValueTypeSlice:
+		return ""
+	case pcommon.ValueTypeBytes:
+		// AsString would encode it.
+		return string(v.Bytes().AsRaw())
+	default:
+		return v.AsString()
+	}
+}
+
+func setText(v pcommon.Value, text, masked string) {
+	if masked != text {
+		v.SetStr(strings.ToValidUTF8(masked, "\uFFFD"))
+	}
+}
