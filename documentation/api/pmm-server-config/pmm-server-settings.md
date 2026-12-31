@@ -94,7 +94,7 @@ Use this field to control how PMM Server stores logs and traces from OpenTelemet
 }
 ```
 
-The rules apply within a minute, to new logs only. Every user who can read the settings sees them, so never put a secret itself into a rule. To see what a rule does before you save it, [test it on a sample text](ref:pmm-server-otel).
+The rules apply within a minute, to new logs only. Every user who can read the settings sees them, so never put a secret itself into a rule. To see what a rule does before you save it, [test it on a sample text](ref:pmm-server-otel). You can also change and test the rules in PMM, in **Configuration > Settings > OTEL**.
 
 If you set `PMM_ENABLE_OTEL`, `PMM_OTEL_LOGS_RETENTION_DAYS` or `PMM_OTEL_MAX_DISK_GB` on PMM Server, a request that changes the matching field fails. In high availability (HA) mode, requests can't change `logs_retention_days` and `max_disk_gb`.
 

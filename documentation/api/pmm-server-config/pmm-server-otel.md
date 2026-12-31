@@ -78,6 +78,8 @@ The response looks like this:
 
 The built-in rules always apply. PMM Server refuses a broken rule with the HTTP status `400` and the reason.
 
+You can also test the rules in PMM, in **Configuration > Settings > OTEL**.
+
 ## Delete all logs
 
 This request deletes all stored logs. You can't undo it. It doesn't change metrics or Query Analytics data:

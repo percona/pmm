@@ -123,17 +123,32 @@ PMM always masks the following secrets:
 
 If your logs contain secrets that PMM doesn't know, such as badge numbers or the tokens of another service, add your own rules. The rules are in two lists:
 
-| Setting | What it holds | What PMM masks |
-|---------|---------------|----------------|
-| `mask_names` | Names of fields, 2 to 64 letters, digits, `_`, `-` or `.`. Upper and lower case are the same. | The value after the name. The name `badge_no` also applies to `user.badge_no`, but not to `badge_no2`. |
-| `mask_patterns` | Regular expressions in [Go syntax](https://pkg.go.dev/regexp/syntax), up to 500 characters | The match and, in free text, everything after it |
+| List | API field | What it holds | What PMM masks |
+|------|-----------|---------------|----------------|
+| **Names of fields** | `mask_names` | Names of fields, 2 to 64 letters, digits, `_`, `-` or `.`. Upper and lower case are the same. | The value after the name. The name `badge_no` also applies to `user.badge_no`, but not to `badge_no2`. |
+| **Patterns** | `mask_patterns` | Regular expressions in [Go syntax](https://pkg.go.dev/regexp/syntax), up to 500 characters | The match and, in free text, everything after it |
 
 You can add up to 50 names and patterns together.
 
 !!! danger "Never put a secret into a rule"
     The settings show the rules in clear text. Describe the form of a secret, such as `EMP-[0-9]{6}`, not the secret itself.
 
-To add rules, send these requests as a user with the Admin role:
+To add rules, log in as a user with the Admin role and follow these steps:
+{.power-number}
+
+1. Go to **Configuration > Settings > OTEL**.
+2. In **Names of fields** and **Patterns**, enter one rule per line.
+3. In **Sample text**, enter the text of a log line with a made-up secret, and select **Test rules**. PMM shows the text as it would store it, and saves nothing. For example, with the pattern `EMP-[0-9]{6}`, PMM stores `checked in EMP-123456` as `checked in [REDACTED]`.
+4. Test a few ordinary lines too. A pattern that matches too much, such as `.`, hides every line.
+5. Select **Apply changes**. If PMM can't use a rule, it shows the reason under the field and saves nothing.
+
+The collector restarts with the new rules within a minute, on every PMM Server of a PMM HA Cluster. The rules apply to the lines that it receives from then on, and don't change the stored logs. To remove those, [delete all logs](#delete-all-logs).
+
+To remove a rule, delete its line and select **Apply changes**. The built-in rules always stay.
+
+#### Add rules with the API
+
+To add rules with the API, send these requests as a user with the Admin role:
 {.power-number}
 
 1. Test the rules on a sample text. PMM returns the text as it would store it, and saves nothing:
@@ -145,7 +160,7 @@ To add rules, send these requests as a user with the Admin role:
       -d '{"text": "checked in EMP-123456", "mask_names": {"values": ["badge_no"]}, "mask_patterns": {"values": ["EMP-[0-9]{6}"]}}'
     ```
 
-    The response is `{"text":"checked in [REDACTED]"}`. Also test a few ordinary lines. A pattern that matches too much, such as `.`, hides every line.
+    The response is `{"text":"checked in [REDACTED]"}`.
 
 2. Save the rules. This replaces the lists that you send, so include the rules that you want to keep:
 
@@ -156,9 +171,7 @@ To add rules, send these requests as a user with the Admin role:
       -d '{"otel": {"mask_names": {"values": ["badge_no"]}, "mask_patterns": {"values": ["EMP-[0-9]{6}"]}}}'
     ```
 
-The collector restarts with the new rules within a minute, on every PMM Server of a PMM HA Cluster. The rules apply to the lines that it receives from then on, and don't change the stored logs. To remove those, [delete all logs](#delete-all-logs).
-
-To remove your rules, send empty lists. The built-in rules always stay:
+To remove your rules, send empty lists:
 
 ```sh
 curl -X PUT https://<pmm-server-address>/v1/server/settings \
