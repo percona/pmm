@@ -76,7 +76,8 @@ var (
 	port          = regexp.MustCompile(`^\d{1,5}(?:[/?#\s"'),;\]}\\]|\.\s|\.?$)`)
 	escapeBefore  = regexp.MustCompile(`(?:\\[nrt]|\\u[0-9a-fA-F]{4}|%[0-9a-fA-F]{2}|(?:\x1b|\\u001[bB]|\\x1b|\\033|\\e)\[[0-9;]*m)$`)
 	slashes       = regexp.MustCompile(`^:(?:\\*/){2}`)
-	behindCommand = regexp.MustCompile(`^\\*["']?[\s,]`)
+	behindCommand = regexp.MustCompile(`^\\*["']?\s`)
+	behindItem    = regexp.MustCompile(`^\\*["']?,`)
 )
 
 // isKept returns true if what starts at i isn't a secret.
@@ -123,6 +124,10 @@ func startsWord(s string, i int) bool {
 		return true
 	}
 	front := before(s, i)
+	// Only a color is longer than \u0026.
+	if s[i-1] != 'm' {
+		front = front[max(0, len(front)-len(`\u0026`)):]
+	}
 	return strings.ContainsAny(front, "\\%\x1b") && escapeBefore.MatchString(front)
 }
 
@@ -308,8 +313,9 @@ var builtInRules = []rule{
 
 	// Addresses.
 	{words: []string{"://", `:\`}, find: findURL},
-	{words: []string{"@tcp(", "@tcp4(", "@tcp6(", "@udp(", "@unix(", "@cloudsql("}, find: findDSN, inFront: true},
-	{words: []string{"@/", "@("}, find: findShortDSN, inFront: true},
+	dsn(false, "@tcp(", "@tcp4(", "@tcp6(", "@udp(", "@unix(", "@cloudsql("),
+	// These signs also stand in paths, so the name must not be a part of one.
+	dsn(true, "@/", "@("),
 
 	// Hashes of passwords.
 	expression("$2", nil, `\$2[abxy]?\$\d\d\$`),
@@ -436,7 +442,7 @@ func isReplicationError(s string, i int) bool {
 // command returns a rule for commands that take a secret in a short option anywhere behind them, also as a list of words.
 // What can stand between the option and the secret is the last parameter.
 func command(words, option, behind string) rule {
-	re := regexp.MustCompile(`^(?:` + option + `)(?:\\*["']` + space + `*,` + space + `*|,` + space + `+|\\*["']?` + behind + `)`)
+	re := regexp.MustCompile(`^(?:` + option + `)(?:\\*["']` + space + `*,` + space + `*|,` + space + `*|\\*["']?` + behind + `)`)
 	return rule{words: strings.Split(words, "|"), find: func(s, low string, i int) (int, int) {
 		from := i
 		for from < len(low) && from-i < maxNameLength && (isLower(low[from]) || low[from] == '_' || low[from] == '-') {
@@ -445,30 +451,133 @@ func command(words, option, behind string) rule {
 		if strings.HasPrefix(low[from:], ".exe") {
 			from += len(".exe")
 		}
+		if !startsWord(s, i) {
+			return -1, i + 1
+		}
+		// secretAt returns where the secret of an option at the dash starts, or -1.
+		secretAt := func(dash int) int {
+			loc := re.FindStringIndex(s[dash:])
+			if loc == nil || isKept(s, dash+loc[1]) {
+				return -1
+			}
+			return dash + loc[1]
+		}
+		if behindItem.MatchString(s[from:]) && startsItem(s, i) {
+			return findInList(s, from, secretAt)
+		}
 		loc := behindCommand.FindStringIndex(s[from:])
-		if loc == nil || !startsWord(s, i) {
+		if loc == nil {
 			return -1, i + 1
 		}
 		from += loc[1]
 		end := commandEnd(s, from)
-		for from < end {
-			dash := strings.IndexByte(s[from:end], '-')
-			if dash < 0 {
-				break
-			}
-			from += dash
-			loc = re.FindStringIndex(s[from:])
-			if loc != nil && strings.IndexByte(" \t\r\n\"',[", s[from-1]) >= 0 && !isKept(s, from+loc[1]) {
-				return from + loc[1], end
-			}
-			from++
-		}
-		return -1, end
+		return findOption(s, from, end, secretAt), end
 	}}
 }
 
-// commandEnd returns the end of a command. It goes on behind a line break in quotes, and behind a line that ends with a
-// backslash or, in a list of words, with a comma.
+// findOption returns where the secret of the first option between from and end starts, or -1.
+func findOption(s string, from, end int, secretAt func(dash int) int) int {
+	for from < end {
+		dash := strings.IndexByte(s[from:end], '-')
+		if dash < 0 {
+			break
+		}
+		from += dash
+		if strings.IndexByte(" \t\r\n\"'", s[from-1]) >= 0 {
+			at := secretAt(from)
+			if at >= 0 {
+				return at
+			}
+		}
+		from++
+	}
+	return -1
+}
+
+// startsItem returns true if the word at i starts an item in a list of words. It can have a path and a quote in front.
+func startsItem(s string, i int) bool {
+	s = s[max(0, i-maxNameLength):i]
+	if strings.HasSuffix(s, "/") {
+		for s != "" && (isNameChar(s[len(s)-1]) || s[len(s)-1] == '/') {
+			s = s[:len(s)-1]
+		}
+	}
+	if strings.HasSuffix(s, `"`) || strings.HasSuffix(s, "'") {
+		s = strings.TrimRight(s[:len(s)-1], `\`)
+	}
+	for {
+		s = strings.TrimRight(s, " \t\r\n")
+		escape := strings.TrimRight(s, "nrt")
+		if len(s)-len(escape) != 1 || !strings.HasSuffix(escape, `\`) {
+			break
+		}
+		s = strings.TrimRight(escape, `\`)
+	}
+	return s != "" && strings.IndexByte("[({,", s[len(s)-1]) >= 0
+}
+
+// findInList finds the secret of an option in a list of words such as ["mysql", "-px"], and returns also where the list ends.
+// Behind i, the list goes on with the end of an item. Without quotes, only a whole item is an option.
+func findInList(s string, i int, secretAt func(dash int) int) (int, int) {
+	starts := false
+	for i < len(s) {
+		next := i
+		for next < len(s) && s[next] == '\\' {
+			next++
+		}
+		if next == len(s) {
+			break
+		}
+		escaped := next > i
+		c := s[next]
+		switch {
+		case c == ']' || c == '\n' && !starts:
+			return -1, next
+		case strings.IndexByte(",[({", c) >= 0:
+			starts = true
+		case strings.IndexByte(" \t\r\n", c) >= 0 || escaped && strings.IndexByte("nrt", c) >= 0:
+		case starts && (c == '"' || c == '\''):
+			end := itemEnd(s, next+1, s[i:next+1])
+			at := findOption(s, next+1, end, secretAt)
+			if at >= 0 {
+				return at, end
+			}
+			starts = false
+			next = end - 1
+		case starts && c == '-':
+			at := secretAt(next)
+			if at >= 0 {
+				return at, next
+			}
+			starts = false
+		default:
+			starts = false
+		}
+		i = next + 1
+	}
+	return -1, len(s)
+}
+
+// itemEnd returns the end of an item from i on whose quote can have backslashes in front. Without one, the item ends with the line.
+func itemEnd(s string, i int, quote string) int {
+	for from := i; ; {
+		j := strings.Index(s[from:], quote)
+		if j < 0 {
+			break
+		}
+		from += j + len(quote)
+		if s[from-len(quote)-1] != '\\' {
+			return from
+		}
+	}
+	j := strings.IndexByte(s[i:], '\n')
+	if j < 0 {
+		return len(s)
+	}
+	return i + j
+}
+
+// commandEnd returns the end of a command. It goes on behind a line break in quotes, and behind a line that ends with a backslash.
 func commandEnd(s string, i int) int {
 	for {
 		j := strings.IndexAny(s[i:], "\n\"'")
@@ -478,8 +587,7 @@ func commandEnd(s string, i int) int {
 		i += j
 		switch {
 		case s[i] == '\n':
-			line := strings.TrimSuffix(s[:i], "\r")
-			if !strings.HasSuffix(line, `\`) && !strings.HasSuffix(line, ",") {
+			if !strings.HasSuffix(strings.TrimSuffix(s[:i], "\r"), `\`) {
 				return i
 			}
 		case strings.IndexByte(" \t\n=", s[i-1]) >= 0:
@@ -541,46 +649,94 @@ func findURL(s, _ string, i int) (int, int) {
 	return -1, colon + 1 + last
 }
 
-// findDSN finds user:x@tcp(host), from the first name with a colon on that line on.
-func findDSN(s, _ string, i int) (int, int) {
-	return dsnPassword(s, i, false), i + 1
-}
-
-// findShortDSN finds user:x@/db and user:x@(host)/db. These signs also stand in paths, so the name must not be a part of one.
-func findShortDSN(s, _ string, i int) (int, int) {
-	return dsnPassword(s, i, true), i + 1
-}
-
-// dsnPassword returns where the password of a DSN starts that ends at i, or -1.
-func dsnPassword(s string, i int, noPath bool) int {
-	start := max(0, i-maxDSNLength)
-	start += strings.LastIndexByte(s[start:i], '\n') + 1
-	for c := start; c < i-1; c++ {
-		if s[c] != ':' || strings.IndexByte(" \t", s[c+1]) >= 0 || strings.HasPrefix(s[c+1:], "//") || strings.HasPrefix(s[c+1:], `\/`) {
-			continue
+// dsn returns a rule for user:x@tcp(host), user:x@/db and the like. The secret starts behind the first name with a colon on
+// the line, up to 512 characters in front of the sign. It reads a line once for all signs on it.
+func dsn(noPath bool, signs ...string) rule {
+	return rule{words: signs, inFront: true, find: func(s, low string, i int) (int, int) {
+		start := strings.LastIndexByte(s[:i], '\n') + 1
+		end := strings.IndexByte(s[i:], '\n')
+		if end < 0 {
+			end = len(s)
+		} else {
+			end += i
 		}
-		end := timeEnd(s, c)
-		if end > 0 {
-			c = end - 1
-			continue
-		}
-		if c == start || strings.IndexByte(" \t\"'=(,[\\", s[c-1]) >= 0 {
-			// The user can be empty, but a colon behind a name in quotes is one of JSON.
-			name := strings.TrimRight(s[start:c], `\"'`)
-			if strings.IndexByte("\"'\\", s[c+1]) < 0 && (len(name) == c-start || name == "" || !isWord(name[len(name)-1])) {
-				return c + 1
+		at := nextPassword(s, low, start, start, end, noPath)
+		for at >= 0 {
+			if at < i && (at < i-maxDSNLength || isKept(s, at)) {
+				at = nextPassword(s, low, start, at, end, noPath)
+				continue
 			}
+			if at < i {
+				return at, end
+			}
+			i = nextSign(low, i+1, end, signs)
+			if i < 0 {
+				break
+			}
+		}
+		return -1, end
+	}}
+}
+
+// nextSign returns where the next sign between i and end starts, or -1.
+func nextSign(low string, i, end int, signs []string) int {
+	for {
+		j := strings.IndexByte(low[i:end], '@')
+		if j < 0 {
+			return -1
+		}
+		i += j
+		if slices.ContainsFunc(signs, func(sign string) bool { return strings.HasPrefix(low[i:end], sign) }) {
+			return i
+		}
+		i++
+	}
+}
+
+// nextPassword returns what follows the next colon from i on that can stand between a user and a password, or -1. The line is
+// from start to end.
+func nextPassword(s, low string, start, i, end int, noPath bool) int {
+	for c := i; ; c++ {
+		j := strings.IndexByte(s[c:end], ':')
+		if j < 0 || c+j+1 == end {
+			return -1
+		}
+		c += j
+		if s[c+1] == '/' || s[c+1] == '\\' {
+			loc := slashes.FindStringIndex(s[c:end])
+			if loc != nil {
+				at := c + loc[1]
+				isURL := noPath || strings.HasSuffix(low[:c], "http") || strings.HasSuffix(low[:c], "https")
+				if !isURL && at < end && strings.IndexByte(" \t", s[at]) < 0 {
+					return at
+				}
+				c = at - 1
+				continue
+			}
+		}
+		behindTime := timeEnd(s, c)
+		if behindTime > 0 {
+			c = behindTime - 1
 			continue
 		}
-		user := c
-		for user > start && (isNameChar(s[user-1]) || s[user-1] == '@') {
-			user--
-		}
-		if !noPath || user < c && (user == start || s[user-1] != '/') {
+		if strings.IndexByte(" \t", s[c+1]) < 0 && isBehindUser(s, start, c, noPath) {
 			return c + 1
 		}
 	}
-	return -1
+}
+
+// isBehindUser returns true if the colon at c can stand behind the user of a DSN. The user can be empty.
+func isBehindUser(s string, start, c int, noPath bool) bool {
+	if c == start || strings.IndexByte(" \t\"'=(,[\\", s[c-1]) >= 0 {
+		// A colon behind a name in quotes is one of JSON.
+		name := strings.TrimRight(s[start:c], `\"'`)
+		return strings.IndexByte("\"'\\", s[c+1]) < 0 && (len(name) == c-start || name == "" || !isWord(name[len(name)-1]))
+	}
+	user := c
+	for user > start && (isNameChar(s[user-1]) || s[user-1] == '@') {
+		user--
+	}
+	return !noPath || user < c && (user == start || s[user-1] != '/')
 }
 
 // timeEnd returns the end of a time such as 10:00 or 10:00:01.123Z whose first colon is at c, or 0 when there is none.

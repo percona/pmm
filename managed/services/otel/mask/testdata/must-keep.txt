@@ -93,3 +93,13 @@ connected as root@tcp(db1:3306)/app at 10:00:01
 see https://medium.com/@/app
 exec ["curl", "-s", "http://db1:8428/health"] done
 curl can't connect to db1
+2026-12-31T10:00:00.000Z	warn	VictoriaMetrics/lib/promscrape/scrapework.go:387	cannot scrape target "http://127.0.0.1:42002/metrics" ({agent_type="mysqld_exporter",instance="db1"}) 1 out of 1 times during -promscrape.suppressScrapeErrorsDelay=0s; the last error: connection refused
+cannot scrape ({agent_type="mongodb_exporter",instance="db1"}) during -promscrape.suppressScrapeErrorsDelay=0s; the last error: connection refused
+{"type":"mysql","node":"db1"} started, listening -port 3306
+added service mysql, listening -port 3306
+found curl, mysql, and more -port 3306
+services [mysql, mongodb] listening -port 3306
+services ["mysql","mongodb"] listening -port 3306
+"db1","mysql","up" listening -port 3306
+see http://db1/docs for root@tcp(db1:3306)/app
+webpack:///./src/@/components/App.vue

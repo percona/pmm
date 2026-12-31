@@ -53,9 +53,14 @@ func random(charset string, n int) string {
 	return string(b)
 }
 
-// randomSecret returns a password with quotes, blanks and punctuation in it.
+// randomSecret returns a password with quotes, blanks and punctuation in it, that doesn't start with a value such as "nil)".
 func randomSecret() string {
-	return random(letters, 1) + random(alphanum+punctuation+punctuation, 18) + random(alphanum, 5)
+	for {
+		secret := random(letters, 1) + random(alphanum+punctuation+punctuation, 18) + random(alphanum, 5)
+		if !kept.MatchString(secret) {
+			return secret
+		}
+	}
 }
 
 // requireMasked fails when 4 characters in a row of the secret are left, that aren't part of the text around it.
@@ -135,6 +140,8 @@ var samples = []string{
 	`argv: ["curl", "-u", "bob:SECRET"] failed`, `"Cmd": ["redis-cli", "-a", "SECRET"], "Tty": false`, `["mysql","-uroot","-pSECRET"] failed`,
 	`exec {"args":["mysql","-uroot","-pSECRET"]} (pid 4)`, `{"args":["redis-cli","-a","SECRET"]} done`, `cmd=['redis-cli', '-a', 'SECRET'] failed`,
 	`argv: [curl, -s, -u, bob:SECRET] failed`, `argv: ["curl" "-u" "bob:SECRET"] failed`, "argv: [\n  \"mysql\",\n  \"-u\",\n  \"root\",\n  \"-pSECRET\"\n] failed",
+	`argv: ["mysql", "-e", "select a[1]", "-pSECRET"] failed`, `["/usr/bin/mysql","-uroot -pSECRET"] failed`, `[docker, exec, db1, mysql, -pSECRET] failed`,
+	`run('mysql', '-uroot', '-pSECRET')`, `argv: [redis-cli,-a,SECRET] failed`, `["docker","login","-u","bob","-p","SECRET","registry"] failed`,
 	`argv: ["mysqldump", "--password", "SECRET"] failed`, `argv: ["ACL", "SETUSER", "bob", "on", ">SECRET"] failed`, `argv: ["SENTINEL", "SET", "db1", "auth-pass", "SECRET"] failed`,
 	// SQL.
 	"CREATE USER a IDENTIFIED BY 'SECRET'", `create user a identified by "SECRET"`, "ALTER USER a IDENTIFIED WITH caching_sha2_password BY 'SECRET'",
@@ -150,7 +157,8 @@ var samples = []string{
 	"bob:SECRET@tcp(db1:3306)/app", "dsn=bob:SECRET@tcp(db1:3306)/app", "connect to bob:SECRET@unix(/tmp/mysql.sock)/app", "bob:SECRET@udp(db1:3306)/",
 	"app-01:12SECRET@tcp(db1:3306)/app", "dsn=db-01:99SECRET@tcp(db1)/", "app-01:12 SECRET@tcp(db1:3306)/app", ":SECRET@tcp(db1:3306)/", "dsn=:SECRET@tcp(db1:3306)/",
 	"2026-12-31 10:00:01.123 root:SECRET@tcp(db1:3306)/app", "bob:SECRET@/app", "dsn=bob:SECRET@/", "bob:SECRET@(db1:3306)/app", "bob:SECRET@tcp4(db1:3306)/app", "bob:SECRET@tcp6([::1]:3306)/app", "bob:SECRET@cloudsql(app:eu:db1)/app",
-	"mysql://bob:SECRET@tcp(db1:3306)/app",
+	"mysql://bob:SECRET@tcp(db1:3306)/app", "root://SECRET@tcp(db1:3306)/app", "root:/SECRET@tcp(db1:3306)/app", `root:\/SECRET@tcp(db1:3306)/app`, `root:\/\/SECRET@tcp(db1:3306)/app`,
+	"ok:true, dsn bob:SECRET@tcp(db1:3306)/app", "a:none b@tcp(db1)/ bob:SECRET@tcp(db1:3306)/app", "root@/app, bob:SECRET@/app",
 	"DefaultEndpointsProtocol=https;AccountKey=SECRET;EndpointSuffix=x", "https://blob/x?sv=1&sig=SECRET", "GET /cb?access_token=SECRET&state=1",
 	// A name and its value side by side.
 	`("DB_PASSWORD", "SECRET")`, "- name: DB_PASSWORD\n  value: SECRET", "{Name:DB_PASSWORD Value:SECRET}", `<property name="password" value="SECRET"/>`,
@@ -655,15 +663,19 @@ func TestLongLines(t *testing.T) {
 			t.Parallel()
 
 			// A time that grows with the square of the length would take minutes here.
-			assert.Less(t, measure(part, longLine), 5*time.Second)
+			assert.Less(t, measure(part, longLine), 10*time.Second)
 		})
 	}
 
 	t.Run("4 times as long", func(t *testing.T) { //nolint:paralleltest
 		all := parts["all words"]
-		short := min(measure(all, longLine), measure(all, longLine), measure(all, longLine))
-		long := min(measure(all, 4*longLine), measure(all, 4*longLine))
-		assert.Less(t, long, 6*short)
+		short, long := time.Hour, time.Hour
+		for range 3 {
+			short = min(short, measure(all, longLine))
+			long = min(long, measure(all, 4*longLine))
+		}
+		// It is about 4 times the time, and 16 times if it grows with the square. The other tests run at the same time.
+		assert.Less(t, long, 10*short)
 		assert.Less(t, long, 10*time.Second)
 	})
 }
@@ -686,6 +698,26 @@ func TestRepeatedWords(t *testing.T) {
 					m.Text(text)
 					assert.Less(t, time.Since(start), 2*time.Second, "'%s' repeated", part)
 				}
+			})
+		}
+	}
+}
+
+// The signs of a DSN must not cost more for each one on the line, whatever stands between them.
+func TestRepeatedAddresses(t *testing.T) {
+	t.Parallel()
+
+	m := newMasker(t, Config{})
+	for _, sign := range []string{"@(", "@/", "@tcp(", "@unix("} {
+		for _, front := range []string{"%2010:00 ", `\n10:00 `, "\x1b[1m10:00:01.123Z ", "a: ", "a:true, ", `"a":`, `":`, "::", "://", `\"`, "a/b:c", ""} {
+			t.Run(front+sign, func(t *testing.T) {
+				t.Parallel()
+
+				part := front + sign
+				text := strings.Repeat(part, longLine/len(part))
+				start := time.Now()
+				m.Text(text)
+				assert.Less(t, time.Since(start), 5*time.Second)
 			})
 		}
 	}

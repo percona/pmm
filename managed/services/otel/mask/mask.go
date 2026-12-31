@@ -247,9 +247,12 @@ type triggers struct {
 func newTriggers(rules []rule) triggers {
 	res := triggers{lists: make([][]trigger, 1)}
 	for _, r := range rules {
-		for _, word := range r.words {
-			t := trigger{word: word, index: res.count, find: r.find, inFront: r.inFront}
-			res.count++
+		for i, word := range r.words {
+			// A rule that looks in front reads the line once for all its words.
+			if i == 0 || !r.inFront {
+				res.count++
+			}
+			t := trigger{word: word, index: res.count - 1, find: r.find, inFront: r.inFront}
 			for _, first := range []byte{word[0], upper(word[0])} {
 				for _, second := range []byte{word[1], upper(word[1])} {
 					res.add(pair(first, second), t)
@@ -267,7 +270,8 @@ func (t *triggers) add(p int, trig trigger) {
 	}
 	list := &t.lists[t.pairs[p]]
 	// A sign has no upper case, so its pair comes twice.
-	if len(*list) == 0 || (*list)[len(*list)-1].index != trig.index {
+	last := len(*list) - 1
+	if last < 0 || (*list)[last].index != trig.index || (*list)[last].word != trig.word {
 		*list = append(*list, trig)
 	}
 }
