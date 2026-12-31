@@ -245,6 +245,7 @@ func TestMysqldExporterChangeAgent(t *testing.T) {
 				"tls_skip_verify": false,
 				"tablestats_group_table_limit": 5000,
 				"disable_collectors": ["info_schema.innodb_metrics", "info_schema.processlist"],
+				"disabled_collectors": {"values": ["info_schema.innodb_metrics", "info_schema.processlist"]},
 				"expose_exporter": true,
 				"enable_push_metrics": true,
 				"log_level": "LOG_LEVEL_DEBUG",

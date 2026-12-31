@@ -14,7 +14,12 @@
 
 package inventory
 
-import "github.com/percona/pmm/admin/pkg/flags"
+import (
+	"fmt"
+
+	"github.com/percona/pmm/admin/commands"
+	"github.com/percona/pmm/admin/pkg/flags"
+)
 
 // Helper function to convert log level pointer to API enum for change commands.
 func convertLogLevelPtr(level *flags.LogLevel) *string {
@@ -23,4 +28,24 @@ func convertLogLevelPtr(level *flags.LogLevel) *string {
 	}
 
 	return level.EnumValue()
+}
+
+// parseChangeDisableCollectors trims the collector names, which Kong splits on commas without trimming, and keeps nil
+// for an unset flag apart from an empty slice for an empty one, which clears the stored list.
+func parseChangeDisableCollectors(collectors []string) []string {
+	if collectors == nil {
+		return nil
+	}
+
+	return append([]string{}, commands.ParseDisableCollectors(collectors)...)
+}
+
+// checkDisabledCollectorsCleared returns an error when PMM Server kept the disabled collectors it was asked to clear, as
+// an older PMM Server does.
+func checkDisabledCollectorsCleared(requested, stored []string) error {
+	if len(requested) == 0 && len(stored) != 0 {
+		return fmt.Errorf("PMM Server kept disabled collectors %v: clearing them needs a newer PMM Server; any other requested changes were applied", stored)
+	}
+
+	return nil
 }

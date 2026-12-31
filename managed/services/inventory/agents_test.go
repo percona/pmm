@@ -28,6 +28,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"gopkg.in/reform.v1"
 
@@ -199,7 +201,7 @@ func TestAgents(t *testing.T) {
 				ctx,
 				"00000000-0000-4000-8000-000000000006",
 				&inventoryv1.ChangeNodeExporterParams{
-					DisableCollectors: []string{},
+					DisabledCollectors: &common.StringArray{},
 				},
 			)
 			require.NoError(t, err)
@@ -241,7 +243,7 @@ func TestAgents(t *testing.T) {
 
 			// leave the agent the way the surrounding subtests expect to find it
 			_, err = as.ChangeNodeExporter(ctx, agentID, &inventoryv1.ChangeNodeExporterParams{
-				DisableCollectors: []string{},
+				DisabledCollectors: &common.StringArray{},
 			})
 			require.NoError(t, err)
 		})
@@ -2312,4 +2314,155 @@ func TestChangeAgentRTACredentials(t *testing.T) {
 		assert.Equal(t, "rta", rta.Username.Reveal())
 		assert.Equal(t, "rta-password", rta.Password.Reveal())
 	})
+}
+
+func TestChangeExporterDisabledCollectors(t *testing.T) {
+	_, as, _, teardown, ctx, vmdb := setup(t)
+	t.Cleanup(func() { teardown(t) })
+
+	// node_exporter rebuilds the scrape config synchronously when a change disables a new collector, which
+	// ReplacementSets and LegacyListSets do.
+	vmdb.On("ForceConfigurationUpdate", ctx).Return(nil).Twice()
+
+	// addExporter adds an exporter of the given type that has collector "a" disabled.
+	addExporter := func(t *testing.T, agentType models.AgentType, serviceType models.ServiceType) string {
+		t.Helper()
+
+		if agentType == models.NodeExporterType {
+			agent, err := models.CreateNodeExporter(as.db.Querier, models.PMMServerAgentID, nil, false, false, []string{"a"}, nil, "")
+			require.NoError(t, err)
+
+			return agent.AgentID
+		}
+
+		service, err := models.AddNewService(as.db.Querier, serviceType, &models.AddDBMSServiceParams{
+			ServiceName: t.Name(),
+			NodeID:      models.PMMServerNodeID,
+			Address:     new("127.0.0.1"),
+			Port:        new(uint16(1)),
+		})
+		require.NoError(t, err)
+
+		agent, err := models.CreateAgent(as.db.Querier, agentType, &models.CreateAgentParams{
+			PMMAgentID:      models.PMMServerAgentID,
+			ServiceID:       service.ServiceID,
+			ExporterOptions: models.ExporterOptions{DisabledCollectors: []string{"a"}},
+		})
+		require.NoError(t, err)
+
+		return agent.AgentID
+	}
+
+	// Each change decodes a REST request body the way grpc-gateway does, so that an empty list reaches the
+	// handler as it does over the wire, not as an empty slice built in-process.
+	decode := func(t *testing.T, body string, params proto.Message) {
+		t.Helper()
+
+		require.NoError(t, protojson.Unmarshal([]byte(body), params))
+	}
+
+	for _, tc := range []struct {
+		agentType   models.AgentType
+		serviceType models.ServiceType
+		change      func(t *testing.T, agentID, body string) []string
+	}{
+		{
+			agentType: models.NodeExporterType,
+			change: func(t *testing.T, agentID, body string) []string {
+				t.Helper()
+				params := &inventoryv1.ChangeNodeExporterParams{}
+				decode(t, body, params)
+				res, err := as.ChangeNodeExporter(ctx, agentID, params)
+				require.NoError(t, err)
+				return res.GetNodeExporter().DisabledCollectors
+			},
+		},
+		{
+			agentType:   models.MySQLdExporterType,
+			serviceType: models.MySQLServiceType,
+			change: func(t *testing.T, agentID, body string) []string {
+				t.Helper()
+				params := &inventoryv1.ChangeMySQLdExporterParams{}
+				decode(t, body, params)
+				res, err := as.ChangeMySQLdExporter(ctx, agentID, params)
+				require.NoError(t, err)
+				return res.GetMysqldExporter().DisabledCollectors
+			},
+		},
+		{
+			agentType:   models.MongoDBExporterType,
+			serviceType: models.MongoDBServiceType,
+			change: func(t *testing.T, agentID, body string) []string {
+				t.Helper()
+				params := &inventoryv1.ChangeMongoDBExporterParams{}
+				decode(t, body, params)
+				res, err := as.ChangeMongoDBExporter(ctx, agentID, params)
+				require.NoError(t, err)
+				return res.GetMongodbExporter().DisabledCollectors
+			},
+		},
+		{
+			agentType:   models.PostgresExporterType,
+			serviceType: models.PostgreSQLServiceType,
+			change: func(t *testing.T, agentID, body string) []string {
+				t.Helper()
+				params := &inventoryv1.ChangePostgresExporterParams{}
+				decode(t, body, params)
+				res, err := as.ChangePostgresExporter(ctx, agentID, params)
+				require.NoError(t, err)
+				return res.GetPostgresExporter().DisabledCollectors
+			},
+		},
+		{
+			agentType:   models.ProxySQLExporterType,
+			serviceType: models.ProxySQLServiceType,
+			change: func(t *testing.T, agentID, body string) []string {
+				t.Helper()
+				params := &inventoryv1.ChangeProxySQLExporterParams{}
+				decode(t, body, params)
+				res, err := as.ChangeProxySQLExporter(ctx, agentID, params)
+				require.NoError(t, err)
+				return res.GetProxysqlExporter().DisabledCollectors
+			},
+		},
+		{
+			agentType:   models.ValkeyExporterType,
+			serviceType: models.ValkeyServiceType,
+			change: func(t *testing.T, agentID, body string) []string {
+				t.Helper()
+				params := &inventoryv1.ChangeValkeyExporterParams{}
+				decode(t, body, params)
+				res, err := as.ChangeValkeyExporter(ctx, agentID, params)
+				require.NoError(t, err)
+				return res.GetValkeyExporter().DisabledCollectors
+			},
+		},
+	} {
+		t.Run(string(tc.agentType), func(t *testing.T) {
+			for _, bc := range []struct {
+				name string
+				body string
+				want []string
+			}{
+				{name: "ReplacementClears", body: `{"disabled_collectors": {"values": []}}`, want: []string{}},
+				{name: "ReplacementSets", body: `{"disabled_collectors": {"values": ["b"]}}`, want: []string{"b"}},
+				{name: "ReplacementTakesPrecedence", body: `{"disable_collectors": ["b"], "disabled_collectors": {"values": []}}`, want: []string{}},
+				{name: "LegacyListSets", body: `{"disable_collectors": ["b"]}`, want: []string{"b"}},
+				{name: "EmptyLegacyListKeepsStoredList", body: `{"disable_collectors": []}`, want: []string{"a"}},
+				{name: "UnsetKeepsStoredList", body: `{}`, want: []string{"a"}},
+			} {
+				t.Run(bc.name, func(t *testing.T) {
+					as.state.(*mockAgentsStateUpdater).On("RequestStateUpdate", ctx, models.PMMServerAgentID).Once()
+
+					agentID := addExporter(t, tc.agentType, tc.serviceType)
+					res := tc.change(t, agentID, bc.body)
+
+					stored, err := models.FindAgentByID(as.db.Querier, agentID)
+					require.NoError(t, err)
+					assert.Equal(t, bc.want, []string(stored.ExporterOptions.DisabledCollectors))
+					assert.ElementsMatch(t, bc.want, res)
+				})
+			}
+		})
+	}
 }

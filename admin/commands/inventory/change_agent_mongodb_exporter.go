@@ -92,7 +92,7 @@ type ChangeAgentMongodbExporterCommand struct {
 	EnableDiagnosticDataHistograms *bool   `help:"Enable collecting histogram bucket metrics from getDiagnosticData"`
 
 	// Exporter options
-	DisableCollectors []string       `help:"List of collector names to disable"`
+	DisableCollectors []string       `help:"List of collector names to disable; an empty value clears the list"`
 	ExposeExporter    *bool          `help:"Expose the exporter process on all public interfaces"`
 	PushMetrics       *bool          `help:"Enable push metrics with vmagent"`
 	ConnectionTimeout *time.Duration `placeholder:"DURATION" help:"Connection timeout to use for exporter (e.g. 1s, 1.5s)"`
@@ -158,6 +158,8 @@ func (cmd *ChangeAgentMongodbExporterCommand) RunCmd() (commands.Result, error) 
 		tlsCa = &content
 	}
 
+	disableCollectors := parseChangeDisableCollectors(cmd.DisableCollectors)
+
 	body := &agents.ChangeAgentParamsBodyMongodbExporter{
 		Enable:                         cmd.Enable,
 		Username:                       cmd.Username,
@@ -173,7 +175,7 @@ func (cmd *ChangeAgentMongodbExporterCommand) RunCmd() (commands.Result, error) 
 		StatsCollections:               statsCollections,
 		CollectionsLimit:               cmd.CollectionsLimit,
 		EnableDiagnosticDataHistograms: cmd.EnableDiagnosticDataHistograms,
-		DisableCollectors:              cmd.DisableCollectors,
+		DisableCollectors:              disableCollectors,
 		ExposeExporter:                 cmd.ExposeExporter,
 		EnablePushMetrics:              cmd.PushMetrics,
 		LogLevel:                       convertLogLevelPtr(cmd.LogLevel),
@@ -193,6 +195,11 @@ func (cmd *ChangeAgentMongodbExporterCommand) RunCmd() (commands.Result, error) 
 		}
 	}
 
+	// An older PMM Server ignores disabled_collectors, but still sets a non-empty disable_collectors.
+	if disableCollectors != nil {
+		body.DisabledCollectors = &agents.ChangeAgentParamsBodyMongodbExporterDisabledCollectors{Values: disableCollectors}
+	}
+
 	params := &agents.ChangeAgentParams{
 		AgentID: cmd.AgentID,
 		Body: agents.ChangeAgentBody{
@@ -204,6 +211,13 @@ func (cmd *ChangeAgentMongodbExporterCommand) RunCmd() (commands.Result, error) 
 	resp, err := client.Default.AgentsService.ChangeAgent(params)
 	if err != nil {
 		return nil, err
+	}
+
+	if disableCollectors != nil {
+		err = checkDisabledCollectorsCleared(disableCollectors, resp.Payload.MongodbExporter.DisabledCollectors)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// Track changes
@@ -265,8 +279,8 @@ func (cmd *ChangeAgentMongodbExporterCommand) RunCmd() (commands.Result, error) 
 			changes = append(changes, "disabled diagnostic data histograms")
 		}
 	}
-	if cmd.DisableCollectors != nil {
-		changes = append(changes, fmt.Sprintf("updated disabled collectors: %v", cmd.DisableCollectors))
+	if disableCollectors != nil {
+		changes = append(changes, fmt.Sprintf("updated disabled collectors: %v", disableCollectors))
 	}
 	if cmd.ExposeExporter != nil {
 		if *cmd.ExposeExporter {

@@ -8075,7 +8075,8 @@ type ChangeAgentParamsBodyMongodbExporter struct {
 	// Skip connection check.
 	SkipConnectionCheck *bool `json:"skip_connection_check,omitempty"`
 
-	// List of collector names to disable in this exporter.
+	// List of collector names to disable in this exporter. An empty list is indistinguishable from an unset one
+	// and leaves the stored list unchanged; use disabled_collectors to clear it.
 	DisableCollectors []string `json:"disable_collectors"`
 
 	// Authentication mechanism.
@@ -8114,6 +8115,9 @@ type ChangeAgentParamsBodyMongodbExporter struct {
 	// custom labels
 	CustomLabels *ChangeAgentParamsBodyMongodbExporterCustomLabels `json:"custom_labels,omitempty"`
 
+	// disabled collectors
+	DisabledCollectors *ChangeAgentParamsBodyMongodbExporterDisabledCollectors `json:"disabled_collectors,omitempty"`
+
 	// environment variable names
 	EnvironmentVariableNames *ChangeAgentParamsBodyMongodbExporterEnvironmentVariableNames `json:"environment_variable_names,omitempty"`
 
@@ -8130,6 +8134,10 @@ func (o *ChangeAgentParamsBodyMongodbExporter) Validate(formats strfmt.Registry)
 	}
 
 	if err := o.validateCustomLabels(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateDisabledCollectors(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -8224,6 +8232,29 @@ func (o *ChangeAgentParamsBodyMongodbExporter) validateCustomLabels(formats strf
 	return nil
 }
 
+func (o *ChangeAgentParamsBodyMongodbExporter) validateDisabledCollectors(formats strfmt.Registry) error {
+	if swag.IsZero(o.DisabledCollectors) { // not required
+		return nil
+	}
+
+	if o.DisabledCollectors != nil {
+		if err := o.DisabledCollectors.Validate(formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("body" + "." + "mongodb_exporter" + "." + "disabled_collectors")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("body" + "." + "mongodb_exporter" + "." + "disabled_collectors")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
 func (o *ChangeAgentParamsBodyMongodbExporter) validateEnvironmentVariableNames(formats strfmt.Registry) error {
 	if swag.IsZero(o.EnvironmentVariableNames) { // not required
 		return nil
@@ -8278,6 +8309,10 @@ func (o *ChangeAgentParamsBodyMongodbExporter) ContextValidate(ctx context.Conte
 		res = append(res, err)
 	}
 
+	if err := o.contextValidateDisabledCollectors(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
 	if err := o.contextValidateEnvironmentVariableNames(ctx, formats); err != nil {
 		res = append(res, err)
 	}
@@ -8307,6 +8342,30 @@ func (o *ChangeAgentParamsBodyMongodbExporter) contextValidateCustomLabels(ctx c
 			ce := new(errors.CompositeError)
 			if stderrors.As(err, &ce) {
 				return ce.ValidateName("body" + "." + "mongodb_exporter" + "." + "custom_labels")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (o *ChangeAgentParamsBodyMongodbExporter) contextValidateDisabledCollectors(ctx context.Context, formats strfmt.Registry) error {
+	if o.DisabledCollectors != nil {
+
+		if swag.IsZero(o.DisabledCollectors) { // not required
+			return nil
+		}
+
+		if err := o.DisabledCollectors.ContextValidate(ctx, formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("body" + "." + "mongodb_exporter" + "." + "disabled_collectors")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("body" + "." + "mongodb_exporter" + "." + "disabled_collectors")
 			}
 
 			return err
@@ -8412,6 +8471,43 @@ func (o *ChangeAgentParamsBodyMongodbExporterCustomLabels) MarshalBinary() ([]by
 // UnmarshalBinary interface implementation
 func (o *ChangeAgentParamsBodyMongodbExporterCustomLabels) UnmarshalBinary(b []byte) error {
 	var res ChangeAgentParamsBodyMongodbExporterCustomLabels
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+ChangeAgentParamsBodyMongodbExporterDisabledCollectors A wrapper for a string array. This type allows to distinguish between an empty array and a null value.
+swagger:model ChangeAgentParamsBodyMongodbExporterDisabledCollectors
+*/
+type ChangeAgentParamsBodyMongodbExporterDisabledCollectors struct {
+	// values
+	Values []string `json:"values"`
+}
+
+// Validate validates this change agent params body mongodb exporter disabled collectors
+func (o *ChangeAgentParamsBodyMongodbExporterDisabledCollectors) Validate(formats strfmt.Registry) error {
+	return nil
+}
+
+// ContextValidate validates this change agent params body mongodb exporter disabled collectors based on context it is used
+func (o *ChangeAgentParamsBodyMongodbExporterDisabledCollectors) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *ChangeAgentParamsBodyMongodbExporterDisabledCollectors) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *ChangeAgentParamsBodyMongodbExporterDisabledCollectors) UnmarshalBinary(b []byte) error {
+	var res ChangeAgentParamsBodyMongodbExporterDisabledCollectors
 	if err := swag.ReadJSON(b, &res); err != nil {
 		return err
 	}
@@ -8537,7 +8633,8 @@ type ChangeAgentParamsBodyMysqldExporter struct {
 	// Skip connection check.
 	SkipConnectionCheck *bool `json:"skip_connection_check,omitempty"`
 
-	// List of collector names to disable in this exporter.
+	// List of collector names to disable in this exporter. An empty list is indistinguishable from an unset one
+	// and leaves the stored list unchanged; use disabled_collectors to clear it.
 	DisableCollectors []string `json:"disable_collectors"`
 
 	// Custom password for exporter endpoint /metrics.
@@ -8558,6 +8655,9 @@ type ChangeAgentParamsBodyMysqldExporter struct {
 	// custom labels
 	CustomLabels *ChangeAgentParamsBodyMysqldExporterCustomLabels `json:"custom_labels,omitempty"`
 
+	// disabled collectors
+	DisabledCollectors *ChangeAgentParamsBodyMysqldExporterDisabledCollectors `json:"disabled_collectors,omitempty"`
+
 	// metrics resolutions
 	MetricsResolutions *ChangeAgentParamsBodyMysqldExporterMetricsResolutions `json:"metrics_resolutions,omitempty"`
 }
@@ -8571,6 +8671,10 @@ func (o *ChangeAgentParamsBodyMysqldExporter) Validate(formats strfmt.Registry) 
 	}
 
 	if err := o.validateCustomLabels(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateDisabledCollectors(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -8661,6 +8765,29 @@ func (o *ChangeAgentParamsBodyMysqldExporter) validateCustomLabels(formats strfm
 	return nil
 }
 
+func (o *ChangeAgentParamsBodyMysqldExporter) validateDisabledCollectors(formats strfmt.Registry) error {
+	if swag.IsZero(o.DisabledCollectors) { // not required
+		return nil
+	}
+
+	if o.DisabledCollectors != nil {
+		if err := o.DisabledCollectors.Validate(formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("body" + "." + "mysqld_exporter" + "." + "disabled_collectors")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("body" + "." + "mysqld_exporter" + "." + "disabled_collectors")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
 func (o *ChangeAgentParamsBodyMysqldExporter) validateMetricsResolutions(formats strfmt.Registry) error {
 	if swag.IsZero(o.MetricsResolutions) { // not required
 		return nil
@@ -8692,6 +8819,10 @@ func (o *ChangeAgentParamsBodyMysqldExporter) ContextValidate(ctx context.Contex
 		res = append(res, err)
 	}
 
+	if err := o.contextValidateDisabledCollectors(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
 	if err := o.contextValidateMetricsResolutions(ctx, formats); err != nil {
 		res = append(res, err)
 	}
@@ -8717,6 +8848,30 @@ func (o *ChangeAgentParamsBodyMysqldExporter) contextValidateCustomLabels(ctx co
 			ce := new(errors.CompositeError)
 			if stderrors.As(err, &ce) {
 				return ce.ValidateName("body" + "." + "mysqld_exporter" + "." + "custom_labels")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (o *ChangeAgentParamsBodyMysqldExporter) contextValidateDisabledCollectors(ctx context.Context, formats strfmt.Registry) error {
+	if o.DisabledCollectors != nil {
+
+		if swag.IsZero(o.DisabledCollectors) { // not required
+			return nil
+		}
+
+		if err := o.DisabledCollectors.ContextValidate(ctx, formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("body" + "." + "mysqld_exporter" + "." + "disabled_collectors")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("body" + "." + "mysqld_exporter" + "." + "disabled_collectors")
 			}
 
 			return err
@@ -8806,6 +8961,43 @@ func (o *ChangeAgentParamsBodyMysqldExporterCustomLabels) UnmarshalBinary(b []by
 }
 
 /*
+ChangeAgentParamsBodyMysqldExporterDisabledCollectors A wrapper for a string array. This type allows to distinguish between an empty array and a null value.
+swagger:model ChangeAgentParamsBodyMysqldExporterDisabledCollectors
+*/
+type ChangeAgentParamsBodyMysqldExporterDisabledCollectors struct {
+	// values
+	Values []string `json:"values"`
+}
+
+// Validate validates this change agent params body mysqld exporter disabled collectors
+func (o *ChangeAgentParamsBodyMysqldExporterDisabledCollectors) Validate(formats strfmt.Registry) error {
+	return nil
+}
+
+// ContextValidate validates this change agent params body mysqld exporter disabled collectors based on context it is used
+func (o *ChangeAgentParamsBodyMysqldExporterDisabledCollectors) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *ChangeAgentParamsBodyMysqldExporterDisabledCollectors) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *ChangeAgentParamsBodyMysqldExporterDisabledCollectors) UnmarshalBinary(b []byte) error {
+	var res ChangeAgentParamsBodyMysqldExporterDisabledCollectors
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
 ChangeAgentParamsBodyMysqldExporterMetricsResolutions MetricsResolutions represents Prometheus exporters metrics resolutions.
 swagger:model ChangeAgentParamsBodyMysqldExporterMetricsResolutions
 */
@@ -8859,7 +9051,8 @@ type ChangeAgentParamsBodyNodeExporter struct {
 	// Enables push metrics with vmagent.
 	EnablePushMetrics *bool `json:"enable_push_metrics,omitempty"`
 
-	// List of collector names to disable in this exporter.
+	// List of collector names to disable in this exporter. An empty list is indistinguishable from an unset one
+	// and leaves the stored list unchanged; use disabled_collectors to clear it.
 	DisableCollectors []string `json:"disable_collectors"`
 
 	// Log level for exporters
@@ -8874,6 +9067,9 @@ type ChangeAgentParamsBodyNodeExporter struct {
 	// custom labels
 	CustomLabels *ChangeAgentParamsBodyNodeExporterCustomLabels `json:"custom_labels,omitempty"`
 
+	// disabled collectors
+	DisabledCollectors *ChangeAgentParamsBodyNodeExporterDisabledCollectors `json:"disabled_collectors,omitempty"`
+
 	// metrics resolutions
 	MetricsResolutions *ChangeAgentParamsBodyNodeExporterMetricsResolutions `json:"metrics_resolutions,omitempty"`
 }
@@ -8887,6 +9083,10 @@ func (o *ChangeAgentParamsBodyNodeExporter) Validate(formats strfmt.Registry) er
 	}
 
 	if err := o.validateCustomLabels(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateDisabledCollectors(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -8977,6 +9177,29 @@ func (o *ChangeAgentParamsBodyNodeExporter) validateCustomLabels(formats strfmt.
 	return nil
 }
 
+func (o *ChangeAgentParamsBodyNodeExporter) validateDisabledCollectors(formats strfmt.Registry) error {
+	if swag.IsZero(o.DisabledCollectors) { // not required
+		return nil
+	}
+
+	if o.DisabledCollectors != nil {
+		if err := o.DisabledCollectors.Validate(formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("body" + "." + "node_exporter" + "." + "disabled_collectors")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("body" + "." + "node_exporter" + "." + "disabled_collectors")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
 func (o *ChangeAgentParamsBodyNodeExporter) validateMetricsResolutions(formats strfmt.Registry) error {
 	if swag.IsZero(o.MetricsResolutions) { // not required
 		return nil
@@ -9008,6 +9231,10 @@ func (o *ChangeAgentParamsBodyNodeExporter) ContextValidate(ctx context.Context,
 		res = append(res, err)
 	}
 
+	if err := o.contextValidateDisabledCollectors(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
 	if err := o.contextValidateMetricsResolutions(ctx, formats); err != nil {
 		res = append(res, err)
 	}
@@ -9033,6 +9260,30 @@ func (o *ChangeAgentParamsBodyNodeExporter) contextValidateCustomLabels(ctx cont
 			ce := new(errors.CompositeError)
 			if stderrors.As(err, &ce) {
 				return ce.ValidateName("body" + "." + "node_exporter" + "." + "custom_labels")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (o *ChangeAgentParamsBodyNodeExporter) contextValidateDisabledCollectors(ctx context.Context, formats strfmt.Registry) error {
+	if o.DisabledCollectors != nil {
+
+		if swag.IsZero(o.DisabledCollectors) { // not required
+			return nil
+		}
+
+		if err := o.DisabledCollectors.ContextValidate(ctx, formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("body" + "." + "node_exporter" + "." + "disabled_collectors")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("body" + "." + "node_exporter" + "." + "disabled_collectors")
 			}
 
 			return err
@@ -9114,6 +9365,43 @@ func (o *ChangeAgentParamsBodyNodeExporterCustomLabels) MarshalBinary() ([]byte,
 // UnmarshalBinary interface implementation
 func (o *ChangeAgentParamsBodyNodeExporterCustomLabels) UnmarshalBinary(b []byte) error {
 	var res ChangeAgentParamsBodyNodeExporterCustomLabels
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+ChangeAgentParamsBodyNodeExporterDisabledCollectors A wrapper for a string array. This type allows to distinguish between an empty array and a null value.
+swagger:model ChangeAgentParamsBodyNodeExporterDisabledCollectors
+*/
+type ChangeAgentParamsBodyNodeExporterDisabledCollectors struct {
+	// values
+	Values []string `json:"values"`
+}
+
+// Validate validates this change agent params body node exporter disabled collectors
+func (o *ChangeAgentParamsBodyNodeExporterDisabledCollectors) Validate(formats strfmt.Registry) error {
+	return nil
+}
+
+// ContextValidate validates this change agent params body node exporter disabled collectors based on context it is used
+func (o *ChangeAgentParamsBodyNodeExporterDisabledCollectors) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *ChangeAgentParamsBodyNodeExporterDisabledCollectors) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *ChangeAgentParamsBodyNodeExporterDisabledCollectors) UnmarshalBinary(b []byte) error {
+	var res ChangeAgentParamsBodyNodeExporterDisabledCollectors
 	if err := swag.ReadJSON(b, &res); err != nil {
 		return err
 	}
@@ -9227,7 +9515,8 @@ type ChangeAgentParamsBodyPostgresExporter struct {
 	// Skip connection check.
 	SkipConnectionCheck *bool `json:"skip_connection_check,omitempty"`
 
-	// List of collector names to disable in this exporter.
+	// List of collector names to disable in this exporter. An empty list is indistinguishable from an unset one
+	// and leaves the stored list unchanged; use disabled_collectors to clear it.
 	DisableCollectors []string `json:"disable_collectors"`
 
 	// TLS CA certificate.
@@ -9263,6 +9552,9 @@ type ChangeAgentParamsBodyPostgresExporter struct {
 	// custom labels
 	CustomLabels *ChangeAgentParamsBodyPostgresExporterCustomLabels `json:"custom_labels,omitempty"`
 
+	// disabled collectors
+	DisabledCollectors *ChangeAgentParamsBodyPostgresExporterDisabledCollectors `json:"disabled_collectors,omitempty"`
+
 	// metrics resolutions
 	MetricsResolutions *ChangeAgentParamsBodyPostgresExporterMetricsResolutions `json:"metrics_resolutions,omitempty"`
 }
@@ -9276,6 +9568,10 @@ func (o *ChangeAgentParamsBodyPostgresExporter) Validate(formats strfmt.Registry
 	}
 
 	if err := o.validateCustomLabels(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateDisabledCollectors(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -9366,6 +9662,29 @@ func (o *ChangeAgentParamsBodyPostgresExporter) validateCustomLabels(formats str
 	return nil
 }
 
+func (o *ChangeAgentParamsBodyPostgresExporter) validateDisabledCollectors(formats strfmt.Registry) error {
+	if swag.IsZero(o.DisabledCollectors) { // not required
+		return nil
+	}
+
+	if o.DisabledCollectors != nil {
+		if err := o.DisabledCollectors.Validate(formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("body" + "." + "postgres_exporter" + "." + "disabled_collectors")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("body" + "." + "postgres_exporter" + "." + "disabled_collectors")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
 func (o *ChangeAgentParamsBodyPostgresExporter) validateMetricsResolutions(formats strfmt.Registry) error {
 	if swag.IsZero(o.MetricsResolutions) { // not required
 		return nil
@@ -9397,6 +9716,10 @@ func (o *ChangeAgentParamsBodyPostgresExporter) ContextValidate(ctx context.Cont
 		res = append(res, err)
 	}
 
+	if err := o.contextValidateDisabledCollectors(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
 	if err := o.contextValidateMetricsResolutions(ctx, formats); err != nil {
 		res = append(res, err)
 	}
@@ -9422,6 +9745,30 @@ func (o *ChangeAgentParamsBodyPostgresExporter) contextValidateCustomLabels(ctx 
 			ce := new(errors.CompositeError)
 			if stderrors.As(err, &ce) {
 				return ce.ValidateName("body" + "." + "postgres_exporter" + "." + "custom_labels")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (o *ChangeAgentParamsBodyPostgresExporter) contextValidateDisabledCollectors(ctx context.Context, formats strfmt.Registry) error {
+	if o.DisabledCollectors != nil {
+
+		if swag.IsZero(o.DisabledCollectors) { // not required
+			return nil
+		}
+
+		if err := o.DisabledCollectors.ContextValidate(ctx, formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("body" + "." + "postgres_exporter" + "." + "disabled_collectors")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("body" + "." + "postgres_exporter" + "." + "disabled_collectors")
 			}
 
 			return err
@@ -9511,6 +9858,43 @@ func (o *ChangeAgentParamsBodyPostgresExporterCustomLabels) UnmarshalBinary(b []
 }
 
 /*
+ChangeAgentParamsBodyPostgresExporterDisabledCollectors A wrapper for a string array. This type allows to distinguish between an empty array and a null value.
+swagger:model ChangeAgentParamsBodyPostgresExporterDisabledCollectors
+*/
+type ChangeAgentParamsBodyPostgresExporterDisabledCollectors struct {
+	// values
+	Values []string `json:"values"`
+}
+
+// Validate validates this change agent params body postgres exporter disabled collectors
+func (o *ChangeAgentParamsBodyPostgresExporterDisabledCollectors) Validate(formats strfmt.Registry) error {
+	return nil
+}
+
+// ContextValidate validates this change agent params body postgres exporter disabled collectors based on context it is used
+func (o *ChangeAgentParamsBodyPostgresExporterDisabledCollectors) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *ChangeAgentParamsBodyPostgresExporterDisabledCollectors) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *ChangeAgentParamsBodyPostgresExporterDisabledCollectors) UnmarshalBinary(b []byte) error {
+	var res ChangeAgentParamsBodyPostgresExporterDisabledCollectors
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
 ChangeAgentParamsBodyPostgresExporterMetricsResolutions MetricsResolutions represents Prometheus exporters metrics resolutions.
 swagger:model ChangeAgentParamsBodyPostgresExporterMetricsResolutions
 */
@@ -9576,7 +9960,8 @@ type ChangeAgentParamsBodyProxysqlExporter struct {
 	// Skip TLS certificate and hostname validation.
 	TLSSkipVerify *bool `json:"tls_skip_verify,omitempty"`
 
-	// List of collector names to disable in this exporter.
+	// List of collector names to disable in this exporter. An empty list is indistinguishable from an unset one
+	// and leaves the stored list unchanged; use disabled_collectors to clear it.
 	DisableCollectors []string `json:"disable_collectors"`
 
 	// Custom password for exporter endpoint /metrics.
@@ -9600,6 +9985,9 @@ type ChangeAgentParamsBodyProxysqlExporter struct {
 	// custom labels
 	CustomLabels *ChangeAgentParamsBodyProxysqlExporterCustomLabels `json:"custom_labels,omitempty"`
 
+	// disabled collectors
+	DisabledCollectors *ChangeAgentParamsBodyProxysqlExporterDisabledCollectors `json:"disabled_collectors,omitempty"`
+
 	// metrics resolutions
 	MetricsResolutions *ChangeAgentParamsBodyProxysqlExporterMetricsResolutions `json:"metrics_resolutions,omitempty"`
 }
@@ -9613,6 +10001,10 @@ func (o *ChangeAgentParamsBodyProxysqlExporter) Validate(formats strfmt.Registry
 	}
 
 	if err := o.validateCustomLabels(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateDisabledCollectors(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -9703,6 +10095,29 @@ func (o *ChangeAgentParamsBodyProxysqlExporter) validateCustomLabels(formats str
 	return nil
 }
 
+func (o *ChangeAgentParamsBodyProxysqlExporter) validateDisabledCollectors(formats strfmt.Registry) error {
+	if swag.IsZero(o.DisabledCollectors) { // not required
+		return nil
+	}
+
+	if o.DisabledCollectors != nil {
+		if err := o.DisabledCollectors.Validate(formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("body" + "." + "proxysql_exporter" + "." + "disabled_collectors")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("body" + "." + "proxysql_exporter" + "." + "disabled_collectors")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
 func (o *ChangeAgentParamsBodyProxysqlExporter) validateMetricsResolutions(formats strfmt.Registry) error {
 	if swag.IsZero(o.MetricsResolutions) { // not required
 		return nil
@@ -9734,6 +10149,10 @@ func (o *ChangeAgentParamsBodyProxysqlExporter) ContextValidate(ctx context.Cont
 		res = append(res, err)
 	}
 
+	if err := o.contextValidateDisabledCollectors(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
 	if err := o.contextValidateMetricsResolutions(ctx, formats); err != nil {
 		res = append(res, err)
 	}
@@ -9759,6 +10178,30 @@ func (o *ChangeAgentParamsBodyProxysqlExporter) contextValidateCustomLabels(ctx 
 			ce := new(errors.CompositeError)
 			if stderrors.As(err, &ce) {
 				return ce.ValidateName("body" + "." + "proxysql_exporter" + "." + "custom_labels")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (o *ChangeAgentParamsBodyProxysqlExporter) contextValidateDisabledCollectors(ctx context.Context, formats strfmt.Registry) error {
+	if o.DisabledCollectors != nil {
+
+		if swag.IsZero(o.DisabledCollectors) { // not required
+			return nil
+		}
+
+		if err := o.DisabledCollectors.ContextValidate(ctx, formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("body" + "." + "proxysql_exporter" + "." + "disabled_collectors")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("body" + "." + "proxysql_exporter" + "." + "disabled_collectors")
 			}
 
 			return err
@@ -9840,6 +10283,43 @@ func (o *ChangeAgentParamsBodyProxysqlExporterCustomLabels) MarshalBinary() ([]b
 // UnmarshalBinary interface implementation
 func (o *ChangeAgentParamsBodyProxysqlExporterCustomLabels) UnmarshalBinary(b []byte) error {
 	var res ChangeAgentParamsBodyProxysqlExporterCustomLabels
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+ChangeAgentParamsBodyProxysqlExporterDisabledCollectors A wrapper for a string array. This type allows to distinguish between an empty array and a null value.
+swagger:model ChangeAgentParamsBodyProxysqlExporterDisabledCollectors
+*/
+type ChangeAgentParamsBodyProxysqlExporterDisabledCollectors struct {
+	// values
+	Values []string `json:"values"`
+}
+
+// Validate validates this change agent params body proxysql exporter disabled collectors
+func (o *ChangeAgentParamsBodyProxysqlExporterDisabledCollectors) Validate(formats strfmt.Registry) error {
+	return nil
+}
+
+// ContextValidate validates this change agent params body proxysql exporter disabled collectors based on context it is used
+func (o *ChangeAgentParamsBodyProxysqlExporterDisabledCollectors) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *ChangeAgentParamsBodyProxysqlExporterDisabledCollectors) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *ChangeAgentParamsBodyProxysqlExporterDisabledCollectors) UnmarshalBinary(b []byte) error {
+	var res ChangeAgentParamsBodyProxysqlExporterDisabledCollectors
 	if err := swag.ReadJSON(b, &res); err != nil {
 		return err
 	}
@@ -12950,7 +13430,8 @@ type ChangeAgentParamsBodyValkeyExporter struct {
 	// Skip TLS certificate and hostname validation.
 	TLSSkipVerify *bool `json:"tls_skip_verify,omitempty"`
 
-	// List of collector names to disable in this exporter.
+	// List of collector names to disable in this exporter. An empty list is indistinguishable from an unset one
+	// and leaves the stored list unchanged; use disabled_collectors to clear it.
 	DisableCollectors []string `json:"disable_collectors"`
 
 	// TLS CA certificate.
@@ -12983,6 +13464,9 @@ type ChangeAgentParamsBodyValkeyExporter struct {
 	// custom labels
 	CustomLabels *ChangeAgentParamsBodyValkeyExporterCustomLabels `json:"custom_labels,omitempty"`
 
+	// disabled collectors
+	DisabledCollectors *ChangeAgentParamsBodyValkeyExporterDisabledCollectors `json:"disabled_collectors,omitempty"`
+
 	// metrics resolutions
 	MetricsResolutions *ChangeAgentParamsBodyValkeyExporterMetricsResolutions `json:"metrics_resolutions,omitempty"`
 }
@@ -12996,6 +13480,10 @@ func (o *ChangeAgentParamsBodyValkeyExporter) Validate(formats strfmt.Registry) 
 	}
 
 	if err := o.validateCustomLabels(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateDisabledCollectors(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -13086,6 +13574,29 @@ func (o *ChangeAgentParamsBodyValkeyExporter) validateCustomLabels(formats strfm
 	return nil
 }
 
+func (o *ChangeAgentParamsBodyValkeyExporter) validateDisabledCollectors(formats strfmt.Registry) error {
+	if swag.IsZero(o.DisabledCollectors) { // not required
+		return nil
+	}
+
+	if o.DisabledCollectors != nil {
+		if err := o.DisabledCollectors.Validate(formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("body" + "." + "valkey_exporter" + "." + "disabled_collectors")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("body" + "." + "valkey_exporter" + "." + "disabled_collectors")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
 func (o *ChangeAgentParamsBodyValkeyExporter) validateMetricsResolutions(formats strfmt.Registry) error {
 	if swag.IsZero(o.MetricsResolutions) { // not required
 		return nil
@@ -13117,6 +13628,10 @@ func (o *ChangeAgentParamsBodyValkeyExporter) ContextValidate(ctx context.Contex
 		res = append(res, err)
 	}
 
+	if err := o.contextValidateDisabledCollectors(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
 	if err := o.contextValidateMetricsResolutions(ctx, formats); err != nil {
 		res = append(res, err)
 	}
@@ -13142,6 +13657,30 @@ func (o *ChangeAgentParamsBodyValkeyExporter) contextValidateCustomLabels(ctx co
 			ce := new(errors.CompositeError)
 			if stderrors.As(err, &ce) {
 				return ce.ValidateName("body" + "." + "valkey_exporter" + "." + "custom_labels")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (o *ChangeAgentParamsBodyValkeyExporter) contextValidateDisabledCollectors(ctx context.Context, formats strfmt.Registry) error {
+	if o.DisabledCollectors != nil {
+
+		if swag.IsZero(o.DisabledCollectors) { // not required
+			return nil
+		}
+
+		if err := o.DisabledCollectors.ContextValidate(ctx, formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("body" + "." + "valkey_exporter" + "." + "disabled_collectors")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("body" + "." + "valkey_exporter" + "." + "disabled_collectors")
 			}
 
 			return err
@@ -13223,6 +13762,43 @@ func (o *ChangeAgentParamsBodyValkeyExporterCustomLabels) MarshalBinary() ([]byt
 // UnmarshalBinary interface implementation
 func (o *ChangeAgentParamsBodyValkeyExporterCustomLabels) UnmarshalBinary(b []byte) error {
 	var res ChangeAgentParamsBodyValkeyExporterCustomLabels
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+ChangeAgentParamsBodyValkeyExporterDisabledCollectors A wrapper for a string array. This type allows to distinguish between an empty array and a null value.
+swagger:model ChangeAgentParamsBodyValkeyExporterDisabledCollectors
+*/
+type ChangeAgentParamsBodyValkeyExporterDisabledCollectors struct {
+	// values
+	Values []string `json:"values"`
+}
+
+// Validate validates this change agent params body valkey exporter disabled collectors
+func (o *ChangeAgentParamsBodyValkeyExporterDisabledCollectors) Validate(formats strfmt.Registry) error {
+	return nil
+}
+
+// ContextValidate validates this change agent params body valkey exporter disabled collectors based on context it is used
+func (o *ChangeAgentParamsBodyValkeyExporterDisabledCollectors) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *ChangeAgentParamsBodyValkeyExporterDisabledCollectors) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *ChangeAgentParamsBodyValkeyExporterDisabledCollectors) UnmarshalBinary(b []byte) error {
+	var res ChangeAgentParamsBodyValkeyExporterDisabledCollectors
 	if err := swag.ReadJSON(b, &res); err != nil {
 		return err
 	}

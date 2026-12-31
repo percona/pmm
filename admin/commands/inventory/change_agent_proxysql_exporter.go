@@ -80,7 +80,7 @@ type ChangeAgentProxysqlExporterCommand struct {
 	TLSSkipVerify *bool `help:"Skip TLS certificate and hostname validation"`
 
 	// Exporter options
-	DisableCollectors []string       `help:"List of collector names to disable"`
+	DisableCollectors []string       `help:"List of collector names to disable; an empty value clears the list"`
 	ExposeExporter    *bool          `help:"Expose the exporter process on all public interfaces"`
 	PushMetrics       *bool          `help:"Enable push metrics with vmagent"`
 	ConnectionTimeout *time.Duration `placeholder:"DURATION" help:"Connection timeout to use for exporter (e.g. 1s, 1.5s)"`
@@ -99,13 +99,15 @@ func (cmd *ChangeAgentProxysqlExporterCommand) RunCmd() (commands.Result, error)
 	// Parse custom labels if provided
 	customLabels := commands.ParseKeyValuePair(cmd.CustomLabels)
 
+	disableCollectors := parseChangeDisableCollectors(cmd.DisableCollectors)
+
 	body := &agents.ChangeAgentParamsBodyProxysqlExporter{
 		Enable:              cmd.Enable,
 		Username:            cmd.Username,
 		Password:            cmd.Password,
 		TLS:                 cmd.TLS,
 		TLSSkipVerify:       cmd.TLSSkipVerify,
-		DisableCollectors:   cmd.DisableCollectors,
+		DisableCollectors:   disableCollectors,
 		AgentPassword:       cmd.AgentPassword,
 		ExposeExporter:      cmd.ExposeExporter,
 		EnablePushMetrics:   cmd.PushMetrics,
@@ -120,6 +122,11 @@ func (cmd *ChangeAgentProxysqlExporterCommand) RunCmd() (commands.Result, error)
 		}
 	}
 
+	// An older PMM Server ignores disabled_collectors, but still sets a non-empty disable_collectors.
+	if disableCollectors != nil {
+		body.DisabledCollectors = &agents.ChangeAgentParamsBodyProxysqlExporterDisabledCollectors{Values: disableCollectors}
+	}
+
 	params := &agents.ChangeAgentParams{
 		AgentID: cmd.AgentID,
 		Body: agents.ChangeAgentBody{
@@ -131,6 +138,13 @@ func (cmd *ChangeAgentProxysqlExporterCommand) RunCmd() (commands.Result, error)
 	resp, err := client.Default.AgentsService.ChangeAgent(params)
 	if err != nil {
 		return nil, err
+	}
+
+	if disableCollectors != nil {
+		err = checkDisabledCollectorsCleared(disableCollectors, resp.Payload.ProxysqlExporter.DisabledCollectors)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// Track changes
@@ -164,8 +178,8 @@ func (cmd *ChangeAgentProxysqlExporterCommand) RunCmd() (commands.Result, error)
 			changes = append(changes, "disabled TLS skip verification")
 		}
 	}
-	if cmd.DisableCollectors != nil {
-		changes = append(changes, fmt.Sprintf("updated disabled collectors: %v", cmd.DisableCollectors))
+	if disableCollectors != nil {
+		changes = append(changes, fmt.Sprintf("updated disabled collectors: %v", disableCollectors))
 	}
 	if cmd.ExposeExporter != nil {
 		if *cmd.ExposeExporter {

@@ -82,7 +82,7 @@ type ChangeAgentValkeyExporterCommand struct {
 	TLSKeyFile    *string `help:"TLS certificate key file"`
 
 	// Exporter options
-	DisableCollectors []string       `help:"List of collector names to disable"`
+	DisableCollectors []string       `help:"List of collector names to disable; an empty value clears the list"`
 	ExposeExporter    *bool          `help:"Expose the exporter process on all public interfaces"`
 	PushMetrics       *bool          `help:"Enable push metrics with vmagent"`
 	ConnectionTimeout *time.Duration `placeholder:"DURATION" help:"Connection timeout to use for exporter (e.g. 1s, 1.5s)"`
@@ -128,6 +128,8 @@ func (cmd *ChangeAgentValkeyExporterCommand) RunCmd() (commands.Result, error) {
 		tlsKey = &content
 	}
 
+	disableCollectors := parseChangeDisableCollectors(cmd.DisableCollectors)
+
 	body := &agents.ChangeAgentParamsBodyValkeyExporter{
 		Enable:              cmd.Enable,
 		Username:            cmd.Username,
@@ -138,7 +140,7 @@ func (cmd *ChangeAgentValkeyExporterCommand) RunCmd() (commands.Result, error) {
 		TLSCa:               tlsCa,
 		TLSCert:             tlsCert,
 		TLSKey:              tlsKey,
-		DisableCollectors:   cmd.DisableCollectors,
+		DisableCollectors:   disableCollectors,
 		ExposeExporter:      cmd.ExposeExporter,
 		EnablePushMetrics:   cmd.PushMetrics,
 		LogLevel:            convertLogLevelPtr(cmd.LogLevel),
@@ -152,6 +154,11 @@ func (cmd *ChangeAgentValkeyExporterCommand) RunCmd() (commands.Result, error) {
 		}
 	}
 
+	// An older PMM Server ignores disabled_collectors, but still sets a non-empty disable_collectors.
+	if disableCollectors != nil {
+		body.DisabledCollectors = &agents.ChangeAgentParamsBodyValkeyExporterDisabledCollectors{Values: disableCollectors}
+	}
+
 	params := &agents.ChangeAgentParams{
 		AgentID: cmd.AgentID,
 		Body: agents.ChangeAgentBody{
@@ -163,6 +170,13 @@ func (cmd *ChangeAgentValkeyExporterCommand) RunCmd() (commands.Result, error) {
 	resp, err := client.Default.AgentsService.ChangeAgent(params)
 	if err != nil {
 		return nil, err
+	}
+
+	if disableCollectors != nil {
+		err = checkDisabledCollectorsCleared(disableCollectors, resp.Payload.ValkeyExporter.DisabledCollectors)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// Track changes
@@ -205,8 +219,8 @@ func (cmd *ChangeAgentValkeyExporterCommand) RunCmd() (commands.Result, error) {
 	if cmd.TLSKeyFile != nil {
 		changes = append(changes, "updated TLS certificate key")
 	}
-	if cmd.DisableCollectors != nil {
-		changes = append(changes, fmt.Sprintf("updated disabled collectors: %v", cmd.DisableCollectors))
+	if disableCollectors != nil {
+		changes = append(changes, fmt.Sprintf("updated disabled collectors: %v", disableCollectors))
 	}
 	if cmd.ExposeExporter != nil {
 		if *cmd.ExposeExporter {

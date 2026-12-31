@@ -158,6 +158,7 @@ func TestValkeyExporterChangeAgent(t *testing.T) {
 				"tls": true,
 				"tls_skip_verify": true,
 				"disable_collectors": ["latency", "info"],
+				"disabled_collectors": {"values": ["latency", "info"]},
 				"expose_exporter": true,
 				"enable_push_metrics": true,
 				"log_level": "LOG_LEVEL_DEBUG",

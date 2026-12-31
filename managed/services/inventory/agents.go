@@ -339,10 +339,12 @@ func (as *AgentsService) ChangeNodeExporter(ctx context.Context, agentID string,
 		SkipConnectionCheck: true,
 	}
 
+	disabledCollectors := convertDisabledCollectors(p.DisabledCollectors, p.DisableCollectors)
+
 	// Set ExporterOptions
 	params.ExporterOptions = &models.ChangeExporterOptions{
 		PushMetrics:        p.EnablePushMetrics,
-		DisabledCollectors: p.DisableCollectors,
+		DisabledCollectors: disabledCollectors,
 		ExposeExporter:     p.ExposeExporter,
 		MetricsResolutions: convertMetricsResolutions(p.MetricsResolutions),
 	}
@@ -355,10 +357,10 @@ func (as *AgentsService) ChangeNodeExporter(ctx context.Context, agentID string,
 	// scrape - and the requested list is applied afterwards. What the union holds back is picked up by
 	// the asynchronous update that agents.Handler.stateChanged triggers once the exporter is back up.
 	var widenedFrom []string
-	if p.DisableCollectors != nil {
+	if disabledCollectors != nil {
 		var err error
 
-		widenedFrom, err = as.widenDisabledCollectors(ctx, agentID, p.DisableCollectors)
+		widenedFrom, err = as.widenDisabledCollectors(ctx, agentID, disabledCollectors)
 		if err != nil {
 			return nil, err
 		}
@@ -481,7 +483,7 @@ func (as *AgentsService) ChangeMySQLdExporter(ctx context.Context, agentID strin
 	// Set ExporterOptions
 	params.ExporterOptions = &models.ChangeExporterOptions{
 		PushMetrics:        p.EnablePushMetrics,
-		DisabledCollectors: p.DisableCollectors,
+		DisabledCollectors: convertDisabledCollectors(p.DisabledCollectors, p.DisableCollectors),
 		ExposeExporter:     p.ExposeExporter,
 		MetricsResolutions: convertMetricsResolutions(p.MetricsResolutions),
 		ConnectionTimeout:  duration.OptionalFromProto(p.ConnectionTimeout),
@@ -602,7 +604,7 @@ func (as *AgentsService) ChangeMongoDBExporter(
 	// Set ExporterOptions
 	params.ExporterOptions = &models.ChangeExporterOptions{
 		PushMetrics:        p.EnablePushMetrics,
-		DisabledCollectors: p.DisableCollectors,
+		DisabledCollectors: convertDisabledCollectors(p.DisabledCollectors, p.DisableCollectors),
 		ExposeExporter:     p.ExposeExporter,
 		MetricsResolutions: convertMetricsResolutions(p.MetricsResolutions),
 		ConnectionTimeout:  duration.OptionalFromProto(p.ConnectionTimeout),
@@ -905,7 +907,7 @@ func (as *AgentsService) ChangePostgresExporter(
 	// Set ExporterOptions
 	params.ExporterOptions = &models.ChangeExporterOptions{
 		PushMetrics:        p.EnablePushMetrics,
-		DisabledCollectors: p.DisableCollectors,
+		DisabledCollectors: convertDisabledCollectors(p.DisabledCollectors, p.DisableCollectors),
 		ExposeExporter:     p.ExposeExporter,
 		MetricsResolutions: convertMetricsResolutions(p.MetricsResolutions),
 		ConnectionTimeout:  duration.OptionalFromProto(p.ConnectionTimeout),
@@ -996,7 +998,7 @@ func (as *AgentsService) ChangeValkeyExporter(ctx context.Context, agentID strin
 	// Set ExporterOptions
 	params.ExporterOptions = &models.ChangeExporterOptions{
 		PushMetrics:        p.EnablePushMetrics,
-		DisabledCollectors: p.DisableCollectors,
+		DisabledCollectors: convertDisabledCollectors(p.DisabledCollectors, p.DisableCollectors),
 		ExposeExporter:     p.ExposeExporter,
 		MetricsResolutions: convertMetricsResolutions(p.MetricsResolutions),
 		ConnectionTimeout:  duration.OptionalFromProto(p.ConnectionTimeout),
@@ -1277,7 +1279,7 @@ func (as *AgentsService) ChangeProxySQLExporter(
 	// Set ExporterOptions
 	params.ExporterOptions = &models.ChangeExporterOptions{
 		PushMetrics:        p.EnablePushMetrics,
-		DisabledCollectors: p.DisableCollectors,
+		DisabledCollectors: convertDisabledCollectors(p.DisabledCollectors, p.DisableCollectors),
 		ExposeExporter:     p.ExposeExporter,
 		MetricsResolutions: convertMetricsResolutions(p.MetricsResolutions),
 		ConnectionTimeout:  duration.OptionalFromProto(p.ConnectionTimeout),
@@ -2121,6 +2123,16 @@ func convertEnvironmentVariableNames(envVarNames *common.StringArray) *[]string 
 	}
 
 	return nil
+}
+
+// convertDisabledCollectors returns the replacement list when given, non-nil so that an empty one clears the stored
+// list, and otherwise the legacy list, which is nil and so leaves the stored list unchanged when it is empty.
+func convertDisabledCollectors(replacement *common.StringArray, legacy []string) []string {
+	if replacement != nil {
+		return append([]string{}, replacement.GetValues()...)
+	}
+
+	return legacy
 }
 
 // Helper function to convert log level from protobuf to model format.

@@ -70,23 +70,10 @@ type ChangeAgentNodeExporterCommand struct {
 	// Exporter options
 	PushMetrics       *bool    `help:"Enable push metrics with vmagent"`
 	ExposeExporter    *bool    `help:"Expose the exporter process on all public interfaces"`
-	DisableCollectors []string `help:"List of collector names to disable"`
+	DisableCollectors []string `help:"List of collector names to disable; an empty value clears the list"`
 
 	// Custom labels
 	CustomLabels *map[string]string `mapsep:"," help:"Custom user-assigned labels"`
-}
-
-// parseChangeDisableCollectors trims the collector names the same way
-// commands.ParseDisableCollectors does - Kong splits "--disable-collectors=cpu, meminfo" into
-// "cpu" and " meminfo", and an untrimmed name matches no collector at all - while keeping the
-// distinction the change API relies on: nil leaves the stored list untouched, an empty slice
-// clears it.
-func parseChangeDisableCollectors(collectors []string) []string {
-	if collectors == nil {
-		return nil
-	}
-
-	return append([]string{}, commands.ParseDisableCollectors(collectors)...)
 }
 
 // RunCmd executes the ChangeAgentNodeExporterCommand and returns the result.
@@ -96,10 +83,12 @@ func (cmd *ChangeAgentNodeExporterCommand) RunCmd() (commands.Result, error) {
 	// Parse custom labels if provided
 	customLabels := commands.ParseKeyValuePair(cmd.CustomLabels)
 
+	disableCollectors := parseChangeDisableCollectors(cmd.DisableCollectors)
+
 	body := &agents.ChangeAgentParamsBodyNodeExporter{
 		Enable:            cmd.Enable,
 		EnablePushMetrics: cmd.PushMetrics,
-		DisableCollectors: parseChangeDisableCollectors(cmd.DisableCollectors),
+		DisableCollectors: disableCollectors,
 		ExposeExporter:    cmd.ExposeExporter,
 		LogLevel:          convertLogLevelPtr(cmd.LogLevel),
 	}
@@ -108,6 +97,11 @@ func (cmd *ChangeAgentNodeExporterCommand) RunCmd() (commands.Result, error) {
 		body.CustomLabels = &agents.ChangeAgentParamsBodyNodeExporterCustomLabels{
 			Values: *customLabels,
 		}
+	}
+
+	// An older PMM Server ignores disabled_collectors, but still sets a non-empty disable_collectors.
+	if disableCollectors != nil {
+		body.DisabledCollectors = &agents.ChangeAgentParamsBodyNodeExporterDisabledCollectors{Values: disableCollectors}
 	}
 
 	params := &agents.ChangeAgentParams{
@@ -121,6 +115,13 @@ func (cmd *ChangeAgentNodeExporterCommand) RunCmd() (commands.Result, error) {
 	resp, err := client.Default.AgentsService.ChangeAgent(params)
 	if err != nil {
 		return nil, err
+	}
+
+	if disableCollectors != nil {
+		err = checkDisabledCollectorsCleared(disableCollectors, resp.Payload.NodeExporter.DisabledCollectors)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// Track changes
@@ -145,8 +146,8 @@ func (cmd *ChangeAgentNodeExporterCommand) RunCmd() (commands.Result, error) {
 			changes = append(changes, "disabled expose exporter")
 		}
 	}
-	if cmd.DisableCollectors != nil {
-		changes = append(changes, fmt.Sprintf("updated disabled collectors: %v", cmd.DisableCollectors))
+	if disableCollectors != nil {
+		changes = append(changes, fmt.Sprintf("updated disabled collectors: %v", disableCollectors))
 	}
 	if cmd.LogLevel != nil {
 		changes = append(changes, fmt.Sprintf("changed log level to %s", *cmd.LogLevel))

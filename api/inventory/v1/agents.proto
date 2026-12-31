@@ -1053,12 +1053,16 @@ message ChangeNodeExporterParams {
   optional bool enable_push_metrics = 3;
   // Metrics resolution for this agent.
   common.MetricsResolutions metrics_resolutions = 4;
-  // List of collector names to disable in this exporter.
+  // List of collector names to disable in this exporter. An empty list is indistinguishable from an unset one
+  // and leaves the stored list unchanged; use disabled_collectors to clear it.
   repeated string disable_collectors = 5;
   // Log level for exporter.
   optional LogLevel log_level = 6;
   // Expose the node_exporter process on all public interfaces.
   optional bool expose_exporter = 7;
+  // Replace the list of collector names to disable in this exporter. An empty list removes all previously
+  // disabled collectors. Takes precedence over disable_collectors.
+  optional common.StringArray disabled_collectors = 8;
 }
 
 // Add/Change MySQLdExporter
@@ -1138,7 +1142,8 @@ message ChangeMySQLdExporterParams {
   optional int32 tablestats_group_table_limit = 12;
   // Skip connection check.
   optional bool skip_connection_check = 13;
-  // List of collector names to disable in this exporter.
+  // List of collector names to disable in this exporter. An empty list is indistinguishable from an unset one
+  // and leaves the stored list unchanged; use disabled_collectors to clear it.
   repeated string disable_collectors = 14;
   // Custom password for exporter endpoint /metrics.
   optional string agent_password = 15 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
@@ -1150,6 +1155,9 @@ message ChangeMySQLdExporterParams {
   google.protobuf.Duration connection_timeout = 18 [(validate.rules).duration = {
     gte: {seconds: 0}
   }];
+  // Replace the list of collector names to disable in this exporter. An empty list removes all previously
+  // disabled collectors. Takes precedence over disable_collectors.
+  optional common.StringArray disabled_collectors = 19;
 }
 
 // Add/Change MongoDBExporter
@@ -1236,7 +1244,8 @@ message ChangeMongoDBExporterParams {
   optional string tls_ca = 11;
   // Skip connection check.
   optional bool skip_connection_check = 12;
-  // List of collector names to disable in this exporter.
+  // List of collector names to disable in this exporter. An empty list is indistinguishable from an unset one
+  // and leaves the stored list unchanged; use disabled_collectors to clear it.
   repeated string disable_collectors = 13;
   // Authentication mechanism.
   optional string authentication_mechanism = 14;
@@ -1264,6 +1273,9 @@ message ChangeMongoDBExporterParams {
   // Values will be resolved from pmm-agent's environment when starting the exporter.
   // An empty list removes all previously set environment variable names.
   optional common.StringArray environment_variable_names = 24;
+  // Replace the list of collector names to disable in this exporter. An empty list removes all previously
+  // disabled collectors. Takes precedence over disable_collectors.
+  optional common.StringArray disabled_collectors = 25;
 }
 
 // Add/Change PostgresExporter
@@ -1333,7 +1345,8 @@ message ChangePostgresExporterParams {
   optional bool tls_skip_verify = 8;
   // Skip connection check.
   optional bool skip_connection_check = 9;
-  // List of collector names to disable in this exporter.
+  // List of collector names to disable in this exporter. An empty list is indistinguishable from an unset one
+  // and leaves the stored list unchanged; use disabled_collectors to clear it.
   repeated string disable_collectors = 10;
   // TLS CA certificate.
   optional string tls_ca = 11;
@@ -1355,6 +1368,9 @@ message ChangePostgresExporterParams {
   google.protobuf.Duration connection_timeout = 19 [(validate.rules).duration = {
     gte: {seconds: 0}
   }];
+  // Replace the list of collector names to disable in this exporter. An empty list removes all previously
+  // disabled collectors. Takes precedence over disable_collectors.
+  optional common.StringArray disabled_collectors = 20;
 }
 
 // Add/Change ProxySQLExporter
@@ -1412,7 +1428,8 @@ message ChangeProxySQLExporterParams {
   optional bool tls = 7;
   // Skip TLS certificate and hostname validation.
   optional bool tls_skip_verify = 8;
-  // List of collector names to disable in this exporter.
+  // List of collector names to disable in this exporter. An empty list is indistinguishable from an unset one
+  // and leaves the stored list unchanged; use disabled_collectors to clear it.
   repeated string disable_collectors = 9;
   // Custom password for exporter endpoint /metrics.
   optional string agent_password = 10 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
@@ -1426,6 +1443,9 @@ message ChangeProxySQLExporterParams {
   }];
   // Skip connection check.
   optional bool skip_connection_check = 14;
+  // Replace the list of collector names to disable in this exporter. An empty list removes all previously
+  // disabled collectors. Takes precedence over disable_collectors.
+  optional common.StringArray disabled_collectors = 15;
 }
 
 // Add/Change QANMySQLPerfSchemaAgent
@@ -2097,7 +2117,8 @@ message ChangeValkeyExporterParams {
   optional bool tls = 7;
   // Skip TLS certificate and hostname validation.
   optional bool tls_skip_verify = 8;
-  // List of collector names to disable in this exporter.
+  // List of collector names to disable in this exporter. An empty list is indistinguishable from an unset one
+  // and leaves the stored list unchanged; use disabled_collectors to clear it.
   repeated string disable_collectors = 9;
   // TLS CA certificate.
   optional string tls_ca = 10;
@@ -2117,6 +2138,9 @@ message ChangeValkeyExporterParams {
   }];
   // Skip connection check.
   optional bool skip_connection_check = 17;
+  // Replace the list of collector names to disable in this exporter. An empty list removes all previously
+  // disabled collectors. Takes precedence over disable_collectors.
+  optional common.StringArray disabled_collectors = 18;
 }
 
 // Add/Change RTAMongoDBAgent
