@@ -1,5 +1,10 @@
 import { AxiosError, AxiosHeaders, HttpStatusCode } from 'axios';
-import { getRuleError, toFormValues, toRules } from './MaskingRulesForm.utils';
+import {
+  getChangedRules,
+  getRuleError,
+  toFormValues,
+  toRules,
+} from './MaskingRulesForm.utils';
 
 const refusal = (message: string, status = HttpStatusCode.BadRequest) => {
   const config = { headers: new AxiosHeaders() };
@@ -51,6 +56,28 @@ describe('toRules', () => {
   });
 });
 
+describe('getChangedRules', () => {
+  const stored = { maskNames: 'a1\nb1', maskPatterns: 'EMP' };
+
+  it('finds no change in empty lines and blanks around names', () => {
+    expect(
+      getChangedRules(
+        { maskNames: ' a1\n\nb1\n', maskPatterns: '\nEMP\n' },
+        stored
+      )
+    ).toEqual({});
+  });
+
+  it('returns only the changed list', () => {
+    expect(getChangedRules({ ...stored, maskNames: '' }, stored)).toEqual({
+      maskNames: { values: [] },
+    });
+    expect(
+      getChangedRules({ ...stored, maskPatterns: 'EMP ' }, stored)
+    ).toEqual({ maskPatterns: { values: ['EMP '] } });
+  });
+});
+
 describe('getRuleError', () => {
   it.each([
     ['maskNames', "name 'a': should be 2 to 64 letters"],
@@ -60,7 +87,7 @@ describe('getRuleError', () => {
   ])('finds the field %s of: %s', (field, reason) => {
     expect(
       getRuleError(refusal(`Invalid argument: otel mask rules: ${reason}.`))
-    ).toEqual({ field, message: reason });
+    ).toEqual({ field, message: reason, lists: [field] });
   });
 
   it('shows a reason for both lists at the changed one', () => {

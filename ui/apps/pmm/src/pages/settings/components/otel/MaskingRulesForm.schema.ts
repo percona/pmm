@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { Messages } from '../../Settings.messages';
 import { MAX_PATTERN_LENGTH, MAX_RULES, NAME_REGEX } from './Otel.constants';
-import { toRules } from './MaskingRulesForm.utils';
+import { isStillRefused, Refusal, toRules } from './MaskingRulesForm.utils';
 
 const { validation } = Messages.otel;
 
@@ -25,5 +25,20 @@ export const maskingRulesSchema = z
     if (maskNames.values.length + maskPatterns.values.length > MAX_RULES) {
       addIssue('maskNames', validation.maxRules(MAX_RULES));
       addIssue('maskPatterns', validation.maxRules(MAX_RULES));
+    }
+  });
+
+/** Adds the last refusal of the server, for as long as it is about the rules in the form. */
+export const createMaskingRulesSchema = (
+  getRefusal: () => Refusal | undefined
+) =>
+  maskingRulesSchema.superRefine((values, ctx) => {
+    const refusal = getRefusal();
+    if (refusal && isStillRefused(refusal, values)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [refusal.field],
+        message: refusal.message,
+      });
     }
   });

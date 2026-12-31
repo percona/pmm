@@ -110,6 +110,38 @@ describe('OtelTab', () => {
       expect(applyButton()).toBeDisabled();
     });
 
+    it('sends no list whose rules are the same', async () => {
+      const { rerender } = renderTab();
+
+      type(names(), 'badge_no\ncustomer_pin\n');
+      type(patterns(), 'CARD');
+      await click(applyButton());
+
+      await waitFor(() => expect(updateMock).toHaveBeenCalledTimes(1));
+      expect(updateMock.mock.calls[0][0]).toEqual({
+        maskPatterns: { values: ['CARD'] },
+      });
+
+      // Somebody else changes the names while the page has an empty line more.
+      await waitFor(() => expect(applyButton()).toBeDisabled());
+      type(names(), 'badge_no\ncustomer_pin\n');
+      rerender(tab(settingsWith({ maskNames: ['pin'] })));
+      await waitFor(() => expect(names()).toHaveValue('pin'));
+    });
+
+    it('saves nothing when only an empty line is new', async () => {
+      renderTab();
+
+      type(names(), 'badge_no\ncustomer_pin\n');
+      await click(applyButton());
+
+      await waitFor(() =>
+        expect(names()).toHaveValue('badge_no\ncustomer_pin')
+      );
+      expect(applyButton()).toBeDisabled();
+      expect(updateMock).not.toHaveBeenCalled();
+    });
+
     it('sends an empty list for a cleared field', async () => {
       renderTab();
 
@@ -153,7 +185,30 @@ describe('OtelTab', () => {
       expect(patterns()).toHaveValue('EMP-(');
       expect(screen.queryByText('Settings updated')).not.toBeInTheDocument();
 
+      // The reason stays until the refused list changes.
+      type(names(), 'pin');
+      await waitFor(() => expect(names()).toHaveValue('pin'));
+      expect(patterns()).toBeInvalid();
+      expect(applyButton()).toBeDisabled();
+
       type(patterns(), 'EMP-[0-9]+');
+      await waitFor(() => expect(patterns()).toBeValid());
+      expect(applyButton()).toBeEnabled();
+    });
+
+    it('takes back a refusal for both lists when one of them changes', async () => {
+      updateMock.mockRejectedValue(
+        refusal(
+          'Invalid argument: otel mask rules: should be at most 50 names and patterns together.'
+        )
+      );
+      renderTab();
+
+      type(patterns(), 'CARD');
+      await click(applyButton());
+      await waitFor(() => expect(patterns()).toBeInvalid());
+
+      type(names(), 'pin');
       await waitFor(() => expect(patterns()).toBeValid());
       expect(applyButton()).toBeEnabled();
     });
@@ -271,6 +326,34 @@ describe('OtelTab', () => {
       ).toBeInTheDocument();
       expect(patterns()).toBeInvalid();
       expect(result()).not.toBeInTheDocument();
+    });
+
+    it('ignores a late refusal of a text that is corrected meanwhile', async () => {
+      let refuse = (_: Error) => {};
+      testMock.mockReturnValue(
+        new Promise((_, reject) => {
+          refuse = reject;
+        })
+      );
+      renderTab();
+
+      type(patterns(), 'EMP-(');
+      type(sample(), 'text');
+      await click(testButton());
+      await waitFor(() => expect(testMock).toHaveBeenCalled());
+      type(patterns(), 'EMP-[0-9]+');
+      refuse(
+        refusal(
+          "Invalid argument: otel mask rules: pattern 'EMP-(': missing closing )."
+        )
+      );
+
+      await waitFor(() => expect(testButton()).toBeEnabled());
+      expect(patterns()).toBeValid();
+      expect(
+        screen.queryByText("pattern 'EMP-(': missing closing )")
+      ).not.toBeInTheDocument();
+      expect(applyButton()).toBeEnabled();
     });
   });
 });

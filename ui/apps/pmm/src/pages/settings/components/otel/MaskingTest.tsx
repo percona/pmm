@@ -6,33 +6,38 @@ import Typography from '@mui/material/Typography';
 import { FC, useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { useTestMasking } from 'hooks/api/useOtel';
+import { MaskingRules } from 'types/otel.types';
 import { Messages } from '../../Settings.messages';
 import { SettingsFieldLabel } from '../settings-field-label';
-import {
-  MaskingRulesFormValues,
-  showError,
-  toRules,
-} from './MaskingRulesForm.utils';
+import { MaskingRulesFormValues, toRules } from './MaskingRulesForm.utils';
 import { MONO_FONT } from './Otel.constants';
 
 const m = Messages.otel;
 
-export const MaskingTest: FC = () => {
+interface Props {
+  onError: (
+    error: Error,
+    sent: MaskingRules,
+    rules: Required<MaskingRules>
+  ) => void;
+}
+
+export const MaskingTest: FC<Props> = ({ onError }) => {
   const [text, setText] = useState('');
   const { mutate: testMasking, data, variables, isPending } = useTestMasking();
   const {
     watch,
-    setError,
     formState: { isValid },
   } = useFormContext<MaskingRulesFormValues>();
 
-  const request = { text, ...toRules(watch()) };
+  const rules = toRules(watch());
+  const request = { text, ...rules };
   // an answer belongs to the sample and the rules it was asked for
   const isCurrent = JSON.stringify(variables) === JSON.stringify(request);
 
   const onTest = () =>
     testMasking(request, {
-      onError: (error) => showError(error, request, setError),
+      onError: (error) => onError(error, rules, rules),
     });
 
   return (

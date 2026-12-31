@@ -1,6 +1,5 @@
 import { HttpStatusCode, isAxiosError } from 'axios';
 import { enqueueSnackbar } from 'notistack';
-import type { UseFormSetError } from 'react-hook-form';
 import type { ApiErrorResponse } from 'types/api.types';
 import type { MaskingRules } from 'types/otel.types';
 import type { OtelSettings } from 'types/settings.types';
@@ -35,11 +34,41 @@ export const toRules = ({
   maskPatterns: toList(maskPatterns.split('\n')),
 });
 
+type Field = keyof MaskingRulesFormValues;
+
+const isSameList = (field: Field, a: MaskingRules, b: MaskingRules) =>
+  JSON.stringify(a[field]) === JSON.stringify(b[field]);
+
+/** The lists whose rules differ from the stored ones. An empty line more is no change. */
+export const getChangedRules = (
+  values: MaskingRulesFormValues,
+  stored: MaskingRulesFormValues
+): MaskingRules => {
+  const rules = toRules(values);
+  const storedRules = toRules(stored);
+
+  return {
+    ...(!isSameList('maskNames', rules, storedRules) && {
+      maskNames: rules.maskNames,
+    }),
+    ...(!isSameList('maskPatterns', rules, storedRules) && {
+      maskPatterns: rules.maskPatterns,
+    }),
+  };
+};
+
+export interface RuleError {
+  field: Field;
+  message: string;
+  /** The lists that the reason is about. */
+  lists: Field[];
+}
+
 /** The field and the reason of a refused rule, undefined for any other error. */
 export const getRuleError = (
   error: Error,
   sent: MaskingRules = {}
-): { field: keyof MaskingRulesFormValues; message: string } | undefined => {
+): RuleError | undefined => {
   if (
     !isAxiosError<ApiErrorResponse>(error) ||
     error.response?.status !== HttpStatusCode.BadRequest ||
@@ -51,26 +80,32 @@ export const getRuleError = (
   const message = error.response.data.message
     .slice(RULE_ERROR_PREFIX.length)
     .replace(/\.$/, '');
-  const isAboutNames =
-    message.startsWith("name '") ||
-    (!message.startsWith('pattern') && !sent.maskPatterns);
 
-  return { field: isAboutNames ? 'maskNames' : 'maskPatterns', message };
+  if (message.startsWith("name '")) {
+    return { field: 'maskNames', message, lists: ['maskNames'] };
+  }
+  if (message.startsWith('pattern')) {
+    return { field: 'maskPatterns', message, lists: ['maskPatterns'] };
+  }
+  return {
+    field: sent.maskPatterns ? 'maskPatterns' : 'maskNames',
+    message,
+    lists: ['maskNames', 'maskPatterns'],
+  };
 };
 
-/** Shows a refused rule at its field, and any other error in a snackbar. */
-export const showError = (
-  error: Error,
-  sent: MaskingRules,
-  setError: UseFormSetError<MaskingRulesFormValues>
-) => {
-  const ruleError = getRuleError(error, sent);
+/** A refusal of the server and the rules that it is about. */
+export interface Refusal extends RuleError {
+  rules: Required<MaskingRules>;
+}
 
-  if (ruleError) {
-    setError(ruleError.field, { type: 'server', message: ruleError.message });
-    return;
-  }
+/** True while the refused lists are still the ones in the form. */
+export const isStillRefused = (
+  { lists, rules }: Refusal,
+  values: MaskingRulesFormValues
+) => lists.every((field) => isSameList(field, rules, toRules(values)));
 
+export const showErrorSnackbar = (error: Error) => {
   const serverMessage = isAxiosError<ApiErrorResponse>(error)
     ? error.response?.data?.message
     : undefined;

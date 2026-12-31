@@ -2,7 +2,7 @@ import { formControlClasses } from '@mui/material/FormControl';
 import Stack from '@mui/material/Stack';
 import { TextInput } from '@percona/peak-ui';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { FC, useEffect } from 'react';
+import { FC, useEffect, useRef, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { enqueueSnackbar } from 'notistack';
 import { useUpdateOtelSettings } from 'hooks/api/useOtel';
@@ -11,10 +11,13 @@ import { MaskingRules } from 'types/otel.types';
 import { Messages } from '../../Settings.messages';
 import { SettingsFieldLabel } from '../settings-field-label';
 import { SettingsSubmitButton } from '../settings-submit-button';
-import { maskingRulesSchema } from './MaskingRulesForm.schema';
+import { createMaskingRulesSchema } from './MaskingRulesForm.schema';
 import {
+  getChangedRules,
+  getRuleError,
   MaskingRulesFormValues,
-  showError,
+  Refusal,
+  showErrorSnackbar,
   toFormValues,
   toRules,
 } from './MaskingRulesForm.utils';
@@ -45,36 +48,65 @@ const FIELDS = [
 
 export const MaskingRulesForm: FC<OtelSettingsProps> = ({ settings }) => {
   const { mutateAsync: updateOtelSettings } = useUpdateOtelSettings();
+  const refusal = useRef<Refusal>(undefined);
+  const stored = useRef(toFormValues(settings.otel));
+  const [resolver] = useState(() =>
+    zodResolver(createMaskingRulesSchema(() => refusal.current))
+  );
   const methods = useForm<MaskingRulesFormValues>({
-    resolver: zodResolver(maskingRulesSchema),
+    resolver,
     defaultValues: toFormValues(settings.otel),
     mode: 'onChange',
   });
   const {
+    getValues,
     handleSubmit,
     reset,
-    setError,
-    formState: { dirtyFields, isSubmitting },
+    setValue,
+    trigger,
+    formState: { isSubmitting },
   } = methods;
 
+  // settings that are read again must not replace rules that aren't saved yet
   useEffect(() => {
-    reset(toFormValues(settings.otel), { keepDirtyValues: true });
-  }, [settings.otel, reset]);
+    const values = getValues();
+    const changed = getChangedRules(values, stored.current);
+    stored.current = toFormValues(settings.otel);
+    reset(stored.current);
+    FIELDS.filter(({ name }) => changed[name]).forEach(({ name }) =>
+      setValue(name, values[name], { shouldDirty: true, shouldValidate: true })
+    );
+  }, [settings.otel, getValues, reset, setValue]);
+
+  const onError = (
+    error: Error,
+    sent: MaskingRules,
+    rules: Required<MaskingRules>
+  ) => {
+    const ruleError = getRuleError(error, sent);
+    if (!ruleError) {
+      showErrorSnackbar(error);
+      return;
+    }
+    refusal.current = { ...ruleError, rules };
+    void trigger();
+  };
 
   const onSubmit = async (values: MaskingRulesFormValues) => {
     // a list replaces the stored one, so an unchanged list is not sent
-    const rules = toRules(values);
-    const changed: MaskingRules = {
-      ...(dirtyFields.maskNames && { maskNames: rules.maskNames }),
-      ...(dirtyFields.maskPatterns && { maskPatterns: rules.maskPatterns }),
-    };
+    const changed = getChangedRules(values, stored.current);
+    if (Object.keys(changed).length === 0) {
+      reset(stored.current);
+      return;
+    }
 
     try {
       const saved = await updateOtelSettings(changed);
-      reset(toFormValues(saved.otel));
+      stored.current = toFormValues(saved.otel);
+      reset(stored.current);
       enqueueSnackbar(Messages.service.success, { variant: 'success' });
     } catch (error) {
-      showError(error as Error, changed, setError);
+      onError(error as Error, changed, toRules(values));
     }
   };
 
@@ -121,7 +153,7 @@ export const MaskingRulesForm: FC<OtelSettingsProps> = ({ settings }) => {
             )
           )}
         </Stack>
-        <MaskingTest />
+        <MaskingTest onError={onError} />
         <SettingsSubmitButton testId="masking-rules-button" />
       </Stack>
     </FormProvider>
