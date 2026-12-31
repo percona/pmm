@@ -65,6 +65,18 @@ func TestLogRequestErrorCode(t *testing.T) {
 			err:      fmt.Errorf("failed to insert service: %w", driver.ErrBadConn),
 			expected: codes.Unavailable,
 		},
+		"database is read-only": {
+			err:      fmt.Errorf("failed to insert service: %w", &pq.Error{Code: pqerror.ReadOnlySQLTransaction}),
+			expected: codes.Unavailable,
+		},
+		"database is a standby": {
+			err:      &pq.Error{Code: pqerror.FeatureNotSupported, Message: "cannot set transaction read-write mode during recovery"},
+			expected: codes.Unavailable,
+		},
+		"feature not supported": {
+			err:      &pq.Error{Code: pqerror.FeatureNotSupported, Message: "cannot execute this command"},
+			expected: codes.Internal,
+		},
 		"other database error": {
 			err:      &pq.Error{Code: pqerror.UniqueViolation},
 			expected: codes.Internal,

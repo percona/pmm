@@ -244,6 +244,20 @@ If a component is reported as unhealthy here, troubleshoot that component first.
 
 If a service is missing from Inventory, the problem is with adding the service, not with storing or displaying its data.
 
+## A PMM PostgreSQL instance is not monitored
+
+A `pmm-ha-pg-db-instance1-*` pod is healthy, but its PostgreSQL service is missing from **Inventory > Services**.
+
+**Cause:** PMM HA Cluster was installed with PMM 3.12.0 or earlier, and PMM's database switched to another primary while PMM was adding the instance. Upgrading PMM does not add the missing service.
+
+**Fix:** Run the instance's setup script again. Replace `<pod-name>` with the name of the pod:
+
+```sh
+kubectl exec -n pmm <pod-name> -c pmm-client -- sh -c 'sh -c "$PMM_AGENT_PRERUN_SCRIPT"'
+```
+
+If a step reports that a service already exists, ignore the message. After about a minute, the service is listed in **Inventory > Services** and its **Monitoring** status is **OK**.
+
 ## Dashboards show no data
 
 Dashboards are empty, but PMM itself is working.
