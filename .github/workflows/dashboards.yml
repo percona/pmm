@@ -71,6 +71,9 @@ jobs:
       - name: Run lint
         run: cd dashboards/pmm-app && yarn lint:check
 
+      - name: Run typecheck
+        run: cd dashboards/pmm-app && yarn typecheck
+
       - name: Run unit tests
         run: cd dashboards/pmm-app && yarn test:ci
 
