@@ -63,6 +63,10 @@ type ServerConfigParams struct {
 	QueueBytes int64
 
 	LogsRetentionDays uint32
+
+	// The rules of an admin, see mask.Config.
+	MaskNames    []string
+	MaskPatterns []string
 }
 
 type collectorConfig struct {
@@ -115,6 +119,11 @@ type statementGroup struct {
 type filterConfig struct {
 	ErrorMode     string   `yaml:"error_mode"`
 	LogConditions []string `yaml:"log_conditions"`
+}
+
+type maskConfig struct {
+	Names    []string `yaml:"names,omitempty"`
+	Patterns []string `yaml:"patterns,omitempty"`
 }
 
 type exporters struct {
@@ -225,7 +234,7 @@ func ServerCollectorConfig(p ServerConfigParams) ([]byte, error) {
 		MaxRequestBodySize: maxRequestBodySize,
 		IncludeMetadata:    true,
 	}
-	cfg.Processors = processors(p.LogsRetentionDays)
+	cfg.Processors = processors(p)
 	cfg.Exporters.ClickHouse = clickHouseExporter{
 		Endpoint:      escapeConfmap("tcp://" + p.ClickHouseAddr + "?dial_timeout=10s"),
 		Database:      escapeConfmap(p.Database),
@@ -274,7 +283,7 @@ func ServerCollectorConfig(p ServerConfigParams) ([]byte, error) {
 	return b, nil
 }
 
-func processors(logsRetentionDays uint32) map[string]any {
+func processors(p ServerConfigParams) map[string]any {
 	return map[string]any{
 		memoryLimiter: memoryLimiterConfig{CheckInterval: "1s", LimitMiB: memoryLimitMiB},
 
@@ -306,10 +315,10 @@ func processors(logsRetentionDays uint32) map[string]any {
 		),
 		filterRetention: filterConfig{
 			ErrorMode:     "ignore",
-			LogConditions: []string{fmt.Sprintf(`log.time < Now() - Duration("%dh")`, uint64(logsRetentionDays)*24)}, //nolint:mnd
+			LogConditions: []string{fmt.Sprintf(`log.time < Now() - Duration("%dh")`, uint64(p.LogsRetentionDays)*24)}, //nolint:mnd
 		},
 
-		pmmMask: struct{}{},
+		pmmMask: maskConfig{Names: escapeConfmaps(p.MaskNames), Patterns: escapeConfmaps(p.MaskPatterns)},
 	}
 }
 
@@ -324,4 +333,12 @@ func transform(context string, statements ...string) transformConfig {
 // escapeConfmap returns s with every dollar sign doubled, because the collector expands ${env:NAME} in its config.
 func escapeConfmap(s string) string {
 	return strings.ReplaceAll(s, "$", "$$")
+}
+
+func escapeConfmaps(list []string) []string {
+	res := make([]string, len(list))
+	for i, s := range list {
+		res[i] = escapeConfmap(s)
+	}
+	return res
 }

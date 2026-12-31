@@ -926,8 +926,12 @@ type OtelSettings struct {
 	MaxDiskGb uint32 `protobuf:"varint,4,opt,name=max_disk_gb,json=maxDiskGb,proto3" json:"max_disk_gb,omitempty"`
 	// True if PMM Server stops accepting logs and traces while the ClickHouse disk is almost full.
 	DiskPauseEnabled bool `protobuf:"varint,5,opt,name=disk_pause_enabled,json=diskPauseEnabled,proto3" json:"disk_pause_enabled,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Names of log fields whose whole value PMM Server masks, besides the built-in names.
+	MaskNames []string `protobuf:"bytes,6,rep,name=mask_names,json=maskNames,proto3" json:"mask_names,omitempty"`
+	// Regular expressions for secrets in logs. PMM Server masks a match and everything behind it, besides the built-in rules.
+	MaskPatterns  []string `protobuf:"bytes,7,rep,name=mask_patterns,json=maskPatterns,proto3" json:"mask_patterns,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *OtelSettings) Reset() {
@@ -993,6 +997,20 @@ func (x *OtelSettings) GetDiskPauseEnabled() bool {
 		return x.DiskPauseEnabled
 	}
 	return false
+}
+
+func (x *OtelSettings) GetMaskNames() []string {
+	if x != nil {
+		return x.MaskNames
+	}
+	return nil
+}
+
+func (x *OtelSettings) GetMaskPatterns() []string {
+	if x != nil {
+		return x.MaskPatterns
+	}
+	return nil
 }
 
 // Settings represents PMM Server settings.
@@ -1549,8 +1567,14 @@ type ChangeOtelSettings struct {
 	MaxDiskGb *uint32 `protobuf:"varint,4,opt,name=max_disk_gb,json=maxDiskGb,proto3,oneof" json:"max_disk_gb,omitempty"`
 	// Stop accepting logs and traces while the ClickHouse disk is almost full.
 	DiskPauseEnabled *bool `protobuf:"varint,5,opt,name=disk_pause_enabled,json=diskPauseEnabled,proto3,oneof" json:"disk_pause_enabled,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Names of log fields whose whole value is masked, in any case: 2 to 64 letters, digits, '_', '-' or '.'.
+	// Replaces the stored names; an empty list removes them. The built-in names always apply.
+	MaskNames *common.StringArray `protobuf:"bytes,6,opt,name=mask_names,json=maskNames,proto3,oneof" json:"mask_names,omitempty"`
+	// Regular expressions (Go syntax, up to 500 characters). A match is masked with everything behind it.
+	// Replaces the stored patterns; an empty list removes them. At most 50 names and patterns together.
+	MaskPatterns  *common.StringArray `protobuf:"bytes,7,opt,name=mask_patterns,json=maskPatterns,proto3,oneof" json:"mask_patterns,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ChangeOtelSettings) Reset() {
@@ -1616,6 +1640,20 @@ func (x *ChangeOtelSettings) GetDiskPauseEnabled() bool {
 		return *x.DiskPauseEnabled
 	}
 	return false
+}
+
+func (x *ChangeOtelSettings) GetMaskNames() *common.StringArray {
+	if x != nil {
+		return x.MaskNames
+	}
+	return nil
+}
+
+func (x *ChangeOtelSettings) GetMaskPatterns() *common.StringArray {
+	if x != nil {
+		return x.MaskPatterns
+	}
+	return nil
 }
 
 type ChangeSettingsRequest struct {
@@ -1919,13 +1957,16 @@ const file_server_v1_server_proto_rawDesc = "" +
 	"\x12MetricsResolutions\x12)\n" +
 	"\x02hr\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\x02hr\x12)\n" +
 	"\x02mr\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x02mr\x12)\n" +
-	"\x02lr\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\x02lr\"\xed\x01\n" +
+	"\x02lr\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\x02lr\"\xb1\x02\n" +
 	"\fOtelSettings\x12+\n" +
 	"\x11collector_enabled\x18\x01 \x01(\bR\x10collectorEnabled\x12.\n" +
 	"\x13logs_retention_days\x18\x02 \x01(\rR\x11logsRetentionDays\x122\n" +
 	"\x15traces_retention_days\x18\x03 \x01(\rR\x13tracesRetentionDays\x12\x1e\n" +
 	"\vmax_disk_gb\x18\x04 \x01(\rR\tmaxDiskGb\x12,\n" +
-	"\x12disk_pause_enabled\x18\x05 \x01(\bR\x10diskPauseEnabled\"\xcd\n" +
+	"\x12disk_pause_enabled\x18\x05 \x01(\bR\x10diskPauseEnabled\x12\x1d\n" +
+	"\n" +
+	"mask_names\x18\x06 \x03(\tR\tmaskNames\x12#\n" +
+	"\rmask_patterns\x18\a \x03(\tR\fmaskPatterns\"\xcd\n" +
 	"\n" +
 	"\bSettings\x12'\n" +
 	"\x0fupdates_enabled\x18\x01 \x01(\bR\x0eupdatesEnabled\x12+\n" +
@@ -1972,18 +2013,23 @@ const file_server_v1_server_proto_rawDesc = "" +
 	"\x13GetSettingsResponse\x12/\n" +
 	"\bsettings\x18\x01 \x01(\v2\x13.server.v1.SettingsR\bsettings\"V\n" +
 	"\x1bGetReadOnlySettingsResponse\x127\n" +
-	"\bsettings\x18\x01 \x01(\v2\x1b.server.v1.ReadOnlySettingsR\bsettings\"\xfb\x02\n" +
+	"\bsettings\x18\x01 \x01(\v2\x1b.server.v1.ReadOnlySettingsR\bsettings\"\x94\x04\n" +
 	"\x12ChangeOtelSettings\x120\n" +
 	"\x11collector_enabled\x18\x01 \x01(\bH\x00R\x10collectorEnabled\x88\x01\x01\x123\n" +
 	"\x13logs_retention_days\x18\x02 \x01(\rH\x01R\x11logsRetentionDays\x88\x01\x01\x127\n" +
 	"\x15traces_retention_days\x18\x03 \x01(\rH\x02R\x13tracesRetentionDays\x88\x01\x01\x12#\n" +
 	"\vmax_disk_gb\x18\x04 \x01(\rH\x03R\tmaxDiskGb\x88\x01\x01\x121\n" +
-	"\x12disk_pause_enabled\x18\x05 \x01(\bH\x04R\x10diskPauseEnabled\x88\x01\x01B\x14\n" +
+	"\x12disk_pause_enabled\x18\x05 \x01(\bH\x04R\x10diskPauseEnabled\x88\x01\x01\x127\n" +
+	"\n" +
+	"mask_names\x18\x06 \x01(\v2\x13.common.StringArrayH\x05R\tmaskNames\x88\x01\x01\x12=\n" +
+	"\rmask_patterns\x18\a \x01(\v2\x13.common.StringArrayH\x06R\fmaskPatterns\x88\x01\x01B\x14\n" +
 	"\x12_collector_enabledB\x16\n" +
 	"\x14_logs_retention_daysB\x18\n" +
 	"\x16_traces_retention_daysB\x0e\n" +
 	"\f_max_disk_gbB\x15\n" +
-	"\x13_disk_pause_enabled\"\x9d\f\n" +
+	"\x13_disk_pause_enabledB\r\n" +
+	"\v_mask_namesB\x10\n" +
+	"\x0e_mask_patterns\"\x9d\f\n" +
 	"\x15ChangeSettingsRequest\x12*\n" +
 	"\x0eenable_updates\x18\x01 \x01(\bH\x00R\renableUpdates\x88\x01\x01\x12.\n" +
 	"\x10enable_telemetry\x18\x02 \x01(\bH\x01R\x0fenableTelemetry\x88\x01\x01\x12N\n" +
@@ -2114,37 +2160,39 @@ var file_server_v1_server_proto_depIdxs = []int32{
 	16, // 17: server.v1.Settings.otel:type_name -> server.v1.OtelSettings
 	17, // 18: server.v1.GetSettingsResponse.settings:type_name -> server.v1.Settings
 	18, // 19: server.v1.GetReadOnlySettingsResponse.settings:type_name -> server.v1.ReadOnlySettings
-	15, // 20: server.v1.ChangeSettingsRequest.metrics_resolutions:type_name -> server.v1.MetricsResolutions
-	27, // 21: server.v1.ChangeSettingsRequest.data_retention:type_name -> google.protobuf.Duration
-	29, // 22: server.v1.ChangeSettingsRequest.aws_partitions:type_name -> common.StringArray
-	27, // 23: server.v1.ChangeSettingsRequest.advisor_history_retention:type_name -> google.protobuf.Duration
-	28, // 24: server.v1.ChangeSettingsRequest.advisor_notification_severities:type_name -> management.v1.Severity
-	29, // 25: server.v1.ChangeSettingsRequest.advisor_notification_email_addresses:type_name -> common.StringArray
-	23, // 26: server.v1.ChangeSettingsRequest.otel:type_name -> server.v1.ChangeOtelSettings
-	17, // 27: server.v1.ChangeSettingsResponse.settings:type_name -> server.v1.Settings
-	2,  // 28: server.v1.ServerService.Version:input_type -> server.v1.VersionRequest
-	4,  // 29: server.v1.ServerService.Readiness:input_type -> server.v1.ReadinessRequest
-	6,  // 30: server.v1.ServerService.LeaderHealthCheck:input_type -> server.v1.LeaderHealthCheckRequest
-	8,  // 31: server.v1.ServerService.CheckUpdates:input_type -> server.v1.CheckUpdatesRequest
-	11, // 32: server.v1.ServerService.ListChangeLogs:input_type -> server.v1.ListChangeLogsRequest
-	13, // 33: server.v1.ServerService.UpdateStatus:input_type -> server.v1.UpdateStatusRequest
-	19, // 34: server.v1.ServerService.GetSettings:input_type -> server.v1.GetSettingsRequest
-	20, // 35: server.v1.ServerService.GetReadOnlySettings:input_type -> server.v1.GetReadOnlySettingsRequest
-	24, // 36: server.v1.ServerService.ChangeSettings:input_type -> server.v1.ChangeSettingsRequest
-	3,  // 37: server.v1.ServerService.Version:output_type -> server.v1.VersionResponse
-	5,  // 38: server.v1.ServerService.Readiness:output_type -> server.v1.ReadinessResponse
-	7,  // 39: server.v1.ServerService.LeaderHealthCheck:output_type -> server.v1.LeaderHealthCheckResponse
-	10, // 40: server.v1.ServerService.CheckUpdates:output_type -> server.v1.CheckUpdatesResponse
-	12, // 41: server.v1.ServerService.ListChangeLogs:output_type -> server.v1.ListChangeLogsResponse
-	14, // 42: server.v1.ServerService.UpdateStatus:output_type -> server.v1.UpdateStatusResponse
-	21, // 43: server.v1.ServerService.GetSettings:output_type -> server.v1.GetSettingsResponse
-	22, // 44: server.v1.ServerService.GetReadOnlySettings:output_type -> server.v1.GetReadOnlySettingsResponse
-	25, // 45: server.v1.ServerService.ChangeSettings:output_type -> server.v1.ChangeSettingsResponse
-	37, // [37:46] is the sub-list for method output_type
-	28, // [28:37] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	29, // 20: server.v1.ChangeOtelSettings.mask_names:type_name -> common.StringArray
+	29, // 21: server.v1.ChangeOtelSettings.mask_patterns:type_name -> common.StringArray
+	15, // 22: server.v1.ChangeSettingsRequest.metrics_resolutions:type_name -> server.v1.MetricsResolutions
+	27, // 23: server.v1.ChangeSettingsRequest.data_retention:type_name -> google.protobuf.Duration
+	29, // 24: server.v1.ChangeSettingsRequest.aws_partitions:type_name -> common.StringArray
+	27, // 25: server.v1.ChangeSettingsRequest.advisor_history_retention:type_name -> google.protobuf.Duration
+	28, // 26: server.v1.ChangeSettingsRequest.advisor_notification_severities:type_name -> management.v1.Severity
+	29, // 27: server.v1.ChangeSettingsRequest.advisor_notification_email_addresses:type_name -> common.StringArray
+	23, // 28: server.v1.ChangeSettingsRequest.otel:type_name -> server.v1.ChangeOtelSettings
+	17, // 29: server.v1.ChangeSettingsResponse.settings:type_name -> server.v1.Settings
+	2,  // 30: server.v1.ServerService.Version:input_type -> server.v1.VersionRequest
+	4,  // 31: server.v1.ServerService.Readiness:input_type -> server.v1.ReadinessRequest
+	6,  // 32: server.v1.ServerService.LeaderHealthCheck:input_type -> server.v1.LeaderHealthCheckRequest
+	8,  // 33: server.v1.ServerService.CheckUpdates:input_type -> server.v1.CheckUpdatesRequest
+	11, // 34: server.v1.ServerService.ListChangeLogs:input_type -> server.v1.ListChangeLogsRequest
+	13, // 35: server.v1.ServerService.UpdateStatus:input_type -> server.v1.UpdateStatusRequest
+	19, // 36: server.v1.ServerService.GetSettings:input_type -> server.v1.GetSettingsRequest
+	20, // 37: server.v1.ServerService.GetReadOnlySettings:input_type -> server.v1.GetReadOnlySettingsRequest
+	24, // 38: server.v1.ServerService.ChangeSettings:input_type -> server.v1.ChangeSettingsRequest
+	3,  // 39: server.v1.ServerService.Version:output_type -> server.v1.VersionResponse
+	5,  // 40: server.v1.ServerService.Readiness:output_type -> server.v1.ReadinessResponse
+	7,  // 41: server.v1.ServerService.LeaderHealthCheck:output_type -> server.v1.LeaderHealthCheckResponse
+	10, // 42: server.v1.ServerService.CheckUpdates:output_type -> server.v1.CheckUpdatesResponse
+	12, // 43: server.v1.ServerService.ListChangeLogs:output_type -> server.v1.ListChangeLogsResponse
+	14, // 44: server.v1.ServerService.UpdateStatus:output_type -> server.v1.UpdateStatusResponse
+	21, // 45: server.v1.ServerService.GetSettings:output_type -> server.v1.GetSettingsResponse
+	22, // 46: server.v1.ServerService.GetReadOnlySettings:output_type -> server.v1.GetReadOnlySettingsResponse
+	25, // 47: server.v1.ServerService.ChangeSettings:output_type -> server.v1.ChangeSettingsResponse
+	39, // [39:48] is the sub-list for method output_type
+	30, // [30:39] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_server_v1_server_proto_init() }

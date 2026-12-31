@@ -1376,6 +1376,12 @@ type ChangeSettingsOKBodySettingsOtel struct {
 
 	// True if PMM Server stops accepting logs and traces while the ClickHouse disk is almost full.
 	DiskPauseEnabled bool `json:"disk_pause_enabled,omitempty"`
+
+	// Names of log fields whose whole value PMM Server masks, besides the built-in names.
+	MaskNames []string `json:"mask_names"`
+
+	// Regular expressions for secrets in logs. PMM Server masks a match and everything behind it, besides the built-in rules.
+	MaskPatterns []string `json:"mask_patterns"`
 }
 
 // Validate validates this change settings OK body settings otel
@@ -1542,15 +1548,141 @@ type ChangeSettingsParamsBodyOtel struct {
 
 	// Stop accepting logs and traces while the ClickHouse disk is almost full.
 	DiskPauseEnabled *bool `json:"disk_pause_enabled,omitempty"`
+
+	// mask names
+	MaskNames *ChangeSettingsParamsBodyOtelMaskNames `json:"mask_names,omitempty"`
+
+	// mask patterns
+	MaskPatterns *ChangeSettingsParamsBodyOtelMaskPatterns `json:"mask_patterns,omitempty"`
 }
 
 // Validate validates this change settings params body otel
 func (o *ChangeSettingsParamsBodyOtel) Validate(formats strfmt.Registry) error {
+	var res []error
+
+	if err := o.validateMaskNames(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateMaskPatterns(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
 	return nil
 }
 
-// ContextValidate validates this change settings params body otel based on context it is used
+func (o *ChangeSettingsParamsBodyOtel) validateMaskNames(formats strfmt.Registry) error {
+	if swag.IsZero(o.MaskNames) { // not required
+		return nil
+	}
+
+	if o.MaskNames != nil {
+		if err := o.MaskNames.Validate(formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("body" + "." + "otel" + "." + "mask_names")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("body" + "." + "otel" + "." + "mask_names")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (o *ChangeSettingsParamsBodyOtel) validateMaskPatterns(formats strfmt.Registry) error {
+	if swag.IsZero(o.MaskPatterns) { // not required
+		return nil
+	}
+
+	if o.MaskPatterns != nil {
+		if err := o.MaskPatterns.Validate(formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("body" + "." + "otel" + "." + "mask_patterns")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("body" + "." + "otel" + "." + "mask_patterns")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
+// ContextValidate validate this change settings params body otel based on the context it is used
 func (o *ChangeSettingsParamsBodyOtel) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	var res []error
+
+	if err := o.contextValidateMaskNames(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.contextValidateMaskPatterns(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
+	return nil
+}
+
+func (o *ChangeSettingsParamsBodyOtel) contextValidateMaskNames(ctx context.Context, formats strfmt.Registry) error {
+	if o.MaskNames != nil {
+
+		if swag.IsZero(o.MaskNames) { // not required
+			return nil
+		}
+
+		if err := o.MaskNames.ContextValidate(ctx, formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("body" + "." + "otel" + "." + "mask_names")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("body" + "." + "otel" + "." + "mask_names")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (o *ChangeSettingsParamsBodyOtel) contextValidateMaskPatterns(ctx context.Context, formats strfmt.Registry) error {
+	if o.MaskPatterns != nil {
+
+		if swag.IsZero(o.MaskPatterns) { // not required
+			return nil
+		}
+
+		if err := o.MaskPatterns.ContextValidate(ctx, formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("body" + "." + "otel" + "." + "mask_patterns")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("body" + "." + "otel" + "." + "mask_patterns")
+			}
+
+			return err
+		}
+	}
+
 	return nil
 }
 
@@ -1565,6 +1697,80 @@ func (o *ChangeSettingsParamsBodyOtel) MarshalBinary() ([]byte, error) {
 // UnmarshalBinary interface implementation
 func (o *ChangeSettingsParamsBodyOtel) UnmarshalBinary(b []byte) error {
 	var res ChangeSettingsParamsBodyOtel
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+ChangeSettingsParamsBodyOtelMaskNames A wrapper for a string array. This type allows to distinguish between an empty array and a null value.
+swagger:model ChangeSettingsParamsBodyOtelMaskNames
+*/
+type ChangeSettingsParamsBodyOtelMaskNames struct {
+	// values
+	Values []string `json:"values"`
+}
+
+// Validate validates this change settings params body otel mask names
+func (o *ChangeSettingsParamsBodyOtelMaskNames) Validate(formats strfmt.Registry) error {
+	return nil
+}
+
+// ContextValidate validates this change settings params body otel mask names based on context it is used
+func (o *ChangeSettingsParamsBodyOtelMaskNames) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *ChangeSettingsParamsBodyOtelMaskNames) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *ChangeSettingsParamsBodyOtelMaskNames) UnmarshalBinary(b []byte) error {
+	var res ChangeSettingsParamsBodyOtelMaskNames
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+ChangeSettingsParamsBodyOtelMaskPatterns A wrapper for a string array. This type allows to distinguish between an empty array and a null value.
+swagger:model ChangeSettingsParamsBodyOtelMaskPatterns
+*/
+type ChangeSettingsParamsBodyOtelMaskPatterns struct {
+	// values
+	Values []string `json:"values"`
+}
+
+// Validate validates this change settings params body otel mask patterns
+func (o *ChangeSettingsParamsBodyOtelMaskPatterns) Validate(formats strfmt.Registry) error {
+	return nil
+}
+
+// ContextValidate validates this change settings params body otel mask patterns based on context it is used
+func (o *ChangeSettingsParamsBodyOtelMaskPatterns) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *ChangeSettingsParamsBodyOtelMaskPatterns) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *ChangeSettingsParamsBodyOtelMaskPatterns) UnmarshalBinary(b []byte) error {
+	var res ChangeSettingsParamsBodyOtelMaskPatterns
 	if err := swag.ReadJSON(b, &res); err != nil {
 		return err
 	}

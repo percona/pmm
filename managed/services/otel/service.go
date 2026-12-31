@@ -186,7 +186,7 @@ func (s *Service) apply(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	if run {
-		err = s.writeConfig(settings.Otel.LogsRetentionDays)
+		err = s.writeConfig(settings.Otel)
 		if err != nil {
 			return false, err
 		}
@@ -271,10 +271,11 @@ func (s *Service) shouldRun(ctx context.Context, settings *models.Settings) (boo
 }
 
 // writeConfig writes the config file when it isn't up to date. It holds a password, so only the owner can read it.
-func (s *Service) writeConfig(logsRetentionDays uint32) error {
+func (s *Service) writeConfig(settings models.OtelSettings) error {
 	params := s.clickHouse
 	params.QueueBytes = queueBytes
-	params.LogsRetentionDays = logsRetentionDays
+	params.LogsRetentionDays = settings.LogsRetentionDays
+	params.MaskNames, params.MaskPatterns = settings.MaskNames, settings.MaskPatterns
 
 	err := os.MkdirAll(params.QueueDir, 0o770) //nolint:gosec,mnd
 	if err != nil {

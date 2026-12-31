@@ -2932,6 +2932,68 @@ func (m *ChangeOtelSettings) validate(all bool) error {
 		// no validation rules for DiskPauseEnabled
 	}
 
+	if m.MaskNames != nil {
+		if all {
+			switch v := interface{}(m.GetMaskNames()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ChangeOtelSettingsValidationError{
+						field:  "MaskNames",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ChangeOtelSettingsValidationError{
+						field:  "MaskNames",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetMaskNames()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ChangeOtelSettingsValidationError{
+					field:  "MaskNames",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if m.MaskPatterns != nil {
+		if all {
+			switch v := interface{}(m.GetMaskPatterns()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ChangeOtelSettingsValidationError{
+						field:  "MaskPatterns",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ChangeOtelSettingsValidationError{
+						field:  "MaskPatterns",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetMaskPatterns()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ChangeOtelSettingsValidationError{
+					field:  "MaskPatterns",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
 	if len(errors) > 0 {
 		return ChangeOtelSettingsMultiError(errors)
 	}

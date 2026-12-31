@@ -491,6 +491,32 @@ func TestContractMaskAndSchema(t *testing.T) {
 }
 
 // TestContractMaskEveryField sends a secret in every field of a request and looks for it in every column.
+func TestContractMaskRulesOfTheAdmin(t *testing.T) {
+	t.Parallel()
+
+	db := oteltest.NewContractDB(t)
+	params := contractParams(t, db)
+	params.MaskNames = []string{"Badge_No"}
+	params.MaskPatterns = []string{`EMP-\d{6}$`}
+	c := startCollector(t, params)
+
+	id := "contract-" + uuid.NewString()
+	require.Equal(t, http.StatusOK, c.postLogs(t,
+		record{body: id + " badge_no=4711", time: time.Now()},
+		record{body: id + " seen EMP-123456", time: time.Now()},
+		record{body: id + " seen EMP-123456 again", time: time.Now()},
+		record{body: id + " password=hunter2", time: time.Now()},
+		record{body: map[string]any{"badge_no": "4711", "id": id}, time: time.Now()},
+	))
+	requireStored(t, db, []string{
+		id + " badge_no=[REDACTED]",
+		id + " seen [REDACTED]",
+		id + " seen EMP-123456 again",
+		id + " password=[REDACTED]",
+		`{"badge_no":"[REDACTED]","id":"` + id + `"}`,
+	}, 30*time.Second)
+}
+
 func TestContractMaskEveryField(t *testing.T) {
 	t.Parallel()
 

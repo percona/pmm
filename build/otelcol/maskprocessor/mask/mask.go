@@ -62,7 +62,7 @@ func New(cfg Config) (*Masker, error) {
 	m := &Masker{names: builtInNames}
 	for _, n := range cfg.Names {
 		if !ruleName.MatchString(n) {
-			return nil, fmt.Errorf("name '%s': should be 2 to 64 letters, digits, '_', '-' or '.'", n)
+			return nil, fmt.Errorf("name '%s': should be 2 to 64 letters, digits, '_', '-' or '.'", short(n))
 		}
 		m.names = append(slices.Clip(m.names), name{word: lower(n), matches: isWholeName})
 	}
@@ -71,7 +71,7 @@ func New(cfg Config) (*Masker, error) {
 	for i, p := range cfg.Patterns {
 		expr, err := parsePattern(p)
 		if err != nil {
-			return nil, fmt.Errorf("pattern '%s': %w", p, err)
+			return nil, fmt.Errorf("pattern '%s': %w", short(p), err)
 		}
 		patterns[i] = "(?:" + expr + ")"
 	}
@@ -90,6 +90,15 @@ func New(cfg Config) (*Masker, error) {
 	m.rules = append(m.rules, builtInRules...)
 	m.triggers = newTriggers(m.rules)
 	return m, nil
+}
+
+// short returns s for an error message.
+func short(s string) string {
+	const length = 50
+	if r := []rune(s); len(r) > length {
+		return string(r[:length]) + "..."
+	}
+	return s
 }
 
 // parsePattern returns p in the notation of the regexp package, which can stand next to other patterns.

@@ -411,6 +411,36 @@ func TestServer(t *testing.T) {
 		assert.True(t, proto.Equal(want, res.Settings.Otel), "%v", res.Settings.Otel)
 	})
 
+	t.Run("OtelMaskRules", func(t *testing.T) {
+		s := newServer(t)
+		change := func(o *serverv1.ChangeOtelSettings) (*serverv1.OtelSettings, error) {
+			res, err := s.ChangeSettings(t.Context(), &serverv1.ChangeSettingsRequest{Otel: o})
+			return res.GetSettings().GetOtel(), err
+		}
+
+		otel, err := change(&serverv1.ChangeOtelSettings{
+			MaskNames:    &common.StringArray{Values: []string{"badge_no"}},
+			MaskPatterns: &common.StringArray{Values: []string{`EMP-\d{6}`}},
+		})
+		require.NoError(t, err)
+		assert.Equal(t, []string{"badge_no"}, otel.MaskNames)
+		assert.Equal(t, []string{`EMP-\d{6}`}, otel.MaskPatterns)
+
+		_, err = change(&serverv1.ChangeOtelSettings{MaskPatterns: &common.StringArray{Values: []string{"EMP-("}}})
+		tests.AssertGRPCError(t, status.New(codes.InvalidArgument,
+			"Invalid argument: otel mask rules: pattern 'EMP-(': missing closing )."), err)
+
+		// protojson decodes an empty array as nil.
+		otel, err = change(&serverv1.ChangeOtelSettings{MaskNames: &common.StringArray{}})
+		require.NoError(t, err)
+		assert.Empty(t, otel.MaskNames)
+		assert.Equal(t, []string{`EMP-\d{6}`}, otel.MaskPatterns)
+
+		otel, err = change(&serverv1.ChangeOtelSettings{MaskPatterns: &common.StringArray{}})
+		require.NoError(t, err)
+		assert.Empty(t, otel.MaskPatterns)
+	})
+
 	t.Run("ChangeOtelSettingsTriggersTheCleaner", func(t *testing.T) {
 		s := newServer(t)
 		for _, c := range []struct {

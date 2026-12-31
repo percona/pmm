@@ -81,6 +81,20 @@ func TestServerCollectorConfigEscapesSecrets(t *testing.T) {
 	assert.Equal(t, `p$$a'"#ss$${env:HOME}`, lookup(t, parsedConfig(t, p), "exporters", "clickhouse", "password"))
 }
 
+func TestServerCollectorConfigMaskRules(t *testing.T) {
+	t.Parallel()
+
+	p := testParams
+	assert.Empty(t, lookup(t, parsedConfig(t, p), "processors", "pmm_mask"))
+
+	p.MaskNames = []string{"badge_no", "123"}
+	p.MaskPatterns = []string{`^EMP-\d{6}$`, `${env:HOME}: "x"`}
+	assert.Equal(t, map[string]any{
+		"names":    []any{"badge_no", "123"},
+		"patterns": []any{`^EMP-\d{6}$$`, `$${env:HOME}: "x"`},
+	}, lookup(t, parsedConfig(t, p), "processors", "pmm_mask"))
+}
+
 func TestServerCollectorConfigHasNoGRPC(t *testing.T) {
 	t.Parallel()
 

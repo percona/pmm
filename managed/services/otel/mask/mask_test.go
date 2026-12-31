@@ -490,12 +490,12 @@ func TestConfigErrors(t *testing.T) {
 		{Config{Names: []string{"a"}}, "name 'a': should be 2 to 64 letters, digits, '_', '-' or '.'"},
 		{Config{Names: []string{"a b"}}, "name 'a b': should be 2 to 64 letters, digits, '_', '-' or '.'"},
 		{Config{Names: []string{""}}, "name '': should be 2 to 64 letters, digits, '_', '-' or '.'"},
-		{Config{Names: []string{strings.Repeat("a", 65)}}, "name '" + strings.Repeat("a", 65) + "': should be 2 to 64 letters, digits, '_', '-' or '.'"},
+		{Config{Names: []string{strings.Repeat("a", 65)}}, "name '" + strings.Repeat("a", 50) + "...': should be 2 to 64 letters, digits, '_', '-' or '.'"},
 		{Config{Patterns: []string{"ok", "a("}}, "pattern 'a(': missing closing )"},
 		{Config{Patterns: []string{"(?=a)"}}, "pattern '(?=a)': invalid or unsupported Perl syntax: `(?=`"},
 		{Config{Patterns: []string{"x*"}}, "pattern 'x*': should not match an empty text"},
 		{Config{Patterns: []string{""}}, "pattern '': should not match an empty text"},
-		{Config{Patterns: []string{strings.Repeat("a", 501)}}, "pattern '" + strings.Repeat("a", 501) + "': should be up to 500 characters"},
+		{Config{Patterns: []string{strings.Repeat("a", 501)}}, "pattern '" + strings.Repeat("a", 50) + "...': should be up to 500 characters"},
 		{Config{Names: many, Patterns: many[:25]}, "should be at most 50 names and patterns together"},
 	} {
 		_, err := New(tc.cfg)

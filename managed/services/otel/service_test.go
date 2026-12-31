@@ -254,6 +254,24 @@ func TestUpdateConfigurationRestartsOnConfigChange(t *testing.T) {
 	require.NoError(t, ts.UpdateConfiguration(t.Context()))
 }
 
+func TestUpdateConfigurationRestartsForNewMaskRules(t *testing.T) {
+	t.Parallel()
+
+	ts := newTestService(t)
+	ts.runs(t)
+	ts.expectSettings(`{"otel":{"collector_enabled":true,"logs_retention_days":7,"mask_names":["badge_no"],"mask_patterns":["EMP-1$"]}}`)
+	ts.expectState("", true)
+	ts.expectPass("")
+	ts.expectStart(nil)
+	require.NoError(t, ts.UpdateConfiguration(t.Context()))
+
+	ts.clickHouse.MaskNames, ts.clickHouse.MaskPatterns = []string{"badge_no"}, []string{"EMP-1$"}
+	b, err := os.ReadFile(ts.configPath)
+	require.NoError(t, err)
+	assert.Equal(t, ts.config(t), string(b))
+	assert.Contains(t, string(b), "badge_no")
+}
+
 func TestUpdateConfigurationRestartsAgainAfterFailedRestart(t *testing.T) {
 	t.Parallel()
 

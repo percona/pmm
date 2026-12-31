@@ -28,6 +28,7 @@ import (
 	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/managed/pi/common"
+	"github.com/percona/pmm/managed/services/otel/mask"
 	"github.com/percona/pmm/managed/utils/validators"
 )
 
@@ -119,6 +120,9 @@ type ChangeOtelParams struct {
 	TracesRetentionDays *uint32
 	MaxDiskGB           *uint32
 	DiskPauseEnabled    *bool
+	// An empty list that isn't nil removes the stored rules.
+	MaskNames    []string
+	MaskPatterns []string
 }
 
 // SetPMMServerID should be run on start up to generate unique PMM Server ID.
@@ -255,7 +259,10 @@ func UpdateSettings(q reform.DBTX, params *ChangeSettingsParams) (*Settings, err
 	}
 
 	if params.Otel != nil {
-		changeOtelSettings(&settings.Otel, params.Otel)
+		err = changeOtelSettings(&settings.Otel, params.Otel)
+		if err != nil {
+			return nil, err
+		}
 		err = saveOtelSettingsCopy(q, settings.Otel)
 		if err != nil {
 			return nil, err
@@ -269,7 +276,7 @@ func UpdateSettings(q reform.DBTX, params *ChangeSettingsParams) (*Settings, err
 	return settings, nil
 }
 
-func changeOtelSettings(s *OtelSettings, params *ChangeOtelParams) {
+func changeOtelSettings(s *OtelSettings, params *ChangeOtelParams) error {
 	if params.CollectorEnabled != nil {
 		s.CollectorEnabled = params.CollectorEnabled
 	}
@@ -285,6 +292,22 @@ func changeOtelSettings(s *OtelSettings, params *ChangeOtelParams) {
 	if params.DiskPauseEnabled != nil {
 		s.DiskPauseEnabled = params.DiskPauseEnabled
 	}
+
+	if params.MaskNames == nil && params.MaskPatterns == nil {
+		return nil
+	}
+	if params.MaskNames != nil {
+		s.MaskNames = deduplicateStrings(params.MaskNames)
+	}
+	if params.MaskPatterns != nil {
+		s.MaskPatterns = deduplicateStrings(params.MaskPatterns)
+	}
+	// The limit counts the stored rules too, so it can't be checked with the request alone.
+	_, err := mask.New(mask.Config{Names: s.MaskNames, Patterns: s.MaskPatterns})
+	if err != nil {
+		return NewInvalidArgumentError("otel mask rules: %s", err)
+	}
+	return nil
 }
 
 // RestoreOtelSettings puts the copy of the OTEL settings back into s when they are gone: during a rolling upgrade, an

@@ -475,6 +475,8 @@ func (s *Server) convertSettings(settings *models.Settings, disableInternalPgQan
 			TracesRetentionDays: settings.Otel.TracesRetentionDays,
 			MaxDiskGb:           settings.Otel.MaxDiskGB,
 			DiskPauseEnabled:    settings.IsOtelDiskPauseEnabled(),
+			MaskNames:           settings.Otel.MaskNames,
+			MaskPatterns:        settings.Otel.MaskPatterns,
 		},
 	}
 
@@ -764,6 +766,13 @@ func (s *Server) ChangeSettings(ctx context.Context, req *serverv1.ChangeSetting
 				TracesRetentionDays: req.Otel.TracesRetentionDays,
 				MaxDiskGB:           req.Otel.MaxDiskGb,
 				DiskPauseEnabled:    req.Otel.DiskPauseEnabled,
+			}
+			// protojson decodes an empty array as nil, hence the non-nil copies.
+			if req.Otel.MaskNames != nil {
+				settingsParams.Otel.MaskNames = append([]string{}, req.Otel.MaskNames.Values...)
+			}
+			if req.Otel.MaskPatterns != nil {
+				settingsParams.Otel.MaskPatterns = append([]string{}, req.Otel.MaskPatterns.Values...)
 			}
 		}
 
