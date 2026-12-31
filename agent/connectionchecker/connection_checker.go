@@ -24,7 +24,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -288,7 +290,7 @@ func (cc *ConnectionChecker) checkValkeyConnection(
 		res.Error = err.Error()
 		return &res
 	}
-	c, err := redis.DialURLContext(ctx, dsn, opts...)
+	c, err := dialValkey(ctx, dsn, opts...)
 	if err != nil {
 		res.Error = err.Error()
 		return &res
@@ -296,6 +298,34 @@ func (cc *ConnectionChecker) checkValkeyConnection(
 
 	defer c.Close() //nolint:errcheck
 	return &res
+}
+
+func dialValkey(ctx context.Context, dsn string, opts ...redis.DialOption) (redis.Conn, error) { //nolint:ireturn
+	u, err := url.Parse(dsn)
+	if err != nil {
+		return nil, err
+	}
+	if u.Scheme != "unix" {
+		return redis.DialURLContext(ctx, dsn, opts...)
+	}
+
+	dialOpts := slices.Clone(opts)
+	dialOpts = append(dialOpts, redis.DialUseTLS(false))
+	if u.User != nil {
+		username := u.User.Username()
+		password, hasPassword := u.User.Password()
+		if !hasPassword {
+			password = username
+			username = ""
+		}
+		if username != "" {
+			dialOpts = append(dialOpts, redis.DialUsername(username))
+		}
+		if password != "" {
+			dialOpts = append(dialOpts, redis.DialPassword(password))
+		}
+	}
+	return redis.DialContext(ctx, "unix", u.Path, dialOpts...)
 }
 
 func (cc *ConnectionChecker) checkProxySQLConnection(ctx context.Context, dsn string) *agentv1.CheckConnectionResponse {

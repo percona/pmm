@@ -15,8 +15,15 @@
 package connectionchecker
 
 import (
+	"bufio"
 	"context"
+	"io"
 	"math/rand"
+	"net"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -299,5 +306,136 @@ func TestConnectionChecker(t *testing.T) {
 		}, rand.Uint32())
 		require.NotNil(t, resp)
 		assert.Empty(t, resp.Error)
+	})
+}
+
+func TestCheckValkeyConnectionUnixSocket(t *testing.T) {
+	sockPath := filepath.Join(t.TempDir(), "valkey.sock")
+	var lc net.ListenConfig
+	ln, err := lc.Listen(t.Context(), "unix", sockPath)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = ln.Close() })
+
+	var (
+		mu       sync.Mutex
+		authCmds [][]string
+	)
+	resetAuth := func() {
+		mu.Lock()
+		authCmds = nil
+		mu.Unlock()
+	}
+	getAuth := func() [][]string {
+		mu.Lock()
+		defer mu.Unlock()
+		out := make([][]string, len(authCmds))
+		copy(out, authCmds)
+		return out
+	}
+
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func(c net.Conn) {
+				defer c.Close()
+				r := bufio.NewReader(c)
+				for {
+					line, err := r.ReadString('\n')
+					if err != nil {
+						return
+					}
+					if !strings.HasPrefix(line, "*") {
+						continue
+					}
+					count, err := strconv.Atoi(strings.TrimSpace(line[1:]))
+					if err != nil {
+						return
+					}
+					args := make([]string, 0, count)
+					for range count {
+						lenLine, err := r.ReadString('\n')
+						if err != nil {
+							return
+						}
+						argLen, err := strconv.Atoi(strings.TrimSpace(lenLine[1:]))
+						if err != nil {
+							return
+						}
+						buf := make([]byte, argLen+2)
+						_, err = io.ReadFull(r, buf)
+						if err != nil {
+							return
+						}
+						args = append(args, string(buf[:argLen]))
+					}
+					if len(args) == 0 {
+						continue
+					}
+					if strings.EqualFold(args[0], "AUTH") {
+						mu.Lock()
+						authCmds = append(authCmds, args)
+						mu.Unlock()
+					}
+					_, _ = c.Write([]byte("+OK\r\n"))
+				}
+			}(conn)
+		}
+	}()
+
+	cfgStorage := config.NewStorage(&config.Config{
+		Paths: config.Paths{TempDir: t.TempDir()},
+	})
+	cc := New(cfgStorage)
+
+	t.Run("without credentials", func(t *testing.T) {
+		resetAuth()
+		resp := cc.Check(t.Context(), &agentv1.CheckConnectionRequest{
+			Dsn:     "unix://" + sockPath,
+			Type:    inventoryv1.ServiceType_SERVICE_TYPE_VALKEY_SERVICE,
+			Timeout: durationpb.New(3 * time.Second),
+		}, 1)
+		require.NotNil(t, resp)
+		assert.Empty(t, resp.Error)
+		assert.Empty(t, getAuth())
+	})
+
+	t.Run("with credentials", func(t *testing.T) {
+		resetAuth()
+		resp := cc.Check(t.Context(), &agentv1.CheckConnectionRequest{
+			Dsn:     "unix://default:secret@" + sockPath,
+			Type:    inventoryv1.ServiceType_SERVICE_TYPE_VALKEY_SERVICE,
+			Timeout: durationpb.New(3 * time.Second),
+		}, 2)
+		require.NotNil(t, resp)
+		assert.Empty(t, resp.Error)
+		assert.Equal(t, [][]string{{"AUTH", "default", "secret"}}, getAuth())
+	})
+
+	t.Run("with password only", func(t *testing.T) {
+		resetAuth()
+		resp := cc.Check(t.Context(), &agentv1.CheckConnectionRequest{
+			Dsn:     "unix://secret@" + sockPath,
+			Type:    inventoryv1.ServiceType_SERVICE_TYPE_VALKEY_SERVICE,
+			Timeout: durationpb.New(3 * time.Second),
+		}, 3)
+		require.NotNil(t, resp)
+		assert.Empty(t, resp.Error)
+		assert.Equal(t, [][]string{{"AUTH", "secret"}}, getAuth())
+	})
+
+	t.Run("with tls enabled", func(t *testing.T) {
+		resetAuth()
+		resp := cc.Check(t.Context(), &agentv1.CheckConnectionRequest{
+			Dsn:     "unix://" + sockPath,
+			Type:    inventoryv1.ServiceType_SERVICE_TYPE_VALKEY_SERVICE,
+			Timeout: durationpb.New(3 * time.Second),
+			Tls:     true,
+		}, 4)
+		require.NotNil(t, resp)
+		assert.Empty(t, resp.Error)
+		assert.Empty(t, getAuth())
 	})
 }

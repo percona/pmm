@@ -15,8 +15,16 @@
 package serviceinfobroker
 
 import (
+	"bufio"
 	"context"
+	"fmt"
+	"io"
 	"math/rand"
+	"net"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -435,4 +443,144 @@ tcp_port:6379
 			}
 		})
 	}
+}
+
+func TestGetValkeyInfoUnixSocket(t *testing.T) {
+	sockPath := filepath.Join(t.TempDir(), "valkey.sock")
+	var lc net.ListenConfig
+	ln, err := lc.Listen(t.Context(), "unix", sockPath)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = ln.Close() })
+
+	const infoPayload = "# Server\nvalkey_version:8.0.1\n"
+
+	var (
+		mu       sync.Mutex
+		authCmds [][]string
+	)
+	resetAuth := func() {
+		mu.Lock()
+		authCmds = nil
+		mu.Unlock()
+	}
+	getAuth := func() [][]string {
+		mu.Lock()
+		defer mu.Unlock()
+		out := make([][]string, len(authCmds))
+		copy(out, authCmds)
+		return out
+	}
+
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func(c net.Conn) {
+				defer c.Close()
+				r := bufio.NewReader(c)
+				for {
+					line, err := r.ReadString('\n')
+					if err != nil {
+						return
+					}
+					if !strings.HasPrefix(line, "*") {
+						continue
+					}
+					count, err := strconv.Atoi(strings.TrimSpace(line[1:]))
+					if err != nil {
+						return
+					}
+					args := make([]string, 0, count)
+					for range count {
+						lenLine, err := r.ReadString('\n')
+						if err != nil {
+							return
+						}
+						argLen, err := strconv.Atoi(strings.TrimSpace(lenLine[1:]))
+						if err != nil {
+							return
+						}
+						buf := make([]byte, argLen+2)
+						_, err = io.ReadFull(r, buf)
+						if err != nil {
+							return
+						}
+						args = append(args, string(buf[:argLen]))
+					}
+					if len(args) == 0 {
+						continue
+					}
+					switch strings.ToUpper(args[0]) {
+					case "AUTH":
+						mu.Lock()
+						authCmds = append(authCmds, args)
+						mu.Unlock()
+						_, _ = c.Write([]byte("+OK\r\n"))
+					case "INFO":
+						_, _ = fmt.Fprintf(c, "$%d\r\n%s\r\n", len(infoPayload), infoPayload)
+					}
+				}
+			}(conn)
+		}
+	}()
+
+	cfgStorage := config.NewStorage(&config.Config{
+		Paths: config.Paths{TempDir: t.TempDir()},
+	})
+	sib := New(cfgStorage)
+
+	t.Run("without credentials", func(t *testing.T) {
+		resetAuth()
+		resp := sib.GetInfoFromService(t.Context(), &agentv1.ServiceInfoRequest{
+			Dsn:     "unix://" + sockPath,
+			Type:    inventoryv1.ServiceType_SERVICE_TYPE_VALKEY_SERVICE,
+			Timeout: durationpb.New(3 * time.Second),
+		}, 1)
+		require.NotNil(t, resp)
+		assert.Empty(t, resp.Error)
+		assert.Equal(t, "8.0.1", resp.Version)
+		assert.Empty(t, getAuth())
+	})
+
+	t.Run("with credentials", func(t *testing.T) {
+		resetAuth()
+		resp := sib.GetInfoFromService(t.Context(), &agentv1.ServiceInfoRequest{
+			Dsn:     "unix://default:secret@" + sockPath,
+			Type:    inventoryv1.ServiceType_SERVICE_TYPE_VALKEY_SERVICE,
+			Timeout: durationpb.New(3 * time.Second),
+		}, 2)
+		require.NotNil(t, resp)
+		assert.Empty(t, resp.Error)
+		assert.Equal(t, "8.0.1", resp.Version)
+		assert.Equal(t, [][]string{{"AUTH", "default", "secret"}}, getAuth())
+	})
+
+	t.Run("with password only", func(t *testing.T) {
+		resetAuth()
+		resp := sib.GetInfoFromService(t.Context(), &agentv1.ServiceInfoRequest{
+			Dsn:     "unix://secret@" + sockPath,
+			Type:    inventoryv1.ServiceType_SERVICE_TYPE_VALKEY_SERVICE,
+			Timeout: durationpb.New(3 * time.Second),
+		}, 3)
+		require.NotNil(t, resp)
+		assert.Empty(t, resp.Error)
+		assert.Equal(t, "8.0.1", resp.Version)
+		assert.Equal(t, [][]string{{"AUTH", "secret"}}, getAuth())
+	})
+
+	t.Run("with tls enabled", func(t *testing.T) {
+		resetAuth()
+		resp := sib.GetInfoFromService(t.Context(), &agentv1.ServiceInfoRequest{
+			Dsn:     "unix://" + sockPath,
+			Type:    inventoryv1.ServiceType_SERVICE_TYPE_VALKEY_SERVICE,
+			Timeout: durationpb.New(3 * time.Second),
+			Tls:     true,
+		}, 4)
+		require.NotNil(t, resp)
+		assert.Empty(t, resp.Error)
+		assert.Equal(t, "8.0.1", resp.Version)
+		assert.Empty(t, getAuth())
+	})
 }
