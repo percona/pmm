@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams, type Location } from 'react-router-dom';
 import { useTableUrlState } from './useTableUrlState';
 
 const { usePerconaTableUrlState } = vi.hoisted(() => ({
@@ -11,7 +11,7 @@ const { usePerconaTableUrlState } = vi.hoisted(() => ({
 // so mock the module instead.
 vi.mock('react-router-dom', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-router-dom')>();
-  return { ...actual, useSearchParams: vi.fn() };
+  return { ...actual, useLocation: vi.fn(), useSearchParams: vi.fn() };
 });
 
 vi.mock('@percona/peak-ui', async (importOriginal) => {
@@ -26,6 +26,7 @@ const setup = (params: string) => {
   const searchParams = new URLSearchParams(params);
   const setSearchParams = vi.fn();
 
+  vi.mocked(useLocation).mockReturnValue({ key: 'nav-1' } as Location);
   vi.mocked(useSearchParams).mockReturnValue([searchParams, setSearchParams]);
   vi.mocked(usePerconaTableUrlState).mockReturnValue({
     tableState: {
@@ -62,7 +63,7 @@ const setup = (params: string) => {
 };
 
 describe('useTableUrlState', () => {
-  it('passes react-router search params to percona useTableUrlState', () => {
+  it('passes react-router search params and the location key to percona useTableUrlState', () => {
     const { searchParams, setSearchParams } = setup(
       'serviceIds=123&overview.sort=queryText:desc'
     );
@@ -76,6 +77,7 @@ describe('useTableUrlState', () => {
     expect(usePerconaTableUrlState).toHaveBeenCalledWith({
       searchParams,
       setSearchParams,
+      navigationKey: 'nav-1',
       paramPrefix: 'overview',
     });
   });
@@ -95,6 +97,7 @@ describe('useTableUrlState', () => {
     expect(usePerconaTableUrlState).toHaveBeenCalledWith({
       searchParams,
       setSearchParams,
+      navigationKey: 'nav-1',
       paramPrefix: 'sessions',
       debounceMs: 500,
       replace: false,

@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import {
   usePerconaTableUrlState,
   type UsePerconaTableUrlStateOptions,
@@ -24,15 +24,17 @@ import type { MRT_Updater } from 'material-react-table';
 
 export type TableUrlStateOptions = Omit<
   UsePerconaTableUrlStateOptions,
-  'searchParams' | 'setSearchParams'
+  'searchParams' | 'setSearchParams' | 'navigationKey'
 >;
 
 /** A table's search, filters and sort in the URL, as the PMM app's own tables keep them. */
 export function useTableUrlState(options: TableUrlStateOptions) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { key: navigationKey } = useLocation();
   const { tableProps } = usePerconaTableUrlState({
     searchParams,
     setSearchParams,
+    navigationKey,
     ...options,
   });
   return {

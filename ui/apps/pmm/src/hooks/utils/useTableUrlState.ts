@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import {
   usePerconaTableUrlState,
   type UsePerconaTableUrlStateOptions,
@@ -7,7 +7,7 @@ import {
 
 export type UseTableUrlStateOptions = Omit<
   UsePerconaTableUrlStateOptions,
-  'searchParams' | 'setSearchParams'
+  'searchParams' | 'setSearchParams' | 'navigationKey'
 >;
 
 export type UseTableUrlStateResult = UsePerconaTableUrlStateResult;
@@ -16,10 +16,12 @@ export const useTableUrlState = (
   options: UseTableUrlStateOptions = {}
 ): UseTableUrlStateResult => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { key: navigationKey } = useLocation();
 
   return usePerconaTableUrlState({
     searchParams,
     setSearchParams,
+    navigationKey,
     ...options,
   });
 };

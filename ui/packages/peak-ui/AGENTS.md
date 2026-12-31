@@ -79,6 +79,26 @@ const methods = useForm<Values>({ defaultValues: { host: '' } });
 - Props for the wrapped MUI input go through its slot prop (`textFieldProps`, `selectFieldProps`, `slotProps`, ...), never spread onto the Peak UI component.
 - Inputs are generic over your form values; type them (`<TextInput<Values> name="host" />`) so `name` is checked.
 
+## Table URL state
+
+`usePerconaTableUrlState` keeps a table's filters, search, sorting and pagination in the URL. Pass `searchParams` and `setSearchParams` from your router, and a `navigationKey` that changes on every navigation, even one that leaves the URL unchanged. With React Router, that is `location.key`:
+
+```tsx
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { usePerconaTableUrlState } from '@percona/peak-ui';
+
+const [searchParams, setSearchParams] = useSearchParams();
+const { key: navigationKey } = useLocation();
+const { tableProps } = usePerconaTableUrlState({
+  searchParams,
+  setSearchParams,
+  navigationKey,
+});
+```
+
+- **Pass `navigationKey`.** When a page renders slowly, the router can render several URL writes late or skip some and land on the URL already shown. The key tells the hook which of them happened. Without it the hook still works, but it takes writes it cannot see land as skipped, so a slow page can briefly show an older value when every write renders late.
+- Give each table on a page its own `paramPrefix`, and spread `tableProps` into `Table`.
+
 ## Naming and layout conventions
 
 - **Polymorphic prop is `component`, not `as`:** `<Typography component="h1">`, `<Button component={RouterLink} to="/x">`.
