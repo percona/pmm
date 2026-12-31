@@ -2,9 +2,12 @@ import type { ChatMessage, ChatMessagePart } from '@mui/x-chat/headless';
 import { describe, expect, it } from 'vitest';
 import { problems, stat, topQueries } from '../blocks/testSnapshots';
 import {
+  evidenceForUpdate,
+  type EvidenceItem,
   type EvidenceStep,
   evidenceFromMessages,
   parseEvidence,
+  toEvidenceJson,
 } from './evidence';
 
 const AT = '2026-12-30T14:06:00.000Z';
@@ -82,6 +85,25 @@ describe('evidenceFromMessages', () => {
     expect(JSON.stringify(item).length).toBeLessThan(11_000);
   });
 
+  it('puts the blocks of a page where the page was made', () => {
+    const page = call('pmm_ui_create_page', done({ page_id: 'p1' }));
+    const { toolCallId } = (
+      page as ChatMessagePart & { toolInvocation: { toolCallId: string } }
+    ).toolInvocation;
+
+    expect(
+      evidenceFromMessages(
+        [answer(page, call('pmm_ui_show_block', done(problems)))],
+        { pageBlocks: new Map([[toolCallId, [stat, topQueries]]]) }
+      )
+    ).toEqual(
+      [stat, topQueries, problems].map((snapshot) => ({
+        type: 'block',
+        snapshot,
+      }))
+    );
+  });
+
   it('reads back what it wrote', () => {
     const evidence = evidenceFromMessages([
       answer(
@@ -92,15 +114,67 @@ describe('evidenceFromMessages', () => {
     ]);
 
     // toEqual ignores the keys that JSON leaves out for being undefined.
-    expect(parseEvidence(JSON.stringify(evidence))).toEqual({
+    expect(parseEvidence(toEvidenceJson(evidence, 2))).toEqual({
       items: evidence,
-      unreadable: 0,
+      answers: 2,
+      unreadable: [],
     });
     expect(evidence).toHaveLength(3);
   });
 });
 
+describe('evidenceForUpdate', () => {
+  const block = (snapshot: typeof stat): EvidenceItem => ({
+    type: 'block',
+    snapshot,
+  });
+  const stepOf = (label: string, output = '[]') =>
+    ({ ...step, label, output }) as EvidenceItem;
+
+  it('takes what is saved and the newer blocks, and leaves the rest to choose', () => {
+    const savedStep = stepOf('A', 'then');
+    const savedBlock = block(stat);
+    const elsewhere = stepOf('Of no answer');
+    const leftOut = stepOf('B');
+    const newBlock = { type: 'block', snapshot: problems } as EvidenceItem;
+    const newStep = stepOf('C');
+
+    const { items, chosen } = evidenceForUpdate(
+      [savedStep, savedBlock, elsewhere],
+      [
+        leftOut,
+        stepOf('A', 'read again'),
+        // The same chart, with the data of another time.
+        block({
+          ...stat,
+          from: '2026-12-29T08:05:00.000Z',
+          to: '2026-12-29T14:05:00.000Z',
+        }),
+      ],
+      [newStep, newBlock]
+    );
+
+    expect(items).toEqual([
+      elsewhere,
+      leftOut,
+      savedStep,
+      savedBlock,
+      newStep,
+      newBlock,
+    ]);
+    expect(chosen).toEqual([savedStep, savedBlock, elsewhere, newBlock]);
+  });
+});
+
 describe('parseEvidence', () => {
+  it('knows no answers of an investigation that does not say', () => {
+    expect(parseEvidence(JSON.stringify([step]))).toEqual({
+      items: [step],
+      answers: 0,
+      unreadable: [],
+    });
+  });
+
   it('leaves out what it does not know, and counts it', () => {
     const { items, unreadable } = parseEvidence(
       JSON.stringify([
@@ -114,7 +188,7 @@ describe('parseEvidence', () => {
     );
 
     expect(items).toEqual([step, { type: 'block', snapshot: stat }]);
-    expect(unreadable).toBe(4);
+    expect(unreadable).toHaveLength(4);
   });
 
   it.each([
@@ -133,7 +207,7 @@ describe('parseEvidence', () => {
     // Of a link to another host, only the path stays, on this PMM.
     expect(page).toMatch(/^\/(?!\/)/);
     expect(page).not.toContain('evil');
-    expect(unreadable).toBe(0);
+    expect(unreadable).toEqual([]);
   });
 
   it('keeps a link to a page of PMM', () => {

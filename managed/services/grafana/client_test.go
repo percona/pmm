@@ -566,25 +566,52 @@ func TestClientTraceMasksCredentials(t *testing.T) {
 	assertNoSecretsLogged(t, hook, append(secrets, rotated, issuedToken))
 }
 
-func TestCallerUserID(t *testing.T) {
+func TestCaller(t *testing.T) {
 	t.Parallel()
 
-	ts := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
-		assert.Equal(t, "/api/user", req.URL.Path)
-		assert.Equal(t, "Basic dTpw", req.Header.Get("Authorization"))
-		assert.Equal(t, "pmm_session=s", req.Header.Get("Cookie"))
-		assert.Empty(t, req.Header.Get("X-Webauth-User"))
-		_, _ = rw.Write([]byte(`{"id":7,"login":"dba"}`))
-	}))
-	t.Cleanup(ts.Close)
+	for name, tc := range map[string]struct {
+		status  int
+		body    string
+		want    User
+		wantErr string
+	}{
+		"User": {status: http.StatusOK, body: `{"id":7,"login":"dba"}`, want: User{ID: 7, Login: "dba"}},
+		// They all have the ID 0, so the login of one would stand for the others.
+		"ServiceAccount": {status: http.StatusOK, body: `{"id":0,"login":"sa-1-ci"}`},
+		"APIKey":         {status: http.StatusOK, body: `{"id":0,"login":""}`},
+		"NoID":           {status: http.StatusOK, body: `{"login":"dba"}`, wantErr: "missing user ID in Grafana response"},
+		"Anonymous": {
+			status: http.StatusUnauthorized, body: `{"message":"Unauthorized"}`,
+			wantErr: `clientError: GET http://%s/api/user -> 401 {"message":"Unauthorized"}`,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 
-	h := http.Header{}
-	h.Set("Authorization", "Basic dTpw")
-	h.Set("Cookie", "pmm_session=s")
-	h.Set("X-Webauth-User", "admin")
-	userID, err := NewClient(ts.Listener.Addr().String()).CallerUserID(t.Context(), h)
-	require.NoError(t, err)
-	assert.Equal(t, 7, userID)
+			ts := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+				assert.Equal(t, "/api/user", req.URL.Path)
+				assert.Equal(t, "Basic dTpw", req.Header.Get("Authorization"))
+				assert.Equal(t, "pmm_session=s", req.Header.Get("Cookie"))
+				assert.Empty(t, req.Header.Get("X-Webauth-User"))
+				rw.WriteHeader(tc.status)
+				_, _ = rw.Write([]byte(tc.body))
+			}))
+			t.Cleanup(ts.Close)
+
+			h := http.Header{}
+			h.Set("Authorization", "Basic dTpw")
+			h.Set("Cookie", "pmm_session=s")
+			h.Set("X-Webauth-User", "admin")
+			addr := ts.Listener.Addr().String()
+			user, err := NewClient(addr).Caller(t.Context(), h)
+			if tc.wantErr != "" {
+				require.EqualError(t, err, strings.ReplaceAll(tc.wantErr, "%s", addr))
+			} else {
+				require.NoError(t, err)
+			}
+			assert.Equal(t, tc.want, user)
+		})
+	}
 }
 
 func TestGetUser(t *testing.T) {

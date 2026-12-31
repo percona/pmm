@@ -20,43 +20,46 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AssistantService_GetSettings_FullMethodName            = "/assistant.v1beta1.AssistantService/GetSettings"
-	AssistantService_ChangeSettings_FullMethodName         = "/assistant.v1beta1.AssistantService/ChangeSettings"
-	AssistantService_TestConnection_FullMethodName         = "/assistant.v1beta1.AssistantService/TestConnection"
-	AssistantService_ListConversations_FullMethodName      = "/assistant.v1beta1.AssistantService/ListConversations"
-	AssistantService_GetConversation_FullMethodName        = "/assistant.v1beta1.AssistantService/GetConversation"
-	AssistantService_CreateConversation_FullMethodName     = "/assistant.v1beta1.AssistantService/CreateConversation"
-	AssistantService_AppendMessages_FullMethodName         = "/assistant.v1beta1.AssistantService/AppendMessages"
-	AssistantService_RenameConversation_FullMethodName     = "/assistant.v1beta1.AssistantService/RenameConversation"
-	AssistantService_DeleteConversation_FullMethodName     = "/assistant.v1beta1.AssistantService/DeleteConversation"
-	AssistantService_DeleteAllConversations_FullMethodName = "/assistant.v1beta1.AssistantService/DeleteAllConversations"
-	AssistantService_ListPins_FullMethodName               = "/assistant.v1beta1.AssistantService/ListPins"
-	AssistantService_CreatePin_FullMethodName              = "/assistant.v1beta1.AssistantService/CreatePin"
-	AssistantService_ReorderPins_FullMethodName            = "/assistant.v1beta1.AssistantService/ReorderPins"
-	AssistantService_RenamePin_FullMethodName              = "/assistant.v1beta1.AssistantService/RenamePin"
-	AssistantService_DeletePin_FullMethodName              = "/assistant.v1beta1.AssistantService/DeletePin"
-	AssistantService_ListPages_FullMethodName              = "/assistant.v1beta1.AssistantService/ListPages"
-	AssistantService_GetPage_FullMethodName                = "/assistant.v1beta1.AssistantService/GetPage"
-	AssistantService_CreatePage_FullMethodName             = "/assistant.v1beta1.AssistantService/CreatePage"
-	AssistantService_UpdatePage_FullMethodName             = "/assistant.v1beta1.AssistantService/UpdatePage"
-	AssistantService_DeletePage_FullMethodName             = "/assistant.v1beta1.AssistantService/DeletePage"
-	AssistantService_CreateShare_FullMethodName            = "/assistant.v1beta1.AssistantService/CreateShare"
-	AssistantService_ListShares_FullMethodName             = "/assistant.v1beta1.AssistantService/ListShares"
-	AssistantService_GetShare_FullMethodName               = "/assistant.v1beta1.AssistantService/GetShare"
-	AssistantService_DeleteShare_FullMethodName            = "/assistant.v1beta1.AssistantService/DeleteShare"
-	AssistantService_ListInvestigations_FullMethodName     = "/assistant.v1beta1.AssistantService/ListInvestigations"
-	AssistantService_GetInvestigation_FullMethodName       = "/assistant.v1beta1.AssistantService/GetInvestigation"
-	AssistantService_CreateInvestigation_FullMethodName    = "/assistant.v1beta1.AssistantService/CreateInvestigation"
-	AssistantService_UpdateInvestigation_FullMethodName    = "/assistant.v1beta1.AssistantService/UpdateInvestigation"
-	AssistantService_DeleteInvestigation_FullMethodName    = "/assistant.v1beta1.AssistantService/DeleteInvestigation"
+	AssistantService_GetSettings_FullMethodName               = "/assistant.v1beta1.AssistantService/GetSettings"
+	AssistantService_ChangeSettings_FullMethodName            = "/assistant.v1beta1.AssistantService/ChangeSettings"
+	AssistantService_TestConnection_FullMethodName            = "/assistant.v1beta1.AssistantService/TestConnection"
+	AssistantService_GetMyUsage_FullMethodName                = "/assistant.v1beta1.AssistantService/GetMyUsage"
+	AssistantService_GetUsage_FullMethodName                  = "/assistant.v1beta1.AssistantService/GetUsage"
+	AssistantService_ListConversations_FullMethodName         = "/assistant.v1beta1.AssistantService/ListConversations"
+	AssistantService_GetConversation_FullMethodName           = "/assistant.v1beta1.AssistantService/GetConversation"
+	AssistantService_CreateConversation_FullMethodName        = "/assistant.v1beta1.AssistantService/CreateConversation"
+	AssistantService_AppendMessages_FullMethodName            = "/assistant.v1beta1.AssistantService/AppendMessages"
+	AssistantService_RenameConversation_FullMethodName        = "/assistant.v1beta1.AssistantService/RenameConversation"
+	AssistantService_DeleteConversation_FullMethodName        = "/assistant.v1beta1.AssistantService/DeleteConversation"
+	AssistantService_DeleteAllConversations_FullMethodName    = "/assistant.v1beta1.AssistantService/DeleteAllConversations"
+	AssistantService_ListPins_FullMethodName                  = "/assistant.v1beta1.AssistantService/ListPins"
+	AssistantService_CreatePin_FullMethodName                 = "/assistant.v1beta1.AssistantService/CreatePin"
+	AssistantService_ReorderPins_FullMethodName               = "/assistant.v1beta1.AssistantService/ReorderPins"
+	AssistantService_RenamePin_FullMethodName                 = "/assistant.v1beta1.AssistantService/RenamePin"
+	AssistantService_DeletePin_FullMethodName                 = "/assistant.v1beta1.AssistantService/DeletePin"
+	AssistantService_ListPages_FullMethodName                 = "/assistant.v1beta1.AssistantService/ListPages"
+	AssistantService_GetPage_FullMethodName                   = "/assistant.v1beta1.AssistantService/GetPage"
+	AssistantService_CreatePage_FullMethodName                = "/assistant.v1beta1.AssistantService/CreatePage"
+	AssistantService_UpdatePage_FullMethodName                = "/assistant.v1beta1.AssistantService/UpdatePage"
+	AssistantService_DeletePage_FullMethodName                = "/assistant.v1beta1.AssistantService/DeletePage"
+	AssistantService_CreateShare_FullMethodName               = "/assistant.v1beta1.AssistantService/CreateShare"
+	AssistantService_ListShares_FullMethodName                = "/assistant.v1beta1.AssistantService/ListShares"
+	AssistantService_GetShare_FullMethodName                  = "/assistant.v1beta1.AssistantService/GetShare"
+	AssistantService_DeleteShare_FullMethodName               = "/assistant.v1beta1.AssistantService/DeleteShare"
+	AssistantService_ListInvestigations_FullMethodName        = "/assistant.v1beta1.AssistantService/ListInvestigations"
+	AssistantService_GetInvestigation_FullMethodName          = "/assistant.v1beta1.AssistantService/GetInvestigation"
+	AssistantService_CreateInvestigation_FullMethodName       = "/assistant.v1beta1.AssistantService/CreateInvestigation"
+	AssistantService_ListSimilarInvestigations_FullMethodName = "/assistant.v1beta1.AssistantService/ListSimilarInvestigations"
+	AssistantService_UpdateInvestigation_FullMethodName       = "/assistant.v1beta1.AssistantService/UpdateInvestigation"
+	AssistantService_DeleteInvestigation_FullMethodName       = "/assistant.v1beta1.AssistantService/DeleteInvestigation"
 )
 
 // AssistantServiceClient is the client API for AssistantService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// AssistantService manages the model provider of the PMM Assistant, and what its users save: chats, pages with their links, pins and
-// investigations.
+// AssistantService manages the model provider of the PMM Assistant, how much of it users take, and what they save: chats, pages with
+// their links, pins and investigations.
 type AssistantServiceClient interface {
 	// GetSettings returns the settings of the PMM Assistant.
 	GetSettings(ctx context.Context, in *GetSettingsRequest, opts ...grpc.CallOption) (*GetSettingsResponse, error)
@@ -64,6 +67,10 @@ type AssistantServiceClient interface {
 	ChangeSettings(ctx context.Context, in *ChangeSettingsRequest, opts ...grpc.CallOption) (*ChangeSettingsResponse, error)
 	// TestConnection sends one short request to the provider with the stored settings.
 	TestConnection(ctx context.Context, in *TestConnectionRequest, opts ...grpc.CallOption) (*TestConnectionResponse, error)
+	// GetMyUsage returns how many tokens the caller used on the present UTC day.
+	GetMyUsage(ctx context.Context, in *GetMyUsageRequest, opts ...grpc.CallOption) (*GetMyUsageResponse, error)
+	// GetUsage returns how much all users used the model provider.
+	GetUsage(ctx context.Context, in *GetUsageRequest, opts ...grpc.CallOption) (*GetUsageResponse, error)
 	// ListConversations returns the caller's conversations, without their messages.
 	ListConversations(ctx context.Context, in *ListConversationsRequest, opts ...grpc.CallOption) (*ListConversationsResponse, error)
 	// GetConversation returns one of the caller's conversations with its messages.
@@ -112,6 +119,8 @@ type AssistantServiceClient interface {
 	GetInvestigation(ctx context.Context, in *GetInvestigationRequest, opts ...grpc.CallOption) (*GetInvestigationResponse, error)
 	// CreateInvestigation saves a new investigation of the caller.
 	CreateInvestigation(ctx context.Context, in *CreateInvestigationRequest, opts ...grpc.CallOption) (*CreateInvestigationResponse, error)
+	// ListSimilarInvestigations returns investigations that the caller can read, about the same service and a similar problem.
+	ListSimilarInvestigations(ctx context.Context, in *ListSimilarInvestigationsRequest, opts ...grpc.CallOption) (*ListSimilarInvestigationsResponse, error)
 	// UpdateInvestigation changes one of the caller's investigations. New texts can hold data that the caller reads with other
 	// permissions than when the investigation was saved: then it becomes private, and stays so.
 	UpdateInvestigation(ctx context.Context, in *UpdateInvestigationRequest, opts ...grpc.CallOption) (*UpdateInvestigationResponse, error)
@@ -151,6 +160,26 @@ func (c *assistantServiceClient) TestConnection(ctx context.Context, in *TestCon
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(TestConnectionResponse)
 	err := c.cc.Invoke(ctx, AssistantService_TestConnection_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) GetMyUsage(ctx context.Context, in *GetMyUsageRequest, opts ...grpc.CallOption) (*GetMyUsageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetMyUsageResponse)
+	err := c.cc.Invoke(ctx, AssistantService_GetMyUsage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) GetUsage(ctx context.Context, in *GetUsageRequest, opts ...grpc.CallOption) (*GetUsageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetUsageResponse)
+	err := c.cc.Invoke(ctx, AssistantService_GetUsage_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -397,6 +426,16 @@ func (c *assistantServiceClient) CreateInvestigation(ctx context.Context, in *Cr
 	return out, nil
 }
 
+func (c *assistantServiceClient) ListSimilarInvestigations(ctx context.Context, in *ListSimilarInvestigationsRequest, opts ...grpc.CallOption) (*ListSimilarInvestigationsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSimilarInvestigationsResponse)
+	err := c.cc.Invoke(ctx, AssistantService_ListSimilarInvestigations_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *assistantServiceClient) UpdateInvestigation(ctx context.Context, in *UpdateInvestigationRequest, opts ...grpc.CallOption) (*UpdateInvestigationResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(UpdateInvestigationResponse)
@@ -421,8 +460,8 @@ func (c *assistantServiceClient) DeleteInvestigation(ctx context.Context, in *De
 // All implementations must embed UnimplementedAssistantServiceServer
 // for forward compatibility.
 //
-// AssistantService manages the model provider of the PMM Assistant, and what its users save: chats, pages with their links, pins and
-// investigations.
+// AssistantService manages the model provider of the PMM Assistant, how much of it users take, and what they save: chats, pages with
+// their links, pins and investigations.
 type AssistantServiceServer interface {
 	// GetSettings returns the settings of the PMM Assistant.
 	GetSettings(context.Context, *GetSettingsRequest) (*GetSettingsResponse, error)
@@ -430,6 +469,10 @@ type AssistantServiceServer interface {
 	ChangeSettings(context.Context, *ChangeSettingsRequest) (*ChangeSettingsResponse, error)
 	// TestConnection sends one short request to the provider with the stored settings.
 	TestConnection(context.Context, *TestConnectionRequest) (*TestConnectionResponse, error)
+	// GetMyUsage returns how many tokens the caller used on the present UTC day.
+	GetMyUsage(context.Context, *GetMyUsageRequest) (*GetMyUsageResponse, error)
+	// GetUsage returns how much all users used the model provider.
+	GetUsage(context.Context, *GetUsageRequest) (*GetUsageResponse, error)
 	// ListConversations returns the caller's conversations, without their messages.
 	ListConversations(context.Context, *ListConversationsRequest) (*ListConversationsResponse, error)
 	// GetConversation returns one of the caller's conversations with its messages.
@@ -478,6 +521,8 @@ type AssistantServiceServer interface {
 	GetInvestigation(context.Context, *GetInvestigationRequest) (*GetInvestigationResponse, error)
 	// CreateInvestigation saves a new investigation of the caller.
 	CreateInvestigation(context.Context, *CreateInvestigationRequest) (*CreateInvestigationResponse, error)
+	// ListSimilarInvestigations returns investigations that the caller can read, about the same service and a similar problem.
+	ListSimilarInvestigations(context.Context, *ListSimilarInvestigationsRequest) (*ListSimilarInvestigationsResponse, error)
 	// UpdateInvestigation changes one of the caller's investigations. New texts can hold data that the caller reads with other
 	// permissions than when the investigation was saved: then it becomes private, and stays so.
 	UpdateInvestigation(context.Context, *UpdateInvestigationRequest) (*UpdateInvestigationResponse, error)
@@ -503,6 +548,14 @@ func (UnimplementedAssistantServiceServer) ChangeSettings(context.Context, *Chan
 
 func (UnimplementedAssistantServiceServer) TestConnection(context.Context, *TestConnectionRequest) (*TestConnectionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method TestConnection not implemented")
+}
+
+func (UnimplementedAssistantServiceServer) GetMyUsage(context.Context, *GetMyUsageRequest) (*GetMyUsageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetMyUsage not implemented")
+}
+
+func (UnimplementedAssistantServiceServer) GetUsage(context.Context, *GetUsageRequest) (*GetUsageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetUsage not implemented")
 }
 
 func (UnimplementedAssistantServiceServer) ListConversations(context.Context, *ListConversationsRequest) (*ListConversationsResponse, error) {
@@ -601,6 +654,10 @@ func (UnimplementedAssistantServiceServer) CreateInvestigation(context.Context, 
 	return nil, status.Error(codes.Unimplemented, "method CreateInvestigation not implemented")
 }
 
+func (UnimplementedAssistantServiceServer) ListSimilarInvestigations(context.Context, *ListSimilarInvestigationsRequest) (*ListSimilarInvestigationsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListSimilarInvestigations not implemented")
+}
+
 func (UnimplementedAssistantServiceServer) UpdateInvestigation(context.Context, *UpdateInvestigationRequest) (*UpdateInvestigationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateInvestigation not implemented")
 }
@@ -679,6 +736,42 @@ func _AssistantService_TestConnection_Handler(srv interface{}, ctx context.Conte
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AssistantServiceServer).TestConnection(ctx, req.(*TestConnectionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_GetMyUsage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetMyUsageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).GetMyUsage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_GetMyUsage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).GetMyUsage(ctx, req.(*GetMyUsageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_GetUsage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetUsageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).GetUsage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_GetUsage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).GetUsage(ctx, req.(*GetUsageRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1115,6 +1208,24 @@ func _AssistantService_CreateInvestigation_Handler(srv interface{}, ctx context.
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AssistantService_ListSimilarInvestigations_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSimilarInvestigationsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).ListSimilarInvestigations(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_ListSimilarInvestigations_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).ListSimilarInvestigations(ctx, req.(*ListSimilarInvestigationsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AssistantService_UpdateInvestigation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(UpdateInvestigationRequest)
 	if err := dec(in); err != nil {
@@ -1169,6 +1280,14 @@ var AssistantService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "TestConnection",
 			Handler:    _AssistantService_TestConnection_Handler,
+		},
+		{
+			MethodName: "GetMyUsage",
+			Handler:    _AssistantService_GetMyUsage_Handler,
+		},
+		{
+			MethodName: "GetUsage",
+			Handler:    _AssistantService_GetUsage_Handler,
 		},
 		{
 			MethodName: "ListConversations",
@@ -1265,6 +1384,10 @@ var AssistantService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CreateInvestigation",
 			Handler:    _AssistantService_CreateInvestigation_Handler,
+		},
+		{
+			MethodName: "ListSimilarInvestigations",
+			Handler:    _AssistantService_ListSimilarInvestigations_Handler,
 		},
 		{
 			MethodName: "UpdateInvestigation",

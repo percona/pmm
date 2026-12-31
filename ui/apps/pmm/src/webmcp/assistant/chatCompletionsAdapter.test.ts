@@ -8,6 +8,7 @@ import {
   SYSTEM_PROMPT,
   toOpenAiTool,
 } from './chatCompletionsAdapter';
+import type { AnswerData } from './history/modelHistory';
 
 const pageTool = (name: string, inputSchema: object | null = null) =>
   ({
@@ -653,6 +654,14 @@ describe('createChatCompletionsAdapter', () => {
       'Access denied',
     ],
     [
+      'the token limit',
+      new Response(
+        '{"error":{"message":"You reached the limit of 200000 tokens per day. The count restarts on 2026-12-31 at 00:00 UTC."}}',
+        { status: 429, headers: { 'Retry-After': '3600' } }
+      ),
+      'You reached the limit of 200000 tokens per day. The count restarts on 2026-12-31 at 00:00 UTC.',
+    ],
+    [
       'an ended session',
       new Response('{"message":"Unauthorized"}', { status: 401 }),
       'Your PMM session has ended. Reload the page to sign in again.',
@@ -711,6 +720,107 @@ describe('createChatCompletionsAdapter', () => {
 
     process.off('unhandledRejection', unhandled);
     expect(unhandled).not.toHaveBeenCalled();
+  });
+
+  describe('usage', () => {
+    // As providers send it: a last chunk without choices.
+    const withUsage = (response: string[], usage: object) =>
+      reply(...response, event({ choices: [], usage }));
+    const call = [
+      delta(
+        {
+          tool_calls: [
+            {
+              index: 0,
+              id: 'a',
+              function: { name: 'pmm_ui_current_view', arguments: '{}' },
+            },
+          ],
+        },
+        'tool_calls'
+      ),
+    ];
+    const text = [delta({ content: 'Done.' }, 'stop')];
+    const usageOf = (input: number, output: number, cost?: number) => ({
+      prompt_tokens: input,
+      completion_tokens: output,
+      prompt_tokens_details: { cached_tokens: input / 2 },
+      cost,
+    });
+    const keptUsage = (chunks: ChatMessageChunk[]) =>
+      chunks.flatMap((chunk) =>
+        chunk.type === 'message-metadata'
+          ? [(chunk.metadata as AnswerData).usage]
+          : []
+      );
+
+    it('is added up over the requests of an answer', async () => {
+      const { adapter } = setup([
+        withUsage(call, usageOf(1000, 20, 0.001)),
+        withUsage(text, usageOf(1200, 80, 0.002)),
+      ]);
+
+      const chunks = await readAll(await send(adapter, 'hi'));
+
+      expect(chunks).toContainEqual(
+        expect.objectContaining({ type: 'text-delta', delta: 'Done.' })
+      );
+      const first = {
+        inputTokens: 1000,
+        cachedTokens: 500,
+        outputTokens: 20,
+        cost: 0.001,
+      };
+      const both = {
+        inputTokens: 2200,
+        cachedTokens: 1100,
+        outputTokens: 100,
+        cost: 0.003,
+      };
+      expect(keptUsage(chunks)).toEqual([undefined, first, both, both]);
+    });
+
+    it('counts only the last one of a response', async () => {
+      const { adapter } = setup([
+        reply(
+          event({ choices: [], usage: usageOf(10, 1) }),
+          ...text,
+          event({ choices: [], usage: usageOf(10, 7) }),
+          event({ choices: [], usage: null })
+        ),
+      ]);
+
+      const chunks = await readAll(await send(adapter, 'hi'));
+
+      expect(keptUsage(chunks).at(-1)).toEqual({
+        inputTokens: 10,
+        cachedTokens: 5,
+        outputTokens: 7,
+      });
+    });
+
+    it('has no cost when a response came without', async () => {
+      const { adapter } = setup([
+        withUsage(call, usageOf(1000, 20, 0.001)),
+        reply(...text),
+      ]);
+
+      const chunks = await readAll(await send(adapter, 'hi'));
+
+      expect(keptUsage(chunks).at(-1)).toEqual({
+        inputTokens: 1000,
+        cachedTokens: 500,
+        outputTokens: 20,
+      });
+    });
+
+    it('stays unknown when the provider sends none', async () => {
+      const { adapter } = setup([reply(...text)]);
+
+      const chunks = await readAll(await send(adapter, 'hi'));
+
+      expect(keptUsage(chunks)).toEqual([undefined, undefined]);
+    });
   });
 
   it('needs the tools of the page', async () => {

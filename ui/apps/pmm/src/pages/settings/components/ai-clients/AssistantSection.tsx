@@ -5,8 +5,9 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { Chip } from '@percona/peak-ui';
 import { useAssistantSettings } from 'hooks/api/useAssistant';
+import { ASSISTANT_USAGE_PATH } from 'lib/constants';
 import { type FC, useEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link as RouterLink, useLocation } from 'react-router-dom';
 import { Messages as TabMessages } from './AiClients.messages';
 import { AssistantSettingsForm } from './AssistantSettingsForm';
 import { Messages } from './AssistantSettingsForm.messages';
@@ -48,7 +49,12 @@ export const AssistantSection: FC<{ mcpEnabled: boolean }> = ({
         </Stack>
       </Alert>
       {settings ? (
-        <AssistantSettingsForm settings={settings} />
+        <>
+          <AssistantSettingsForm settings={settings} />
+          <Link component={RouterLink} to={ASSISTANT_USAGE_PATH}>
+            {Messages.usageLink}
+          </Link>
+        </>
       ) : isError ? (
         <Alert severity="error">{Messages.loadError}</Alert>
       ) : (

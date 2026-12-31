@@ -1,5 +1,7 @@
 import { ChatBox } from '@mui/x-chat';
-import { type FC, useMemo } from 'react';
+import type { ChatOnFinish } from '@mui/x-chat/headless';
+import { useRefreshMyUsage } from 'hooks/api/useAssistant';
+import { type FC, useCallback, useMemo } from 'react';
 import type { SavedConversation } from 'types/assistant.types';
 import { AskAboutThis } from './AskAboutThis';
 import { Messages } from './Assistant.messages';
@@ -14,7 +16,6 @@ import { createGuideTool } from './guides/guideTool';
 import { SaveStatus } from './history/SaveStatus';
 import { useChatSaver } from './history/useChatSaver';
 import { createFindInvestigationsTool } from './investigations/findInvestigationsTool';
-import { usePageContext } from './pageContext';
 import type { PageTool } from './pages/pageTools';
 import { usePageTools } from './pages/usePageTools';
 import { partRenderers } from './partRenderers';
@@ -22,6 +23,7 @@ import { QuestionSender } from './QuestionSender';
 import { SendOrStopButton } from './SendOrStopButton';
 import { AnswerContent, STEPS_CLASS } from './steps/AnswerContent';
 import { StepsStatus } from './steps/StepsStatus';
+import { UsageNotice } from './usage/UsageNotice';
 import { useStickToBottom } from './useStickToBottom';
 
 const toPanelTool = ({ execute, ...tool }: PageTool): PanelTool => ({
@@ -31,6 +33,13 @@ const toPanelTool = ({ execute, ...tool }: PageTool): PanelTool => ({
     return { output, forModel: JSON.stringify(output) };
   },
 });
+
+const AboveComposer: FC = () => (
+  <>
+    <UsageNotice />
+    <AskAboutThis />
+  </>
+);
 
 // A new chat, or a saved or unsaved one to go on with.
 export const AssistantChat: FC<{ saved?: SavedConversation }> = ({ saved }) => {
@@ -50,7 +59,14 @@ export const AssistantChat: FC<{ saved?: SavedConversation }> = ({ saved }) => {
     [pageTools]
   );
   const { scrollerRef, contentRef } = useStickToBottom();
-  const { subject } = usePageContext();
+  const refreshMyUsage = useRefreshMyUsage();
+  const handleFinish = useCallback<ChatOnFinish>(
+    (payload) => {
+      void onFinish(payload);
+      refreshMyUsage();
+    },
+    [onFinish, refreshMyUsage]
+  );
 
   return (
     <ChatBox
@@ -59,9 +75,9 @@ export const AssistantChat: FC<{ saved?: SavedConversation }> = ({ saved }) => {
       initialConversations={[{ id: 'pmm-assistant', title: Messages.title }]}
       initialActiveConversationId="pmm-assistant"
       initialMessages={initialMessages}
-      onFinish={onFinish}
+      onFinish={handleFinish}
       // Only makes room for the slot of that name, above the composer.
-      suggestions={subject && [subject.prompt]}
+      suggestions={[Messages.title]}
       slotProps={{
         messageList: {
           slots: { messageListStatus: StepsStatus },
@@ -78,7 +94,7 @@ export const AssistantChat: FC<{ saved?: SavedConversation }> = ({ saved }) => {
         messageContent: AnswerContent,
         composerSendButton: SendOrStopButton,
         emptyState: EmptyChat,
-        suggestions: AskAboutThis,
+        suggestions: AboveComposer,
       }}
       features={{
         attachments: false,

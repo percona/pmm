@@ -54,6 +54,9 @@ const (
 	userTemplatesDir          = "/srv/alerting/templates"
 	defaultEvaluationInterval = time.Minute
 
+	// Annotation with the link to the PMM page that investigates the alert.
+	investigateAnnotation = "investigate_url"
+
 	dirPerm = os.FileMode(0o775)
 )
 
@@ -793,6 +796,7 @@ func (s *Service) CreateRule(ctx context.Context, req *alerting.CreateRuleReques
 	if err != nil {
 		return nil, fmt.Errorf("failed to fill template annotations placeholders: %w", err)
 	}
+	addInvestigateAnnotation(annotations, alertTemplate)
 
 	labels := make(map[string]string)
 	// Copy labels form template
@@ -990,6 +994,34 @@ func buildRuleLabelTemplate(labelName, refID string) string {
 		labelName,
 		refID,
 		labelName,
+	)
+}
+
+// addInvestigateAnnotation adds the link to the PMM page that investigates the alert, unless the template has its own.
+func addInvestigateAnnotation(annotations map[string]string, t *alert.Template) {
+	if _, ok := annotations[investigateAnnotation]; ok {
+		return
+	}
+
+	annotations[investigateAnnotation] = buildInvestigateURLTemplate(queryRefForRuleLabels(t))
+}
+
+// buildInvestigateURLTemplate returns a template that Grafana expands for each alert instance. Its externalURL is
+// Grafana's own address, <PMM address>/graph/, and its urlquery keeps a label's value inside the parameter.
+func buildInvestigateURLTemplate(refID string) string {
+	return `{{ reReplaceAll "/graph/?$" "" externalURL }}/pmm-ui/alerting/investigate?rule={{ urlquery $labels.__alert_rule_uid__ }}` +
+		buildURLParamTemplate("service", serviceJoinLabel, refID) +
+		buildURLParamTemplate("node", nodeJoinLabel, refID)
+}
+
+// buildURLParamTemplate returns a template that adds a label's value to a URL, or nothing when the alert has no such label.
+func buildURLParamTemplate(param, labelName, refID string) string {
+	return fmt.Sprintf(
+		"{{ with or $labels.%s $values.%s.Labels.%s }}&%s={{ urlquery . }}{{ end }}",
+		labelName,
+		refID,
+		labelName,
+		param,
 	)
 }
 

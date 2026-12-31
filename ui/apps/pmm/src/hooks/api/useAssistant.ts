@@ -21,11 +21,14 @@ import {
   getAssistantSettings,
   getConversation,
   getInvestigation,
+  getMyUsage,
   getPage,
   getShare,
+  getUsage,
   listPages,
   listPins,
   listShares,
+  listSimilarInvestigations,
   pinPage,
   renameConversation,
   renamePin,
@@ -36,15 +39,19 @@ import {
   updateInvestigation,
   updatePage,
 } from 'api/assistant';
+import { useCallback } from 'react';
 import type {
   AssistantPage,
   AssistantSettings,
   InvestigationsPage,
+  SavedInvestigation,
   SearchConversationsParams,
   SearchInvestigationsParams,
+  UsagePeriod,
 } from 'types/assistant.types';
 
 const ASSISTANT_SETTINGS_QUERY_KEY = ['assistant:settings'] as const;
+const MY_USAGE_QUERY_KEY = ['assistant:myUsage'] as const;
 const CONVERSATIONS_QUERY_KEY = ['assistant:conversations'] as const;
 const PINS_QUERY_KEY = ['assistant:pins'] as const;
 const INVESTIGATIONS_QUERY_KEY = ['assistant:investigations'] as const;
@@ -68,13 +75,48 @@ export const useChangeAssistantSettings = () => {
 
   return useMutation({
     mutationFn: changeAssistantSettings,
-    onSuccess: (settings) =>
-      queryClient.setQueryData(ASSISTANT_SETTINGS_QUERY_KEY, settings),
+    onSuccess: (settings) => {
+      queryClient.setQueryData(ASSISTANT_SETTINGS_QUERY_KEY, settings);
+      // It comes with the token limit.
+      void queryClient.invalidateQueries({ queryKey: MY_USAGE_QUERY_KEY });
+    },
   });
 };
 
 export const useTestAssistantConnection = () =>
   useMutation({ mutationFn: testAssistantConnection });
+
+// What the user took today, read again each time that it is enabled.
+export const useMyUsage = ({ enabled }: { enabled: boolean }) =>
+  useQuery({
+    queryKey: MY_USAGE_QUERY_KEY,
+    queryFn: ({ signal }) => getMyUsage(signal),
+    enabled,
+    // The count of a tab that stayed open can be from the day before.
+    refetchOnWindowFocus: true,
+  });
+
+// PMM Server counts an answer shortly after its end.
+const USAGE_DELAY_MS = 500;
+
+// Does nothing while no useMyUsage is enabled.
+export const useRefreshMyUsage = () => {
+  const queryClient = useQueryClient();
+
+  return useCallback(() => {
+    setTimeout(
+      () =>
+        void queryClient.invalidateQueries({ queryKey: MY_USAGE_QUERY_KEY }),
+      USAGE_DELAY_MS
+    );
+  }, [queryClient]);
+};
+
+export const useUsage = (period: UsagePeriod) =>
+  useQuery({
+    queryKey: ['assistant:usage', period],
+    queryFn: ({ signal }) => getUsage(period, signal),
+  });
 
 // The user's saved chats, the last updated first.
 export const useConversations = (params: SearchConversationsParams = {}) =>
@@ -168,10 +210,30 @@ export const useInvestigations = (
     ...options,
   });
 
-export const useInvestigation = (investigationId: string) =>
+export const useInvestigation = (
+  investigationId: string,
+  options?: Partial<UseQueryOptions<SavedInvestigation>>
+) =>
   useQuery({
     queryKey: [...INVESTIGATION_QUERY_KEY, investigationId],
     queryFn: ({ signal }) => getInvestigation(investigationId, signal),
+    ...options,
+  });
+
+// One investigation as it is on PMM Server when a change of it begins; it stays the same while the user edits.
+export const useInvestigationToUpdate = (investigationId: string) =>
+  useQuery({
+    queryKey: ['assistant:investigation-to-update', investigationId],
+    queryFn: ({ signal }) => getInvestigation(investigationId, signal),
+    gcTime: 0,
+    staleTime: Infinity,
+  });
+
+export const useSimilarInvestigations = (investigationId: string) =>
+  useQuery({
+    // Read again when any investigation changes.
+    queryKey: [...INVESTIGATIONS_QUERY_KEY, 'similar', investigationId],
+    queryFn: ({ signal }) => listSimilarInvestigations(investigationId, signal),
   });
 
 const useRefreshInvestigations = () => {

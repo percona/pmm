@@ -48,9 +48,48 @@ it('gives the model the texts and a link, without who may read them', async () =
   expect(JSON.parse(forModel)).toEqual(output);
 });
 
+const timeline = [{ time: '2026-12-30T13:00:00Z', text: 'It got slow.' }];
+
+it('gives the model the confidence and a short timeline', async () => {
+  search.mockResolvedValue({
+    investigations: [
+      {
+        ...INVESTIGATION,
+        timeline,
+        confidence: 'low',
+        confidenceReason: 'x'.repeat(1000),
+      },
+      {
+        ...INVESTIGATION,
+        timeline: Array(2).fill({ ...timeline[0], text: 'x'.repeat(300) }),
+      },
+    ],
+    totalItems: 2,
+  });
+
+  const { forModel } = await find({});
+
+  const [first, second] = JSON.parse(forModel).investigations;
+  expect(first).toMatchObject({
+    confidence: 'low',
+    confidence_reason: `${'x'.repeat(299)}…`,
+    timeline,
+  });
+  expect(second).not.toHaveProperty('timeline');
+  expect(second).not.toHaveProperty('confidence');
+});
+
 it('leaves out texts that the user may not read any more', async () => {
   search.mockResolvedValue({
-    investigations: [{ ...INVESTIGATION, beyondAccess: true }],
+    investigations: [
+      {
+        ...INVESTIGATION,
+        timeline,
+        confidence: 'low',
+        confidenceReason: 'A guess.',
+        beyondAccess: true,
+      },
+    ],
     totalItems: 1,
   });
 
@@ -63,6 +102,7 @@ it('leaves out texts that the user may not read any more', async () => {
     service_names: ['db1'],
     author: 'admin',
     updated_at: '2026-12-30T14:10:00Z',
+    confidence: 'low',
     note: expect.stringMatching(/^Its texts are left out: /),
     link: '/assistant/investigations/i1',
   });

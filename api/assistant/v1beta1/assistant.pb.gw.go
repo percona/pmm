@@ -136,6 +136,62 @@ func local_request_AssistantService_TestConnection_0(ctx context.Context, marsha
 	return msg, metadata, err
 }
 
+func request_AssistantService_GetMyUsage_0(ctx context.Context, marshaler runtime.Marshaler, client AssistantServiceClient, req *http.Request, pathParams map[string]string) (proto.Message, runtime.ServerMetadata, error) {
+	var (
+		protoReq GetMyUsageRequest
+		metadata runtime.ServerMetadata
+	)
+	if req.Body != nil {
+		_, _ = io.Copy(io.Discard, req.Body)
+	}
+	msg, err := client.GetMyUsage(ctx, &protoReq, grpc.Header(&metadata.HeaderMD), grpc.Trailer(&metadata.TrailerMD))
+	return msg, metadata, err
+}
+
+func local_request_AssistantService_GetMyUsage_0(ctx context.Context, marshaler runtime.Marshaler, server AssistantServiceServer, req *http.Request, pathParams map[string]string) (proto.Message, runtime.ServerMetadata, error) {
+	var (
+		protoReq GetMyUsageRequest
+		metadata runtime.ServerMetadata
+	)
+	msg, err := server.GetMyUsage(ctx, &protoReq)
+	return msg, metadata, err
+}
+
+var filter_AssistantService_GetUsage_0 = &utilities.DoubleArray{Encoding: map[string]int{}, Base: []int(nil), Check: []int(nil)}
+
+func request_AssistantService_GetUsage_0(ctx context.Context, marshaler runtime.Marshaler, client AssistantServiceClient, req *http.Request, pathParams map[string]string) (proto.Message, runtime.ServerMetadata, error) {
+	var (
+		protoReq GetUsageRequest
+		metadata runtime.ServerMetadata
+	)
+	if err := req.ParseForm(); err != nil {
+		return nil, metadata, status.Errorf(codes.InvalidArgument, "%v", err)
+	}
+	if err := runtime.PopulateQueryParameters(&protoReq, req.Form, filter_AssistantService_GetUsage_0); err != nil {
+		return nil, metadata, status.Errorf(codes.InvalidArgument, "%v", err)
+	}
+	if req.Body != nil {
+		_, _ = io.Copy(io.Discard, req.Body)
+	}
+	msg, err := client.GetUsage(ctx, &protoReq, grpc.Header(&metadata.HeaderMD), grpc.Trailer(&metadata.TrailerMD))
+	return msg, metadata, err
+}
+
+func local_request_AssistantService_GetUsage_0(ctx context.Context, marshaler runtime.Marshaler, server AssistantServiceServer, req *http.Request, pathParams map[string]string) (proto.Message, runtime.ServerMetadata, error) {
+	var (
+		protoReq GetUsageRequest
+		metadata runtime.ServerMetadata
+	)
+	if err := req.ParseForm(); err != nil {
+		return nil, metadata, status.Errorf(codes.InvalidArgument, "%v", err)
+	}
+	if err := runtime.PopulateQueryParameters(&protoReq, req.Form, filter_AssistantService_GetUsage_0); err != nil {
+		return nil, metadata, status.Errorf(codes.InvalidArgument, "%v", err)
+	}
+	msg, err := server.GetUsage(ctx, &protoReq)
+	return msg, metadata, err
+}
+
 func request_AssistantService_ListConversations_0(ctx context.Context, marshaler runtime.Marshaler, client AssistantServiceClient, req *http.Request, pathParams map[string]string) (proto.Message, runtime.ServerMetadata, error) {
 	var (
 		protoReq ListConversationsRequest
@@ -1108,6 +1164,45 @@ func local_request_AssistantService_CreateInvestigation_0(ctx context.Context, m
 	return msg, metadata, err
 }
 
+func request_AssistantService_ListSimilarInvestigations_0(ctx context.Context, marshaler runtime.Marshaler, client AssistantServiceClient, req *http.Request, pathParams map[string]string) (proto.Message, runtime.ServerMetadata, error) {
+	var (
+		protoReq ListSimilarInvestigationsRequest
+		metadata runtime.ServerMetadata
+		err      error
+	)
+	val, ok := pathParams["investigation_id"]
+	if !ok {
+		return nil, metadata, status.Errorf(codes.InvalidArgument, "missing parameter %s", "investigation_id")
+	}
+	protoReq.InvestigationId, err = runtime.String(val)
+	if err != nil {
+		return nil, metadata, status.Errorf(codes.InvalidArgument, "type mismatch, parameter: %s, error: %v", "investigation_id", err)
+	}
+	if req.Body != nil {
+		_, _ = io.Copy(io.Discard, req.Body)
+	}
+	msg, err := client.ListSimilarInvestigations(ctx, &protoReq, grpc.Header(&metadata.HeaderMD), grpc.Trailer(&metadata.TrailerMD))
+	return msg, metadata, err
+}
+
+func local_request_AssistantService_ListSimilarInvestigations_0(ctx context.Context, marshaler runtime.Marshaler, server AssistantServiceServer, req *http.Request, pathParams map[string]string) (proto.Message, runtime.ServerMetadata, error) {
+	var (
+		protoReq ListSimilarInvestigationsRequest
+		metadata runtime.ServerMetadata
+		err      error
+	)
+	val, ok := pathParams["investigation_id"]
+	if !ok {
+		return nil, metadata, status.Errorf(codes.InvalidArgument, "missing parameter %s", "investigation_id")
+	}
+	protoReq.InvestigationId, err = runtime.String(val)
+	if err != nil {
+		return nil, metadata, status.Errorf(codes.InvalidArgument, "type mismatch, parameter: %s, error: %v", "investigation_id", err)
+	}
+	msg, err := server.ListSimilarInvestigations(ctx, &protoReq)
+	return msg, metadata, err
+}
+
 func request_AssistantService_UpdateInvestigation_0(ctx context.Context, marshaler runtime.Marshaler, client AssistantServiceClient, req *http.Request, pathParams map[string]string) (proto.Message, runtime.ServerMetadata, error) {
 	var (
 		protoReq UpdateInvestigationRequest
@@ -1269,6 +1364,46 @@ func RegisterAssistantServiceHandlerServer(ctx context.Context, mux *runtime.Ser
 			return
 		}
 		forward_AssistantService_TestConnection_0(annotatedContext, mux, outboundMarshaler, w, req, resp, mux.GetForwardResponseOptions()...)
+	})
+	mux.Handle(http.MethodGet, pattern_AssistantService_GetMyUsage_0, func(w http.ResponseWriter, req *http.Request, pathParams map[string]string) {
+		ctx, cancel := context.WithCancel(req.Context())
+		defer cancel()
+		var stream runtime.ServerTransportStream
+		ctx = grpc.NewContextWithServerTransportStream(ctx, &stream)
+		inboundMarshaler, outboundMarshaler := runtime.MarshalerForRequest(mux, req)
+		annotatedContext, err := runtime.AnnotateIncomingContext(ctx, mux, req, "/assistant.v1beta1.AssistantService/GetMyUsage", runtime.WithHTTPPathPattern("/v1/assistant/usage/me"))
+		if err != nil {
+			runtime.HTTPError(ctx, mux, outboundMarshaler, w, req, err)
+			return
+		}
+		resp, md, err := local_request_AssistantService_GetMyUsage_0(annotatedContext, inboundMarshaler, server, req, pathParams)
+		md.HeaderMD, md.TrailerMD = metadata.Join(md.HeaderMD, stream.Header()), metadata.Join(md.TrailerMD, stream.Trailer())
+		annotatedContext = runtime.NewServerMetadataContext(annotatedContext, md)
+		if err != nil {
+			runtime.HTTPError(annotatedContext, mux, outboundMarshaler, w, req, err)
+			return
+		}
+		forward_AssistantService_GetMyUsage_0(annotatedContext, mux, outboundMarshaler, w, req, resp, mux.GetForwardResponseOptions()...)
+	})
+	mux.Handle(http.MethodGet, pattern_AssistantService_GetUsage_0, func(w http.ResponseWriter, req *http.Request, pathParams map[string]string) {
+		ctx, cancel := context.WithCancel(req.Context())
+		defer cancel()
+		var stream runtime.ServerTransportStream
+		ctx = grpc.NewContextWithServerTransportStream(ctx, &stream)
+		inboundMarshaler, outboundMarshaler := runtime.MarshalerForRequest(mux, req)
+		annotatedContext, err := runtime.AnnotateIncomingContext(ctx, mux, req, "/assistant.v1beta1.AssistantService/GetUsage", runtime.WithHTTPPathPattern("/v1/assistant/usage"))
+		if err != nil {
+			runtime.HTTPError(ctx, mux, outboundMarshaler, w, req, err)
+			return
+		}
+		resp, md, err := local_request_AssistantService_GetUsage_0(annotatedContext, inboundMarshaler, server, req, pathParams)
+		md.HeaderMD, md.TrailerMD = metadata.Join(md.HeaderMD, stream.Header()), metadata.Join(md.TrailerMD, stream.Trailer())
+		annotatedContext = runtime.NewServerMetadataContext(annotatedContext, md)
+		if err != nil {
+			runtime.HTTPError(annotatedContext, mux, outboundMarshaler, w, req, err)
+			return
+		}
+		forward_AssistantService_GetUsage_0(annotatedContext, mux, outboundMarshaler, w, req, resp, mux.GetForwardResponseOptions()...)
 	})
 	mux.Handle(http.MethodPost, pattern_AssistantService_ListConversations_0, func(w http.ResponseWriter, req *http.Request, pathParams map[string]string) {
 		ctx, cancel := context.WithCancel(req.Context())
@@ -1750,6 +1885,26 @@ func RegisterAssistantServiceHandlerServer(ctx context.Context, mux *runtime.Ser
 		}
 		forward_AssistantService_CreateInvestigation_0(annotatedContext, mux, outboundMarshaler, w, req, resp, mux.GetForwardResponseOptions()...)
 	})
+	mux.Handle(http.MethodGet, pattern_AssistantService_ListSimilarInvestigations_0, func(w http.ResponseWriter, req *http.Request, pathParams map[string]string) {
+		ctx, cancel := context.WithCancel(req.Context())
+		defer cancel()
+		var stream runtime.ServerTransportStream
+		ctx = grpc.NewContextWithServerTransportStream(ctx, &stream)
+		inboundMarshaler, outboundMarshaler := runtime.MarshalerForRequest(mux, req)
+		annotatedContext, err := runtime.AnnotateIncomingContext(ctx, mux, req, "/assistant.v1beta1.AssistantService/ListSimilarInvestigations", runtime.WithHTTPPathPattern("/v1/assistant/investigations/{investigation_id}/similar"))
+		if err != nil {
+			runtime.HTTPError(ctx, mux, outboundMarshaler, w, req, err)
+			return
+		}
+		resp, md, err := local_request_AssistantService_ListSimilarInvestigations_0(annotatedContext, inboundMarshaler, server, req, pathParams)
+		md.HeaderMD, md.TrailerMD = metadata.Join(md.HeaderMD, stream.Header()), metadata.Join(md.TrailerMD, stream.Trailer())
+		annotatedContext = runtime.NewServerMetadataContext(annotatedContext, md)
+		if err != nil {
+			runtime.HTTPError(annotatedContext, mux, outboundMarshaler, w, req, err)
+			return
+		}
+		forward_AssistantService_ListSimilarInvestigations_0(annotatedContext, mux, outboundMarshaler, w, req, resp, mux.GetForwardResponseOptions()...)
+	})
 	mux.Handle(http.MethodPut, pattern_AssistantService_UpdateInvestigation_0, func(w http.ResponseWriter, req *http.Request, pathParams map[string]string) {
 		ctx, cancel := context.WithCancel(req.Context())
 		defer cancel()
@@ -1880,6 +2035,40 @@ func RegisterAssistantServiceHandlerClient(ctx context.Context, mux *runtime.Ser
 			return
 		}
 		forward_AssistantService_TestConnection_0(annotatedContext, mux, outboundMarshaler, w, req, resp, mux.GetForwardResponseOptions()...)
+	})
+	mux.Handle(http.MethodGet, pattern_AssistantService_GetMyUsage_0, func(w http.ResponseWriter, req *http.Request, pathParams map[string]string) {
+		ctx, cancel := context.WithCancel(req.Context())
+		defer cancel()
+		inboundMarshaler, outboundMarshaler := runtime.MarshalerForRequest(mux, req)
+		annotatedContext, err := runtime.AnnotateContext(ctx, mux, req, "/assistant.v1beta1.AssistantService/GetMyUsage", runtime.WithHTTPPathPattern("/v1/assistant/usage/me"))
+		if err != nil {
+			runtime.HTTPError(ctx, mux, outboundMarshaler, w, req, err)
+			return
+		}
+		resp, md, err := request_AssistantService_GetMyUsage_0(annotatedContext, inboundMarshaler, client, req, pathParams)
+		annotatedContext = runtime.NewServerMetadataContext(annotatedContext, md)
+		if err != nil {
+			runtime.HTTPError(annotatedContext, mux, outboundMarshaler, w, req, err)
+			return
+		}
+		forward_AssistantService_GetMyUsage_0(annotatedContext, mux, outboundMarshaler, w, req, resp, mux.GetForwardResponseOptions()...)
+	})
+	mux.Handle(http.MethodGet, pattern_AssistantService_GetUsage_0, func(w http.ResponseWriter, req *http.Request, pathParams map[string]string) {
+		ctx, cancel := context.WithCancel(req.Context())
+		defer cancel()
+		inboundMarshaler, outboundMarshaler := runtime.MarshalerForRequest(mux, req)
+		annotatedContext, err := runtime.AnnotateContext(ctx, mux, req, "/assistant.v1beta1.AssistantService/GetUsage", runtime.WithHTTPPathPattern("/v1/assistant/usage"))
+		if err != nil {
+			runtime.HTTPError(ctx, mux, outboundMarshaler, w, req, err)
+			return
+		}
+		resp, md, err := request_AssistantService_GetUsage_0(annotatedContext, inboundMarshaler, client, req, pathParams)
+		annotatedContext = runtime.NewServerMetadataContext(annotatedContext, md)
+		if err != nil {
+			runtime.HTTPError(annotatedContext, mux, outboundMarshaler, w, req, err)
+			return
+		}
+		forward_AssistantService_GetUsage_0(annotatedContext, mux, outboundMarshaler, w, req, resp, mux.GetForwardResponseOptions()...)
 	})
 	mux.Handle(http.MethodPost, pattern_AssistantService_ListConversations_0, func(w http.ResponseWriter, req *http.Request, pathParams map[string]string) {
 		ctx, cancel := context.WithCancel(req.Context())
@@ -2289,6 +2478,23 @@ func RegisterAssistantServiceHandlerClient(ctx context.Context, mux *runtime.Ser
 		}
 		forward_AssistantService_CreateInvestigation_0(annotatedContext, mux, outboundMarshaler, w, req, resp, mux.GetForwardResponseOptions()...)
 	})
+	mux.Handle(http.MethodGet, pattern_AssistantService_ListSimilarInvestigations_0, func(w http.ResponseWriter, req *http.Request, pathParams map[string]string) {
+		ctx, cancel := context.WithCancel(req.Context())
+		defer cancel()
+		inboundMarshaler, outboundMarshaler := runtime.MarshalerForRequest(mux, req)
+		annotatedContext, err := runtime.AnnotateContext(ctx, mux, req, "/assistant.v1beta1.AssistantService/ListSimilarInvestigations", runtime.WithHTTPPathPattern("/v1/assistant/investigations/{investigation_id}/similar"))
+		if err != nil {
+			runtime.HTTPError(ctx, mux, outboundMarshaler, w, req, err)
+			return
+		}
+		resp, md, err := request_AssistantService_ListSimilarInvestigations_0(annotatedContext, inboundMarshaler, client, req, pathParams)
+		annotatedContext = runtime.NewServerMetadataContext(annotatedContext, md)
+		if err != nil {
+			runtime.HTTPError(annotatedContext, mux, outboundMarshaler, w, req, err)
+			return
+		}
+		forward_AssistantService_ListSimilarInvestigations_0(annotatedContext, mux, outboundMarshaler, w, req, resp, mux.GetForwardResponseOptions()...)
+	})
 	mux.Handle(http.MethodPut, pattern_AssistantService_UpdateInvestigation_0, func(w http.ResponseWriter, req *http.Request, pathParams map[string]string) {
 		ctx, cancel := context.WithCancel(req.Context())
 		defer cancel()
@@ -2327,65 +2533,71 @@ func RegisterAssistantServiceHandlerClient(ctx context.Context, mux *runtime.Ser
 }
 
 var (
-	pattern_AssistantService_GetSettings_0            = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "settings"}, ""))
-	pattern_AssistantService_ChangeSettings_0         = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "settings"}, ""))
-	pattern_AssistantService_TestConnection_0         = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "settings"}, "test"))
-	pattern_AssistantService_ListConversations_0      = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "conversations"}, "search"))
-	pattern_AssistantService_GetConversation_0        = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "conversations", "conversation_id"}, ""))
-	pattern_AssistantService_CreateConversation_0     = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "conversations"}, ""))
-	pattern_AssistantService_AppendMessages_0         = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3, 2, 4}, []string{"v1", "assistant", "conversations", "conversation_id", "messages"}, ""))
-	pattern_AssistantService_RenameConversation_0     = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "conversations", "conversation_id"}, ""))
-	pattern_AssistantService_DeleteConversation_0     = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "conversations", "conversation_id"}, ""))
-	pattern_AssistantService_DeleteAllConversations_0 = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "conversations"}, ""))
-	pattern_AssistantService_ListPins_0               = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "pins"}, ""))
-	pattern_AssistantService_CreatePin_0              = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "pins"}, ""))
-	pattern_AssistantService_ReorderPins_0            = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "pins"}, "reorder"))
-	pattern_AssistantService_RenamePin_0              = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "pins", "pin_id"}, ""))
-	pattern_AssistantService_DeletePin_0              = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "pins", "pin_id"}, ""))
-	pattern_AssistantService_ListPages_0              = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "pages"}, ""))
-	pattern_AssistantService_GetPage_0                = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "pages", "page_id"}, ""))
-	pattern_AssistantService_CreatePage_0             = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "pages"}, ""))
-	pattern_AssistantService_UpdatePage_0             = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "pages", "page_id"}, ""))
-	pattern_AssistantService_DeletePage_0             = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "pages", "page_id"}, ""))
-	pattern_AssistantService_CreateShare_0            = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3, 2, 4}, []string{"v1", "assistant", "pages", "page_id", "shares"}, ""))
-	pattern_AssistantService_ListShares_0             = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3, 2, 4}, []string{"v1", "assistant", "pages", "page_id", "shares"}, ""))
-	pattern_AssistantService_GetShare_0               = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "shares", "share_id"}, ""))
-	pattern_AssistantService_DeleteShare_0            = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "shares", "share_id"}, ""))
-	pattern_AssistantService_ListInvestigations_0     = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "investigations"}, "search"))
-	pattern_AssistantService_GetInvestigation_0       = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "investigations", "investigation_id"}, ""))
-	pattern_AssistantService_CreateInvestigation_0    = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "investigations"}, ""))
-	pattern_AssistantService_UpdateInvestigation_0    = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "investigations", "investigation_id"}, ""))
-	pattern_AssistantService_DeleteInvestigation_0    = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "investigations", "investigation_id"}, ""))
+	pattern_AssistantService_GetSettings_0               = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "settings"}, ""))
+	pattern_AssistantService_ChangeSettings_0            = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "settings"}, ""))
+	pattern_AssistantService_TestConnection_0            = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "settings"}, "test"))
+	pattern_AssistantService_GetMyUsage_0                = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 2, 3}, []string{"v1", "assistant", "usage", "me"}, ""))
+	pattern_AssistantService_GetUsage_0                  = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "usage"}, ""))
+	pattern_AssistantService_ListConversations_0         = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "conversations"}, "search"))
+	pattern_AssistantService_GetConversation_0           = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "conversations", "conversation_id"}, ""))
+	pattern_AssistantService_CreateConversation_0        = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "conversations"}, ""))
+	pattern_AssistantService_AppendMessages_0            = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3, 2, 4}, []string{"v1", "assistant", "conversations", "conversation_id", "messages"}, ""))
+	pattern_AssistantService_RenameConversation_0        = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "conversations", "conversation_id"}, ""))
+	pattern_AssistantService_DeleteConversation_0        = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "conversations", "conversation_id"}, ""))
+	pattern_AssistantService_DeleteAllConversations_0    = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "conversations"}, ""))
+	pattern_AssistantService_ListPins_0                  = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "pins"}, ""))
+	pattern_AssistantService_CreatePin_0                 = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "pins"}, ""))
+	pattern_AssistantService_ReorderPins_0               = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "pins"}, "reorder"))
+	pattern_AssistantService_RenamePin_0                 = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "pins", "pin_id"}, ""))
+	pattern_AssistantService_DeletePin_0                 = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "pins", "pin_id"}, ""))
+	pattern_AssistantService_ListPages_0                 = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "pages"}, ""))
+	pattern_AssistantService_GetPage_0                   = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "pages", "page_id"}, ""))
+	pattern_AssistantService_CreatePage_0                = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "pages"}, ""))
+	pattern_AssistantService_UpdatePage_0                = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "pages", "page_id"}, ""))
+	pattern_AssistantService_DeletePage_0                = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "pages", "page_id"}, ""))
+	pattern_AssistantService_CreateShare_0               = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3, 2, 4}, []string{"v1", "assistant", "pages", "page_id", "shares"}, ""))
+	pattern_AssistantService_ListShares_0                = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3, 2, 4}, []string{"v1", "assistant", "pages", "page_id", "shares"}, ""))
+	pattern_AssistantService_GetShare_0                  = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "shares", "share_id"}, ""))
+	pattern_AssistantService_DeleteShare_0               = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "shares", "share_id"}, ""))
+	pattern_AssistantService_ListInvestigations_0        = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "investigations"}, "search"))
+	pattern_AssistantService_GetInvestigation_0          = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "investigations", "investigation_id"}, ""))
+	pattern_AssistantService_CreateInvestigation_0       = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"v1", "assistant", "investigations"}, ""))
+	pattern_AssistantService_ListSimilarInvestigations_0 = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3, 2, 4}, []string{"v1", "assistant", "investigations", "investigation_id", "similar"}, ""))
+	pattern_AssistantService_UpdateInvestigation_0       = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "investigations", "investigation_id"}, ""))
+	pattern_AssistantService_DeleteInvestigation_0       = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 1, 0, 4, 1, 5, 3}, []string{"v1", "assistant", "investigations", "investigation_id"}, ""))
 )
 
 var (
-	forward_AssistantService_GetSettings_0            = runtime.ForwardResponseMessage
-	forward_AssistantService_ChangeSettings_0         = runtime.ForwardResponseMessage
-	forward_AssistantService_TestConnection_0         = runtime.ForwardResponseMessage
-	forward_AssistantService_ListConversations_0      = runtime.ForwardResponseMessage
-	forward_AssistantService_GetConversation_0        = runtime.ForwardResponseMessage
-	forward_AssistantService_CreateConversation_0     = runtime.ForwardResponseMessage
-	forward_AssistantService_AppendMessages_0         = runtime.ForwardResponseMessage
-	forward_AssistantService_RenameConversation_0     = runtime.ForwardResponseMessage
-	forward_AssistantService_DeleteConversation_0     = runtime.ForwardResponseMessage
-	forward_AssistantService_DeleteAllConversations_0 = runtime.ForwardResponseMessage
-	forward_AssistantService_ListPins_0               = runtime.ForwardResponseMessage
-	forward_AssistantService_CreatePin_0              = runtime.ForwardResponseMessage
-	forward_AssistantService_ReorderPins_0            = runtime.ForwardResponseMessage
-	forward_AssistantService_RenamePin_0              = runtime.ForwardResponseMessage
-	forward_AssistantService_DeletePin_0              = runtime.ForwardResponseMessage
-	forward_AssistantService_ListPages_0              = runtime.ForwardResponseMessage
-	forward_AssistantService_GetPage_0                = runtime.ForwardResponseMessage
-	forward_AssistantService_CreatePage_0             = runtime.ForwardResponseMessage
-	forward_AssistantService_UpdatePage_0             = runtime.ForwardResponseMessage
-	forward_AssistantService_DeletePage_0             = runtime.ForwardResponseMessage
-	forward_AssistantService_CreateShare_0            = runtime.ForwardResponseMessage
-	forward_AssistantService_ListShares_0             = runtime.ForwardResponseMessage
-	forward_AssistantService_GetShare_0               = runtime.ForwardResponseMessage
-	forward_AssistantService_DeleteShare_0            = runtime.ForwardResponseMessage
-	forward_AssistantService_ListInvestigations_0     = runtime.ForwardResponseMessage
-	forward_AssistantService_GetInvestigation_0       = runtime.ForwardResponseMessage
-	forward_AssistantService_CreateInvestigation_0    = runtime.ForwardResponseMessage
-	forward_AssistantService_UpdateInvestigation_0    = runtime.ForwardResponseMessage
-	forward_AssistantService_DeleteInvestigation_0    = runtime.ForwardResponseMessage
+	forward_AssistantService_GetSettings_0               = runtime.ForwardResponseMessage
+	forward_AssistantService_ChangeSettings_0            = runtime.ForwardResponseMessage
+	forward_AssistantService_TestConnection_0            = runtime.ForwardResponseMessage
+	forward_AssistantService_GetMyUsage_0                = runtime.ForwardResponseMessage
+	forward_AssistantService_GetUsage_0                  = runtime.ForwardResponseMessage
+	forward_AssistantService_ListConversations_0         = runtime.ForwardResponseMessage
+	forward_AssistantService_GetConversation_0           = runtime.ForwardResponseMessage
+	forward_AssistantService_CreateConversation_0        = runtime.ForwardResponseMessage
+	forward_AssistantService_AppendMessages_0            = runtime.ForwardResponseMessage
+	forward_AssistantService_RenameConversation_0        = runtime.ForwardResponseMessage
+	forward_AssistantService_DeleteConversation_0        = runtime.ForwardResponseMessage
+	forward_AssistantService_DeleteAllConversations_0    = runtime.ForwardResponseMessage
+	forward_AssistantService_ListPins_0                  = runtime.ForwardResponseMessage
+	forward_AssistantService_CreatePin_0                 = runtime.ForwardResponseMessage
+	forward_AssistantService_ReorderPins_0               = runtime.ForwardResponseMessage
+	forward_AssistantService_RenamePin_0                 = runtime.ForwardResponseMessage
+	forward_AssistantService_DeletePin_0                 = runtime.ForwardResponseMessage
+	forward_AssistantService_ListPages_0                 = runtime.ForwardResponseMessage
+	forward_AssistantService_GetPage_0                   = runtime.ForwardResponseMessage
+	forward_AssistantService_CreatePage_0                = runtime.ForwardResponseMessage
+	forward_AssistantService_UpdatePage_0                = runtime.ForwardResponseMessage
+	forward_AssistantService_DeletePage_0                = runtime.ForwardResponseMessage
+	forward_AssistantService_CreateShare_0               = runtime.ForwardResponseMessage
+	forward_AssistantService_ListShares_0                = runtime.ForwardResponseMessage
+	forward_AssistantService_GetShare_0                  = runtime.ForwardResponseMessage
+	forward_AssistantService_DeleteShare_0               = runtime.ForwardResponseMessage
+	forward_AssistantService_ListInvestigations_0        = runtime.ForwardResponseMessage
+	forward_AssistantService_GetInvestigation_0          = runtime.ForwardResponseMessage
+	forward_AssistantService_CreateInvestigation_0       = runtime.ForwardResponseMessage
+	forward_AssistantService_ListSimilarInvestigations_0 = runtime.ForwardResponseMessage
+	forward_AssistantService_UpdateInvestigation_0       = runtime.ForwardResponseMessage
+	forward_AssistantService_DeleteInvestigation_0       = runtime.ForwardResponseMessage
 )

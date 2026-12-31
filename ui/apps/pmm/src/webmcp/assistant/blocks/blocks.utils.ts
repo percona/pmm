@@ -127,6 +127,10 @@ export const formatTime = (time: string, timezone: string, now: Date) => {
   );
 };
 
+// For paper, which is read on other days and in other places.
+export const formatFullTime = (time: string, timezone: string) =>
+  `${format(time, 'MMM d, yyyy, HH:mm', { in: tz(timezone) })} (${timezone})`;
+
 interface ShownPeriod {
   from: string;
   to: string;

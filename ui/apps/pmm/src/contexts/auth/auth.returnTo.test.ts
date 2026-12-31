@@ -44,6 +44,16 @@ describe('auth.returnTo', () => {
     expect(consumeReturnTo()).toBe('/settings/advanced');
   });
 
+  it('saves the link of an alert with its parameters', () => {
+    saveReturnTo(
+      at('/pmm-ui/alerting/investigate', '?rule=u1&service=a%26b+c')
+    );
+
+    expect(consumeReturnTo()).toBe(
+      '/alerting/investigate?rule=u1&service=a%26b+c'
+    );
+  });
+
   it('keeps a later /pmm-ui segment intact', () => {
     saveReturnTo(at('/pmm-ui/graph/d/pmm-ui-dashboard'));
 

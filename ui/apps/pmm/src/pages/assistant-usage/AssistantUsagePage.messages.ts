@@ -1,0 +1,36 @@
+export const Messages = {
+  title: 'PMM Assistant usage',
+  back: 'Assistant settings',
+  description:
+    'The tokens and cost of all requests to the model, as the provider reported them. For requests without a report, such as stopped ones, PMM estimates the tokens. It keeps these numbers for 90 days. Days are in UTC, and today is not over yet.',
+  range: 'Time range',
+  lastDays: (days: number) => `Last ${days} days`,
+  failed: 'PMM could not load the usage.',
+  empty: 'No questions in these days',
+  emptyReason: 'The usage shows here once somebody asks PMM Assistant.',
+  totals: 'Total',
+  tokens: 'Tokens',
+  requests: 'Requests',
+  cost: 'Cost',
+  unknown: 'Unknown',
+  input: (tokens: string, cached: string) =>
+    `Input: ${tokens} tokens, ${cached} of them from the provider's cache.`,
+  output: (tokens: string) => `Output: ${tokens} tokens.`,
+  costUnknown: (requests: number, count: string) =>
+    `Cost unknown for ${count} ${requests === 1 ? 'request' : 'requests'}.`,
+  costUnknownShort: (count: string) => `Unknown for ${count}`,
+  perDay: 'Tokens per day',
+  byUser: 'By user',
+  byModel: 'By model',
+  serviceAccounts: 'Service accounts',
+  columns: {
+    user: 'User',
+    model: 'Model',
+    tokens: 'Tokens',
+    input: 'Input',
+    cached: 'Cached',
+    output: 'Output',
+    requests: 'Requests',
+    cost: 'Cost',
+  },
+};

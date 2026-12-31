@@ -207,6 +207,9 @@ type ListInvestigationsBody struct {
 
 	// Return only investigations about the service with this name.
 	ServiceName string `json:"service_name,omitempty"`
+
+	// Return only the caller's own investigations that were saved from this chat.
+	ConversationID string `json:"conversation_id,omitempty"`
 }
 
 // Validate validates this list investigations body
@@ -642,6 +645,15 @@ type ListInvestigationsOKBodyInvestigationsItems0 struct {
 	// True if its texts can hold data that the caller could read when it was saved, but can't read now. PMM Assistant doesn't give such
 	// texts to the model.
 	BeyondAccess bool `json:"beyond_access,omitempty"`
+
+	// What happened during the problem, the oldest first.
+	Timeline []*ListInvestigationsOKBodyInvestigationsItems0TimelineItems0 `json:"timeline"`
+
+	// How sure the author is of the root cause: low, medium or high; empty if it is not known.
+	Confidence string `json:"confidence,omitempty"`
+
+	// Why the confidence is not higher or lower.
+	ConfidenceReason string `json:"confidence_reason,omitempty"`
 }
 
 // Validate validates this list investigations OK body investigations items0
@@ -653,6 +665,10 @@ func (o *ListInvestigationsOKBodyInvestigationsItems0) Validate(formats strfmt.R
 	}
 
 	if err := o.validateUpdatedAt(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateTimeline(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -686,8 +702,73 @@ func (o *ListInvestigationsOKBodyInvestigationsItems0) validateUpdatedAt(formats
 	return nil
 }
 
-// ContextValidate validates this list investigations OK body investigations items0 based on context it is used
+func (o *ListInvestigationsOKBodyInvestigationsItems0) validateTimeline(formats strfmt.Registry) error {
+	if swag.IsZero(o.Timeline) { // not required
+		return nil
+	}
+
+	for i := 0; i < len(o.Timeline); i++ {
+		if swag.IsZero(o.Timeline[i]) { // not required
+			continue
+		}
+
+		if o.Timeline[i] != nil {
+			if err := o.Timeline[i].Validate(formats); err != nil {
+				ve := new(errors.Validation)
+				if stderrors.As(err, &ve) {
+					return ve.ValidateName("timeline" + "." + strconv.Itoa(i))
+				}
+				ce := new(errors.CompositeError)
+				if stderrors.As(err, &ce) {
+					return ce.ValidateName("timeline" + "." + strconv.Itoa(i))
+				}
+
+				return err
+			}
+		}
+
+	}
+
+	return nil
+}
+
+// ContextValidate validate this list investigations OK body investigations items0 based on the context it is used
 func (o *ListInvestigationsOKBodyInvestigationsItems0) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	var res []error
+
+	if err := o.contextValidateTimeline(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
+	return nil
+}
+
+func (o *ListInvestigationsOKBodyInvestigationsItems0) contextValidateTimeline(ctx context.Context, formats strfmt.Registry) error {
+	for i := 0; i < len(o.Timeline); i++ {
+		if o.Timeline[i] != nil {
+
+			if swag.IsZero(o.Timeline[i]) { // not required
+				return nil
+			}
+
+			if err := o.Timeline[i].ContextValidate(ctx, formats); err != nil {
+				ve := new(errors.Validation)
+				if stderrors.As(err, &ve) {
+					return ve.ValidateName("timeline" + "." + strconv.Itoa(i))
+				}
+				ce := new(errors.CompositeError)
+				if stderrors.As(err, &ce) {
+					return ce.ValidateName("timeline" + "." + strconv.Itoa(i))
+				}
+
+				return err
+			}
+		}
+	}
+
 	return nil
 }
 
@@ -702,6 +783,68 @@ func (o *ListInvestigationsOKBodyInvestigationsItems0) MarshalBinary() ([]byte, 
 // UnmarshalBinary interface implementation
 func (o *ListInvestigationsOKBodyInvestigationsItems0) UnmarshalBinary(b []byte) error {
 	var res ListInvestigationsOKBodyInvestigationsItems0
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+ListInvestigationsOKBodyInvestigationsItems0TimelineItems0 TimelineEvent is something that happened during a problem.
+swagger:model ListInvestigationsOKBodyInvestigationsItems0TimelineItems0
+*/
+type ListInvestigationsOKBodyInvestigationsItems0TimelineItems0 struct {
+	// time
+	// Format: date-time
+	Time strfmt.DateTime `json:"time,omitempty"`
+
+	// text
+	Text string `json:"text,omitempty"`
+}
+
+// Validate validates this list investigations OK body investigations items0 timeline items0
+func (o *ListInvestigationsOKBodyInvestigationsItems0TimelineItems0) Validate(formats strfmt.Registry) error {
+	var res []error
+
+	if err := o.validateTime(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
+	return nil
+}
+
+func (o *ListInvestigationsOKBodyInvestigationsItems0TimelineItems0) validateTime(formats strfmt.Registry) error {
+	if swag.IsZero(o.Time) { // not required
+		return nil
+	}
+
+	if err := validate.FormatOf("time", "body", "date-time", o.Time.String(), formats); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// ContextValidate validates this list investigations OK body investigations items0 timeline items0 based on context it is used
+func (o *ListInvestigationsOKBodyInvestigationsItems0TimelineItems0) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *ListInvestigationsOKBodyInvestigationsItems0TimelineItems0) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *ListInvestigationsOKBodyInvestigationsItems0TimelineItems0) UnmarshalBinary(b []byte) error {
+	var res ListInvestigationsOKBodyInvestigationsItems0TimelineItems0
 	if err := swag.ReadJSON(b, &res); err != nil {
 		return err
 	}

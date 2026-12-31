@@ -20,7 +20,9 @@ import (
 	"net/url"
 	"slices"
 	"testing"
+	"time"
 
+	"github.com/go-openapi/strfmt"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -228,5 +230,126 @@ func TestInvestigationSharing(t *testing.T) {
 		for _, conversationID := range []string{"", uuid.NewString(), others} {
 			assertNotShareable(t, conversationID, noSavedChat)
 		}
+	})
+}
+
+// TestInvestigationDetails checks the timeline, the confidence, newer answers of the chat and similar investigations of one author.
+func TestInvestigationDetails(t *testing.T) {
+	author, other := newUser(t, "assistant-author", "Editor"), newUser(t, "assistant-reader", "Editor")
+	service := pmmapitests.TestString(t, "mysql")
+	t.Cleanup(func() {
+		_, err := author.DeleteAllConversations(&assistantService.DeleteAllConversationsParams{Context: pmmapitests.Context})
+		assert.NoError(t, err)
+	})
+	create := func(t *testing.T, body assistantService.CreateInvestigationBody) *assistantService.CreateInvestigationOKBodyInvestigation {
+		t.Helper()
+
+		conversationID := uuid.NewString()
+		_, err := author.CreateConversation(&assistantService.CreateConversationParams{
+			Body: assistantService.CreateConversationBody{ConversationID: conversationID, Title: "Chat"}, Context: pmmapitests.Context,
+		})
+		require.NoError(t, err)
+		body.Status, body.ServiceNames, body.ConversationID = "open", []string{service}, conversationID
+		res, err := author.CreateInvestigation(&assistantService.CreateInvestigationParams{Body: body, Context: pmmapitests.Context})
+		require.NoError(t, err)
+		investigation := res.Payload.Investigation
+		t.Cleanup(func() {
+			_, err := author.DeleteInvestigation(&assistantService.DeleteInvestigationParams{
+				InvestigationID: investigation.InvestigationID, Context: pmmapitests.Context,
+			})
+			assert.NoError(t, err)
+		})
+		return investigation
+	}
+	update := func(id string, body assistantService.UpdateInvestigationBody) (*assistantService.UpdateInvestigationOKBodyInvestigation, error) {
+		res, err := author.UpdateInvestigation(&assistantService.UpdateInvestigationParams{InvestigationID: id, Body: body, Context: pmmapitests.Context})
+		if err != nil {
+			return nil, err
+		}
+		return res.Payload.Investigation, nil
+	}
+
+	first := time.Date(2026, time.December, 29, 14, 6, 0, 0, time.UTC)
+	const evidence = `[{"kind":"block","snapshot":{"queryid":"A1"}}]`
+	this := create(t, assistantService.CreateInvestigationBody{
+		Title: "Slow orders", RootCause: "The table orders has no index", Evidence: evidence, Shared: true,
+		Confidence: "medium", ConfidenceReason: "No plan of the query",
+		Timeline: []*assistantService.CreateInvestigationParamsBodyTimelineItems0{
+			{Time: strfmt.DateTime(first.Add(time.Minute)), Text: "second"}, {Time: strfmt.DateTime(first), Text: "first"},
+		},
+	})
+
+	t.Run("timeline and confidence", func(t *testing.T) {
+		got, err := other.GetInvestigation(&assistantService.GetInvestigationParams{InvestigationID: this.InvestigationID, Context: pmmapitests.Context})
+		require.NoError(t, err)
+		investigation := got.Payload.Investigation
+		assert.Equal(t, "medium", investigation.Confidence)
+		assert.Equal(t, "No plan of the query", investigation.ConfidenceReason)
+		require.Len(t, investigation.Timeline, 2)
+		assert.Equal(t, "first", investigation.Timeline[0].Text)
+		assert.True(t, first.Equal(time.Time(investigation.Timeline[0].Time)))
+		assert.Equal(t, "second", investigation.Timeline[1].Text)
+		assert.True(t, first.Add(time.Minute).Equal(time.Time(investigation.Timeline[1].Time)))
+	})
+
+	t.Run("of a chat", func(t *testing.T) {
+		for name, tt := range map[string]struct {
+			client assistantService.ClientService
+			want   int
+		}{"author": {author, 1}, "reader": {other, 0}} {
+			res, err := tt.client.ListInvestigations(&assistantService.ListInvestigationsParams{
+				Body: assistantService.ListInvestigationsBody{ConversationID: this.ConversationID}, Context: pmmapitests.Context,
+			})
+			require.NoError(t, err)
+			assert.Len(t, res.Payload.Investigations, tt.want, name)
+		}
+	})
+
+	t.Run("similar", func(t *testing.T) {
+		words := create(t, assistantService.CreateInvestigationBody{Title: "Orders without an index", Evidence: "[]"})
+		query := create(t, assistantService.CreateInvestigationBody{Title: "CPU", Evidence: evidence})
+		create(t, assistantService.CreateInvestigationBody{Title: "Replication stopped", Evidence: "[]"})
+
+		params := &assistantService.ListSimilarInvestigationsParams{InvestigationID: this.InvestigationID, Context: pmmapitests.Context}
+		res, err := author.ListSimilarInvestigations(params)
+		require.NoError(t, err)
+		ids := make([]string, 0, len(res.Payload.Investigations))
+		for _, i := range res.Payload.Investigations {
+			ids = append(ids, i.InvestigationID)
+		}
+		assert.Equal(t, []string{query.InvestigationID, words.InvestigationID}, ids)
+
+		res, err = other.ListSimilarInvestigations(params)
+		require.NoError(t, err)
+		assert.Empty(t, res.Payload.Investigations)
+		params.InvestigationID = query.InvestigationID
+		_, err = other.ListSimilarInvestigations(params)
+		pmmapitests.AssertAPIErrorf(t, err, http.StatusNotFound, codes.NotFound, "Investigation not found.")
+	})
+
+	t.Run("newer answers", func(t *testing.T) {
+		const newer = `[{"kind":"step"}]`
+		_, err := update(this.InvestigationID, assistantService.UpdateInvestigationBody{Evidence: new(newer)})
+		pmmapitests.AssertAPIErrorf(t, err, http.StatusBadRequest, codes.InvalidArgument, "New evidence has to come from the chat of the investigation.")
+
+		updated, err := update(this.InvestigationID, assistantService.UpdateInvestigationBody{
+			Evidence: new(newer), FromConversation: true, Confidence: new(""), Timeline: &assistantService.UpdateInvestigationParamsBodyTimeline{},
+		})
+		require.NoError(t, err)
+		assert.True(t, updated.Shared)
+		assert.Empty(t, updated.Confidence)
+		assert.Equal(t, "No plan of the query", updated.ConfidenceReason)
+		assert.Empty(t, updated.Timeline)
+		got, err := other.GetInvestigation(&assistantService.GetInvestigationParams{InvestigationID: this.InvestigationID, Context: pmmapitests.Context})
+		require.NoError(t, err)
+		assert.JSONEq(t, newer, got.Payload.Evidence)
+	})
+
+	t.Run("newer answers of a deleted chat", func(t *testing.T) {
+		_, err := author.DeleteConversation(&assistantService.DeleteConversationParams{ConversationID: this.ConversationID, Context: pmmapitests.Context})
+		require.NoError(t, err)
+		_, err = update(this.InvestigationID, assistantService.UpdateInvestigationBody{FromConversation: true, Summary: new("s")})
+		pmmapitests.AssertAPIErrorf(t, err, http.StatusBadRequest, codes.FailedPrecondition,
+			"This investigation has no saved chat to take newer answers from.")
 	})
 }

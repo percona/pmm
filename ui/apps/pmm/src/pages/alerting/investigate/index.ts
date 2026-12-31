@@ -1,0 +1,1 @@
+export { InvestigateAlertPage } from './InvestigateAlertPage';

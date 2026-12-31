@@ -13,6 +13,8 @@ import { enqueueSnackbar } from 'notistack';
 import { type FC, useLayoutEffect, useMemo } from 'react';
 import { Link, useNavigationType, useParams } from 'react-router-dom';
 import type { AssistantPage } from 'types/assistant.types';
+import { Printable } from 'webmcp/assistant/export/Printable';
+import { usePrint } from 'webmcp/assistant/export/usePrint';
 import { statusOf } from 'webmcp/assistant/history/createChatSaver';
 import { LoadError } from 'webmcp/assistant/LoadError';
 import type { PageContent } from 'webmcp/assistant/pages/pageContent';
@@ -29,6 +31,7 @@ const Details: FC<{ page: AssistantPage }> = ({ page }) => {
   const { mutate: update, isPending, variables } = useUpdatePage();
   const { data: shares } = useShares(pageId);
   const offerUndo = useOfferUndo();
+  const { isPrinting, print } = usePrint();
   const isPop = useNavigationType() === 'POP';
   // From one page to the next, the browser would keep the scroll position.
   useLayoutEffect(() => {
@@ -80,23 +83,34 @@ const Details: FC<{ page: AssistantPage }> = ({ page }) => {
   };
 
   return (
-    <Stack gap={2}>
-      <PageHeader
-        page={page}
-        range={content?.range}
-        isSaving={isPending}
-        onRangeChange={(range) =>
-          content && save({ content: { ...content, range } })
-        }
-        onRename={(title, onSaved) => save({ title }, onSaved)}
-      />
-      {renderBlocks()}
-      {!page.pinId && shares?.length === 0 && (
-        <Typography variant="caption" color="text.secondary">
-          {Messages.keptFor}
-        </Typography>
-      )}
-    </Stack>
+    <Printable
+      title={page.title}
+      details={content && PageMessages.ranges[content.range]}
+      isPrinting={isPrinting}
+    >
+      <Stack gap={2}>
+        <PageHeader
+          page={page}
+          content={content}
+          isSaving={isPending}
+          onRangeChange={(range) =>
+            content && save({ content: { ...content, range } })
+          }
+          onRename={(title, onSaved) => save({ title }, onSaved)}
+          onPrint={print}
+        />
+        {renderBlocks()}
+        {!page.pinId && shares?.length === 0 && (
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ displayPrint: 'none' }}
+          >
+            {Messages.keptFor}
+          </Typography>
+        )}
+      </Stack>
+    </Printable>
   );
 };
 

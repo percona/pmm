@@ -7159,7 +7159,7 @@
                   "x-order": 5
                 },
                 "evidence": {
-                  "description": "JSON array of the charts, lists and steps that show the problem. It can't be changed later.",
+                  "description": "JSON array of the charts, lists and steps that show the problem. It can change later only with what its chat has.",
                   "type": "string",
                   "x-order": 6
                 },
@@ -7177,6 +7177,36 @@
                   "description": "The caller's chat that it is saved from, if any.",
                   "type": "string",
                   "x-order": 9
+                },
+                "timeline": {
+                  "description": "What happened during the problem, in any order.",
+                  "type": "array",
+                  "items": {
+                    "description": "TimelineEvent is something that happened during a problem.",
+                    "type": "object",
+                    "properties": {
+                      "time": {
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 0
+                      },
+                      "text": {
+                        "type": "string",
+                        "x-order": 1
+                      }
+                    }
+                  },
+                  "x-order": 10
+                },
+                "confidence": {
+                  "description": "How sure the author is of the root cause: low, medium or high; empty if it is not known.",
+                  "type": "string",
+                  "x-order": 11
+                },
+                "confidence_reason": {
+                  "description": "Why the confidence is not higher or lower.",
+                  "type": "string",
+                  "x-order": 12
                 }
               }
             }
@@ -7274,6 +7304,36 @@
                       "description": "True if its texts can hold data that the caller could read when it was saved, but can't read now. PMM Assistant doesn't give such\ntexts to the model.",
                       "type": "boolean",
                       "x-order": 16
+                    },
+                    "timeline": {
+                      "description": "What happened during the problem, the oldest first.",
+                      "type": "array",
+                      "items": {
+                        "description": "TimelineEvent is something that happened during a problem.",
+                        "type": "object",
+                        "properties": {
+                          "time": {
+                            "type": "string",
+                            "format": "date-time",
+                            "x-order": 0
+                          },
+                          "text": {
+                            "type": "string",
+                            "x-order": 1
+                          }
+                        }
+                      },
+                      "x-order": 17
+                    },
+                    "confidence": {
+                      "description": "How sure the author is of the root cause: low, medium or high; empty if it is not known.",
+                      "type": "string",
+                      "x-order": 18
+                    },
+                    "confidence_reason": {
+                      "description": "Why the confidence is not higher or lower.",
+                      "type": "string",
+                      "x-order": 19
                     }
                   },
                   "x-order": 0
@@ -7423,6 +7483,36 @@
                       "description": "True if its texts can hold data that the caller could read when it was saved, but can't read now. PMM Assistant doesn't give such\ntexts to the model.",
                       "type": "boolean",
                       "x-order": 16
+                    },
+                    "timeline": {
+                      "description": "What happened during the problem, the oldest first.",
+                      "type": "array",
+                      "items": {
+                        "description": "TimelineEvent is something that happened during a problem.",
+                        "type": "object",
+                        "properties": {
+                          "time": {
+                            "type": "string",
+                            "format": "date-time",
+                            "x-order": 0
+                          },
+                          "text": {
+                            "type": "string",
+                            "x-order": 1
+                          }
+                        }
+                      },
+                      "x-order": 17
+                    },
+                    "confidence": {
+                      "description": "How sure the author is of the root cause: low, medium or high; empty if it is not known.",
+                      "type": "string",
+                      "x-order": 18
+                    },
+                    "confidence_reason": {
+                      "description": "Why the confidence is not higher or lower.",
+                      "type": "string",
+                      "x-order": 19
                     }
                   },
                   "x-order": 0
@@ -7469,7 +7559,7 @@
         }
       },
       "put": {
-        "description": "Changes the texts, the status or the sharing of an investigation of the user who asks. Fields that are not set stay unchanged. If the permissions of the user changed since it was saved, new texts make it private.",
+        "description": "Changes the texts, the evidence, the status or the sharing of an investigation of the user who asks. Fields that are not set stay unchanged. If the permissions of the user changed since it was saved, new texts and evidence make it private.",
         "tags": [
           "AssistantService"
         ],
@@ -7520,6 +7610,55 @@
                   "type": "boolean",
                   "x-nullable": true,
                   "x-order": 5
+                },
+                "timeline": {
+                  "description": "Timeline is all events of an investigation.",
+                  "type": "object",
+                  "properties": {
+                    "events": {
+                      "description": "Events in any order.",
+                      "type": "array",
+                      "items": {
+                        "description": "TimelineEvent is something that happened during a problem.",
+                        "type": "object",
+                        "properties": {
+                          "time": {
+                            "type": "string",
+                            "format": "date-time",
+                            "x-order": 0
+                          },
+                          "text": {
+                            "type": "string",
+                            "x-order": 1
+                          }
+                        }
+                      },
+                      "x-order": 0
+                    }
+                  },
+                  "x-order": 6
+                },
+                "confidence": {
+                  "description": "low, medium or high; empty if it is not known.",
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 7
+                },
+                "confidence_reason": {
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 8
+                },
+                "evidence": {
+                  "description": "All of the new evidence, as in CreateInvestigationRequest. It needs from_conversation.",
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 9
+                },
+                "from_conversation": {
+                  "description": "True if the texts or the evidence take in newer answers of the chat that the investigation was saved from. It fails if that chat\nis gone. If the chat holds data that the caller read with other permissions than when the investigation was saved, the\ninvestigation becomes private, and stays so.",
+                  "type": "boolean",
+                  "x-order": 10
                 }
               }
             }
@@ -7617,6 +7756,36 @@
                       "description": "True if its texts can hold data that the caller could read when it was saved, but can't read now. PMM Assistant doesn't give such\ntexts to the model.",
                       "type": "boolean",
                       "x-order": 16
+                    },
+                    "timeline": {
+                      "description": "What happened during the problem, the oldest first.",
+                      "type": "array",
+                      "items": {
+                        "description": "TimelineEvent is something that happened during a problem.",
+                        "type": "object",
+                        "properties": {
+                          "time": {
+                            "type": "string",
+                            "format": "date-time",
+                            "x-order": 0
+                          },
+                          "text": {
+                            "type": "string",
+                            "x-order": 1
+                          }
+                        }
+                      },
+                      "x-order": 17
+                    },
+                    "confidence": {
+                      "description": "How sure the author is of the root cause: low, medium or high; empty if it is not known.",
+                      "type": "string",
+                      "x-order": 18
+                    },
+                    "confidence_reason": {
+                      "description": "Why the confidence is not higher or lower.",
+                      "type": "string",
+                      "x-order": 19
                     }
                   },
                   "x-order": 0
@@ -7713,6 +7882,189 @@
         }
       }
     },
+    "/v1/assistant/investigations/{investigation_id}/similar": {
+      "get": {
+        "description": "Returns up to 3 investigations that the user who asks can read. They have a service in common with this one, and the same query in their evidence or similar words in their title and root cause.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "List similar PMM Assistant investigations",
+        "operationId": "ListSimilarInvestigations",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "investigation_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "investigations": {
+                  "description": "Up to 3 investigations that the caller can read, without their evidence: first those with the same query in their evidence, then\nthose with the most words in common, then the newest.",
+                  "type": "array",
+                  "items": {
+                    "description": "Investigation is the saved record of a problem: what it was, its cause and its fix, with the data that shows it.",
+                    "type": "object",
+                    "properties": {
+                      "investigation_id": {
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "title": {
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "status": {
+                        "description": "open or resolved.",
+                        "type": "string",
+                        "x-order": 2
+                      },
+                      "summary": {
+                        "type": "string",
+                        "x-order": 3
+                      },
+                      "root_cause": {
+                        "type": "string",
+                        "x-order": 4
+                      },
+                      "fix": {
+                        "type": "string",
+                        "x-order": 5
+                      },
+                      "service_names": {
+                        "description": "Names of the monitored services that it is about.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "x-order": 6
+                      },
+                      "author": {
+                        "description": "Login of the user who saved it.",
+                        "type": "string",
+                        "x-order": 7
+                      },
+                      "is_author": {
+                        "description": "True if the caller saved it. Only then the caller can change it.",
+                        "type": "boolean",
+                        "x-order": 8
+                      },
+                      "shared": {
+                        "description": "True if other users can read it: those with at least the Grafana role that the author had when it was saved, and with the same\nAccess Role filters or no limits.",
+                        "type": "boolean",
+                        "x-order": 9
+                      },
+                      "drafted": {
+                        "description": "True if its texts began as a draft of the model.",
+                        "type": "boolean",
+                        "x-order": 10
+                      },
+                      "conversation_id": {
+                        "description": "The chat that it was saved from. Empty if the chat was deleted, and for callers who are not the author.",
+                        "type": "string",
+                        "x-order": 11
+                      },
+                      "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 12
+                      },
+                      "updated_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 13
+                      },
+                      "shareable": {
+                        "description": "False if it can't be shared: it is not from a saved chat, or it can hold data that its author read with other permissions than\nwhen it was saved.",
+                        "type": "boolean",
+                        "x-order": 14
+                      },
+                      "can_delete": {
+                        "description": "True if the caller can delete it: its author can, and PMM administrators if it is shared.",
+                        "type": "boolean",
+                        "x-order": 15
+                      },
+                      "beyond_access": {
+                        "description": "True if its texts can hold data that the caller could read when it was saved, but can't read now. PMM Assistant doesn't give such\ntexts to the model.",
+                        "type": "boolean",
+                        "x-order": 16
+                      },
+                      "timeline": {
+                        "description": "What happened during the problem, the oldest first.",
+                        "type": "array",
+                        "items": {
+                          "description": "TimelineEvent is something that happened during a problem.",
+                          "type": "object",
+                          "properties": {
+                            "time": {
+                              "type": "string",
+                              "format": "date-time",
+                              "x-order": 0
+                            },
+                            "text": {
+                              "type": "string",
+                              "x-order": 1
+                            }
+                          }
+                        },
+                        "x-order": 17
+                      },
+                      "confidence": {
+                        "description": "How sure the author is of the root cause: low, medium or high; empty if it is not known.",
+                        "type": "string",
+                        "x-order": 18
+                      },
+                      "confidence_reason": {
+                        "description": "Why the confidence is not higher or lower.",
+                        "type": "string",
+                        "x-order": 19
+                      }
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/assistant/investigations:search": {
       "post": {
         "description": "Returns the investigations that the user who asks can read, the last changed first, without their evidence.",
@@ -7762,6 +8114,11 @@
                   "description": "Return only investigations about the service with this name.",
                   "type": "string",
                   "x-order": 5
+                },
+                "conversation_id": {
+                  "description": "Return only the caller's own investigations that were saved from this chat.",
+                  "type": "string",
+                  "x-order": 6
                 }
               }
             }
@@ -7874,6 +8231,36 @@
                         "description": "True if its texts can hold data that the caller could read when it was saved, but can't read now. PMM Assistant doesn't give such\ntexts to the model.",
                         "type": "boolean",
                         "x-order": 16
+                      },
+                      "timeline": {
+                        "description": "What happened during the problem, the oldest first.",
+                        "type": "array",
+                        "items": {
+                          "description": "TimelineEvent is something that happened during a problem.",
+                          "type": "object",
+                          "properties": {
+                            "time": {
+                              "type": "string",
+                              "format": "date-time",
+                              "x-order": 0
+                            },
+                            "text": {
+                              "type": "string",
+                              "x-order": 1
+                            }
+                          }
+                        },
+                        "x-order": 17
+                      },
+                      "confidence": {
+                        "description": "How sure the author is of the root cause: low, medium or high; empty if it is not known.",
+                        "type": "string",
+                        "x-order": 18
+                      },
+                      "confidence_reason": {
+                        "description": "Why the confidence is not higher or lower.",
+                        "type": "string",
+                        "x-order": 19
                       }
                     }
                   },
@@ -9338,7 +9725,7 @@
     },
     "/v1/assistant/settings": {
       "get": {
-        "description": "Returns the model provider that the PMM Assistant uses. Callers who are not administrators get only whether it is on, and its model.",
+        "description": "Returns the model provider that the PMM Assistant uses. Callers who are not administrators don't get its address, its reasoning effort and whether a key is stored.",
         "tags": [
           "AssistantService"
         ],
@@ -9378,6 +9765,22 @@
                       "description": "True if an API key is stored. The key itself is never returned. Always false for callers who are not administrators.",
                       "type": "boolean",
                       "x-order": 4
+                    },
+                    "ticket_url_template": {
+                      "description": "Address of the form for a new ticket, with the placeholders {title}, {text} and {link} for the parts of the ticket; empty if there\nis none.",
+                      "type": "string",
+                      "x-order": 5
+                    },
+                    "daily_token_limit": {
+                      "description": "Tokens that a user can use on one UTC day, input and output together; 0 for no limit.",
+                      "type": "string",
+                      "format": "int64",
+                      "x-order": 6
+                    },
+                    "enforce_daily_token_limit": {
+                      "description": "True if PMM Server refuses the requests of a user who reached daily_token_limit; false if PMM's UI only warns.",
+                      "type": "boolean",
+                      "x-order": 7
                     }
                   },
                   "x-order": 0
@@ -9462,6 +9865,25 @@
                   "type": "string",
                   "x-nullable": true,
                   "x-order": 4
+                },
+                "ticket_url_template": {
+                  "description": "An http or https address with the placeholder {title}, and {text} and {link} if the form takes them. Placeholders can't be in its\nscheme or host. An empty string removes it.",
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 5
+                },
+                "daily_token_limit": {
+                  "description": "Tokens that a user can use on one UTC day, input and output together; 0 for no limit.",
+                  "type": "string",
+                  "format": "int64",
+                  "x-nullable": true,
+                  "x-order": 6
+                },
+                "enforce_daily_token_limit": {
+                  "description": "True to refuse the requests of a user who reached daily_token_limit; false to only warn in PMM's UI.",
+                  "type": "boolean",
+                  "x-nullable": true,
+                  "x-order": 7
                 }
               }
             }
@@ -9501,6 +9923,22 @@
                       "description": "True if an API key is stored. The key itself is never returned. Always false for callers who are not administrators.",
                       "type": "boolean",
                       "x-order": 4
+                    },
+                    "ticket_url_template": {
+                      "description": "Address of the form for a new ticket, with the placeholders {title}, {text} and {link} for the parts of the ticket; empty if there\nis none.",
+                      "type": "string",
+                      "x-order": 5
+                    },
+                    "daily_token_limit": {
+                      "description": "Tokens that a user can use on one UTC day, input and output together; 0 for no limit.",
+                      "type": "string",
+                      "format": "int64",
+                      "x-order": 6
+                    },
+                    "enforce_daily_token_limit": {
+                      "description": "True if PMM Server refuses the requests of a user who reached daily_token_limit; false if PMM's UI only warns.",
+                      "type": "boolean",
+                      "x-order": 7
                     }
                   },
                   "x-order": 0
@@ -9737,6 +10175,369 @@
             "description": "A successful response.",
             "schema": {
               "type": "object"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/assistant/usage": {
+      "get": {
+        "description": "Returns the requests, tokens and cost of a range of UTC days: in total, by user, by model and by day. PMM keeps the usage of 90 days.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Get PMM Assistant usage",
+        "operationId": "GetUsage",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "First UTC day, such as 2026-12-01. Empty for the 30 days that end with the last day.",
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "description": "Last UTC day, such as 2026-12-30. Empty for the present day.",
+            "name": "to",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "total": {
+                  "description": "Usage is what requests to the model provider took.",
+                  "type": "object",
+                  "properties": {
+                    "requests": {
+                      "description": "Number of requests, also those that failed or were canceled.",
+                      "type": "string",
+                      "format": "int64",
+                      "x-order": 0
+                    },
+                    "requests_without_cost": {
+                      "description": "Requests that the provider sent no cost for. The cost leaves them out.",
+                      "type": "string",
+                      "format": "int64",
+                      "x-order": 1
+                    },
+                    "input_tokens": {
+                      "description": "Tokens that the provider read, with the cached ones.",
+                      "type": "string",
+                      "format": "int64",
+                      "x-order": 2
+                    },
+                    "cached_tokens": {
+                      "description": "Input tokens that the provider had in its cache.",
+                      "type": "string",
+                      "format": "int64",
+                      "x-order": 3
+                    },
+                    "output_tokens": {
+                      "description": "Tokens that the model wrote.",
+                      "type": "string",
+                      "format": "int64",
+                      "x-order": 4
+                    },
+                    "cost": {
+                      "description": "Cost in USD as the provider sent it; not set if it sent none.",
+                      "type": "number",
+                      "format": "double",
+                      "x-nullable": true,
+                      "x-order": 5
+                    }
+                  },
+                  "x-order": 0
+                },
+                "by_user": {
+                  "description": "Users with requests, the most tokens first.",
+                  "type": "array",
+                  "items": {
+                    "description": "UserUsage is the usage of one user.",
+                    "type": "object",
+                    "properties": {
+                      "user_id": {
+                        "description": "ID of the Grafana user; 0 for all service accounts together.",
+                        "type": "integer",
+                        "format": "int64",
+                        "x-order": 0
+                      },
+                      "login": {
+                        "description": "Login that the user had at the last request; empty for service accounts.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "usage": {
+                        "description": "Usage is what requests to the model provider took.",
+                        "type": "object",
+                        "properties": {
+                          "requests": {
+                            "description": "Number of requests, also those that failed or were canceled.",
+                            "type": "string",
+                            "format": "int64",
+                            "x-order": 0
+                          },
+                          "requests_without_cost": {
+                            "description": "Requests that the provider sent no cost for. The cost leaves them out.",
+                            "type": "string",
+                            "format": "int64",
+                            "x-order": 1
+                          },
+                          "input_tokens": {
+                            "description": "Tokens that the provider read, with the cached ones.",
+                            "type": "string",
+                            "format": "int64",
+                            "x-order": 2
+                          },
+                          "cached_tokens": {
+                            "description": "Input tokens that the provider had in its cache.",
+                            "type": "string",
+                            "format": "int64",
+                            "x-order": 3
+                          },
+                          "output_tokens": {
+                            "description": "Tokens that the model wrote.",
+                            "type": "string",
+                            "format": "int64",
+                            "x-order": 4
+                          },
+                          "cost": {
+                            "description": "Cost in USD as the provider sent it; not set if it sent none.",
+                            "type": "number",
+                            "format": "double",
+                            "x-nullable": true,
+                            "x-order": 5
+                          }
+                        },
+                        "x-order": 2
+                      }
+                    }
+                  },
+                  "x-order": 1
+                },
+                "by_model": {
+                  "description": "Models with requests, the most tokens first.",
+                  "type": "array",
+                  "items": {
+                    "description": "ModelUsage is the usage of one model.",
+                    "type": "object",
+                    "properties": {
+                      "model": {
+                        "description": "The provider's model ID.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "usage": {
+                        "description": "Usage is what requests to the model provider took.",
+                        "type": "object",
+                        "properties": {
+                          "requests": {
+                            "description": "Number of requests, also those that failed or were canceled.",
+                            "type": "string",
+                            "format": "int64",
+                            "x-order": 0
+                          },
+                          "requests_without_cost": {
+                            "description": "Requests that the provider sent no cost for. The cost leaves them out.",
+                            "type": "string",
+                            "format": "int64",
+                            "x-order": 1
+                          },
+                          "input_tokens": {
+                            "description": "Tokens that the provider read, with the cached ones.",
+                            "type": "string",
+                            "format": "int64",
+                            "x-order": 2
+                          },
+                          "cached_tokens": {
+                            "description": "Input tokens that the provider had in its cache.",
+                            "type": "string",
+                            "format": "int64",
+                            "x-order": 3
+                          },
+                          "output_tokens": {
+                            "description": "Tokens that the model wrote.",
+                            "type": "string",
+                            "format": "int64",
+                            "x-order": 4
+                          },
+                          "cost": {
+                            "description": "Cost in USD as the provider sent it; not set if it sent none.",
+                            "type": "number",
+                            "format": "double",
+                            "x-nullable": true,
+                            "x-order": 5
+                          }
+                        },
+                        "x-order": 1
+                      }
+                    }
+                  },
+                  "x-order": 2
+                },
+                "by_day": {
+                  "description": "Days with requests, the oldest first.",
+                  "type": "array",
+                  "items": {
+                    "description": "DayUsage is the usage on one day.",
+                    "type": "object",
+                    "properties": {
+                      "day": {
+                        "description": "UTC day, such as 2026-12-30.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "usage": {
+                        "description": "Usage is what requests to the model provider took.",
+                        "type": "object",
+                        "properties": {
+                          "requests": {
+                            "description": "Number of requests, also those that failed or were canceled.",
+                            "type": "string",
+                            "format": "int64",
+                            "x-order": 0
+                          },
+                          "requests_without_cost": {
+                            "description": "Requests that the provider sent no cost for. The cost leaves them out.",
+                            "type": "string",
+                            "format": "int64",
+                            "x-order": 1
+                          },
+                          "input_tokens": {
+                            "description": "Tokens that the provider read, with the cached ones.",
+                            "type": "string",
+                            "format": "int64",
+                            "x-order": 2
+                          },
+                          "cached_tokens": {
+                            "description": "Input tokens that the provider had in its cache.",
+                            "type": "string",
+                            "format": "int64",
+                            "x-order": 3
+                          },
+                          "output_tokens": {
+                            "description": "Tokens that the model wrote.",
+                            "type": "string",
+                            "format": "int64",
+                            "x-order": 4
+                          },
+                          "cost": {
+                            "description": "Cost in USD as the provider sent it; not set if it sent none.",
+                            "type": "number",
+                            "format": "double",
+                            "x-nullable": true,
+                            "x-order": 5
+                          }
+                        },
+                        "x-order": 1
+                      }
+                    }
+                  },
+                  "x-order": 3
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/assistant/usage/me": {
+      "get": {
+        "description": "Returns the tokens that the user who asks used on the present UTC day, and the daily limit.",
+        "tags": [
+          "AssistantService"
+        ],
+        "summary": "Get your own PMM Assistant usage",
+        "operationId": "GetMyUsage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "tokens_today": {
+                  "description": "Input and output tokens that the caller used on the present UTC day. All service accounts count as one user.",
+                  "type": "string",
+                  "format": "int64",
+                  "x-order": 0
+                },
+                "daily_token_limit": {
+                  "description": "The limit for tokens_today; 0 for no limit.",
+                  "type": "string",
+                  "format": "int64",
+                  "x-order": 1
+                },
+                "enforced": {
+                  "description": "True if PMM Server refuses requests over the limit; false if PMM's UI only warns.",
+                  "type": "boolean",
+                  "x-order": 2
+                }
+              }
             }
           },
           "default": {
@@ -48718,7 +49519,7 @@
       "name": "AccessControlService"
     },
     {
-      "description": "AssistantService manages the model provider of the PMM Assistant, and what its users save: chats, pages with their links, pins and\ninvestigations.",
+      "description": "AssistantService manages the model provider of the PMM Assistant, how much of it users take, and what they save: chats, pages with\ntheir links, pins and investigations.",
       "name": "AssistantService"
     },
     {

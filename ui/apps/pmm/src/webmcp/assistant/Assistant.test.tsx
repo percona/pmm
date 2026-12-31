@@ -25,6 +25,9 @@ const settings: AssistantSettings = {
   baseUrl: '',
   model: 'vendor/model',
   reasoningEffort: '',
+  ticketUrlTemplate: '',
+  dailyTokenLimit: 0,
+  enforceDailyTokenLimit: false,
   apiKeySet: false,
 };
 

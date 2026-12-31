@@ -1,17 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import CircularProgress from '@mui/material/CircularProgress';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import type { ChatMessage } from '@mui/x-chat/headless';
 import { Chip, Dialog, DialogTitle, SwitchInput } from '@percona/peak-ui';
-import { useQuery } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { useCreateInvestigation } from 'hooks/api/useAssistant';
+import { useTimezone } from 'hooks/utils/useTimezone';
 import { enqueueSnackbar } from 'notistack';
 import { type FC, useEffect, useId, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
@@ -20,19 +17,23 @@ import type { Investigation } from 'types/assistant.types';
 import { z } from 'zod';
 import { useConversationId } from '../history/useConversationId';
 import { servicesFromParts } from '../steps/steps';
-import { useToolTitles } from '../steps/useToolTitles';
-import { draftInvestigation } from './draft';
-import { evidenceFromMessages } from './evidence';
-import { EvidencePicker } from './EvidencePicker';
+import { DraftStatus } from './DraftStatus';
+import { EvidenceField } from './EvidenceField';
 import { InvestigationFields } from './InvestigationFields';
-import { investigationTextsSchema } from './investigationForm';
+import {
+  EMPTY_VALUES,
+  investigationSchema,
+  toContent,
+} from './investigationForm';
 import { Messages } from './investigations.messages';
+import { useDraft } from './useDraft';
+import { useEvidence } from './useEvidence';
 
 // What PMM Server takes.
 const MAX_SERVICES = 50;
 const MAX_SERVICE_NAME = 256;
 
-const formSchema = investigationTextsSchema.extend({ shared: z.boolean() });
+const formSchema = investigationSchema.extend({ shared: z.boolean() });
 type FormValues = z.output<typeof formSchema>;
 
 interface SaveInvestigationDialogProps {
@@ -50,11 +51,8 @@ export const SaveInvestigationDialog: FC<SaveInvestigationDialogProps> = ({
 }) => {
   const id = useId();
   const conversationId = useConversationId();
-  const titles = useToolTitles();
-  const [evidence] = useState(() => evidenceFromMessages(messages, titles));
-  const [selected, setSelected] = useState(
-    () => new Set(evidence.filter(({ type }) => type === 'block'))
-  );
+  const timezone = useTimezone();
+  const evidence = useEvidence(messages);
   const [services] = useState(() =>
     [...new Set(messages.flatMap(({ parts }) => servicesFromParts(parts)))]
       .filter(({ length }) => length <= MAX_SERVICE_NAME)
@@ -63,25 +61,10 @@ export const SaveInvestigationDialog: FC<SaveInvestigationDialogProps> = ({
   // Why PMM Server refused to share it.
   const [refusal, setRefusal] = useState('');
   const { mutate: create, isPending: isSaving } = useCreateInvestigation();
-  const {
-    data: draft,
-    error: draftError,
-    isPending: isDrafting,
-  } = useQuery({
-    queryKey: ['assistant:investigation-draft', id],
-    queryFn: ({ signal }) => draftInvestigation(messages, signal),
-    gcTime: 0,
-    staleTime: Infinity,
-  });
+  const { draft, error: draftError, isDrafting } = useDraft(messages);
   const methods = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: {
-      title: '',
-      summary: '',
-      rootCause: '',
-      fix: '',
-      shared: false,
-    },
+    defaultValues: { ...EMPTY_VALUES, shared: false },
   });
   const { handleSubmit, reset, getValues, setValue } = methods;
 
@@ -92,13 +75,14 @@ export const SaveInvestigationDialog: FC<SaveInvestigationDialogProps> = ({
     }
   }, [draft, getValues, reset]);
 
-  const onSubmit = (values: FormValues) =>
+  const onSubmit = ({ shared, ...values }: FormValues) =>
     create(
       {
-        ...values,
+        ...toContent(values, timezone),
+        shared,
         status: 'open',
         serviceNames: services,
-        evidence: JSON.stringify(evidence.filter((item) => selected.has(item))),
+        evidence: evidence.toJson(),
         drafted: !!draft,
         // PMM Server shares only what it can check: a chat that it doesn't have is named too.
         conversationId: conversationId ?? '',
@@ -123,26 +107,6 @@ export const SaveInvestigationDialog: FC<SaveInvestigationDialogProps> = ({
       }
     );
 
-  const renderDraftState = () => {
-    if (isDrafting) {
-      return (
-        <Stack direction="row" alignItems="center" gap={1} role="status">
-          <CircularProgress size={16} aria-hidden />
-          <Typography variant="body2">{Messages.drafting}</Typography>
-        </Stack>
-      );
-    }
-    return draftError ? (
-      <Alert severity="warning">
-        {Messages.draftFailed(draftError.message)}
-      </Alert>
-    ) : (
-      <Typography variant="body2" role="status">
-        {Messages.draftReady}
-      </Typography>
-    );
-  };
-
   return (
     <Dialog
       open
@@ -163,8 +127,17 @@ export const SaveInvestigationDialog: FC<SaveInvestigationDialogProps> = ({
             gap={2}
             onSubmit={handleSubmit(onSubmit)}
           >
-            {renderDraftState()}
-            <InvestigationFields draft={draft} />
+            <DraftStatus
+              isDrafting={isDrafting}
+              drafting={Messages.drafting}
+              failure={
+                draftError
+                  ? Messages.draftFailed(draftError.message)
+                  : undefined
+              }
+              ready={Messages.draftReady}
+            />
+            <InvestigationFields draft={draft} isDrafting={isDrafting} />
             {services.length > 0 && (
               <Stack gap={0.5}>
                 <Typography variant="subtitle2" component="h3">
@@ -177,26 +150,7 @@ export const SaveInvestigationDialog: FC<SaveInvestigationDialogProps> = ({
                 </Stack>
               </Stack>
             )}
-            <Box>
-              <Typography
-                id={`${id}-evidence`}
-                variant="subtitle2"
-                component="h3"
-              >
-                {Messages.evidence}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {evidence.length > 0
-                  ? Messages.evidenceHelp
-                  : Messages.noEvidence}
-              </Typography>
-              <EvidencePicker
-                labelledBy={`${id}-evidence`}
-                items={evidence}
-                selected={selected}
-                onChange={setSelected}
-              />
-            </Box>
+            <EvidenceField evidence={evidence} help={Messages.evidenceHelp} />
             <SwitchInput
               name="shared"
               label={Messages.share}
@@ -214,7 +168,7 @@ export const SaveInvestigationDialog: FC<SaveInvestigationDialogProps> = ({
           type="submit"
           form={`${id}-form`}
           variant="contained"
-          disabled={isSaving}
+          disabled={isSaving || evidence.isLoading}
         >
           {Messages.submit}
         </Button>

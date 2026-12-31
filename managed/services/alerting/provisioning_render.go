@@ -210,6 +210,7 @@ func renderProvisionedRule(
 	if err != nil {
 		return provisioningRule{}, fmt.Errorf("failed to fill template annotations: %w", err)
 	}
+	addInvestigateAnnotation(annotations, alertTemplate)
 
 	templateLabels, err := template.GetLabels()
 	if err != nil {

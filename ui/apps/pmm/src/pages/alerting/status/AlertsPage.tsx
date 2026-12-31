@@ -17,6 +17,12 @@ import { AlertDetailsPane } from './details-pane';
 import { Messages } from './AlertsPage.messages';
 import { updateDocumentTitle } from 'utils/document.utils';
 import { useSettings } from 'contexts/settings';
+import { useAssistant } from 'webmcp/assistant/assistantContext';
+import {
+  alertPrompt,
+  alertSubject,
+} from 'webmcp/assistant/problems/alerts.utils';
+import { useAssistantAvailable } from 'webmcp/assistant/useAssistantAvailable';
 import FeatureCheck from 'components/feature-check';
 
 const AlertsPage = () => {
@@ -44,6 +50,10 @@ const AlertsPage = () => {
     () => flattenAlertRules(data, silenceMap),
     [data, silenceMap]
   );
+  const { askInNewChat } = useAssistant();
+  const investigate = ({ rule, rawAlert }: AlertRow) =>
+    rule && askInNewChat(alertPrompt(alertSubject(rule, rawAlert)));
+  const onInvestigate = useAssistantAvailable() ? investigate : undefined;
   const [navigableRows, setNavigableRows] = useState<AlertsTableRow[]>(rows);
   const [selectedRowId, setSelectedRowId] = useState<string>();
   // Node group headers are not navigable — the details pane only shows alerts, so
@@ -136,12 +146,14 @@ const AlertsPage = () => {
               rows={rows}
               onNavigableRowsChange={setNavigableRows}
               onOpenDetail={(row) => setSelectedRowId(row.id)}
+              onInvestigate={onInvestigate}
             />
           </Stack>
         )}
         <AlertDetailsPane
           alert={selectedRow}
           onClose={() => setSelectedRowId(undefined)}
+          onInvestigate={onInvestigate}
           {...detailsPaneProps}
         />
       </Stack>

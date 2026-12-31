@@ -20,7 +20,7 @@ package models
 // assistantSettingsID is the ID of the only row of assistant_settings.
 const assistantSettingsID = 1
 
-// AssistantSettings holds the model provider of the PMM Assistant.
+// AssistantSettings holds the model provider of the PMM Assistant and how users can use it.
 //
 //reform:assistant_settings
 type AssistantSettings struct {
@@ -31,6 +31,12 @@ type AssistantSettings struct {
 	Model           string          `reform:"model"`
 	ReasoningEffort string          `reform:"reasoning_effort"`
 	APIKey          AssistantAPIKey `reform:"api_key"`
+	// TicketURLTemplate is the address of the form for a new ticket, with placeholders for the parts of the ticket; empty if there is none.
+	TicketURLTemplate string `reform:"ticket_url_template"`
+	// DailyTokenLimit is how many tokens a user can use on one UTC day; 0 for no limit.
+	DailyTokenLimit int64 `reform:"daily_token_limit"`
+	// EnforceDailyTokenLimit is true if requests over DailyTokenLimit are refused.
+	EnforceDailyTokenLimit bool `reform:"enforce_daily_token_limit"`
 }
 
 // IsConfigured reports whether the settings name a provider and a model.

@@ -18,6 +18,9 @@ const OFF: AssistantSettings = {
   model: '',
   reasoningEffort: '',
   apiKeySet: false,
+  ticketUrlTemplate: '',
+  dailyTokenLimit: 0,
+  enforceDailyTokenLimit: false,
 };
 const ON: AssistantSettings = {
   enabled: true,
@@ -25,6 +28,9 @@ const ON: AssistantSettings = {
   model: 'm1',
   reasoningEffort: 'low',
   apiKeySet: true,
+  ticketUrlTemplate: 'https://jira.example.com/create?summary={title}',
+  dailyTokenLimit: 0,
+  enforceDailyTokenLimit: false,
 };
 
 const renderSection = async (settings: AssistantSettings) => {
@@ -68,7 +74,11 @@ describe('AssistantSection', () => {
   it('saves the provider and does not keep the key in the form', async () => {
     await renderSection(OFF);
 
-    fireEvent.click(screen.getByRole('switch'));
+    fireEvent.click(
+      screen.getByRole('switch', {
+        name: 'Turn on PMM Assistant for all users',
+      })
+    );
     type('Base URL', ' https://api.example.com/v1 ');
     type('Model', 'm1');
     type('API key', 'fake-key');
@@ -83,6 +93,9 @@ describe('AssistantSection', () => {
       baseUrl: 'https://api.example.com/v1',
       model: 'm1',
       reasoningEffort: '',
+      ticketUrlTemplate: '',
+      dailyTokenLimit: 0,
+      enforceDailyTokenLimit: false,
       apiKey: 'fake-key',
     });
     await waitFor(() =>
@@ -106,6 +119,9 @@ describe('AssistantSection', () => {
       baseUrl: 'https://api.example.com/v1',
       model: 'm2',
       reasoningEffort: 'low',
+      ticketUrlTemplate: 'https://jira.example.com/create?summary={title}',
+      dailyTokenLimit: 0,
+      enforceDailyTokenLimit: false,
     });
   });
 
@@ -120,6 +136,114 @@ describe('AssistantSection', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Enter an http or https URL.')).toBeInTheDocument();
     expect(screen.getByTestId('assistant-save')).toBeDisabled();
+  });
+
+  it.each([
+    'https://jira.example.com/create?description={text}',
+    'https://{title}.example.com/',
+    'jira.example.com/{title}',
+  ])('refuses %s as the ticket address', async (address) => {
+    await renderSection(ON);
+
+    type('Ticket address', address);
+
+    expect(
+      await screen.findByText(
+        /^Enter an http or https URL with \{title\} in it/
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('assistant-save')).toBeDisabled();
+  });
+
+  it('refuses a ticket address that is too long', async () => {
+    await renderSection(ON);
+
+    type(
+      'Ticket address',
+      `https://jira.example.com/{title}${'a'.repeat(2048)}`
+    );
+
+    expect(
+      await screen.findByText('Use at most 2,048 characters.')
+    ).toBeInTheDocument();
+  });
+
+  it('removes the ticket address', async () => {
+    await renderSection(ON);
+
+    type('Ticket address', ' ');
+    await waitFor(() =>
+      expect(screen.getByTestId('assistant-save')).toBeEnabled()
+    );
+    fireEvent.click(screen.getByTestId('assistant-save'));
+
+    await waitFor(() => expect(changeMock).toHaveBeenCalledOnce());
+    expect(changeMock.mock.calls[0][0]).toMatchObject({
+      ticketUrlTemplate: '',
+    });
+  });
+
+  const refuse = () =>
+    screen.getByRole('switch', { name: /^Refuse questions over the limit/ });
+
+  it('limits the tokens of each user', async () => {
+    await renderSection(ON);
+    expect(screen.getByLabelText('Tokens per user and day')).toHaveValue('');
+    expect(refuse()).toBeDisabled();
+
+    type('Tokens per user and day', ' 500000 ');
+    await waitFor(() => expect(refuse()).toBeEnabled());
+    fireEvent.click(refuse());
+    await waitFor(() =>
+      expect(screen.getByTestId('assistant-save')).toBeEnabled()
+    );
+    fireEvent.click(screen.getByTestId('assistant-save'));
+
+    await waitFor(() => expect(changeMock).toHaveBeenCalledOnce());
+    expect(changeMock.mock.calls[0][0]).toMatchObject({
+      dailyTokenLimit: 500000,
+      enforceDailyTokenLimit: true,
+    });
+  });
+
+  it('turns the token limit off with an empty field', async () => {
+    await renderSection({ ...ON, dailyTokenLimit: 500000 });
+    expect(screen.getByLabelText('Tokens per user and day')).toHaveValue(
+      '500000'
+    );
+
+    type('Tokens per user and day', '');
+    await waitFor(() =>
+      expect(screen.getByTestId('assistant-save')).toBeEnabled()
+    );
+    fireEvent.click(screen.getByTestId('assistant-save'));
+
+    await waitFor(() => expect(changeMock).toHaveBeenCalledOnce());
+    expect(changeMock.mock.calls[0][0]).toMatchObject({ dailyTokenLimit: 0 });
+  });
+
+  it.each(['-1', '1.5', '500,000', '1e6', '99999999999999999999'])(
+    'refuses %s as the token limit',
+    async (limit) => {
+      await renderSection(ON);
+
+      type('Tokens per user and day', limit);
+
+      expect(
+        await screen.findByText(/^Enter a whole number without separators/)
+      ).toBeInTheDocument();
+      expect(screen.getByTestId('assistant-save')).toBeDisabled();
+    }
+  );
+
+  it('links to the usage', async () => {
+    await renderSection(ON);
+
+    expect(
+      screen.getByRole('link', {
+        name: 'See the tokens and cost by day, user and model',
+      })
+    ).toHaveAttribute('href', '/assistant/usage');
   });
 
   it('says when another address drops the stored key', async () => {

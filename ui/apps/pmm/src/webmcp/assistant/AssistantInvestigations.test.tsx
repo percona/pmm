@@ -4,10 +4,13 @@ import {
   createConversation,
   createInvestigation,
   getConversation,
+  getInvestigation,
   listPins,
   searchInvestigations,
+  updateInvestigation,
 } from 'api/assistant';
 import { AxiosError, type AxiosResponse } from 'axios';
+import { enqueueSnackbar } from 'notistack';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Investigation } from 'types/assistant.types';
 import { INVESTIGATION } from './investigations/testInvestigation';
@@ -43,7 +46,10 @@ const executeTool = vi.fn();
 const DRAFT = {
   title: 'Slow orders',
   summary: 'It is slow.',
+  timeline: [{ time: '2026-12-30T13:00:00Z', text: 'The index was dropped.' }],
   root_cause: 'No index.',
+  confidence: 'medium',
+  confidence_reason: 'It fits the plan.',
   fix: 'Add one.',
 };
 
@@ -53,6 +59,9 @@ beforeEach(() => {
   vi.mocked(createConversation).mockReset().mockResolvedValue(undefined);
   vi.mocked(appendMessages).mockReset().mockResolvedValue(undefined);
   vi.mocked(listPins).mockReset().mockResolvedValue([]);
+  vi.mocked(searchInvestigations)
+    .mockReset()
+    .mockResolvedValue({ investigations: [], totalItems: 0 });
   create.mockReset().mockResolvedValue(INVESTIGATION);
   executeTool
     .mockReset()
@@ -107,11 +116,14 @@ describe('save as investigation', () => {
     await waitFor(() =>
       expect(field(dialog, 'Title')).toHaveValue('Slow orders')
     );
-    expect(within(dialog).getAllByText('Drafted by the model')).toHaveLength(4);
+    expect(within(dialog).getAllByText('Drafted by the model')).toHaveLength(7);
     fireEvent.change(field(dialog, 'Fix'), {
       target: { value: 'Added one.' },
     });
-    expect(within(dialog).getAllByText('Drafted by the model')).toHaveLength(3);
+    fireEvent.change(within(dialog).getByLabelText('Event 1'), {
+      target: { value: 'The index was dropped by a migration.' },
+    });
+    expect(within(dialog).getAllByText('Drafted by the model')).toHaveLength(5);
 
     expect(within(dialog).getByText('db1')).toBeInTheDocument();
     const evidence = within(dialog).getByRole('group', { name: 'Evidence' });
@@ -133,7 +145,15 @@ describe('save as investigation', () => {
     expect(payload).toEqual({
       title: 'Slow orders',
       summary: 'It is slow.',
+      timeline: [
+        {
+          time: '2026-12-30T13:00:00.000Z',
+          text: 'The index was dropped by a migration.',
+        },
+      ],
       rootCause: 'No index.',
+      confidence: 'medium',
+      confidenceReason: 'It fits the plan.',
       fix: 'Added one.',
       status: 'open',
       serviceNames: ['db1'],
@@ -145,6 +165,7 @@ describe('save as investigation', () => {
     expect(JSON.parse(json)).toMatchObject([
       { type: 'step', label: 'Looked up the top queries of db1' },
       { type: 'block', snapshot: { title: 'Uptime', data: { value: 42 } } },
+      { type: 'answers', count: 1 },
     ]);
 
     expect(
@@ -153,6 +174,9 @@ describe('save as investigation', () => {
     expect(
       screen.queryByRole('button', { name: 'Save as investigation' })
     ).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Ask more here, then update it with the new answers.')
+    ).toBeInTheDocument();
   });
 
   it('can be filled in without a draft', async () => {
@@ -352,84 +376,370 @@ it('shows no images or links to other sites from an answer', async () => {
   expect(chat?.querySelectorAll('img, [src], a[href*="evil"]')).toHaveLength(0);
 });
 
-describe('after a reload', () => {
-  const ANSWERED_AT = '2026-12-30T14:00:00Z';
+describe('a chat that an investigation was saved from', () => {
+  const AT = '2026-12-30T14:00:00Z';
+  const get = vi.mocked(getInvestigation);
+  const update = vi.mocked(updateInvestigation);
+  const search = vi.mocked(searchInvestigations);
+  const uptime = {
+    type: 'step',
+    label: 'Read metrics',
+    state: 'done',
+    input: '{}',
+    output: '[]',
+  };
 
-  const reload = async (saved: Partial<Investigation>) => {
+  const exchange = (number: number) => {
+    const message = { exchangeId: `e${number}`, createdAt: AT };
+    const text = `Answer ${number}.`;
+    return [
+      {
+        ...message,
+        role: 'user' as const,
+        parts: '[{"type":"text","text":"Why?"}]',
+        apiMessages: '[]',
+      },
+      {
+        ...message,
+        role: 'assistant' as const,
+        parts: JSON.stringify([{ type: 'text', text }]),
+        apiMessages: JSON.stringify([{ role: 'assistant', content: text }]),
+      },
+    ];
+  };
+
+  // Opens a saved chat with two answers, of which the investigations took in some.
+  const open = async (
+    answers: number,
+    saved: Partial<Investigation>[] = [{}]
+  ) => {
     window.sessionStorage.setItem('pmm.assistant.conversation', 'c1');
-    const message = { exchangeId: 'e1', createdAt: ANSWERED_AT };
     vi.mocked(getConversation).mockResolvedValue({
       conversation: {
         conversationId: 'c1',
         title: 'A chat',
-        createdAt: ANSWERED_AT,
-        updatedAt: ANSWERED_AT,
+        createdAt: AT,
+        updatedAt: AT,
       },
-      messages: [
-        {
-          ...message,
-          role: 'user',
-          parts: '[{"type":"text","text":"Why?"}]',
-          apiMessages: '[]',
-        },
-        {
-          ...message,
-          role: 'assistant',
-          parts: '[{"type":"text","text":"Because."}]',
-          apiMessages: '[{"role":"assistant","content":"Because."}]',
-        },
-      ],
+      messages: [...exchange(1), ...exchange(2)],
     });
-    vi.mocked(searchInvestigations)
-      .mockReset()
-      .mockResolvedValue({
-        investigations: [{ ...INVESTIGATION, ...saved }],
-        totalItems: 1,
-      });
+    const investigations = saved.map((changes) => ({
+      ...INVESTIGATION,
+      conversationId: 'c1',
+      ...changes,
+    }));
+    search.mockResolvedValue({
+      investigations,
+      totalItems: investigations.length,
+    });
+    const evidence = JSON.stringify([
+      uptime,
+      { type: 'later' },
+      { type: 'answers', count: answers },
+    ]);
+    get.mockReset().mockImplementation(async (id) => {
+      const [investigation] = investigations.filter(
+        ({ investigationId }) => investigationId === id
+      );
+      return { investigation, evidence };
+    });
+    update.mockReset().mockResolvedValue(investigations[0]);
     renderAssistant();
     openPanel();
-    await screen.findByText('Because.');
+    await screen.findByText('Answer 2.');
   };
+  const button = (name: string) => screen.findByRole('button', { name });
+  const updateDialog = () =>
+    screen.findByRole('dialog', { name: 'Update investigation' });
 
-  it('opens the investigation that was saved from this answer', async () => {
-    await reload({ conversationId: 'c1', createdAt: '2026-12-30T14:01:00Z' });
+  beforeEach(() => vi.mocked(enqueueSnackbar).mockReset());
+
+  it('opens the investigation that has all of its answers', async () => {
+    await open(2);
+
+    const link = await screen.findByRole('link', {
+      name: 'Open the saved investigation',
+    });
+    expect(link).toHaveAttribute('href', '/assistant/investigations/i1');
+    expect(link.closest('[role="article"]')).toHaveTextContent('Answer 2.');
+    expect(
+      screen.queryByRole('button', { name: /investigation|new one/ })
+    ).not.toBeInTheDocument();
+    expect(search.mock.calls[0][0]).toEqual({ conversationId: 'c1' });
+  });
+
+  it('offers to save it when there is no investigation', async () => {
+    await open(0, []);
+
+    expect(await button('Save as investigation')).toBeInTheDocument();
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('offers to save it when the investigations can not be loaded', async () => {
+    search.mockRejectedValue(new Error('failed'));
+    answerWith();
+    renderAssistant();
+    openPanel();
+    sendInPanel('Why?');
+    await answered();
+
+    await waitFor(() => expect(search).toHaveBeenCalled());
+    expect(await button('Save as investigation')).toBeInTheDocument();
+  });
+
+  it('offers an update after a newer answer', async () => {
+    await open(2);
+    await screen.findByRole('link', { name: 'Open the saved investigation' });
+    answerWith(event({ content: 'Newer.' }, 'stop'));
+    sendInPanel('And now?');
+    await screen.findByText('Newer.');
+
+    expect(await button('Update investigation')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Open the saved investigation' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('offers no update for an answer that it already has', async () => {
+    await open(3);
+    answerWith(event({ content: 'Newer.' }, 'stop'));
+    sendInPanel('And now?');
+    await screen.findByText('Newer.');
 
     expect(
       await screen.findByRole('link', { name: 'Open the saved investigation' })
-    ).toHaveAttribute('href', '/assistant/investigations/i1');
-    expect(vi.mocked(searchInvestigations).mock.calls[0][0]).toEqual({
-      scope: 'mine',
-    });
-  });
-
-  it('shows the saved investigation only under the last answer', async () => {
-    await reload({ conversationId: 'c1', createdAt: '2026-12-30T14:01:00Z' });
-    const answer = screen
-      .getByText('Because.')
-      .closest<HTMLElement>('[role="article"]')!;
-    await within(answer).findByRole('link', {
-      name: 'Open the saved investigation',
-    });
-
-    expect(
-      screen.getAllByRole('link', { name: 'Open the saved investigation' })
-    ).toHaveLength(1);
-  });
-
-  it.each([
-    [
-      'an earlier answer',
-      { conversationId: 'c1', createdAt: '2026-12-30T13:59:00Z' },
-    ],
-    [
-      'another chat',
-      { conversationId: 'c2', createdAt: '2026-12-30T14:01:00Z' },
-    ],
-  ])('offers to save when there is only one of %s', async (_name, saved) => {
-    await reload(saved);
-
-    expect(
-      await screen.findByRole('button', { name: 'Save as investigation' })
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Update investigation' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('can still save it as a new one', async () => {
+    await open(1);
+    answerWith();
+    fireEvent.click(await button('Save as a new one'));
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Save as investigation' })
+    ).toBeInTheDocument();
+  });
+
+  it('proposes the new texts next to the saved ones, and saves on demand', async () => {
+    await open(1);
+    const reply = event(
+      {
+        content: JSON.stringify({
+          ...DRAFT,
+          title: INVESTIGATION.title,
+          summary: 'It is fast again.',
+          root_cause: '',
+        }),
+      },
+      'stop'
+    );
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(reply))
+    );
+    fireEvent.click(await button('Update investigation'));
+    const dialog = await updateDialog();
+
+    await waitFor(() =>
+      expect(field(dialog, 'Summary')).toHaveValue('It is fast again.')
+    );
+    const { messages } = JSON.parse(
+      vi.mocked(fetch).mock.calls[0][1]?.body as string
+    );
+    expect(messages[1].content).toMatch(
+      /Assistant: Answer 1\.\n\n--- Newer answers ---\n\n.*Assistant: Answer 2\.$/s
+    );
+
+    const savedNow = (name: string) =>
+      within(dialog).queryByRole('group', { name: `Saved now: ${name}` });
+    expect(savedNow('Summary')).toHaveTextContent(INVESTIGATION.summary);
+    expect(savedNow('Timeline')).toHaveTextContent('Empty');
+    expect(savedNow('Confidence in the root cause')).toHaveTextContent(
+      'Not set'
+    );
+    expect(savedNow('Title')).not.toBeInTheDocument();
+    expect(savedNow('Root cause')).not.toBeInTheDocument();
+    expect(field(dialog, 'Root cause')).toHaveValue(INVESTIGATION.rootCause);
+
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Keep what is saved: Fix' })
+    );
+    expect(field(dialog, 'Fix')).toHaveValue(INVESTIGATION.fix);
+    expect(field(dialog, 'Fix')).toHaveFocus();
+    expect(savedNow('Fix')).not.toBeInTheDocument();
+    expect(update).not.toHaveBeenCalled();
+    save(dialog);
+
+    await waitFor(() => expect(update).toHaveBeenCalledOnce());
+    const [{ evidence, ...payload }] = update.mock.calls[0];
+    expect(payload).toEqual({
+      investigationId: 'i1',
+      summary: 'It is fast again.',
+      timeline: [
+        { time: '2026-12-30T13:00:00.000Z', text: 'The index was dropped.' },
+      ],
+      confidence: 'medium',
+      confidenceReason: 'It fits the plan.',
+      fromConversation: true,
+    });
+    expect(JSON.parse(evidence ?? '')).toEqual([
+      uptime,
+      { type: 'later' },
+      { type: 'answers', count: 2 },
+    ]);
+    expect(
+      await screen.findByRole('link', { name: 'Open the saved investigation' })
+    ).toBeInTheDocument();
+    expect(vi.mocked(enqueueSnackbar).mock.calls).toEqual([
+      ['Investigation updated', { variant: 'success' }],
+    ]);
+  });
+
+  it('replaces a longer timeline, and can put it back', async () => {
+    const timeline = [
+      { time: '2026-12-30T11:00:42Z', text: 'One.' },
+      { time: '2026-12-30T12:00:42Z', text: 'Two.' },
+    ];
+    await open(1, [{ timeline }]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(event({ content: JSON.stringify(DRAFT) }, 'stop'))
+      )
+    );
+    fireEvent.click(await button('Update investigation'));
+    const dialog = await updateDialog();
+
+    await waitFor(() =>
+      expect(within(dialog).getByLabelText('Event 1')).toHaveValue(
+        'The index was dropped.'
+      )
+    );
+    expect(within(dialog).queryByLabelText('Event 2')).not.toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('group', { name: 'Saved now: Timeline' })
+    ).toHaveTextContent(/One\..*Two\./);
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Keep what is saved: Timeline',
+      })
+    );
+    expect(within(dialog).getByLabelText('Event 2')).toHaveValue('Two.');
+    save(dialog);
+
+    await waitFor(() => expect(update).toHaveBeenCalledOnce());
+    expect(update.mock.calls[0][0]).not.toHaveProperty('timeline');
+  });
+
+  it('says when the update ended sharing', async () => {
+    await open(1, [{ shared: true }]);
+    update.mockResolvedValue({ ...INVESTIGATION, shared: false });
+    answerWith(event({ content: JSON.stringify(DRAFT) }, 'stop'));
+    fireEvent.click(await button('Update investigation'));
+    const dialog = await updateDialog();
+    expect(
+      await within(dialog).findByText(/^Other users can read this/)
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(field(dialog, 'Title')).toHaveValue('Slow orders')
+    );
+    save(dialog);
+
+    await waitFor(() =>
+      expect(vi.mocked(enqueueSnackbar).mock.calls).toEqual([
+        [
+          expect.stringMatching(
+            /^This investigation is private now, and you can't share it again\./
+          ),
+          { variant: 'warning' },
+        ],
+      ])
+    );
+  });
+
+  it('stays open without a proposal or when PMM Server does not save it', async () => {
+    await open(1);
+    update.mockRejectedValue(new Error('failed'));
+    answerWith(event({ content: 'Sorry.' }, 'stop'));
+    fireEvent.click(await button('Update investigation'));
+    const dialog = await updateDialog();
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'There is no proposal, so change the texts yourself.'
+    );
+    expect(field(dialog, 'Summary')).toHaveValue(INVESTIGATION.summary);
+    save(dialog);
+
+    await waitFor(() => expect(update).toHaveBeenCalledOnce());
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Save' })).toBeEnabled()
+    );
+    expect(enqueueSnackbar).not.toHaveBeenCalled();
+  });
+
+  it('asks which one to update when there are more', async () => {
+    await open(1, [{}, { investigationId: 'i2', title: 'Slow items' }]);
+    answerWith();
+    fireEvent.click(await button('Update investigation'));
+    const menu = await screen.findByRole('menu', {
+      name: 'Investigation to update',
+    });
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Slow items' }));
+    const dialog = await updateDialog();
+
+    await waitFor(() =>
+      expect(field(dialog, 'Title')).toHaveValue('Slow items')
+    );
+  });
+
+  it('says when the investigation can not be loaded, and tries again', async () => {
+    await open(1);
+    answerWith();
+    const updateButton = await button('Update investigation');
+    get.mockRejectedValueOnce(new Error('failed'));
+    fireEvent.click(updateButton);
+    const dialog = await updateDialog();
+    fireEvent.click(
+      await within(dialog).findByRole('button', { name: 'Try again' })
+    );
+
+    await waitFor(() =>
+      expect(field(dialog, 'Title')).toHaveValue(INVESTIGATION.title)
+    );
+  });
+
+  it('selects the saved evidence and the newer charts', async () => {
+    await open(1);
+    answerWith(
+      callTool('pmm_top_queries', {}),
+      callTool('pmm_ui_show_block', {
+        type: 'stat',
+        title: 'Uptime',
+        query: 'up',
+      })
+    );
+    await button('Update investigation');
+    sendInPanel('And now?');
+    await answered();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(event({ content: 'No.' }, 'stop')))
+    );
+    fireEvent.click(await button('Update investigation'));
+    const dialog = await updateDialog();
+
+    const evidence = await within(dialog).findByRole('group', {
+      name: 'Evidence',
+    });
+    expect(
+      within(evidence)
+        .getAllByRole<HTMLInputElement>('checkbox')
+        .map(({ checked }) => checked)
+    ).toEqual([true, false, true]);
   });
 });

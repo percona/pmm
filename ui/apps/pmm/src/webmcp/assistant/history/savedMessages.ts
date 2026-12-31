@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { parseSnapshot } from '../blocks/parseSnapshot';
 import { SHOW_BLOCK_TOOL } from '../blocks/showBlockTool';
 import type { ApiMessage } from '../chatCompletionsAdapter';
+import { type AnswerUsage, answerUsageSchema } from '../usage/answerUsage';
 import { type AnswerData, answerData, LEFT_OUT } from './modelHistory';
 
 // What PMM Server takes for the parts and the API messages of one message.
@@ -72,17 +73,25 @@ const fit = ({ parts, apiMessages }: AnswerContent): AnswerContent => {
   return content;
 };
 
+const USAGE_PART = 'data-usage';
+
+const usagePart = (usage?: AnswerUsage): ChatMessagePart[] =>
+  usage ? [{ type: USAGE_PART, data: usage }] : [];
+
 // An exchange as PMM Server keeps it. The note says why the answer ends where it does.
 export const toSavedExchange = (
   question: ChatMessage,
   answer: ChatMessage,
   note?: string
 ): Omit<ConversationMessage, 'exchangeId'>[] => {
+  const { apiMessages: finishedMessages = [], usage } = answerData(answer);
   const { parts, apiMessages } = fit({
-    parts: note
-      ? [...answer.parts, { type: 'text', text: note }]
-      : answer.parts,
-    apiMessages: answerData(answer).apiMessages ?? [],
+    parts: [
+      ...answer.parts,
+      ...(note ? [{ type: 'text' as const, text: note }] : []),
+      ...usagePart(usage),
+    ],
+    apiMessages: finishedMessages,
   });
   return [
     {
@@ -152,50 +161,60 @@ const parseJson = (json: string): unknown => {
   }
 };
 
-// The parts that the chat can show; a block that can't be drawn stays as a step.
-const parseParts = (json: string): ChatMessagePart[] => {
-  const parts = parseJson(json);
-  return (Array.isArray(parts) ? parts : []).flatMap(
-    (item): ChatMessagePart[] => {
-      const { data: part } = partSchema.safeParse(item);
-      if (part?.type !== 'tool') {
-        return part ? [{ ...part, state: 'done' }] : [];
-      }
-      const { toolInvocation } = part;
-      return [
-        {
-          type: 'tool',
-          toolInvocation:
-            toolInvocation.toolName === SHOW_BLOCK_TOOL
-              ? {
-                  ...toolInvocation,
-                  output: parseSnapshot(toolInvocation.output),
-                }
-              : toolInvocation,
-        },
-      ];
-    }
-  );
+const parseList = (json: string): unknown[] => {
+  const list = parseJson(json);
+  return Array.isArray(list) ? list : [];
 };
 
-const SAVED_ID = 'saved-';
+// The parts that the chat can show; a block that can't be drawn stays as a step.
+const parseParts = (parts: unknown[]) =>
+  parts.flatMap((item): ChatMessagePart[] => {
+    const { data: part } = partSchema.safeParse(item);
+    if (part?.type !== 'tool') {
+      return part ? [{ ...part, state: 'done' }] : [];
+    }
+    const { toolInvocation } = part;
+    return [
+      {
+        type: 'tool',
+        toolInvocation:
+          toolInvocation.toolName === SHOW_BLOCK_TOOL
+            ? {
+                ...toolInvocation,
+                output: parseSnapshot(toolInvocation.output),
+              }
+            : toolInvocation,
+      },
+    ];
+  });
 
-// Whether the message was in the chat when it opened.
-export const isRestored = ({ id }: ChatMessage) => id.startsWith(SAVED_ID);
+const usagePartSchema = z.object({
+  type: z.literal(USAGE_PART),
+  data: answerUsageSchema,
+});
+
+const parseUsage = (parts: unknown[]) =>
+  parts
+    .map((part) => usagePartSchema.safeParse(part).data?.data)
+    .find((usage) => usage !== undefined);
+
+const SAVED_ID = 'saved-';
 
 // The messages of a saved chat, checked: they can come from another version of PMM.
 export const toChatMessages = (
   messages: Omit<ConversationMessage, 'exchangeId'>[]
 ) =>
-  messages.map(
-    ({ role, parts, apiMessages, createdAt }, i): ChatMessage => ({
+  messages.map(({ role, parts, apiMessages, createdAt }, i): ChatMessage => {
+    const saved = parseList(parts);
+    return {
       id: `${SAVED_ID}${i}`,
       role,
       createdAt,
       status: 'sent',
-      parts: parseParts(parts),
+      parts: parseParts(saved),
       metadata: {
         apiMessages: apiMessagesSchema.safeParse(parseJson(apiMessages)).data,
+        usage: parseUsage(saved),
       } satisfies AnswerData,
-    })
-  );
+    };
+  });

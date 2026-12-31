@@ -37,11 +37,14 @@ vi.mock('utils/dom.utils', () => ({
   waitForVisible: () => Promise.resolve(true),
 }));
 
-const renderAtAlerting = (user: User | undefined) => {
+const renderAtAlerting = (
+  user: User | undefined,
+  path = '/alerting/status'
+) => {
   mocks.user = user;
 
   return render(
-    <MemoryRouter initialEntries={['/alerting/status']}>
+    <MemoryRouter initialEntries={[path]}>
       <TourProvider />
     </MemoryRouter>
   );
@@ -59,6 +62,14 @@ describe('TourProvider', () => {
     expect(await screen.findByTestId('tour-step-title')).toHaveTextContent(
       'Alert rules'
     );
+  });
+
+  it('does not cover an alert that is opened from a notification', async () => {
+    renderAtAlerting(TEST_USER_ADMIN, '/alerting/investigate?rule=a');
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(screen.queryByTestId('tour-step-title')).not.toBeInTheDocument();
   });
 
   it('does not start the alerting tour for anonymous users', async () => {

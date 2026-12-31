@@ -1,12 +1,32 @@
+import type {
+  AlertStatus,
+  PrometheusAlertRuleItem,
+} from 'types/alerting.types';
 import { describe, expect, it } from 'vitest';
 import { describeView } from '../uiState';
 import { Messages } from './Assistant.messages';
 import { pageContextOf } from './pageContext';
+import { alertPrompt, alertSubject } from './problems/alerts.utils';
 
 const QAN = '/graph/d/pmm-qan/pmm-query-analytics';
 
-const at = (pathname: string, search = '') =>
-  pageContextOf(describeView(pathname, search, ''));
+const RULE_PAGE = '/graph/alerting/grafana/u1/view';
+
+const ruleWith = (...states: AlertStatus[]): PrometheusAlertRuleItem => ({
+  uid: 'u1',
+  name: 'MySQL down',
+  alerts: states.map((state, i) => ({
+    state,
+    labels: { service_name: `db${i}` },
+    annotations: {},
+  })),
+});
+
+const at = (
+  pathname: string,
+  search = '',
+  rule?: PrometheusAlertRuleItem | null
+) => pageContextOf(describeView(pathname, search, ''), rule);
 
 describe('pageContextOf', () => {
   it('asks about the query selected in Query Analytics', () => {
@@ -52,14 +72,28 @@ describe('pageContextOf', () => {
     });
   });
 
-  it("asks about the alert on a rule's page", () => {
-    expect(at('/graph/alerting/grafana/u1/view')).toEqual({
+  it.each([
+    ['is not read yet', undefined],
+    ['can not be read', null],
+    ['has no alert that fires', ruleWith('Normal')],
+    ['has several alerts that fire', ruleWith('Alerting', 'Pending')],
+  ])('asks about the rule on its page when it %s', (_name, rule) => {
+    expect(at(RULE_PAGE, '', rule)).toEqual({
       subject: {
-        label: 'Ask about this alert',
+        label: 'Investigate this alert',
         prompt:
-          'Explain the alert rule on this page (UID u1): what it checks, why it fires if it does, and how to fix it.',
+          'Investigate the alert rule on this page (UID u1): which of its alerts fire and since when, their likely cause with data from before and after they started, and the fix.',
       },
       starters: Messages.starters.alert,
+    });
+  });
+
+  it('asks about the one alert that fires as the page of the alert does', () => {
+    const rule = ruleWith('Normal', 'Alerting');
+
+    expect(at(RULE_PAGE, '', rule).subject).toEqual({
+      label: 'Investigate this alert',
+      prompt: alertPrompt(alertSubject(rule, rule.alerts[1])),
     });
   });
 

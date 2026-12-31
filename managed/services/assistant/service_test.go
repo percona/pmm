@@ -16,6 +16,7 @@
 package assistant
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -49,6 +50,7 @@ func newTestService(t *testing.T, settings *models.AssistantSettings) (*Service,
 	gc := newMockGrafanaClient(t)
 	s := New(nil, gc, nil)
 	s.settings = func() (*models.AssistantSettings, error) { return settings, nil }
+	s.addUsage = func(context.Context, *models.AssistantUsage) error { return nil }
 	logger, hook := test.NewNullLogger()
 	s.l = logger.WithField("component", "assistant")
 	return s, gc, hook
@@ -57,6 +59,7 @@ func newTestService(t *testing.T, settings *models.AssistantSettings) (*Service,
 func newTestSettings(baseURL string) *models.AssistantSettings {
 	return &models.AssistantSettings{
 		ID: 1, Enabled: true, BaseURL: baseURL, Model: "m1", ReasoningEffort: "low", APIKey: fakeKey,
+		TicketURLTemplate: "https://example.com/{title}", DailyTokenLimit: 1000,
 	}
 }
 
@@ -65,6 +68,10 @@ func TestGetSettings(t *testing.T) {
 
 	all := &assistantv1beta1.Settings{
 		Enabled: true, BaseUrl: "https://api.example.com/v1", Model: "m1", ReasoningEffort: "low", ApiKeySet: true,
+		TicketUrlTemplate: "https://example.com/{title}", DailyTokenLimit: 1000, EnforceDailyTokenLimit: true,
+	}
+	limited := &assistantv1beta1.Settings{
+		Enabled: true, Model: "m1", TicketUrlTemplate: "https://example.com/{title}", DailyTokenLimit: 1000, EnforceDailyTokenLimit: true,
 	}
 	for name, tt := range map[string]struct {
 		user grafana.User
@@ -73,13 +80,15 @@ func TestGetSettings(t *testing.T) {
 		"Admin":          {grafana.User{ID: 1, Role: "Admin"}, all},
 		"GrafanaAdmin":   {grafana.User{ID: 1, Role: "GrafanaAdmin"}, all},
 		"ServiceAccount": {grafana.User{Role: "Admin"}, all},
-		"Editor":         {grafana.User{ID: 1, Role: "Editor"}, &assistantv1beta1.Settings{Enabled: true, Model: "m1"}},
-		"UnknownRole":    {grafana.User{ID: 1, Role: "Owner"}, &assistantv1beta1.Settings{Enabled: true, Model: "m1"}},
+		"Editor":         {grafana.User{ID: 1, Role: "Editor"}, limited},
+		"UnknownRole":    {grafana.User{ID: 1, Role: "Owner"}, limited},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			s, gc, _ := newTestService(t, newTestSettings("https://api.example.com/v1"))
+			settings := newTestSettings("https://api.example.com/v1")
+			settings.EnforceDailyTokenLimit = true
+			s, gc, _ := newTestService(t, settings)
 			gc.On("GetUser", mock.Anything).Return(tt.user, nil).Once()
 
 			res, err := s.GetSettings(t.Context(), &assistantv1beta1.GetSettingsRequest{})
@@ -117,8 +126,8 @@ func TestChangeSettings(t *testing.T) {
 		})
 		sqlMock.ExpectBegin()
 		sqlMock.ExpectQuery(`SELECT .* FROM "assistant_settings" WHERE id = \$1 FOR UPDATE`).WithArgs(1).
-			WillReturnRows(sqlmock.NewRows([]string{"id", "enabled", "base_url", "model", "reasoning_effort", "api_key"}).
-				AddRow(1, false, "http://localhost:11434/v1", "m1", "", ""))
+			WillReturnRows(sqlmock.NewRows(models.AssistantSettingsTable.Columns()).
+				AddRow(1, false, "http://localhost:11434/v1", "m1", "", "", "", 0, false))
 		return New(reform.NewDB(sqlDB, postgresql.Dialect, nil), newMockGrafanaClient(t), nil), sqlMock
 	}
 
@@ -127,16 +136,18 @@ func TestChangeSettings(t *testing.T) {
 
 		s, sqlMock := newService(t)
 		sqlMock.ExpectExec(regexp.QuoteMeta(`UPDATE "assistant_settings" SET`)).
-			WithArgs(true, "http://localhost:11434/v1", "m2", "high", "", 1).
+			WithArgs(true, "http://localhost:11434/v1", "m2", "high", "", "https://example.com/{title}", 1000, true, 1).
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		sqlMock.ExpectCommit()
 
 		res, err := s.ChangeSettings(t.Context(), &assistantv1beta1.ChangeSettingsRequest{
 			Enabled: new(true), Model: new("m2"), ReasoningEffort: new("high"),
+			TicketUrlTemplate: new("https://example.com/{title}"), DailyTokenLimit: new(int64(1000)), EnforceDailyTokenLimit: new(true),
 		})
 		require.NoError(t, err)
 		assert.Equal(t, &assistantv1beta1.Settings{
 			Enabled: true, BaseUrl: "http://localhost:11434/v1", Model: "m2", ReasoningEffort: "high",
+			TicketUrlTemplate: "https://example.com/{title}", DailyTokenLimit: 1000, EnforceDailyTokenLimit: true,
 		}, res.Settings)
 	})
 
@@ -183,11 +194,14 @@ func TestTestConnection(t *testing.T) {
 			settings := newTestSettings(provider.URL)
 			// An administrator tests the settings before turning the assistant on.
 			settings.Enabled = false
-			s, _, _ := newTestService(t, settings)
+			s, gc, _ := newTestService(t, settings)
+			gc.On("GetUser", mock.Anything).Return(grafana.User{ID: userID, Login: "alice", Role: "Admin"}, nil).Once()
+			saved := recordUsage(t, s)
 
 			res, err := s.TestConnection(t.Context(), &assistantv1beta1.TestConnectionRequest{})
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, res)
+			assertUsage(t, saved, models.AssistantUsage{RequestsWithoutCost: 1})
 		})
 	}
 
@@ -197,7 +211,8 @@ func TestTestConnection(t *testing.T) {
 		provider := httptest.NewServer(http.NotFoundHandler())
 		addr := provider.Listener.Addr().String()
 		provider.Close()
-		s, _, _ := newTestService(t, newTestSettings("http://"+addr))
+		s, gc, _ := newTestService(t, newTestSettings("http://"+addr))
+		gc.On("GetUser", mock.Anything).Return(grafana.User{ID: userID, Role: "Admin"}, nil).Once()
 
 		res, err := s.TestConnection(t.Context(), &assistantv1beta1.TestConnectionRequest{})
 		require.NoError(t, err)

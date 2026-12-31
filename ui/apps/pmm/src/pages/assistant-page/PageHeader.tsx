@@ -6,6 +6,7 @@ import Refresh from '@mui/icons-material/Refresh';
 import Share from '@mui/icons-material/Share';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
+import ListItemText from '@mui/material/ListItemText';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
@@ -24,12 +25,16 @@ import { type FC, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { AssistantPage } from 'types/assistant.types';
 import { useAssistant } from 'webmcp/assistant/assistantContext';
+import { useExportActions } from 'webmcp/assistant/export/useExportActions';
 import { PAGE_BLOCK_QUERY_KEY } from 'webmcp/assistant/pages/loadPageBlock';
 import {
   PAGE_RANGES,
+  type PageContent,
   type PageRange,
 } from 'webmcp/assistant/pages/pageContent';
 import { MAX_PAGE_TITLE } from 'webmcp/assistant/pages/pageEdits';
+import { Messages as PageMessages } from 'webmcp/assistant/pages/pages.messages';
+import { pageToMarkdown } from 'webmcp/assistant/pages/pageToMarkdown';
 import { RenameDialog } from 'webmcp/assistant/RenameDialog';
 import { useAssistantAvailable } from 'webmcp/assistant/useAssistantAvailable';
 import { Messages } from './AssistantPagePage.messages';
@@ -38,20 +43,23 @@ import { ShareDialog } from './ShareDialog';
 interface PageHeaderProps {
   page: AssistantPage;
   // Missing for a page that this version of PMM can't read.
-  range?: PageRange;
+  content?: PageContent;
   isSaving: boolean;
   onRangeChange: (range: PageRange) => void;
   onRename: (title: string, onSaved: () => void) => void;
+  onPrint: () => void;
 }
 
 export const PageHeader: FC<PageHeaderProps> = ({
   page,
-  range,
+  content,
   isSaving,
   onRangeChange,
   onRename,
+  onPrint,
 }) => {
   const { pageId, pinId, title } = page;
+  const range = content?.range;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { open: isPanelOpen, setOpen } = useAssistant();
@@ -63,6 +71,20 @@ export const PageHeader: FC<PageHeaderProps> = ({
   const [anchor, setAnchor] = useState<HTMLElement>();
   const [dialog, setDialog] = useState<'share' | 'rename' | 'delete'>();
   const closeDialog = () => setDialog(undefined);
+  const exportActions = useExportActions({
+    title,
+    toText: () =>
+      content
+        ? pageToMarkdown({
+            title,
+            details: [PageMessages.ranges[content.range]],
+            content,
+            queryClient,
+          })
+        : '',
+    onPrint,
+    linkHelp: Messages.ticketLink,
+  });
 
   const openFromMenu = (dialog: 'rename' | 'delete') => () => {
     setAnchor(undefined);
@@ -81,7 +103,13 @@ export const PageHeader: FC<PageHeaderProps> = ({
   };
 
   return (
-    <Stack direction="row" flexWrap="wrap" alignItems="center" gap={1}>
+    <Stack
+      direction="row"
+      flexWrap="wrap"
+      alignItems="center"
+      gap={1}
+      sx={{ displayPrint: 'none' }}
+    >
       {range && (
         <>
           <ToggleButtonGroup
@@ -103,8 +131,8 @@ export const PageHeader: FC<PageHeaderProps> = ({
               <ToggleButton
                 key={value}
                 value={value}
-                aria-label={Messages.ranges[value]}
-                title={Messages.ranges[value]}
+                aria-label={PageMessages.ranges[value]}
+                title={PageMessages.ranges[value]}
                 sx={{ textTransform: 'none' }}
               >
                 {value}
@@ -163,7 +191,23 @@ export const PageHeader: FC<PageHeaderProps> = ({
         open={!!anchor}
         anchorEl={anchor}
         onClose={() => setAnchor(undefined)}
+        slotProps={{ paper: { sx: { maxWidth: 320 } } }}
       >
+        {content &&
+          exportActions.map(({ label, help, onClick }) => (
+            <MenuItem
+              key={label}
+              // Without its data, a block is missing on paper and in the text.
+              disabled={isLoading}
+              sx={{ whiteSpace: 'normal' }}
+              onClick={() => {
+                setAnchor(undefined);
+                onClick();
+              }}
+            >
+              <ListItemText secondary={help}>{label}</ListItemText>
+            </MenuItem>
+          ))}
         <MenuItem onClick={openFromMenu('rename')}>{Messages.rename}</MenuItem>
         <MenuItem onClick={openFromMenu('delete')}>{Messages.delete}</MenuItem>
       </Menu>

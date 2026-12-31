@@ -18,11 +18,14 @@ package alerting
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
+	"text/template"
 
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
@@ -283,6 +286,122 @@ func TestEnsureRuleLabel(t *testing.T) {
 
 		ensureRuleLabel(labels, "service_name", "{{ $labels.service_name }}")
 		assert.Equal(t, "custom-service", labels["service_name"])
+	})
+}
+
+// expandAsGrafana expands an annotation the way Grafana does for one alert instance, with stand-ins for the two
+// functions that aren't built into text/template.
+func expandAsGrafana(t *testing.T, annotation, externalURL string, labels map[string]string, values map[string]grafanaValue) string {
+	t.Helper()
+
+	tmpl, err := template.New("annotation").
+		Option("missingkey=invalid").
+		Funcs(template.FuncMap{
+			"externalURL": func() string { return externalURL },
+			"reReplaceAll": func(pattern, repl, text string) string {
+				return regexp.MustCompile(pattern).ReplaceAllString(text, repl)
+			},
+		}).
+		Parse("{{ $labels := .Labels }}{{ $values := .Values }}" + annotation)
+	require.NoError(t, err)
+
+	var b strings.Builder
+	err = tmpl.Execute(&b, map[string]any{"Labels": labels, "Values": values})
+	require.NoError(t, err)
+	return strings.ReplaceAll(b.String(), "<no value>", "[no value]")
+}
+
+// grafanaValue has the fields that Grafana gives to an entry of $values.
+type grafanaValue struct {
+	Labels map[string]string
+	Value  float64
+}
+
+func TestInvestigateAnnotation(t *testing.T) {
+	t.Parallel()
+
+	t.Run("links to the alert instance", func(t *testing.T) {
+		t.Parallel()
+
+		const root = "https://pmm.example.com/graph/"
+		const page = "https://pmm.example.com/pmm-ui/alerting/investigate?rule=ab-1_C"
+		for _, tc := range []struct {
+			name        string
+			externalURL string
+			labels      map[string]string
+			values      map[string]grafanaValue
+			expected    string
+		}{
+			{
+				name:        "service and node",
+				externalURL: root,
+				labels:      map[string]string{"service_name": "db1", "node_name": "host1"},
+				expected:    page + "&service=db1&node=host1",
+			},
+			{
+				name:        "no service and no node",
+				externalURL: root,
+				labels:      map[string]string{"job": "grafana"},
+				expected:    page,
+			},
+			{
+				name:        "empty service",
+				externalURL: root,
+				labels:      map[string]string{"service_name": "", "node_name": "host1"},
+				expected:    page + "&node=host1",
+			},
+			{
+				name:        "labels of the query",
+				externalURL: root,
+				values:      map[string]grafanaValue{"A": {Labels: map[string]string{"service_name": "db1", "node_name": "host1"}}},
+				expected:    page + "&service=db1&node=host1",
+			},
+			{
+				name:        "values of another query",
+				externalURL: root,
+				values:      map[string]grafanaValue{"B": {Labels: map[string]string{"service_name": "db1"}}},
+				expected:    page,
+			},
+			{
+				name:        "value that looks like more of the address",
+				externalURL: root,
+				labels:      map[string]string{"service_name": `a&rule=x#"<b> %`},
+				expected:    page + "&service=a%26rule%3Dx%23%22%3Cb%3E+%25",
+			},
+			{
+				name:        "address with a port",
+				externalURL: "https://10.0.0.1:8443/graph/",
+				expected:    "https://10.0.0.1:8443/pmm-ui/alerting/investigate?rule=ab-1_C",
+			},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+
+				annotations := make(map[string]string)
+				addInvestigateAnnotation(annotations, &alert.Template{})
+
+				labels := map[string]string{"__alert_rule_uid__": "ab-1_C"}
+				maps.Copy(labels, tc.labels)
+				actual := expandAsGrafana(t, annotations["investigate_url"], tc.externalURL, labels, tc.values)
+				assert.Equal(t, tc.expected, actual)
+			})
+		}
+	})
+
+	t.Run("reads the values of the template's first query", func(t *testing.T) {
+		t.Parallel()
+
+		annotations := make(map[string]string)
+		addInvestigateAnnotation(annotations, &alert.Template{Queries: []alert.TemplateQuery{{RefID: "Q1"}, {RefID: "Q2"}}})
+		assert.Equal(t, map[string]string{"investigate_url": buildInvestigateURLTemplate("Q1")}, annotations)
+	})
+
+	t.Run("keeps the template's own annotation", func(t *testing.T) {
+		t.Parallel()
+
+		annotations := map[string]string{"investigate_url": "https://wiki.example.com"}
+		addInvestigateAnnotation(annotations, &alert.Template{})
+		assert.Equal(t, map[string]string{"investigate_url": "https://wiki.example.com"}, annotations)
 	})
 }
 
@@ -551,6 +670,8 @@ func TestCreateRuleMultiExpression(t *testing.T) {
 		assert.NotEmpty(t, captured.Labels["severity"])
 		assert.Equal(t, buildRuleLabelTemplate("node_name", "A"), captured.Labels["node_name"])
 		assert.Equal(t, buildRuleLabelTemplate("service_name", "A"), captured.Labels["service_name"])
+
+		assert.Equal(t, buildInvestigateURLTemplate("A"), captured.Annotations["investigate_url"])
 	})
 
 	t.Run("filter preserves the constant query", func(t *testing.T) {
@@ -622,6 +743,7 @@ func TestCreateRuleMultiExpression(t *testing.T) {
 		assert.Equal(t, grafanaExprDatasourceUID, byRef["B"].DatasourceUID)
 		assert.Equal(t, "$B > 80", expressionOf(t, byRef["C"]))
 		assert.Equal(t, buildRuleLabelTemplate("service_name", "C"), captured.Labels["service_name"])
+		assert.Equal(t, buildInvestigateURLTemplate("C"), captured.Annotations["investigate_url"])
 	})
 
 	t.Run("a failed datasource lookup creates no rule", func(t *testing.T) {

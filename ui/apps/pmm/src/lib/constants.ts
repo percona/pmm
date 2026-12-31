@@ -23,8 +23,12 @@ export const GRAFANA_HOME_PATHS: string[] = [
 export const PMM_SETTINGS_URL = `${PMM_BASE_PATH}/settings`;
 export const ASSISTANT_PATH = `${PMM_NEW_NAV_PATH}/assistant`;
 export const INVESTIGATIONS_PATH = `${ASSISTANT_PATH}/investigations`;
+// Where the link in an alert's notification leads, as the investigate_url annotation of alert rules has it.
+export const INVESTIGATE_ALERT_PATH = '/alerting/investigate';
 export const ASSISTANT_PAGES_PATH = `${ASSISTANT_PATH}/pages`;
 export const ASSISTANT_SHARED_PATH = `${ASSISTANT_PATH}/shared`;
+export const ASSISTANT_USAGE_PATH = `${ASSISTANT_PATH}/usage`;
+export const ASSISTANT_SETTINGS_PATH = `${PMM_NEW_NAV_PATH}/settings/ai-clients#pmm-assistant`;
 export const HOME_PATH = `${PMM_NEW_NAV_PATH}/home`;
 export const PMM_HELP_PATH = `${PMM_NEW_NAV_PATH}/help`;
 export const PMM_DUMP_PATH = `${PMM_NEW_NAV_PATH}/pmm-dump`;

@@ -8,6 +8,11 @@ import {
   toModelHistory,
 } from './history/modelHistory';
 import { CREATE_PAGE_TOOL, EDIT_PAGE_TOOL } from './pages/toolNames';
+import {
+  type AnswerUsage,
+  parseResponseUsage,
+  sumUsage,
+} from './usage/answerUsage';
 
 // PMM Server adds the model, the key and the other provider settings.
 export const CHAT_COMPLETIONS_URL = '/v1/assistant/chat/completions';
@@ -90,6 +95,8 @@ interface CompletionChunk {
       }[];
     };
   }[];
+  // Mostly in a last chunk without choices.
+  usage?: unknown;
 }
 
 // A tool of the chat panel, which browser agents don't get: its output is for the chat, not for them.
@@ -301,6 +308,10 @@ export const createChatCompletionsAdapter = ({
               controller.enqueue(chunk);
             }
           };
+          const keep = (metadata: AnswerData) =>
+            emit({ type: 'message-metadata', metadata });
+          // One for each response, in order; undefined while it has sent none.
+          const usages: (AnswerUsage | undefined)[] = [];
           // How often each tool failed since it last worked.
           const failures = new Map<string, number>();
           let part: { type: 'text' | 'reasoning'; id: string } | undefined;
@@ -349,7 +360,14 @@ export const createChatCompletionsAdapter = ({
             let finish: string | null | undefined;
             const calls: ToolCall[] = [];
             const details: ReasoningDetail[] = [];
+            const response = usages.push(undefined) - 1;
             for await (const chunk of readEvents(body)) {
+              const usage = parseResponseUsage(chunk.usage);
+              if (usage) {
+                usages[response] = usage;
+                // At once, so that an answer that ends early has it too.
+                keep({ usage: sumUsage(usages) });
+              }
               if (chunk.error) {
                 throw new Error(
                   Messages.streamError(chunk.error.message ?? 'stream failed')
@@ -486,14 +504,14 @@ export const createChatCompletionsAdapter = ({
             note(Messages.tooManySteps(MAX_TOOL_STEPS));
           };
 
-          const keep = (metadata: AnswerData) =>
-            emit({ type: 'message-metadata', metadata });
-
           emit({ type: 'start', messageId });
           keep({ questionId: message.id });
           run()
             .then(() => {
-              keep({ apiMessages: exchange.map(withoutReasoning) });
+              keep({
+                apiMessages: exchange.map(withoutReasoning),
+                usage: sumUsage(usages),
+              });
               emit({ type: 'finish', messageId });
               controller.close();
             })

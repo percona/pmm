@@ -24,7 +24,7 @@ import (
 
 // grafanaClient is a subset of methods of grafana.Client used by this package.
 type grafanaClient interface {
-	CallerUserID(ctx context.Context, h http.Header) (int, error)
+	Caller(ctx context.Context, h http.Header) (grafana.User, error)
 	GetUser(ctx context.Context) (grafana.User, error)
 }
 

@@ -1,4 +1,5 @@
 import ArrowBack from '@mui/icons-material/ArrowBack';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import FormHelperText from '@mui/material/FormHelperText';
@@ -16,21 +17,24 @@ import {
 } from 'hooks/api/useAssistant';
 import { useTimezone } from 'hooks/utils/useTimezone';
 import { INVESTIGATIONS_PATH } from 'lib/constants';
-import { type FC, useId, useMemo } from 'react';
+import { type FC, type ReactNode, useId, useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { Investigation, SavedInvestigation } from 'types/assistant.types';
 import { formatTime } from 'webmcp/assistant/blocks/blocks.utils';
+import { Printable } from 'webmcp/assistant/export/Printable';
+import { usePrint } from 'webmcp/assistant/export/usePrint';
 import { parseEvidence } from 'webmcp/assistant/investigations/evidence';
+import { ConfidenceNote } from 'webmcp/assistant/investigations/ConfidenceNote';
 import { EvidenceList } from 'webmcp/assistant/investigations/EvidenceList';
 import { Messages as InvestigationMessages } from 'webmcp/assistant/investigations/investigations.messages';
 import { InvestigationText } from 'webmcp/assistant/investigations/InvestigationText';
+import { SimilarInvestigations } from 'webmcp/assistant/investigations/SimilarInvestigations';
 import { StatusChip } from 'webmcp/assistant/investigations/StatusChip';
+import { TimelineList } from 'webmcp/assistant/investigations/TimelineList';
 import { LoadError } from 'webmcp/assistant/LoadError';
 import { Section } from 'webmcp/assistant/Section';
 import { InvestigationActions } from './InvestigationActions';
 import { Messages } from './InvestigationPage.messages';
-
-const TEXTS = ['summary', 'rootCause', 'fix'] as const;
 
 const ShareSwitch: FC<{ investigation: Investigation }> = ({
   investigation: { investigationId, shared, shareable, conversationId },
@@ -42,7 +46,7 @@ const ShareSwitch: FC<{ investigation: Investigation }> = ({
     ? InvestigationMessages.notShareable
     : InvestigationMessages.noSavedChat;
   return (
-    <div>
+    <Box sx={{ displayPrint: 'none' }}>
       <FormControlLabel
         label={InvestigationMessages.share}
         control={
@@ -57,7 +61,7 @@ const ShareSwitch: FC<{ investigation: Investigation }> = ({
       <FormHelperText id={helpId} sx={{ mt: 0 }}>
         {isRefused ? refusal : InvestigationMessages.shareHelp}
       </FormHelperText>
-    </div>
+    </Box>
   );
 };
 
@@ -65,59 +69,87 @@ const Details: FC<{ saved: SavedInvestigation }> = ({
   saved: { investigation, evidence: json },
 }) => {
   const timezone = useTimezone();
+  const { isPrinting, print } = usePrint();
   const { items, unreadable } = useMemo(() => parseEvidence(json), [json]);
-  const { status, serviceNames, isAuthor, createdAt, updatedAt } =
-    investigation;
+  const {
+    investigationId,
+    status,
+    serviceNames,
+    timeline,
+    isAuthor,
+    createdAt,
+    updatedAt,
+  } = investigation;
   const [created, updated] = [createdAt, updatedAt].map((time) =>
     formatTime(time, timezone, new Date())
   );
 
-  return (
-    <Stack gap={3}>
-      <Stack gap={1}>
-        <Stack direction="row" flexWrap="wrap" gap={1}>
-          <StatusChip status={status} />
-          {serviceNames.map((name) => (
-            <Chip key={name} size="small" label={name} />
-          ))}
-        </Stack>
+  const renderText = (
+    name: 'summary' | 'rootCause' | 'fix',
+    details?: ReactNode
+  ) => (
+    <Section title={InvestigationMessages.fields[name]}>
+      {investigation[name] ? (
+        <InvestigationText>{investigation[name]}</InvestigationText>
+      ) : (
         <Typography variant="body2" color="text.secondary">
-          {`${InvestigationMessages.savedBy(investigation)} · ${Messages.times(created, updated)}`}
+          {Messages.noText}
         </Typography>
-      </Stack>
-      <InvestigationActions investigation={investigation} evidence={items} />
-      {isAuthor && <ShareSwitch investigation={investigation} />}
-      <Paper variant="outlined" sx={{ p: 2 }}>
-        <Stack gap={2}>
-          {TEXTS.map((name) => (
-            <Section key={name} title={InvestigationMessages.fields[name]}>
-              {investigation[name] ? (
-                <InvestigationText>{investigation[name]}</InvestigationText>
-              ) : (
+      )}
+      {details}
+    </Section>
+  );
+
+  return (
+    <Printable title={investigation.title} isPrinting={isPrinting}>
+      <Stack gap={3}>
+        <Stack gap={1}>
+          <Stack direction="row" flexWrap="wrap" gap={1}>
+            <StatusChip status={status} />
+            {serviceNames.map((name) => (
+              <Chip key={name} size="small" label={name} />
+            ))}
+          </Stack>
+          <Typography variant="body2" color="text.secondary">
+            {`${InvestigationMessages.savedBy(investigation)} · ${Messages.times(created, updated)}`}
+          </Typography>
+        </Stack>
+        <InvestigationActions
+          investigation={investigation}
+          evidence={items}
+          onPrint={print}
+        />
+        {isAuthor && <ShareSwitch investigation={investigation} />}
+        <Paper variant="outlined" sx={{ p: 2 }}>
+          <Stack gap={2}>
+            {renderText('summary')}
+            {timeline.length > 0 && (
+              <Section title={InvestigationMessages.fields.timeline}>
+                <TimelineList events={timeline} />
+              </Section>
+            )}
+            {renderText('rootCause', <ConfidenceNote {...investigation} />)}
+            {renderText('fix')}
+          </Stack>
+        </Paper>
+        <SimilarInvestigations investigationId={investigationId} />
+        <Paper variant="outlined" sx={{ p: 2 }}>
+          <Section title={InvestigationMessages.evidence}>
+            <Stack gap={2}>
+              <Typography variant="body2" color="text.secondary">
+                {items.length > 0 ? Messages.evidenceNote : Messages.noEvidence}
+              </Typography>
+              <EvidenceList items={items} />
+              {unreadable.length > 0 && (
                 <Typography variant="body2" color="text.secondary">
-                  {Messages.noText}
+                  {InvestigationMessages.unreadable(unreadable.length)}
                 </Typography>
               )}
-            </Section>
-          ))}
-        </Stack>
-      </Paper>
-      <Paper variant="outlined" sx={{ p: 2 }}>
-        <Section title={InvestigationMessages.evidence}>
-          <Stack gap={2}>
-            <Typography variant="body2" color="text.secondary">
-              {items.length > 0 ? Messages.evidenceNote : Messages.noEvidence}
-            </Typography>
-            <EvidenceList items={items} />
-            {unreadable > 0 && (
-              <Typography variant="body2" color="text.secondary">
-                {InvestigationMessages.unreadable(unreadable)}
-              </Typography>
-            )}
-          </Stack>
-        </Section>
-      </Paper>
-    </Stack>
+            </Stack>
+          </Section>
+        </Paper>
+      </Stack>
+    </Printable>
   );
 };
 

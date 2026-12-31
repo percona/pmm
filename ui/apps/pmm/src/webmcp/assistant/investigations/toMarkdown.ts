@@ -1,23 +1,12 @@
 import type { Investigation } from 'types/assistant.types';
+import type { BlockSnapshot } from '../blocks/blocks.types';
 import { describeBlock } from '../blocks/summarizeBlock';
 import type { EvidenceItem } from './evidence';
 import { Messages } from './investigations.messages';
 import { code, plain, toSafeMarkdown } from './safeMarkdown';
 
-const TEXTS = ['summary', 'rootCause', 'fix'] as const;
-
-const toLines = (item: EvidenceItem): string[] => {
-  if (item.type === 'step') {
-    const { label, code: text, period } = item;
-    return [
-      [
-        `- ${plain(label)}`,
-        ...(text ? [`: ${code(text)}`] : []),
-        ...(period ? [` (${plain(period.from)} to ${plain(period.to)})`] : []),
-      ].join(''),
-    ];
-  }
-  const { snapshot } = item;
+// A block as an item of a list, with its numbers under it.
+export const blockLines = (snapshot: BlockSnapshot) => {
   const { title, from, to } = snapshot;
   return [
     `- **${plain(title)}** (${from === to ? from : `${from} to ${to}`})`,
@@ -31,12 +20,38 @@ const toLines = (item: EvidenceItem): string[] => {
   ];
 };
 
+const toLines = (item: EvidenceItem): string[] => {
+  if (item.type === 'step') {
+    const { label, code: text, period } = item;
+    return [
+      [
+        `- ${plain(label)}`,
+        ...(text ? [`: ${code(text)}`] : []),
+        ...(period ? [` (${plain(period.from)} to ${plain(period.to)})`] : []),
+      ].join(''),
+    ];
+  }
+  return blockLines(item.snapshot);
+};
+
 // An investigation to paste somewhere else, where an image or a link of another user's text would work.
 export const toMarkdown = (
   investigation: Investigation,
   evidence: EvidenceItem[]
 ) => {
-  const { title, status, serviceNames, updatedAt } = investigation;
+  const {
+    title,
+    status,
+    summary,
+    timeline,
+    rootCause,
+    confidence,
+    confidenceReason,
+    fix,
+    serviceNames,
+    updatedAt,
+  } = investigation;
+  const { fields } = Messages;
   const section = (heading: string, body: string) =>
     body ? ['', `## ${heading}`, '', body] : [];
   const lines = [
@@ -48,9 +63,22 @@ export const toMarkdown = (
       : []),
     `- ${plain(Messages.savedBy(investigation))}`,
     `- ${Messages.columns.updated}: ${updatedAt}`,
-    ...TEXTS.flatMap((name) =>
-      section(Messages.fields[name], investigation[name])
+    ...section(fields.summary, summary),
+    ...section(
+      fields.timeline,
+      timeline.map(({ time, text }) => `- ${time}: ${plain(text)}`).join('\n')
     ),
+    ...section(
+      fields.rootCause,
+      [
+        rootCause,
+        confidence &&
+          `**${Messages.confidence(confidence)}.** ${plain(confidenceReason)}`.trim(),
+      ]
+        .filter(Boolean)
+        .join('\n\n')
+    ),
+    ...section(fields.fix, fix),
     ...section(Messages.evidence, evidence.flatMap(toLines).join('\n')),
     '',
   ];

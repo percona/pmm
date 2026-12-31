@@ -51,6 +51,7 @@ func TestAssistantSettings(t *testing.T) {
 	configured := func() *models.AssistantSettings {
 		return &models.AssistantSettings{
 			ID: 1, Enabled: true, BaseURL: "https://api.example.com/v1", Model: "m1", ReasoningEffort: "low", APIKey: "fake-key",
+			TicketURLTemplate: "https://tickets.example.com/new?title={title}", DailyTokenLimit: 1000, EnforceDailyTokenLimit: true,
 		}
 	}
 	reset := func(t *testing.T) {
@@ -72,6 +73,10 @@ func TestAssistantSettings(t *testing.T) {
 			Model:           new(" m1 "),
 			ReasoningEffort: new("low"),
 			APIKey:          new(" fake-key "),
+
+			TicketURLTemplate:      new(" https://tickets.example.com/new?title={title} "),
+			DailyTokenLimit:        new(int64(1000)),
+			EnforceDailyTokenLimit: new(true),
 		})
 		require.NoError(t, err)
 		assert.Equal(t, configured(), changed)
@@ -117,6 +122,27 @@ func TestAssistantSettings(t *testing.T) {
 		assert.Equal(t, "other-key", settings.APIKey.Reveal())
 	})
 
+	t.Run("keep the address for tickets as it is written", func(t *testing.T) {
+		reset(t)
+		for _, template := range []string{
+			"http://10.0.0.5:8080/{title}/new#text={text}&link={link}",
+			"HTTPS://tickets.example.com/new?a=%20{title}&b=c d",
+			"",
+		} {
+			settings, err := change(&models.ChangeAssistantSettingsParams{TicketURLTemplate: &template})
+			require.NoError(t, err, template)
+			assert.Equal(t, template, settings.TicketURLTemplate)
+		}
+	})
+
+	t.Run("turn the token limit off", func(t *testing.T) {
+		reset(t)
+		settings, err := change(&models.ChangeAssistantSettingsParams{DailyTokenLimit: new(int64(0)), EnforceDailyTokenLimit: new(false)})
+		require.NoError(t, err)
+		assert.Zero(t, settings.DailyTokenLimit)
+		assert.False(t, settings.EnforceDailyTokenLimit)
+	})
+
 	t.Run("refuse invalid values and keep the stored ones", func(t *testing.T) {
 		reset(t)
 		const (
@@ -124,6 +150,10 @@ func TestAssistantSettings(t *testing.T) {
 			extraPart = "invalid argument: the base URL can't have a user name, a password, a query or a fragment"
 			keyChars  = "invalid argument: the API key can't have spaces or non-ASCII characters"
 			notSetUp  = "invalid argument: the PMM Assistant needs a base URL and a model to be on"
+
+			ticketURL   = "invalid argument: the address for tickets must be an http or https URL, with placeholders only after the host"
+			ticketUser  = "invalid argument: the address for tickets can't have a user name or a password"
+			ticketTitle = "invalid argument: the address for tickets needs the placeholder {title}"
 		)
 		for name, tt := range map[string]struct {
 			params models.ChangeAssistantSettingsParams
@@ -141,6 +171,18 @@ func TestAssistantSettings(t *testing.T) {
 			"non-ASCII key":       {models.ChangeAssistantSettingsParams{APIKey: new("clé")}, keyChars},
 			"on without a model":  {models.ChangeAssistantSettingsParams{Model: new(" ")}, notSetUp},
 			"on without a server": {models.ChangeAssistantSettingsParams{BaseURL: new("")}, notSetUp},
+
+			"tickets with a script":           {models.ChangeAssistantSettingsParams{TicketURLTemplate: new("javascript:alert({title})")}, ticketURL},
+			"tickets with a placeholder only": {models.ChangeAssistantSettingsParams{TicketURLTemplate: new("{title}")}, ticketURL},
+			"tickets without a scheme":        {models.ChangeAssistantSettingsParams{TicketURLTemplate: new("//example.com/{title}")}, ticketURL},
+			"tickets without a host":          {models.ChangeAssistantSettingsParams{TicketURLTemplate: new("https:///new?t={title}")}, ticketURL},
+			"placeholder as the scheme":       {models.ChangeAssistantSettingsParams{TicketURLTemplate: new("{title}://example.com/")}, ticketURL},
+			"placeholder in the host":         {models.ChangeAssistantSettingsParams{TicketURLTemplate: new("https://{title}.example.com/")}, ticketURL},
+			"placeholder after the host":      {models.ChangeAssistantSettingsParams{TicketURLTemplate: new("https://example.com{title}")}, ticketURL},
+			"placeholder as the port":         {models.ChangeAssistantSettingsParams{TicketURLTemplate: new("https://example.com:{title}/")}, ticketURL},
+			"placeholder as the user":         {models.ChangeAssistantSettingsParams{TicketURLTemplate: new("https://{title}@example.com/")}, ticketURL},
+			"tickets with a user":             {models.ChangeAssistantSettingsParams{TicketURLTemplate: new("https://a:b@example.com/{title}")}, ticketUser},
+			"tickets without a title":         {models.ChangeAssistantSettingsParams{TicketURLTemplate: new("https://example.com/?t={text}&l={link}")}, ticketTitle},
 		} {
 			_, err := change(&tt.params)
 			require.EqualError(t, err, tt.want, name)

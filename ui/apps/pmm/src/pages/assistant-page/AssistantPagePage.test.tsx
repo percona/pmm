@@ -10,6 +10,7 @@ import {
   deletePage,
   deletePin,
   deleteShare,
+  getAssistantSettings,
   getPage,
   listShares,
   pinPage,
@@ -18,7 +19,7 @@ import {
 import { queryInstant, queryRange } from 'api/metrics';
 import { SnackbarProvider } from 'notistack';
 import { Link, Route, Routes } from 'react-router-dom';
-import type { PageShare } from 'types/assistant.types';
+import type { AssistantSettings, PageShare } from 'types/assistant.types';
 import { TEST_USER_ADMIN } from 'utils/testStubs';
 import {
   LocationProbe,
@@ -248,6 +249,86 @@ describe('what the page shows', () => {
 
     await waitFor(() => expect(deletePage).toHaveBeenCalled());
     expect(vi.mocked(deletePage).mock.calls[0][0]).toBe('p1');
+  });
+});
+
+describe('export', () => {
+  const ticketUrlTemplate =
+    'https://jira.example.com/create?summary={title}&description={text}&url={link}';
+
+  beforeEach(() => {
+    vi.mocked(getAssistantSettings).mockResolvedValue({
+      ticketUrlTemplate,
+    } as AssistantSettings);
+  });
+
+  it('waits for the data, then copies it as Markdown', async () => {
+    let answer = () => {};
+    vi.mocked(queryInstant).mockReturnValue(
+      new Promise((resolve) => {
+        answer = () => resolve([{ labels: {}, value: 42 }]);
+      })
+    );
+    renderPage();
+    await screen.findByText('db1 is slow.');
+    press('More actions');
+    const copy = await screen.findByRole('menuitem', {
+      name: 'Copy as Markdown',
+    });
+    expect(copy).toHaveAttribute('aria-disabled', 'true');
+
+    answer();
+    await waitFor(() => expect(copy).not.toHaveAttribute('aria-disabled'));
+    fireEvent.click(copy);
+
+    expect(await screen.findByText('Copied')).toBeInTheDocument();
+    const [markdown] = vi.mocked(navigator.clipboard.writeText).mock
+      .lastCall as [string];
+    expect(markdown).toMatch(
+      /^# Overview\n\n- Last hour\n\ndb1 is slow\.\n[^]*- \*\*Uptime\*\*[^]*Value at the end: 42/
+    );
+  });
+
+  it('prints the title and the range', async () => {
+    const print = vi.spyOn(window, 'print').mockReturnValue();
+    renderPage();
+    await screen.findAllByText('42');
+    press('More actions');
+    await choose('Print or save as PDF');
+
+    expect(screen.getByText('Last hour')).toBeInTheDocument();
+    expect(screen.getByText(/^Printed by admin, /)).toBeInTheDocument();
+    await waitFor(() => expect(print).toHaveBeenCalledOnce());
+  });
+
+  it('fills in a ticket, and says that its link is private', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    renderPage();
+    await screen.findAllByText('42');
+    press('More actions');
+    fireEvent.click(
+      await screen.findByRole('menuitem', {
+        name: /^Create ticket\s*Only you can open the link in it\./,
+      })
+    );
+
+    const { searchParams } = new URL(String(open.mock.calls[0][0]));
+    expect(searchParams.get('summary')).toBe('Overview');
+    expect(searchParams.get('description')).toContain('Value at the end: 42');
+  });
+
+  it('is not there for a page of another version of PMM', async () => {
+    get.mockResolvedValue({ ...PAGE, content: '{}' });
+    renderPage();
+    await screen.findByText(/^This page comes from another version of PMM/);
+    press('More actions');
+
+    expect(
+      await screen.findByRole('menuitem', { name: 'Rename' })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('menuitem', { name: 'Copy as Markdown' })
+    ).not.toBeInTheDocument();
   });
 });
 

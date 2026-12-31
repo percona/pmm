@@ -134,6 +134,29 @@ export const AssistantSettingsForm: FC<{ settings: AssistantSettings }> = ({
             </MenuItem>
           ))}
         </SelectInput>
+        <TextInput
+          name="ticketUrlTemplate"
+          label={Messages.ticketUrl}
+          textFieldProps={{
+            helperText: Messages.ticketUrlHelp,
+            slotProps: { formHelperText: { sx: { overflowWrap: 'anywhere' } } },
+          }}
+        />
+        <TextInput
+          name="dailyTokenLimit"
+          label={Messages.dailyTokenLimit}
+          textFieldProps={{
+            helperText: Messages.dailyTokenLimitHelp,
+            // A number field would empty itself on a wrong value, and that turns the limit off.
+            slotProps: { htmlInput: { inputMode: 'numeric' } },
+          }}
+        />
+        <SwitchInput
+          name="enforceDailyTokenLimit"
+          label={Messages.enforceDailyTokenLimit}
+          labelCaption={Messages.enforceDailyTokenLimitHelp}
+          switchFieldProps={{ disabled: !Number(watch('dailyTokenLimit')) }}
+        />
 
         <Stack direction="row" gap={2} alignItems="center">
           <Button

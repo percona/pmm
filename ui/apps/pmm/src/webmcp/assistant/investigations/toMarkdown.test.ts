@@ -48,13 +48,46 @@ ALTER TABLE orders ADD INDEX (customer_id);
   expect(markdown).not.toMatch(/INPUT|OUTPUT/);
 });
 
+it('writes the timeline and the confidence as plain text', () => {
+  const markdown = toMarkdown(
+    {
+      ...INVESTIGATION,
+      timeline: [
+        { time: '2026-12-30T13:00:00Z', text: 'It got slow.' },
+        { time: '2026-12-30T14:00:00Z', text: '![x](y) <b>' },
+      ],
+      confidence: 'medium',
+      confidenceReason: 'It fits <the> plan.',
+    },
+    []
+  );
+
+  expect(markdown).toContain(`The join takes **2.3 s**.
+
+## Timeline
+
+- 2026-12-30T13:00:00Z: It got slow.
+- 2026-12-30T14:00:00Z: !\\[x\\](y) \\<b>
+
+## Root cause
+
+No index on \`orders.customer_id\`.
+
+**Confidence: Medium.** It fits \\<the> plan.
+
+## Fix
+`);
+});
+
 it('leaves out empty texts', () => {
   const markdown = toMarkdown(
     { ...INVESTIGATION, rootCause: '', fix: '', serviceNames: [] },
     []
   );
 
-  expect(markdown).not.toMatch(/Root cause|Fix|Evidence|Services/);
+  expect(markdown).not.toMatch(
+    /Timeline|Root cause|Confidence|Fix|Evidence|Services/
+  );
 });
 
 it('has no HTML, links or images from names and query texts', () => {

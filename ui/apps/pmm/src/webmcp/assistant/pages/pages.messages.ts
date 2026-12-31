@@ -1,3 +1,5 @@
+import type { PageRange } from './pageContent';
+
 export const Messages = {
   page: 'Page',
   open: 'Open the page',
@@ -11,6 +13,13 @@ export const Messages = {
     'This page changed in the meantime. You see it as it is now: make your change again.',
   notSaved: (reason: string) => `PMM could not save the page: ${reason}`,
   blocks: 'Blocks of the page',
+  ranges: {
+    '15m': 'Last 15 minutes',
+    '1h': 'Last hour',
+    '6h': 'Last 6 hours',
+    '24h': 'Last 24 hours',
+    '7d': 'Last 7 days',
+  } satisfies Record<PageRange, string>,
   text: 'Text',
   written: (time: string) => `Written ${time}`,
   loadingBlock: (title: string) => `Loading ${title}`,

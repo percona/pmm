@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { createPage, deleteShare, getShare } from 'api/assistant';
 import { queryInstant, queryRange } from 'api/metrics';
 import { getProblems } from 'api/problems';
@@ -131,8 +137,49 @@ it('says that problems are those of now, and offers no question', async () => {
     screen.getByRole('group', { name: 'Needs attention' })
   ).toHaveTextContent('Always shows what needs attention now.');
   expect(
-    screen.queryByRole('button', { name: /^Ask about/ })
+    screen.queryByRole('button', { name: /^Investigate/ })
   ).not.toBeInTheDocument();
+});
+
+it('copies the page as Markdown, with the data that shows', async () => {
+  vi.mocked(queryInstant).mockImplementation(async (_, expr) =>
+    expr.includes('threads') ? [] : [{ labels: {}, value: 42 }]
+  );
+  renderPage();
+
+  const copy = await screen.findByRole('button', { name: 'Copy as Markdown' });
+  await waitFor(() => expect(copy).toBeEnabled());
+  fireEvent.click(copy);
+
+  expect(await screen.findByText('Copied')).toBeInTheDocument();
+  expect(vi.mocked(navigator.clipboard.writeText)).toHaveBeenCalledWith(
+    `# Overview
+
+- Last hour, until 2026-12-01T12:00:00Z
+- Shared by dba
+
+db1 is slow.
+
+(Written 2026-12-30T12:00:00Z)
+
+- **Uptime** (2026-12-01T11:00:00.000Z to 2026-12-01T12:00:00.000Z)
+  - Value at the end: 42
+
+- **Threads**: No data in this period.
+`
+  );
+});
+
+it('prints the title, the fixed period and who printed it', async () => {
+  renderPage();
+  await screen.findByText('db1 is slow.');
+
+  act(() => void window.dispatchEvent(new Event('beforeprint')));
+
+  expect(
+    screen.getByText('Last hour, until Dec 1, 2026, 12:00 (UTC)')
+  ).toBeInTheDocument();
+  expect(screen.getByText(/^Printed by viewer, /)).toBeInTheDocument();
 });
 
 it.each([

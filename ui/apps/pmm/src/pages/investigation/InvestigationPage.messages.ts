@@ -10,13 +10,14 @@ export const Messages = {
   noText: 'Nothing written yet.',
   noEvidence: 'No evidence was saved.',
   evidenceNote:
-    'As it was when the investigation was saved. The links open the same data in PMM as it is now, with your permissions.',
+    'As it was when the investigation was saved or updated from its chat. The links open the same data in PMM as it is now, with your permissions.',
   resolve: 'Mark as resolved',
   reopen: 'Reopen',
   edit: 'Edit',
-  copy: 'Copy as Markdown',
-  copied: 'Copied',
-  copyFailed: 'Could not copy',
+  ticketLink:
+    'The PMM users who may read this investigation can open the link in it.',
+  privateTicketLink:
+    'Only you can open the link in it, until you share the investigation.',
   delete: 'Delete',
   deleteTitle: 'Delete investigation',
   deleteMessage: (title: string) => `Delete "${title}"? This can't be undone.`,

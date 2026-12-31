@@ -25,11 +25,11 @@ import (
 	"github.com/percona/pmm/managed/models"
 )
 
-// assistantRetention is how long a conversation with the PMM Assistant is kept after its last message, and a page after its last
+// assistantRetention is how long usage of the PMM Assistant is kept, a conversation after its last message, and a page after its last
 // change and after the deletion of its last pin or link.
 const assistantRetention = 90 * 24 * time.Hour
 
-// Assistant cleans up conversations and pages of the PMM Assistant past their retention.
+// Assistant cleans up conversations, pages and usage of the PMM Assistant past their retention.
 type Assistant struct {
 	db *reform.DB
 }
@@ -64,6 +64,10 @@ func (c *Assistant) cleanup(ctx context.Context, l *logrus.Entry) {
 		l.Error(err)
 	}
 	err = c.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error { return models.CleanupOldAssistantPages(tx, olderThan) })
+	if err != nil {
+		l.Error(err)
+	}
+	err = models.CleanupOldAssistantUsage(c.db.WithContext(ctx), olderThan)
 	if err != nil {
 		l.Error(err)
 	}

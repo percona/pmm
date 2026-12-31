@@ -19,6 +19,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/lib/pq"
@@ -47,6 +48,10 @@ func newInvestigationRequest() *assistantv1beta1.CreateInvestigationRequest {
 	}
 }
 
+func newEvent(at time.Time, text string) *assistantv1beta1.TimelineEvent {
+	return &assistantv1beta1.TimelineEvent{Time: timestamppb.New(at), Text: text}
+}
+
 // investigationCalls calls every method for investigations with a valid request.
 func investigationCalls(s *Service) map[string]func(ctx context.Context) error {
 	return map[string]func(ctx context.Context) error{
@@ -56,6 +61,10 @@ func investigationCalls(s *Service) map[string]func(ctx context.Context) error {
 		},
 		"Get": func(ctx context.Context) error {
 			_, err := s.GetInvestigation(ctx, &assistantv1beta1.GetInvestigationRequest{InvestigationId: "i1"})
+			return err
+		},
+		"Similar": func(ctx context.Context) error {
+			_, err := s.ListSimilarInvestigations(ctx, &assistantv1beta1.ListSimilarInvestigationsRequest{InvestigationId: "i1"})
 			return err
 		},
 		"Create": func(ctx context.Context) error {
@@ -105,14 +114,18 @@ func TestCreateInvestigation(t *testing.T) {
 				ID: "c1", UserID: testUserID, UserFilters: testFilters, UserRole: models.AssistantRoleEditor,
 			}))
 		sqlMock.ExpectQuery(`INSERT INTO "assistant_investigations"`).
-			WithArgs(sqlmock.AnyArg(), testUserID, "alice", "Slow orders", "resolved", "s", "r", "f", `[{"kind":"block"}]`, pq.StringArray{"mysql-1"},
-				true, testFilters, 2, true, true, "c1", sqlmock.AnyArg(), sqlmock.AnyArg()).
+			WithArgs(sqlmock.AnyArg(), testUserID, "alice", "Slow orders", "resolved", "s", "r", "f",
+				[]byte(`[{"time":"2026-12-29T10:00:00Z","text":"first"},{"time":"2026-12-29T11:00:00Z","text":"second"}]`), "low", "c",
+				`[{"snapshot":{"queryid":"A1"}}]`, pq.StringArray{"A1"}, pq.StringArray{"mysql-1"}, true, testFilters, 2, true, true, "c1", sqlmock.AnyArg(), sqlmock.AnyArg()).
 			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow("i1"))
 		sqlMock.ExpectCommit()
 
 		req := newInvestigationRequest()
 		req.Title, req.Summary, req.Status = " Slow\x00 orders ", "s\x00", "resolved"
 		req.Shared, req.Drafted, req.ConversationId = true, true, "c1"
+		req.Confidence, req.ConfidenceReason, req.Evidence = "low", "c\x00", `[{"snapshot":{"queryid":"A1"}}]`
+		first, second := time.Date(2026, time.December, 29, 10, 0, 0, 0, time.UTC), time.Date(2026, time.December, 29, 11, 0, 0, 0, time.UTC)
+		req.Timeline = []*assistantv1beta1.TimelineEvent{newEvent(second, "second\x00"), newEvent(first, "first")}
 		res, err := s.CreateInvestigation(t.Context(), req)
 		require.NoError(t, err)
 
@@ -121,8 +134,9 @@ func TestCreateInvestigation(t *testing.T) {
 		assert.Equal(t, &assistantv1beta1.Investigation{
 			InvestigationId: i.InvestigationId, Title: "Slow orders", Status: "resolved", Summary: "s", RootCause: "r", Fix: "f",
 			ServiceNames: []string{"mysql-1"}, Author: "alice", IsAuthor: true, Shared: true, Shareable: true, CanDelete: true, Drafted: true,
-			ConversationId: "c1",
-			CreatedAt:      i.CreatedAt, UpdatedAt: i.CreatedAt,
+			ConversationId: "c1", Confidence: "low", ConfidenceReason: "c",
+			Timeline:  []*assistantv1beta1.TimelineEvent{newEvent(first, "first"), newEvent(second, "second")},
+			CreatedAt: i.CreatedAt, UpdatedAt: i.CreatedAt,
 		}, i)
 	})
 
@@ -197,18 +211,50 @@ func TestCreateInvestigation(t *testing.T) {
 	}
 }
 
-func TestUpdateInvestigationNeedsTitle(t *testing.T) {
+func TestCreateInvestigationNeedsTimes(t *testing.T) {
 	t.Parallel()
 
-	s, _ := newAccessService(t)
-	_, err := s.UpdateInvestigation(t.Context(), &assistantv1beta1.UpdateInvestigationRequest{InvestigationId: "i1", Title: new(" ")})
-	tests.AssertGRPCError(t, status.New(codes.InvalidArgument, "The title can't be empty."), err)
+	for _, event := range []*assistantv1beta1.TimelineEvent{{Text: "t"}, {Time: &timestamppb.Timestamp{Seconds: 1 << 40}}} {
+		s, _ := newAccessService(t)
+		req := newInvestigationRequest()
+		req.Timeline = []*assistantv1beta1.TimelineEvent{event}
+		_, err := s.CreateInvestigation(t.Context(), req)
+		tests.AssertGRPCError(t, status.New(codes.InvalidArgument, "Each event of the timeline needs a valid time."), err)
+	}
+}
+
+func TestUpdateInvestigationInvalid(t *testing.T) {
+	t.Parallel()
+
+	type request = assistantv1beta1.UpdateInvestigationRequest
+	for name, tt := range map[string]struct {
+		req  *request
+		want string
+	}{
+		"Title":    {&request{Title: new(" ")}, "The title can't be empty."},
+		"Evidence": {&request{Evidence: new("{}"), FromConversation: true}, "The evidence must be a JSON array of objects."},
+		"NoChat":   {&request{Evidence: new("[]")}, "New evidence has to come from the chat of the investigation."},
+		"Timeline": {
+			&request{Timeline: &assistantv1beta1.Timeline{Events: []*assistantv1beta1.TimelineEvent{{Text: "t"}}}},
+			"Each event of the timeline needs a valid time.",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			s, _ := newAccessService(t)
+			tt.req.InvestigationId = "i1"
+			_, err := s.UpdateInvestigation(t.Context(), tt.req)
+			tests.AssertGRPCError(t, status.New(codes.InvalidArgument, tt.want), err)
+		})
+	}
 }
 
 // newTestInvestigation returns an investigation that a user saved with what newAccessService can read.
 func newTestInvestigation(userID int) *models.AssistantInvestigation {
 	return &models.AssistantInvestigation{
 		ID: "i1", UserID: userID, Author: "bob", Title: "Slow orders", Status: "open", Summary: "s", RootCause: "r", Fix: "f",
+		Timeline: models.AssistantTimeline{{Time: pinTime, Text: "e"}}, Confidence: "high", ConfidenceReason: "c",
 		Evidence: `[{"kind":"block"}]`, ServiceNames: []string{"mysql-1"}, Shared: true, AuthorFilters: testFilters,
 		AuthorRole: models.AssistantRoleEditor, Shareable: true, ConversationID: new("c1"), CreatedAt: pinTime, UpdatedAt: pinTime,
 	}
@@ -218,8 +264,10 @@ func investigationRows(rows ...*models.AssistantInvestigation) *sqlmock.Rows {
 	res := sqlmock.NewRows(models.AssistantInvestigationTable.Columns())
 	for _, i := range rows {
 		names, _ := i.ServiceNames.Value()
+		queryIDs, _ := i.QueryIDs.Value()
+		timeline, _ := i.Timeline.Value()
 		res.AddRow(i.ID, i.UserID, i.Author, string(i.Title), string(i.Status), string(i.Summary), string(i.RootCause), string(i.Fix),
-			string(i.Evidence), names, i.Shared, string(i.AuthorFilters), int(i.AuthorRole), i.Shareable, i.Drafted, i.ConversationID,
+			timeline, string(i.Confidence), string(i.ConfidenceReason), string(i.Evidence), queryIDs, names, i.Shared, string(i.AuthorFilters), int(i.AuthorRole), i.Shareable, i.Drafted, i.ConversationID,
 			i.CreatedAt, i.UpdatedAt)
 	}
 	return res
@@ -241,6 +289,7 @@ func TestReadInvestigations(t *testing.T) {
 		want.InvestigationId, want.Title, want.Status, want.Summary, want.RootCause, want.Fix = "i1", "Slow orders", "open", "s", "r", "f"
 		want.ServiceNames, want.Author, want.Shared, want.Shareable = []string{"mysql-1"}, "bob", true, true
 		want.CreatedAt, want.UpdatedAt = timestamppb.New(pinTime), timestamppb.New(pinTime)
+		want.Timeline, want.Confidence, want.ConfidenceReason = []*assistantv1beta1.TimelineEvent{newEvent(pinTime, "e")}, "high", "c"
 
 		t.Run("Get"+name, func(t *testing.T) {
 			t.Parallel()
@@ -273,7 +322,34 @@ func TestReadInvestigations(t *testing.T) {
 				TotalItems: 5, TotalPages: 3, Investigations: []*assistantv1beta1.Investigation{want},
 			}, res)
 		})
+
+		t.Run("Similar"+name, func(t *testing.T) {
+			t.Parallel()
+
+			s, sqlMock := newAccessService(t)
+			sqlMock.ExpectQuery(`SELECT .* FROM "assistant_investigations" `+readable+` AND id = \$4`).WithArgs(testUserID, testFilters, 2, "i1").
+				WillReturnRows(investigationRows(newTestInvestigation(testUserID)))
+			sqlMock.ExpectQuery(`WITH this AS .* `+readable+` AND id <> \$4 .* LIMIT \$5`).WithArgs(testUserID, testFilters, 2, "i1", 3).
+				WillReturnRows(investigationRows(newTestInvestigation(tt.userID)))
+
+			res, err := s.ListSimilarInvestigations(t.Context(), &assistantv1beta1.ListSimilarInvestigationsRequest{InvestigationId: "i1"})
+			require.NoError(t, err)
+			assert.Equal(t, &assistantv1beta1.ListSimilarInvestigationsResponse{Investigations: []*assistantv1beta1.Investigation{want}}, res)
+		})
 	}
+
+	t.Run("ListOfChat", func(t *testing.T) {
+		t.Parallel()
+
+		s, sqlMock := newAccessService(t)
+		sqlMock.ExpectQuery(`SELECT COUNT\(\*\) .* AND user_id = \$1 AND conversation_id = \$4`).WithArgs(testUserID, testFilters, 2, "c1").
+			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+		sqlMock.ExpectQuery(`SELECT .* AND user_id = \$1 AND conversation_id = \$4`).WithArgs(testUserID, testFilters, 2, "c1").
+			WillReturnRows(investigationRows())
+		res, err := s.ListInvestigations(t.Context(), &assistantv1beta1.ListInvestigationsRequest{ConversationId: "c1"})
+		require.NoError(t, err)
+		assert.Empty(t, res.Investigations)
+	})
 
 	t.Run("NotFound", func(t *testing.T) {
 		t.Parallel()
@@ -282,18 +358,39 @@ func TestReadInvestigations(t *testing.T) {
 		sqlMock.ExpectQuery(`SELECT .* FROM "assistant_investigations"`).WillReturnRows(investigationRows())
 		tests.AssertGRPCError(t, status.New(codes.NotFound, "Investigation not found."), investigationCalls(s)["Get"](t.Context()))
 	})
+
+	t.Run("SimilarNotFound", func(t *testing.T) {
+		t.Parallel()
+
+		s, sqlMock := newAccessService(t)
+		sqlMock.ExpectQuery(`SELECT .* FROM "assistant_investigations"`).WillReturnRows(investigationRows())
+		tests.AssertGRPCError(t, status.New(codes.NotFound, "Investigation not found."), investigationCalls(s)["Similar"](t.Context()))
+	})
 }
 
 func TestUpdateInvestigation(t *testing.T) {
 	t.Parallel()
 
+	expectInvestigation := func(sqlMock sqlmock.Sqlmock, investigation *models.AssistantInvestigation) {
+		sqlMock.ExpectQuery(`SELECT .* FROM "assistant_investigations" WHERE id = \$1 AND user_id = \$2 FOR UPDATE`).WithArgs("i1", testUserID).
+			WillReturnRows(investigationRows(investigation))
+	}
 	newService := func(t *testing.T, investigation *models.AssistantInvestigation) (*Service, sqlmock.Sqlmock) {
 		t.Helper()
 
 		s, sqlMock := newAccessService(t)
 		sqlMock.ExpectBegin()
-		sqlMock.ExpectQuery(`SELECT .* FROM "assistant_investigations" WHERE id = \$1 AND user_id = \$2 FOR UPDATE`).WithArgs("i1", testUserID).
-			WillReturnRows(investigationRows(investigation))
+		expectInvestigation(sqlMock, investigation)
+		return s, sqlMock
+	}
+	newServiceWithChat := func(t *testing.T, investigation *models.AssistantInvestigation) (*Service, sqlmock.Sqlmock) {
+		t.Helper()
+
+		s, sqlMock := newAccessService(t)
+		sqlMock.ExpectBegin()
+		sqlMock.ExpectExec(`SELECT 1 FROM assistant_conversations .* FOR SHARE`).WithArgs("i1", testUserID).
+			WillReturnResult(sqlmock.NewResult(0, 1))
+		expectInvestigation(sqlMock, investigation)
 		return s, sqlMock
 	}
 
@@ -304,7 +401,7 @@ func TestUpdateInvestigation(t *testing.T) {
 		investigation.AuthorRole = models.AssistantRoleViewer
 		s, sqlMock := newService(t, investigation)
 		sqlMock.ExpectExec(`UPDATE "assistant_investigations" SET`).
-			WithArgs("Slow orders", "open", "s2", "r", "f", false, false, sqlmock.AnyArg(), "i1").
+			WithArgs("Slow orders", "open", "s2", "r", "f", sqlmock.AnyArg(), "high", "c", false, false, sqlmock.AnyArg(), "i1").
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		sqlMock.ExpectCommit()
 
@@ -313,6 +410,46 @@ func TestUpdateInvestigation(t *testing.T) {
 		assert.Equal(t, "s2", res.Investigation.Summary)
 		assert.False(t, res.Investigation.Shared)
 		assert.False(t, res.Investigation.Shareable)
+	})
+
+	t.Run("FromConversation", func(t *testing.T) {
+		t.Parallel()
+
+		for mixed, shared := range map[bool]bool{false: true, true: false} {
+			s, sqlMock := newServiceWithChat(t, newTestInvestigation(testUserID))
+			sqlMock.ExpectQuery(`SELECT .* FROM "assistant_conversations" .* FOR SHARE`).WithArgs("c1", testUserID).
+				WillReturnRows(conversationRows(&models.AssistantConversation{
+					ID: "c1", UserID: testUserID, UserFilters: testFilters, UserRole: models.AssistantRoleEditor, MixedAccess: mixed,
+				}))
+			sqlMock.ExpectExec(`UPDATE "assistant_investigations" SET`).
+				WithArgs("Slow orders", "open", "s", "r", "f", []byte("[]"), "", "c2", `[{"snapshot":{"queryid":"A1"}}]`, pq.StringArray{"A1"},
+					shared, testFilters, 2, shared, sqlmock.AnyArg(), "i1").
+				WillReturnResult(sqlmock.NewResult(0, 1))
+			sqlMock.ExpectCommit()
+
+			res, err := s.UpdateInvestigation(t.Context(), &assistantv1beta1.UpdateInvestigationRequest{
+				InvestigationId: "i1", FromConversation: true, Evidence: new(`[{"snapshot":{"queryid":"A1"}}]`),
+				Timeline: &assistantv1beta1.Timeline{}, Confidence: new(""), ConfidenceReason: new("c2"),
+			})
+			require.NoError(t, err)
+			assert.Empty(t, res.Investigation.Timeline)
+			assert.Empty(t, res.Investigation.Confidence)
+			assert.Equal(t, "c2", res.Investigation.ConfidenceReason)
+			assert.Equal(t, shared, res.Investigation.Shared)
+			assert.Equal(t, shared, res.Investigation.Shareable)
+		}
+	})
+
+	t.Run("ChatGone", func(t *testing.T) {
+		t.Parallel()
+
+		investigation := newTestInvestigation(testUserID)
+		investigation.ConversationID = nil
+		s, sqlMock := newServiceWithChat(t, investigation)
+		sqlMock.ExpectRollback()
+
+		_, err := s.UpdateInvestigation(t.Context(), &assistantv1beta1.UpdateInvestigationRequest{InvestigationId: "i1", FromConversation: true})
+		tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, "This investigation has no saved chat to take newer answers from."), err)
 	})
 
 	t.Run("NotShareable", func(t *testing.T) {

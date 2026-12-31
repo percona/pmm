@@ -4,6 +4,8 @@ import { toRouterPath } from '../../uiState';
 import type { BlockSnapshot } from '../blocks/blocks.types';
 import { parseSnapshot } from '../blocks/parseSnapshot';
 import { SHOW_BLOCK_TOOL } from '../blocks/showBlockTool';
+import { toBlockInput } from '../blocks/toBlockInput';
+import { isPageTool } from '../pages/toolNames';
 import type { PmmPage } from '../pmmPage';
 import { rawText } from '../steps/rawText';
 import { isToolStep, sourcesFromParts, stepLabel } from '../steps/steps';
@@ -69,10 +71,16 @@ export type EvidenceItem = EvidenceBlock | EvidenceStep;
 
 const cut = (value: unknown) => rawText(value).slice(0, MAX_RAW);
 
+interface EvidenceOptions {
+  titles?: Map<string, string>;
+  // The blocks of the pages that the answers made, by the ID of the call.
+  pageBlocks?: Map<string, BlockSnapshot[]>;
+}
+
 // What the answers of a chat rest on: the blocks they drew, and the calls that read data.
 export const evidenceFromMessages = (
   messages: ChatMessage[],
-  titles?: Map<string, string>
+  { titles, pageBlocks }: EvidenceOptions = {}
 ): EvidenceItem[] =>
   messages.flatMap(({ parts, createdAt }) => {
     const steps = new Map(
@@ -89,6 +97,12 @@ export const evidenceFromMessages = (
         return output
           ? [{ type: 'block', snapshot: output as BlockSnapshot }]
           : [];
+      }
+      if (isPageTool(toolName)) {
+        return (pageBlocks?.get(toolCallId) ?? []).map((snapshot) => ({
+          type: 'block',
+          snapshot,
+        }));
       }
       const step = steps.get(toolCallId);
       if (
@@ -117,6 +131,57 @@ export const evidenceFromMessages = (
     });
   });
 
+// Tells the evidence of a chat apart, whatever its data and its times: a chat read again can have others.
+const keyOf = (item: EvidenceItem) => {
+  if (item.type === 'step') {
+    return JSON.stringify([item.label, item.input]);
+  }
+  const {
+    period_from: _,
+    period_to: __,
+    ...input
+  } = toBlockInput(item.snapshot);
+  return JSON.stringify(input);
+};
+
+// The evidence to choose from for an update, in the order of the chat, and what is chosen at first: all that is saved, and
+// the blocks of the newer answers. What the author left out before stays out.
+export const evidenceForUpdate = (
+  saved: EvidenceItem[],
+  older: EvidenceItem[],
+  newer: EvidenceItem[]
+) => {
+  const rest = [...saved];
+  const known = older.map((item) => {
+    const at = rest.findIndex((other) => keyOf(other) === keyOf(item));
+    return at < 0 ? item : rest.splice(at, 1)[0];
+  });
+  return {
+    items: [...rest, ...known, ...newer],
+    chosen: [...saved, ...newer.filter(({ type }) => type === 'block')],
+  };
+};
+
+// Not shown: how many finished answers of its chat an investigation has taken in.
+const answersSchema = z.object({
+  type: z.literal('answers'),
+  count: z.number().int().nonnegative(),
+});
+
+export const toEvidenceJson = (
+  items: EvidenceItem[],
+  answers: number,
+  // Of another version of PMM, which knows them.
+  unreadable: unknown[] = []
+) =>
+  JSON.stringify([
+    ...items,
+    ...unreadable,
+    { type: 'answers', count: answers } satisfies z.output<
+      typeof answersSchema
+    >,
+  ]);
+
 const itemSchema: z.ZodType<EvidenceItem> = z.union([
   stepSchema,
   z.object({
@@ -134,10 +199,20 @@ const itemSchema: z.ZodType<EvidenceItem> = z.union([
 
 // The evidence of a saved investigation, checked: another user or another version of PMM can have written it.
 export const parseEvidence = (json: string) => {
-  const items = JSON.parse(json) as unknown[];
-  const readable = items.flatMap((item) => {
+  const all = JSON.parse(json) as unknown[];
+  const items: EvidenceItem[] = [];
+  const unreadable: unknown[] = [];
+  let answers = 0;
+  for (const item of all) {
     const { data } = itemSchema.safeParse(item);
-    return data ? [data] : [];
-  });
-  return { items: readable, unreadable: items.length - readable.length };
+    const { data: marker } = answersSchema.safeParse(item);
+    if (data) {
+      items.push(data);
+    } else if (marker) {
+      answers = marker.count;
+    } else {
+      unreadable.push(item);
+    }
+  }
+  return { items, answers, unreadable };
 };

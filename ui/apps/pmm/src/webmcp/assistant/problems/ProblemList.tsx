@@ -101,12 +101,16 @@ export const ProblemList: FC<ProblemListProps> = ({
                   <Button
                     size="small"
                     startIcon={<AutoAwesome />}
-                    aria-label={Messages.askAbout(what)}
+                    aria-label={
+                      source === 'alert'
+                        ? Messages.investigateAlert(what)
+                        : Messages.askAbout(what)
+                    }
                     tabIndex={tabIndex}
                     onClick={() => onAsk(problemPrompt(problem))}
                     sx={{ flexShrink: 0 }}
                   >
-                    {Messages.ask}
+                    {source === 'alert' ? Messages.investigate : Messages.ask}
                   </Button>
                 )}
               </Stack>

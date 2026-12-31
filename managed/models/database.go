@@ -1500,6 +1500,40 @@ var databaseSchema = [][]string{
 			ADD COLUMN page_id VARCHAR UNIQUE REFERENCES assistant_pages (id) ON DELETE CASCADE,
 			ADD CONSTRAINT block_xor_page_id CHECK ((block = '') <> (page_id IS NULL))`,
 	},
+	137: {
+		`ALTER TABLE assistant_settings
+			ADD COLUMN ticket_url_template VARCHAR NOT NULL DEFAULT '',
+			ADD COLUMN daily_token_limit BIGINT NOT NULL DEFAULT 0,
+			ADD COLUMN enforce_daily_token_limit BOOLEAN NOT NULL DEFAULT FALSE`,
+		`ALTER TABLE assistant_settings
+			ALTER COLUMN ticket_url_template DROP DEFAULT,
+			ALTER COLUMN daily_token_limit DROP DEFAULT,
+			ALTER COLUMN enforce_daily_token_limit DROP DEFAULT`,
+		`CREATE TABLE assistant_usage (
+			user_id INTEGER NOT NULL,
+			login VARCHAR NOT NULL,
+			day DATE NOT NULL,
+			model VARCHAR NOT NULL,
+			requests BIGINT NOT NULL,
+			requests_without_cost BIGINT NOT NULL,
+			input_tokens BIGINT NOT NULL,
+			cached_tokens BIGINT NOT NULL,
+			output_tokens BIGINT NOT NULL,
+			cost NUMERIC,
+
+			PRIMARY KEY (day, user_id, model)
+		)`,
+		`ALTER TABLE assistant_investigations
+			ADD COLUMN timeline JSONB NOT NULL DEFAULT '[]',
+			ADD COLUMN confidence VARCHAR NOT NULL DEFAULT '',
+			ADD COLUMN confidence_reason TEXT NOT NULL DEFAULT '',
+			ADD COLUMN query_ids VARCHAR[] NOT NULL DEFAULT '{}'`,
+		`ALTER TABLE assistant_investigations
+			ALTER COLUMN timeline DROP DEFAULT,
+			ALTER COLUMN confidence DROP DEFAULT,
+			ALTER COLUMN confidence_reason DROP DEFAULT,
+			ALTER COLUMN query_ids DROP DEFAULT`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

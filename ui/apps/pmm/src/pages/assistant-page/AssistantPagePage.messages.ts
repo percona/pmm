@@ -1,5 +1,3 @@
-import type { PageRange } from 'webmcp/assistant/pages/pageContent';
-
 export const Messages = {
   title: 'Page',
   back: 'PMM Assistant',
@@ -8,19 +6,14 @@ export const Messages = {
   notFoundReason: 'It was deleted, or it belongs to another user.',
   failed: 'PMM could not load this page.',
   range: 'Time range',
-  ranges: {
-    '15m': 'Last 15 minutes',
-    '1h': 'Last hour',
-    '6h': 'Last 6 hours',
-    '24h': 'Last 24 hours',
-    '7d': 'Last 7 days',
-  } satisfies Record<PageRange, string>,
   refresh: 'Refresh',
   pin: 'Pin to Home',
   unpin: 'Unpin',
   share: 'Share',
   askForChange: 'Ask for a change',
   more: 'More actions',
+  ticketLink:
+    'Only you can open the link in it. To give others one, share the page and create the ticket from there.',
   rename: 'Rename',
   renameTitle: 'Rename page',
   delete: 'Delete',

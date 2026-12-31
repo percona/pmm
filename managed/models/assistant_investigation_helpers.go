@@ -16,8 +16,12 @@
 package models
 
 import (
+	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -32,7 +36,15 @@ var (
 	ErrAssistantNotShareable = errors.New("investigation is not shareable")
 	// ErrAssistantChatUnknown means that the investigation can't be shared, since what its author could read during the chat is unknown.
 	ErrAssistantChatUnknown = errors.New("investigation is not from a saved chat")
+	// ErrAssistantChatGone means that the investigation can't take in newer answers, since it has no saved chat.
+	ErrAssistantChatGone = errors.New("investigation has no saved chat")
 )
+
+// maxSimilarAssistantInvestigations is how many investigations FindSimilarAssistantInvestigations returns.
+const maxSimilarAssistantInvestigations = 3
+
+// assistantQueryID matches the ID of a query in Query Analytics.
+var assistantQueryID = regexp.MustCompile(`^[0-9A-Za-z_-]{1,64}$`)
 
 // assistantReadable selects the investigations that a user ($1, with the filters $2 and the role $3) can read: the user's own ones,
 // and the shared ones whose evidence the user could have loaded too.
@@ -53,6 +65,8 @@ type FindAssistantInvestigationsParams struct {
 	Status      AssistantInvestigationStatus
 	ServiceName string
 	Search      AssistantText
+	// ConversationID selects only the user's own investigations, since only their author knows the chat.
+	ConversationID string
 }
 
 func (p FindAssistantInvestigationsParams) conditions(user AssistantUser) (string, []any) {
@@ -76,7 +90,11 @@ func (p FindAssistantInvestigationsParams) conditions(user AssistantUser) (strin
 		add("? = ANY(service_names)", p.ServiceName)
 	}
 	if p.Search != "" {
-		add("strpos(lower(concat_ws(E'\\n', title, summary, root_cause, fix, array_to_string(service_names, E'\\n'))), lower(?)) > 0", p.Search)
+		add("strpos(lower(concat_ws(E'\\n', title, summary, root_cause, fix, confidence_reason, array_to_string(service_names, E'\\n'),"+
+			" (SELECT string_agg(event->>'text', E'\\n') FROM jsonb_array_elements(timeline) event))), lower(?)) > 0", p.Search)
+	}
+	if p.ConversationID != "" {
+		add("user_id = $1 AND conversation_id = ?", p.ConversationID)
 	}
 	return where, args
 }
@@ -94,6 +112,10 @@ func FindAssistantInvestigations(
 		query += fmt.Sprintf(" LIMIT $%d OFFSET $%d", len(args)-1, len(args))
 	}
 
+	return queryAssistantInvestigations(q, query, args)
+}
+
+func queryAssistantInvestigations(q *reform.Querier, query string, args []any) ([]*AssistantInvestigation, error) {
 	rows, err := q.Query(query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to select assistant investigations: %w", err)
@@ -112,6 +134,38 @@ func FindAssistantInvestigations(
 		}
 		investigations = append(investigations, investigation)
 	}
+}
+
+// FindSimilarAssistantInvestigations returns those that a user can read and that share a service with the one with the ID, and also a
+// query in the evidence or enough words of the title and the root cause, the most similar first.
+func FindSimilarAssistantInvestigations(q *reform.Querier, user AssistantUser, id string) ([]*AssistantInvestigation, error) {
+	// words has the word stems of both texts, without stop words and the names of the services. Enough is a third of the shorter
+	// text and one more.
+	query := `
+		WITH this AS (
+			SELECT service_names AS this_services, query_ids AS this_queries, title || E'\n' || root_cause AS this_text
+			FROM assistant_investigations WHERE ` + assistantReadable + ` AND id = $4
+		)
+		SELECT ` + assistantListColumns(AssistantInvestigationTable, "evidence") + `
+		FROM assistant_investigations CROSS JOIN this CROSS JOIN LATERAL (
+			SELECT count(*) FILTER (WHERE in_this AND in_other) AS common,
+				least(count(*) FILTER (WHERE in_this), count(*) FILTER (WHERE in_other)) AS fewer
+			FROM (
+				SELECT word, bool_or(is_this) AS in_this, bool_or(NOT is_this) AS in_other
+				FROM (
+					SELECT unnest(tsvector_to_array(to_tsvector('english', this_text))) AS word, TRUE AS is_this
+					UNION ALL SELECT unnest(tsvector_to_array(to_tsvector('english', title || E'\n' || root_cause))), FALSE
+				) texts
+				WHERE word ~ '[[:alpha:]]{3}'
+					AND word <> ALL((SELECT tsvector_to_array(to_tsvector('english', array_to_string(this_services || service_names, ' '))))::text[])
+				GROUP BY word
+			) words
+		) counts
+		WHERE ` + assistantReadable + ` AND id <> $4 AND service_names && this_services
+			AND (query_ids && this_queries OR common * 3 >= fewer + 3)
+		ORDER BY query_ids && this_queries DESC, common DESC, created_at DESC, id
+		LIMIT $5`
+	return queryAssistantInvestigations(q, query, []any{user.ID, user.Filters, user.Role, id, maxSimilarAssistantInvestigations})
 }
 
 // CountAssistantInvestigations returns how many investigations FindAssistantInvestigations finds on all pages.
@@ -142,6 +196,67 @@ func findAssistantInvestigation(q *reform.Querier, user AssistantUser, id, lock 
 	return investigation, nil
 }
 
+// setAccess sets who can read the investigation from what its author can read now, and could read during its chat, which it removes if
+// the author doesn't have it.
+func (i *AssistantInvestigation) setAccess(tx *reform.TX, author AssistantUser) error {
+	i.AuthorFilters, i.AuthorRole, i.Shareable = author.Filters, author.Role, false
+	if i.ConversationID == nil {
+		return nil
+	}
+	conversation, err := findAssistantConversation(tx.Querier, author.ID, *i.ConversationID, " FOR SHARE")
+	if errors.Is(err, ErrNotFound) {
+		i.ConversationID = nil
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	i.Shareable = author.hasAccessOf(conversation)
+	return nil
+}
+
+// assistantQueryIDs returns the IDs of the queries that a block or a step of the evidence is about, not those in a list of queries.
+func assistantQueryIDs(evidence AssistantText) []string {
+	var items []json.RawMessage
+	err := json.Unmarshal([]byte(evidence), &items)
+	if err != nil {
+		return []string{}
+	}
+	ids := make([]string, 0, len(items))
+	for _, item := range items {
+		var i struct {
+			Snapshot struct {
+				QueryID string `json:"queryid"`
+			} `json:"snapshot"`
+			// The input of a step is a text with a JSON object.
+			Input string `json:"input"`
+		}
+		err = json.Unmarshal(item, &i)
+		if err != nil {
+			continue
+		}
+		id := i.Snapshot.QueryID
+		if i.Input != "" {
+			var input struct {
+				QueryID  string `json:"queryid"`
+				QueryRef struct {
+					QueryID string `json:"queryid"`
+				} `json:"query_ref"`
+			}
+			err = json.Unmarshal([]byte(i.Input), &input)
+			if err != nil {
+				continue
+			}
+			id = cmp.Or(input.QueryID, input.QueryRef.QueryID)
+		}
+		if assistantQueryID.MatchString(id) {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids)
+}
+
 // checkShareable returns why the investigation can't be shared, or nil if it can.
 func (i *AssistantInvestigation) checkShareable() error {
 	switch {
@@ -169,18 +284,10 @@ func CreateAssistantInvestigation(tx *reform.TX, user AssistantUser, investigati
 		return ErrAssistantInvestigationsFull
 	}
 
-	investigation.UserID, investigation.AuthorFilters, investigation.AuthorRole = user.ID, user.Filters, user.Role
-	investigation.Shareable = false
-	if investigation.ConversationID != nil {
-		conversation, err := findAssistantConversation(tx.Querier, user.ID, *investigation.ConversationID, " FOR SHARE")
-		switch {
-		case errors.Is(err, ErrNotFound):
-			investigation.ConversationID = nil
-		case err != nil:
-			return err
-		default:
-			investigation.Shareable = user.hasAccessOf(conversation)
-		}
+	investigation.UserID, investigation.QueryIDs = user.ID, assistantQueryIDs(investigation.Evidence)
+	err = investigation.setAccess(tx, user)
+	if err != nil {
+		return err
 	}
 	if investigation.Shared {
 		err = investigation.checkShareable()
@@ -198,22 +305,67 @@ func CreateAssistantInvestigation(tx *reform.TX, user AssistantUser, investigati
 	return nil
 }
 
-// UpdateAssistantInvestigationParams are the changes of an investigation. Fields that are nil stay unchanged. The evidence and the
-// access of the author can't change, so no change lets more users read the evidence than that access allows.
+// UpdateAssistantInvestigationParams are the changes of an investigation. Fields that are nil stay unchanged.
 type UpdateAssistantInvestigationParams struct {
-	Title     *AssistantText
-	Status    *AssistantInvestigationStatus
-	Summary   *AssistantText
-	RootCause *AssistantText
-	Fix       *AssistantText
-	Shared    *bool
+	Title            *AssistantText
+	Status           *AssistantInvestigationStatus
+	Summary          *AssistantText
+	RootCause        *AssistantText
+	Fix              *AssistantText
+	Timeline         *AssistantTimeline
+	Confidence       *AssistantConfidence
+	ConfidenceReason *AssistantText
+	Shared           *bool
+	// Evidence changes only with FromConversation, because who may read it depends on the chat.
+	Evidence *AssistantText
+	// FromConversation is true if the texts or the evidence take in newer answers of the investigation's chat.
+	FromConversation bool
 }
 
-// UpdateAssistantInvestigation changes a user's investigation, or returns ErrNotFound if it does not exist or is another user's.
-// New texts that the user wrote with another access than the investigation was saved with make it private for good.
+// lockChatOfAssistantInvestigation has to come before the lock of the investigation, as in the deletion of a chat.
+func lockChatOfAssistantInvestigation(tx *reform.TX, user AssistantUser, id string) error {
+	_, err := tx.Exec(`
+		SELECT 1 FROM assistant_conversations
+		WHERE id = (SELECT conversation_id FROM assistant_investigations WHERE id = $1 AND user_id = $2) FOR SHARE`, id, user.ID)
+	if err != nil {
+		return fmt.Errorf("failed to lock the chat of assistant investigation %s: %w", id, err)
+	}
+	return nil
+}
+
+// setTexts takes the texts and the timeline of the changes, and reports whether one of them is new.
+func (i *AssistantInvestigation) setTexts(params *UpdateAssistantInvestigationParams) bool {
+	isNew := false
+	for field, value := range map[*AssistantText]*AssistantText{
+		&i.Title:            params.Title,
+		&i.Summary:          params.Summary,
+		&i.RootCause:        params.RootCause,
+		&i.Fix:              params.Fix,
+		&i.ConfidenceReason: params.ConfidenceReason,
+	} {
+		if value != nil && *value != *field {
+			*field = *value
+			isNew = true
+		}
+	}
+	if params.Timeline != nil && !slices.EqualFunc(*params.Timeline, i.Timeline, AssistantEvent.equal) {
+		i.Timeline = *params.Timeline
+		isNew = true
+	}
+	return isNew
+}
+
+// UpdateAssistantInvestigation changes a user's investigation, and makes it private for good if what is new in it was got with
+// another access than the rest.
 func UpdateAssistantInvestigation(
 	tx *reform.TX, user AssistantUser, id string, params *UpdateAssistantInvestigationParams,
 ) (*AssistantInvestigation, error) {
+	if params.FromConversation {
+		err := lockChatOfAssistantInvestigation(tx, user, id)
+		if err != nil {
+			return nil, err
+		}
+	}
 	investigation := &AssistantInvestigation{}
 	err := tx.SelectOneTo(investigation, "WHERE id = $1 AND user_id = $2 FOR UPDATE", id, user.ID)
 	if errors.Is(err, reform.ErrNoRows) {
@@ -223,19 +375,33 @@ func UpdateAssistantInvestigation(
 		return nil, fmt.Errorf("failed to select assistant investigation %s: %w", id, err)
 	}
 
-	for field, value := range map[*AssistantText]*AssistantText{
-		&investigation.Title:     params.Title,
-		&investigation.Summary:   params.Summary,
-		&investigation.RootCause: params.RootCause,
-		&investigation.Fix:       params.Fix,
-	} {
-		if value == nil || *value == *field {
-			continue
+	columns := []string{
+		"title", "status", "summary", "root_cause", "fix", "timeline", "confidence", "confidence_reason", "shared", "shareable", "updated_at",
+	}
+	if params.FromConversation {
+		wasShareable := investigation.Shareable
+		err = investigation.setAccess(tx, user)
+		if err != nil {
+			return nil, err
 		}
-		*field = *value
-		if !user.hasAccess(investigation.AuthorFilters, investigation.AuthorRole) {
-			investigation.Shared, investigation.Shareable = false, false
+		if investigation.ConversationID == nil {
+			return nil, ErrAssistantChatGone
 		}
+		investigation.Shareable = investigation.Shareable && wasShareable
+		investigation.Shared = investigation.Shared && investigation.Shareable
+		columns = append(columns, "author_filters", "author_role")
+		if params.Evidence != nil {
+			investigation.Evidence, investigation.QueryIDs = *params.Evidence, assistantQueryIDs(*params.Evidence)
+			columns = append(columns, "evidence", "query_ids")
+		}
+	}
+
+	hasNewTexts := investigation.setTexts(params)
+	if hasNewTexts && !user.hasAccess(investigation.AuthorFilters, investigation.AuthorRole) {
+		investigation.Shared, investigation.Shareable = false, false
+	}
+	if params.Confidence != nil {
+		investigation.Confidence = *params.Confidence
 	}
 	if params.Status != nil {
 		investigation.Status = *params.Status
@@ -250,7 +416,7 @@ func UpdateAssistantInvestigation(
 		investigation.Shared = *params.Shared
 	}
 	investigation.UpdatedAt = Now()
-	err = tx.UpdateColumns(investigation, "title", "status", "summary", "root_cause", "fix", "shared", "shareable", "updated_at")
+	err = tx.UpdateColumns(investigation, columns...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to update assistant investigation %s: %w", id, err)
 	}

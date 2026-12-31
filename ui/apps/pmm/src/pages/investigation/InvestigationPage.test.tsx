@@ -7,13 +7,15 @@ import {
 } from '@testing-library/react';
 import {
   deleteInvestigation,
+  getAssistantSettings,
   getInvestigation,
+  listSimilarInvestigations,
   updateInvestigation,
 } from 'api/assistant';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { enqueueSnackbar } from 'notistack';
 import { Route, Routes } from 'react-router-dom';
-import type { Investigation } from 'types/assistant.types';
+import type { AssistantSettings, Investigation } from 'types/assistant.types';
 import { TEST_USER_ADMIN } from 'utils/testStubs';
 import {
   LocationProbe,
@@ -39,6 +41,7 @@ vi.mock('webmcp/assistant/useAssistantAvailable', () => ({
 
 const get = vi.mocked(getInvestigation);
 const update = vi.mocked(updateInvestigation);
+const similar = vi.mocked(listSimilarInvestigations);
 const writeText = vi.fn();
 
 const EVIDENCE = JSON.stringify([
@@ -70,6 +73,15 @@ const READER = {
   author: 'viewer1',
   shared: true,
   conversationId: '',
+};
+
+const FOLLOWED = {
+  timeline: [
+    { time: '2026-12-30T13:00:42Z', text: 'The index was dropped.' },
+    { time: '2026-12-30T13:20:00Z', text: '<b>It got slow.</b>' },
+  ],
+  confidence: 'medium' as const,
+  confidenceReason: 'The plan *fits*.',
 };
 
 const failure = (status: number) =>
@@ -132,6 +144,13 @@ beforeEach(() => {
   get.mockReset();
   answer();
   update.mockReset().mockResolvedValue(INVESTIGATION);
+  similar.mockReset().mockResolvedValue([]);
+  vi.restoreAllMocks();
+  vi.mocked(getAssistantSettings)
+    .mockReset()
+    .mockResolvedValue({
+      ticketUrlTemplate: '',
+    } as AssistantSettings);
   vi.mocked(deleteInvestigation).mockReset().mockResolvedValue(undefined);
   vi.mocked(enqueueSnackbar).mockReset();
   writeText.mockReset().mockResolvedValue(undefined);
@@ -170,6 +189,87 @@ describe('InvestigationPage', () => {
     expect(
       screen.getByText(/^1 item comes from another version of PMM/)
     ).toBeInTheDocument();
+  });
+
+  it('shows the timeline, and how sure the root cause is', async () => {
+    answer(FOLLOWED);
+    await renderPage();
+
+    expect(
+      screen
+        .getAllByRole('heading', { level: 3 })
+        .map(({ textContent }) => textContent)
+    ).toEqual(['Summary', 'Timeline', 'Root cause', 'Fix', 'Evidence']);
+    const [first, second] = within(
+      screen.getByRole('list', { name: 'Timeline' })
+    ).getAllByRole('listitem');
+    expect(first).toHaveTextContent(
+      'Dec 30, 2026, 13:00The index was dropped.'
+    );
+    expect(within(first).getByText('Dec 30, 2026, 13:00')).toHaveAttribute(
+      'datetime',
+      '2026-12-30T13:00:42Z'
+    );
+    expect(second).toHaveTextContent('<b>It got slow.</b>');
+    expect(screen.getByText('Confidence: Medium')).toBeInTheDocument();
+    expect(screen.getByText('The plan *fits*.')).toBeInTheDocument();
+  });
+
+  it('has nothing about a timeline or a confidence without them', async () => {
+    await renderPage();
+
+    expect(
+      screen.queryByRole('heading', { name: 'Timeline' })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Confidence/)).not.toBeInTheDocument();
+  });
+
+  it('links to similar ones, without a root cause that may not be read', async () => {
+    const other = { ...INVESTIGATION, author: 'viewer1' };
+    similar.mockResolvedValue([
+      {
+        ...other,
+        investigationId: 'i2',
+        title: 'Slow items',
+        rootCause: 'No index on `items`. It was dropped.',
+      },
+      {
+        ...other,
+        investigationId: 'i3',
+        title: 'Slow users',
+        status: 'resolved',
+        rootCause: 'Secret.',
+        beyondAccess: true,
+      },
+    ]);
+    await renderPage();
+
+    const link = await screen.findByRole('link', { name: /^Slow items/ });
+    expect(link).toHaveAttribute('href', '/assistant/investigations/i2');
+    expect(link).toHaveTextContent(/Open · db1 · viewer1 · .*14:10/);
+    expect(link).toHaveTextContent(/Root cause: No index on items\.$/);
+    const hidden = screen.getByRole('link', { name: /^Slow users/ });
+    expect(hidden).toHaveTextContent(/Resolved · /);
+    expect(hidden).not.toHaveTextContent(/Root cause|Secret/);
+    expect(similar).toHaveBeenCalledExactlyOnceWith(
+      'i1',
+      expect.any(AbortSignal)
+    );
+  });
+
+  it.each([
+    ['there are none', () => similar.mockResolvedValue([])],
+    ['they can not be loaded', () => similar.mockRejectedValue(failure(500))],
+  ])('has nothing about similar ones when %s', async (_name, set) => {
+    set();
+    await renderPage();
+
+    await waitFor(() => expect(similar).toHaveBeenCalledOnce());
+    expect(
+      screen.queryByRole('heading', { name: 'Similar investigations' })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(enqueueSnackbar).not.toHaveBeenCalled();
   });
 
   it('draws no HTML, images or links to other sites from the texts', async () => {
@@ -336,12 +436,63 @@ describe('InvestigationPage', () => {
       expect(update.mock.calls[0]?.[0]).toEqual({
         investigationId: 'i1',
         title: 'Slow join',
-        summary: INVESTIGATION.summary,
-        rootCause: INVESTIGATION.rootCause,
-        fix: INVESTIGATION.fix,
       })
     );
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  });
+
+  it('lets the author edit the timeline and the confidence', async () => {
+    answer(FOLLOWED);
+    await renderPage();
+    fireEvent.click(button('Edit'));
+    const dialog = await screen.findByRole('dialog');
+    const input = (name: string) => within(dialog).getByLabelText(name);
+    const press = (name: string) =>
+      fireEvent.click(within(dialog).getByRole('button', { name }));
+
+    expect(input('Time of event 1')).toHaveValue('2026-12-30T13:00');
+    press('Remove event 2');
+    expect(within(dialog).queryByLabelText('Event 2')).not.toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('button', { name: 'Add an event' })
+    ).toHaveFocus();
+    press('Add an event');
+    expect(input('Time of event 2')).toHaveFocus();
+    fireEvent.change(input('Event 2'), { target: { value: 'It got worse.' } });
+    fireEvent.change(input('Time of event 2'), { target: { value: '' } });
+    press('Save');
+    expect(
+      await within(dialog).findByText('Enter a date and a time')
+    ).toBeVisible();
+    expect(update).not.toHaveBeenCalled();
+    fireEvent.change(input('Time of event 2'), {
+      target: { value: '2026-12-30T13:30' },
+    });
+
+    fireEvent.mouseDown(
+      within(dialog).getByRole('combobox', {
+        name: /^Confidence in the root cause/,
+      })
+    );
+    fireEvent.click(await screen.findByRole('option', { name: 'High' }));
+    fireEvent.change(
+      within(dialog).getByRole('textbox', {
+        name: 'Reason for the confidence',
+      }),
+      { target: { value: 'The plan shows it.' } }
+    );
+    press('Save');
+
+    await waitFor(() =>
+      expect(update.mock.calls[0]?.[0]).toMatchObject({
+        timeline: [
+          FOLLOWED.timeline[0],
+          { time: '2026-12-30T13:30:00.000Z', text: 'It got worse.' },
+        ],
+        confidence: 'high',
+        confidenceReason: 'The plan shows it.',
+      })
+    );
   });
 
   it('asks before it deletes', async () => {
@@ -381,6 +532,78 @@ describe('InvestigationPage', () => {
       expect(enqueueSnackbar).toHaveBeenCalledWith('Could not copy', {
         variant: 'error',
       })
+    );
+  });
+
+  it('prints with the title on the paper', async () => {
+    const print = vi.spyOn(window, 'print').mockReturnValue();
+    await renderPage();
+
+    fireEvent.click(button('Print or save as PDF'));
+
+    // The other one is the title of the screen, which does not print.
+    expect(
+      screen.getAllByRole('heading', { name: 'Slow orders on db1' })
+    ).toHaveLength(2);
+    expect(screen.getByText(/^Printed by admin, /)).toBeInTheDocument();
+    await waitFor(() => expect(print).toHaveBeenCalledOnce());
+  });
+
+  it('offers no ticket without an address for it', async () => {
+    await renderPage();
+
+    await waitFor(() => expect(getAssistantSettings).toHaveBeenCalled());
+    expect(queryButton('Create ticket')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [false, /^Only you can open the link in it, until you share/],
+    [true, /^The PMM users who may read this investigation can open/],
+  ])(
+    'fills in a ticket, and says who can open its link (shared: %s)',
+    async (shared, help) => {
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      vi.mocked(getAssistantSettings).mockResolvedValue({
+        ticketUrlTemplate:
+          'https://jira.example.com/create?summary={title}&description={text}&url={link}',
+      } as AssistantSettings);
+      answer({ shared });
+      await renderPage();
+
+      const create = await screen.findByRole('button', {
+        name: 'Create ticket',
+      });
+      fireEvent.mouseOver(create);
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(help);
+      fireEvent.click(create);
+
+      const [url, ...target] = open.mock.calls[0];
+      expect(target).toEqual(['_blank', 'noopener,noreferrer']);
+      const { origin, searchParams } = new URL(String(url));
+      expect(origin).toBe('https://jira.example.com');
+      expect(searchParams.get('summary')).toBe('Slow orders on db1');
+      expect(searchParams.get('description')).toContain('## Root cause');
+      expect(searchParams.get('url')).toBe(
+        `${location.origin}${location.pathname}`
+      );
+    }
+  );
+
+  it('says when the address of the ticket can not be used', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    vi.mocked(getAssistantSettings).mockResolvedValue({
+      ticketUrlTemplate: 'javascript:alert("{title}")',
+    } as AssistantSettings);
+    await renderPage();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Create ticket' })
+    );
+
+    expect(open).not.toHaveBeenCalled();
+    expect(enqueueSnackbar).toHaveBeenCalledWith(
+      expect.stringMatching(/^PMM could not make the address of the ticket/),
+      { variant: 'error' }
     );
   });
 

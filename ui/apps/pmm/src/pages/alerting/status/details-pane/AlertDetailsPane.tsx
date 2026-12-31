@@ -1,4 +1,5 @@
 import { FC, useState } from 'react';
+import Button from '@mui/material/Button';
 import CardContent from '@mui/material/CardContent';
 import IconButton from '@mui/material/IconButton';
 import Paper from '@mui/material/Paper';
@@ -7,10 +8,11 @@ import Stack from '@mui/material/Stack';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import Tooltip from '@mui/material/Tooltip';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import KeyboardArrowDownOutlinedIcon from '@mui/icons-material/KeyboardArrowDownOutlined';
 import KeyboardArrowUpOutlinedIcon from '@mui/icons-material/KeyboardArrowUpOutlined';
 import { useEscapeKey } from 'utils/keys.utils';
-import { AlertsTableRow } from '../AlertsPage.types';
+import { AlertRow, AlertsTableRow } from '../AlertsPage.types';
 import AlertDetailsTab from './details/AlertDetailsTab';
 import { Messages } from './AlertDetailsPane.messages';
 import {
@@ -18,16 +20,21 @@ import {
   UseDetailsPaneNavigationResult,
 } from '@percona/peak-ui';
 import RawDataTab from './raw-data/RawDataTab';
+import { isActive } from 'webmcp/assistant/problems/alerts.utils';
+import { Messages as ProblemMessages } from 'webmcp/assistant/problems/problems.messages';
 import { useAlertDetailsPane } from './AlertDetailsPane.utils';
 
 interface Props extends UseDetailsPaneNavigationResult {
   alert?: AlertsTableRow;
   onClose: () => void;
+  // Left out while there is no assistant to ask.
+  onInvestigate?: (alert: AlertRow) => void;
 }
 
 const AlertDetailsPane: FC<Props> = ({
   alert,
   onClose,
+  onInvestigate,
   isFirst,
   isLast,
   next,
@@ -93,6 +100,15 @@ const AlertDetailsPane: FC<Props> = ({
             />
           </Tabs>
           <Stack gap={1} direction="row" alignItems="center">
+            {alert && onInvestigate && isActive(alert.rawAlert.state) && (
+              <Button
+                size="small"
+                startIcon={<AutoAwesomeIcon />}
+                onClick={() => onInvestigate(alert)}
+              >
+                {ProblemMessages.investigate}
+              </Button>
+            )}
             <Tooltip title={Messages.tooltips.previous} arrow>
               <IconButton
                 data-testid="alert-details-pane-prev-button"

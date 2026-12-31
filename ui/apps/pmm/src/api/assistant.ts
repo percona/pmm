@@ -2,6 +2,7 @@ import type {
   AssistantConnectionTest,
   AssistantPage,
   AssistantSettings,
+  AssistantUsage,
   ChangeAssistantSettingsPayload,
   Conversation,
   ConversationMessage,
@@ -9,24 +10,37 @@ import type {
   CreatePagePayload,
   Investigation,
   InvestigationsPage,
+  MyUsage,
   PageShare,
   Pin,
   SavedConversation,
   SavedInvestigation,
   SearchConversationsParams,
   SearchInvestigationsParams,
+  TokenUsage,
   UpdateInvestigationPayload,
   UpdatePagePayload,
+  UsagePeriod,
 } from 'types/assistant.types';
 import { api } from './api';
 
+// An int64 comes as a string.
+type Int64Strings<T, K extends keyof T> = Omit<T, K> & Record<K, string>;
+
 interface AssistantSettingsResponse {
-  settings: AssistantSettings;
+  settings: Int64Strings<AssistantSettings, 'dailyTokenLimit'>;
 }
+
+const toSettings = ({
+  settings,
+}: AssistantSettingsResponse): AssistantSettings => ({
+  ...settings,
+  dailyTokenLimit: Number(settings.dailyTokenLimit),
+});
 
 export const getAssistantSettings = async () => {
   const res = await api.get<AssistantSettingsResponse>('/assistant/settings');
-  return res.data.settings;
+  return toSettings(res.data);
 };
 
 export const changeAssistantSettings = async (
@@ -36,7 +50,7 @@ export const changeAssistantSettings = async (
     '/assistant/settings',
     payload
   );
-  return res.data.settings;
+  return toSettings(res.data);
 };
 
 export const testAssistantConnection = async () => {
@@ -45,6 +59,58 @@ export const testAssistantConnection = async () => {
     {}
   );
   return res.data;
+};
+
+const USAGE_URL = '/assistant/usage';
+
+type TokenUsageResponse = Int64Strings<
+  TokenUsage,
+  Exclude<keyof TokenUsage, 'cost'>
+>;
+
+const toTokenUsage = ({ cost, ...counts }: TokenUsageResponse): TokenUsage => ({
+  requests: Number(counts.requests),
+  requestsWithoutCost: Number(counts.requestsWithoutCost),
+  inputTokens: Number(counts.inputTokens),
+  cachedTokens: Number(counts.cachedTokens),
+  outputTokens: Number(counts.outputTokens),
+  cost,
+});
+
+const withTokenUsage = <T extends { usage: TokenUsageResponse }>({
+  usage,
+  ...item
+}: T) => ({ ...item, usage: toTokenUsage(usage) });
+
+// What the user took on the present UTC day.
+export const getMyUsage = async (signal: AbortSignal): Promise<MyUsage> => {
+  const { data } = await api.get<
+    Int64Strings<MyUsage, 'tokensToday' | 'dailyTokenLimit'>
+  >(`${USAGE_URL}/me`, { signal, disableNotifications: true });
+  return {
+    ...data,
+    tokensToday: Number(data.tokensToday),
+    dailyTokenLimit: Number(data.dailyTokenLimit),
+  };
+};
+
+// What all users took. Only for PMM administrators.
+export const getUsage = async (
+  params: UsagePeriod,
+  signal: AbortSignal
+): Promise<AssistantUsage> => {
+  const { data } = await api.get<{
+    total: TokenUsageResponse;
+    byUser: { userId: number; login: string; usage: TokenUsageResponse }[];
+    byModel: { model: string; usage: TokenUsageResponse }[];
+    byDay: { day: string; usage: TokenUsageResponse }[];
+  }>(USAGE_URL, { params, signal, disableNotifications: true });
+  return {
+    total: toTokenUsage(data.total),
+    byUser: data.byUser.map(withTokenUsage),
+    byModel: data.byModel.map(withTokenUsage),
+    byDay: data.byDay.map(withTokenUsage),
+  };
 };
 
 const CONVERSATIONS_URL = '/assistant/conversations';
@@ -173,6 +239,18 @@ export const getInvestigation = async (
   return res.data;
 };
 
+// Up to 3 that the user can read, the most similar first.
+export const listSimilarInvestigations = async (
+  investigationId: string,
+  signal: AbortSignal
+) => {
+  const res = await api.get<Pick<InvestigationsPage, 'investigations'>>(
+    `${INVESTIGATIONS_URL}/${encodeURIComponent(investigationId)}/similar`,
+    { signal, disableNotifications: true }
+  );
+  return res.data.investigations;
+};
+
 export const createInvestigation = async (
   payload: CreateInvestigationPayload
 ) => {
@@ -185,11 +263,13 @@ export const createInvestigation = async (
 
 export const updateInvestigation = async ({
   investigationId,
+  timeline,
   ...changes
 }: UpdateInvestigationPayload) => {
   const res = await api.put<{ investigation: Investigation }>(
     `${INVESTIGATIONS_URL}/${investigationId}`,
-    changes
+    // In a message of its own, so that no timeline differs from an empty one.
+    { ...changes, ...(timeline && { timeline: { events: timeline } }) }
   );
   return res.data.investigation;
 };

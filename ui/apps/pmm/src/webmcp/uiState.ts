@@ -1,6 +1,7 @@
 import {
   ASSISTANT_PAGES_PATH,
   GRAFANA_SUB_PATH,
+  INVESTIGATE_ALERT_PATH,
   PMM_BASE_PATH,
   PMM_LOGOUT_URL,
 } from 'lib/constants';
@@ -9,6 +10,8 @@ const DASHBOARD_PATH = /^\/graph\/d\/([^/]+)/;
 const ALERT_RULE_PATH = /^\/graph\/alerting\/grafana\/([^/]+)\/view/;
 const ASSISTANT_PAGE_PATH = new RegExp(`^${ASSISTANT_PAGES_PATH}/([^/]+)$`);
 const QAN_UID = 'pmm-qan';
+// Grafana's own rule for a UID.
+export const ALERT_RULE_UID = /^[\w-]{1,40}$/;
 
 export interface UiView {
   path: string;
@@ -45,12 +48,28 @@ const pageOf = (
   return dashboardUid === QAN_UID ? 'qan' : 'dashboard';
 };
 
+// The page that a notification links to. Anyone can write such a link, so only the UID of the rule is taken from it.
+const describeAlertLink = (search: string, title: string): UiView => {
+  const ruleUid = new URLSearchParams(search).get('rule') ?? '';
+  return {
+    path: INVESTIGATE_ALERT_PATH,
+    title,
+    page: 'alert',
+    alert_rule_uid: ALERT_RULE_UID.test(ruleUid) ? ruleUid : undefined,
+    variables: {},
+  };
+};
+
 // Describes the view from the router location, which mirrors the Grafana iframe's URL.
 export const describeView = (
   pathname: string,
   search: string,
   title: string
 ): UiView => {
+  if (pathname.startsWith(INVESTIGATE_ALERT_PATH)) {
+    return describeAlertLink(search, title);
+  }
+
   const params = new URLSearchParams(search);
   const dashboardUid = DASHBOARD_PATH.exec(pathname)?.[1];
   const alertRuleUid = ALERT_RULE_PATH.exec(pathname)?.[1];

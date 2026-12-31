@@ -24,6 +24,13 @@ message Settings {
   string reasoning_effort = 4;
   // True if an API key is stored. The key itself is never returned. Always false for callers who are not administrators.
   bool api_key_set = 5;
+  // Address of the form for a new ticket, with the placeholders {title}, {text} and {link} for the parts of the ticket; empty if there
+  // is none.
+  string ticket_url_template = 6;
+  // Tokens that a user can use on one UTC day, input and output together; 0 for no limit.
+  int64 daily_token_limit = 7;
+  // True if PMM Server refuses the requests of a user who reached daily_token_limit; false if PMM's UI only warns.
+  bool enforce_daily_token_limit = 8;
 }
 
 message GetSettingsRequest {}
@@ -54,6 +61,13 @@ message ChangeSettingsRequest {
     (validate.rules).string.max_len = 4096,
     (extensions.v1.sensitive) = REDACT_TYPE_FULL
   ];
+  // An http or https address with the placeholder {title}, and {text} and {link} if the form takes them. Placeholders can't be in its
+  // scheme or host. An empty string removes it.
+  optional string ticket_url_template = 6 [(validate.rules).string.max_len = 2048];
+  // Tokens that a user can use on one UTC day, input and output together; 0 for no limit.
+  optional int64 daily_token_limit = 7 [(validate.rules).int64.gte = 0];
+  // True to refuse the requests of a user who reached daily_token_limit; false to only warn in PMM's UI.
+  optional bool enforce_daily_token_limit = 8;
 }
 
 message ChangeSettingsResponse {
@@ -67,6 +81,73 @@ message TestConnectionResponse {
   bool ok = 1;
   // Why the test failed; empty if it didn't.
   string reason = 2;
+}
+
+// Usage is what requests to the model provider took.
+message Usage {
+  // Number of requests, also those that failed or were canceled.
+  int64 requests = 1;
+  // Requests that the provider sent no cost for. The cost leaves them out.
+  int64 requests_without_cost = 2;
+  // Tokens that the provider read, with the cached ones.
+  int64 input_tokens = 3;
+  // Input tokens that the provider had in its cache.
+  int64 cached_tokens = 4;
+  // Tokens that the model wrote.
+  int64 output_tokens = 5;
+  // Cost in USD as the provider sent it; not set if it sent none.
+  optional double cost = 6;
+}
+
+message GetMyUsageRequest {}
+
+message GetMyUsageResponse {
+  // Input and output tokens that the caller used on the present UTC day. All service accounts count as one user.
+  int64 tokens_today = 1;
+  // The limit for tokens_today; 0 for no limit.
+  int64 daily_token_limit = 2;
+  // True if PMM Server refuses requests over the limit; false if PMM's UI only warns.
+  bool enforced = 3;
+}
+
+message GetUsageRequest {
+  // First UTC day, such as 2026-12-01. Empty for the 30 days that end with the last day.
+  string from = 1;
+  // Last UTC day, such as 2026-12-30. Empty for the present day.
+  string to = 2;
+}
+
+// UserUsage is the usage of one user.
+message UserUsage {
+  // ID of the Grafana user; 0 for all service accounts together.
+  uint32 user_id = 1;
+  // Login that the user had at the last request; empty for service accounts.
+  string login = 2;
+  Usage usage = 3;
+}
+
+// ModelUsage is the usage of one model.
+message ModelUsage {
+  // The provider's model ID.
+  string model = 1;
+  Usage usage = 2;
+}
+
+// DayUsage is the usage on one day.
+message DayUsage {
+  // UTC day, such as 2026-12-30.
+  string day = 1;
+  Usage usage = 2;
+}
+
+message GetUsageResponse {
+  Usage total = 1;
+  // Users with requests, the most tokens first.
+  repeated UserUsage by_user = 2;
+  // Models with requests, the most tokens first.
+  repeated ModelUsage by_model = 3;
+  // Days with requests, the oldest first.
+  repeated DayUsage by_day = 4;
 }
 
 // Conversation is a saved chat with the PMM Assistant. Only the user who had it can read or change it.
@@ -390,6 +471,21 @@ message DeleteShareRequest {
 
 message DeleteShareResponse {}
 
+// TimelineEvent is something that happened during a problem.
+message TimelineEvent {
+  google.protobuf.Timestamp time = 1 [(validate.rules).timestamp.required = true];
+  string text = 2 [
+    (validate.rules).string.max_len = 500,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
+}
+
+// Timeline is all events of an investigation.
+message Timeline {
+  // Events in any order.
+  repeated TimelineEvent events = 1 [(validate.rules).repeated.max_items = 30];
+}
+
 // Investigation is the saved record of a problem: what it was, its cause and its fix, with the data that shows it.
 message Investigation {
   string investigation_id = 1;
@@ -422,6 +518,12 @@ message Investigation {
   // True if its texts can hold data that the caller could read when it was saved, but can't read now. PMM Assistant doesn't give such
   // texts to the model.
   bool beyond_access = 17;
+  // What happened during the problem, the oldest first.
+  repeated TimelineEvent timeline = 18;
+  // How sure the author is of the root cause: low, medium or high; empty if it is not known.
+  string confidence = 19;
+  // Why the confidence is not higher or lower.
+  string confidence_reason = 20 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
 }
 
 message ListInvestigationsRequest {
@@ -452,6 +554,11 @@ message ListInvestigationsRequest {
   }];
   // Return only investigations about the service with this name.
   string service_name = 6 [(validate.rules).string.max_len = 256];
+  // Return only the caller's own investigations that were saved from this chat.
+  string conversation_id = 7 [(validate.rules).string = {
+    uuid: true
+    ignore_empty: true
+  }];
 }
 
 message ListInvestigationsResponse {
@@ -507,7 +614,7 @@ message CreateInvestigationRequest {
       }
     }
   }];
-  // JSON array of the charts, lists and steps that show the problem. It can't be changed later.
+  // JSON array of the charts, lists and steps that show the problem. It can change later only with what its chat has.
   string evidence = 7 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   // True to let other users read it. It fails without a chat of the caller in conversation_id, and if that chat holds data that the
   // caller read with other permissions.
@@ -516,6 +623,22 @@ message CreateInvestigationRequest {
   bool drafted = 9;
   // The caller's chat that it is saved from, if any.
   string conversation_id = 10;
+  // What happened during the problem, in any order.
+  repeated TimelineEvent timeline = 11 [(validate.rules).repeated.max_items = 30];
+  // How sure the author is of the root cause: low, medium or high; empty if it is not known.
+  string confidence = 12 [(validate.rules).string = {
+    in: [
+      "",
+      "low",
+      "medium",
+      "high"
+    ]
+  }];
+  // Why the confidence is not higher or lower.
+  string confidence_reason = 13 [
+    (validate.rules).string.max_len = 1000,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
 }
 
 message CreateInvestigationResponse {
@@ -549,6 +672,27 @@ message UpdateInvestigationRequest {
   ];
   // True to let other users read it. It fails if the investigation is not shareable.
   optional bool shared = 7;
+  // All events of the new timeline; one without events removes the timeline.
+  Timeline timeline = 8;
+  // low, medium or high; empty if it is not known.
+  optional string confidence = 9 [(validate.rules).string = {
+    in: [
+      "",
+      "low",
+      "medium",
+      "high"
+    ]
+  }];
+  optional string confidence_reason = 10 [
+    (validate.rules).string.max_len = 1000,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
+  // All of the new evidence, as in CreateInvestigationRequest. It needs from_conversation.
+  optional string evidence = 11 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // True if the texts or the evidence take in newer answers of the chat that the investigation was saved from. It fails if that chat
+  // is gone. If the chat holds data that the caller read with other permissions than when the investigation was saved, the
+  // investigation becomes private, and stays so.
+  bool from_conversation = 12;
 }
 
 message UpdateInvestigationResponse {
@@ -561,15 +705,25 @@ message DeleteInvestigationRequest {
 
 message DeleteInvestigationResponse {}
 
-// AssistantService manages the model provider of the PMM Assistant, and what its users save: chats, pages with their links, pins and
-// investigations.
+message ListSimilarInvestigationsRequest {
+  string investigation_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+message ListSimilarInvestigationsResponse {
+  // Up to 3 investigations that the caller can read, without their evidence: first those with the same query in their evidence, then
+  // those with the most words in common, then the newest.
+  repeated Investigation investigations = 1;
+}
+
+// AssistantService manages the model provider of the PMM Assistant, how much of it users take, and what they save: chats, pages with
+// their links, pins and investigations.
 service AssistantService {
   // GetSettings returns the settings of the PMM Assistant.
   rpc GetSettings(GetSettingsRequest) returns (GetSettingsResponse) {
     option (google.api.http) = {get: "/v1/assistant/settings"};
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Get PMM Assistant settings"
-      description: "Returns the model provider that the PMM Assistant uses. Callers who are not administrators get only whether it is on, and its model."
+      description: "Returns the model provider that the PMM Assistant uses. Callers who are not administrators don't get its address, its reasoning effort and whether a key is stored."
     };
   }
   // ChangeSettings changes the settings of the PMM Assistant.
@@ -592,6 +746,22 @@ service AssistantService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Test the PMM Assistant's model provider"
       description: "Sends one short request to the provider with the stored settings."
+    };
+  }
+  // GetMyUsage returns how many tokens the caller used on the present UTC day.
+  rpc GetMyUsage(GetMyUsageRequest) returns (GetMyUsageResponse) {
+    option (google.api.http) = {get: "/v1/assistant/usage/me"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get your own PMM Assistant usage"
+      description: "Returns the tokens that the user who asks used on the present UTC day, and the daily limit."
+    };
+  }
+  // GetUsage returns how much all users used the model provider.
+  rpc GetUsage(GetUsageRequest) returns (GetUsageResponse) {
+    option (google.api.http) = {get: "/v1/assistant/usage"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get PMM Assistant usage"
+      description: "Returns the requests, tokens and cost of a range of UTC days: in total, by user, by model and by day. PMM keeps the usage of 90 days."
     };
   }
   // ListConversations returns the caller's conversations, without their messages.
@@ -824,6 +994,14 @@ service AssistantService {
       description: "Saves an investigation. Only its author can read it, unless it is shared: then users with at least the author's Grafana role can read it too, if they have the same Access Role filters or no limits."
     };
   }
+  // ListSimilarInvestigations returns investigations that the caller can read, about the same service and a similar problem.
+  rpc ListSimilarInvestigations(ListSimilarInvestigationsRequest) returns (ListSimilarInvestigationsResponse) {
+    option (google.api.http) = {get: "/v1/assistant/investigations/{investigation_id}/similar"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "List similar PMM Assistant investigations"
+      description: "Returns up to 3 investigations that the user who asks can read. They have a service in common with this one, and the same query in their evidence or similar words in their title and root cause."
+    };
+  }
   // UpdateInvestigation changes one of the caller's investigations. New texts can hold data that the caller reads with other
   // permissions than when the investigation was saved: then it becomes private, and stays so.
   rpc UpdateInvestigation(UpdateInvestigationRequest) returns (UpdateInvestigationResponse) {
@@ -833,7 +1011,7 @@ service AssistantService {
     };
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Change a PMM Assistant investigation"
-      description: "Changes the texts, the status or the sharing of an investigation of the user who asks. Fields that are not set stay unchanged. If the permissions of the user changed since it was saved, new texts make it private."
+      description: "Changes the texts, the evidence, the status or the sharing of an investigation of the user who asks. Fields that are not set stay unchanged. If the permissions of the user changed since it was saved, new texts and evidence make it private."
     };
   }
   // DeleteInvestigation deletes an investigation of the caller, or for PMM administrators a shared one that they can read.

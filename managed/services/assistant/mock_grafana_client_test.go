@@ -16,23 +16,23 @@ type mockGrafanaClient struct {
 	mock.Mock
 }
 
-// CallerUserID provides a mock function with given fields: ctx, h
-func (_m *mockGrafanaClient) CallerUserID(ctx context.Context, h http.Header) (int, error) {
+// Caller provides a mock function with given fields: ctx, h
+func (_m *mockGrafanaClient) Caller(ctx context.Context, h http.Header) (grafana.User, error) {
 	ret := _m.Called(ctx, h)
 
 	if len(ret) == 0 {
-		panic("no return value specified for CallerUserID")
+		panic("no return value specified for Caller")
 	}
 
-	var r0 int
+	var r0 grafana.User
 	var r1 error
-	if rf, ok := ret.Get(0).(func(context.Context, http.Header) (int, error)); ok {
+	if rf, ok := ret.Get(0).(func(context.Context, http.Header) (grafana.User, error)); ok {
 		return rf(ctx, h)
 	}
-	if rf, ok := ret.Get(0).(func(context.Context, http.Header) int); ok {
+	if rf, ok := ret.Get(0).(func(context.Context, http.Header) grafana.User); ok {
 		r0 = rf(ctx, h)
 	} else {
-		r0 = ret.Get(0).(int)
+		r0 = ret.Get(0).(grafana.User)
 	}
 
 	if rf, ok := ret.Get(1).(func(context.Context, http.Header) error); ok {

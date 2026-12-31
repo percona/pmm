@@ -109,6 +109,7 @@ var rules = map[string]role{
 	"/v1/assistant/pages":             viewer,
 	"/v1/assistant/pins":              viewer,
 	"/v1/assistant/shares":            viewer,
+	"/v1/assistant/usage/me":          viewer,
 	"/v1/ha":                          viewer,
 	"/v1/inventory":                   admin,
 	"/v1/inventory/services:getTypes": viewer,

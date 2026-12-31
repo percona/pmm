@@ -1,5 +1,4 @@
 import AutoAwesome from '@mui/icons-material/AutoAwesome';
-import ContentCopy from '@mui/icons-material/ContentCopy';
 import DeleteOutline from '@mui/icons-material/DeleteOutline';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import Button from '@mui/material/Button';
@@ -15,6 +14,7 @@ import { type FC, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Investigation } from 'types/assistant.types';
 import { useAssistant } from 'webmcp/assistant/assistantContext';
+import { ExportButtons } from 'webmcp/assistant/export/ExportButtons';
 import type { EvidenceItem } from 'webmcp/assistant/investigations/evidence';
 import { toMarkdown } from 'webmcp/assistant/investigations/toMarkdown';
 import { useAssistantAvailable } from 'webmcp/assistant/useAssistantAvailable';
@@ -25,12 +25,14 @@ import { askPrompt } from './InvestigationPage.utils';
 interface InvestigationActionsProps {
   investigation: Investigation;
   evidence: EvidenceItem[];
+  onPrint: () => void;
 }
 
 // What the reader can do with an investigation. Only its author can change it, and PMM administrators can delete a shared one.
 export const InvestigationActions: FC<InvestigationActionsProps> = ({
   investigation,
   evidence,
+  onPrint,
 }) => {
   const {
     investigationId,
@@ -38,6 +40,7 @@ export const InvestigationActions: FC<InvestigationActionsProps> = ({
     status,
     author,
     isAuthor,
+    shared,
     canDelete,
     conversationId,
   } = investigation;
@@ -48,15 +51,6 @@ export const InvestigationActions: FC<InvestigationActionsProps> = ({
   const { mutateAsync: remove } = useDeleteInvestigation();
   const [isEditing, setIsEditing] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(toMarkdown(investigation, evidence));
-      enqueueSnackbar(Messages.copied, { variant: 'success' });
-    } catch {
-      enqueueSnackbar(Messages.copyFailed, { variant: 'error' });
-    }
-  };
 
   const confirmDelete = async () => {
     try {
@@ -70,7 +64,12 @@ export const InvestigationActions: FC<InvestigationActionsProps> = ({
   };
 
   return (
-    <Stack direction="row" flexWrap="wrap" gap={1}>
+    <Stack
+      direction="row"
+      flexWrap="wrap"
+      gap={1}
+      sx={{ displayPrint: 'none' }}
+    >
       {assistantAvailable && (
         <Button
           size="small"
@@ -109,13 +108,12 @@ export const InvestigationActions: FC<InvestigationActionsProps> = ({
           </Button>
         </>
       )}
-      <Button
-        size="small"
-        startIcon={<ContentCopy />}
-        onClick={() => void copy()}
-      >
-        {Messages.copy}
-      </Button>
+      <ExportButtons
+        title={title}
+        toText={() => toMarkdown(investigation, evidence)}
+        onPrint={onPrint}
+        linkHelp={shared ? Messages.ticketLink : Messages.privateTicketLink}
+      />
       {canDelete && (
         <Button
           size="small"

@@ -23,6 +23,8 @@ export const BlockGrid: FC<BlockGridProps> = ({ label, ref, children }) => (
       p: 0,
       listStyle: 'none',
       outline: 'none',
+      // A grid can't break between pages in every browser.
+      '@media print': { display: 'block', '& > li': { mb: 2 } },
     }}
   >
     {children}

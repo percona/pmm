@@ -471,7 +471,7 @@ describe('a new chat', () => {
     });
     await screen.findByRole('group', { name: 'Problems' });
 
-    press('Ask about: db1 is slow');
+    press('Investigate: db1 is slow');
     await answered();
 
     expect(questions()).toEqual([expect.stringContaining('db1 is slow')]);

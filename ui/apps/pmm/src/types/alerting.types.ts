@@ -35,6 +35,17 @@ export interface PrometheusAlertRuleItem {
   state?: PrometheusAlertState;
 }
 
+// A change of an alert's state, as Grafana keeps it in its annotations. The states can carry a reason, such as
+// "Alerting (NoData)".
+export interface AlertStateChange {
+  // In milliseconds.
+  time: number;
+  prevState: string;
+  newState: string;
+  // The alert's labels as name:value, with _ for a colon in either.
+  tags: string[] | null;
+}
+
 export interface PrometheusAlertRuleGroup {
   uid?: string;
   name?: string;

@@ -204,6 +204,16 @@ type ChangeSettingsBody struct {
 
 	// The provider's API key. Unset leaves the stored key unchanged; an empty string removes it.
 	APIKey *string `json:"api_key,omitempty"`
+
+	// An http or https address with the placeholder {title}, and {text} and {link} if the form takes them. Placeholders can't be in its
+	// scheme or host. An empty string removes it.
+	TicketURLTemplate *string `json:"ticket_url_template,omitempty"`
+
+	// Tokens that a user can use on one UTC day, input and output together; 0 for no limit.
+	DailyTokenLimit *string `json:"daily_token_limit,omitempty"`
+
+	// True to refuse the requests of a user who reached daily_token_limit; false to only warn in PMM's UI.
+	EnforceDailyTokenLimit *bool `json:"enforce_daily_token_limit,omitempty"`
 }
 
 // Validate validates this change settings body
@@ -583,6 +593,16 @@ type ChangeSettingsOKBodySettings struct {
 
 	// True if an API key is stored. The key itself is never returned. Always false for callers who are not administrators.
 	APIKeySet bool `json:"api_key_set,omitempty"`
+
+	// Address of the form for a new ticket, with the placeholders {title}, {text} and {link} for the parts of the ticket; empty if there
+	// is none.
+	TicketURLTemplate string `json:"ticket_url_template,omitempty"`
+
+	// Tokens that a user can use on one UTC day, input and output together; 0 for no limit.
+	DailyTokenLimit string `json:"daily_token_limit,omitempty"`
+
+	// True if PMM Server refuses the requests of a user who reached daily_token_limit; false if PMM's UI only warns.
+	EnforceDailyTokenLimit bool `json:"enforce_daily_token_limit,omitempty"`
 }
 
 // Validate validates this change settings OK body settings

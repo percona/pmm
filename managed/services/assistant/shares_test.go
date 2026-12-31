@@ -187,13 +187,15 @@ func TestDeleteShare(t *testing.T) {
 
 			s, sqlMock := newAccessService(t)
 			sqlMock.ExpectBegin()
-			sqlMock.ExpectQuery(`SELECT .* FROM "assistant_shares" WHERE id = \$1 FOR UPDATE`).WithArgs("s1").
+			sqlMock.ExpectQuery(`SELECT .* FROM "assistant_shares" WHERE id = \$1$`).WithArgs("s1").
 				WillReturnRows(sqlmock.NewRows(models.AssistantShareTable.Columns()).AddRow(shareValues(newTestShare(tt.userID))...))
 			if tt.want != nil {
 				sqlMock.ExpectRollback()
 				tests.AssertGRPCError(t, tt.want, pageCalls(s)["DeleteShare"](t.Context()))
 				return
 			}
+			sqlMock.ExpectExec(`UPDATE assistant_pages SET released_at = \$1 WHERE id = \$2`).WithArgs(sqlmock.AnyArg(), "g1").
+				WillReturnResult(sqlmock.NewResult(0, 1))
 			sqlMock.ExpectExec(`DELETE FROM "assistant_shares" WHERE "id" = \$1`).WithArgs("s1").WillReturnResult(sqlmock.NewResult(0, 1))
 			sqlMock.ExpectCommit()
 			require.NoError(t, pageCalls(s)["DeleteShare"](t.Context()))

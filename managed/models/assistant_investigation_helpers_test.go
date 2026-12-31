@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/reform.v1"
@@ -42,6 +43,12 @@ func newAssistantChat(t *testing.T, db *reform.DB, user models.AssistantUser) *s
 	return &id
 }
 
+// testTimeline is a timeline as the database returns it.
+var testTimeline = models.AssistantTimeline{
+	{Time: time.Date(2026, time.December, 30, 14, 6, 0, 0, time.UTC), Text: `Load of "orders" > 5`},
+	{Time: time.Date(2026, time.December, 30, 14, 7, 0, 500, time.UTC), Text: "Deploy"},
+}
+
 func TestAssistantInvestigations(t *testing.T) {
 	sqlDB := testdb.Open(t, models.SkipFixtures, nil)
 	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
@@ -56,7 +63,12 @@ func TestAssistantInvestigations(t *testing.T) {
 		if investigation.ServiceNames == nil {
 			investigation.ServiceNames = []string{}
 		}
-		investigation.Evidence = `[{"kind":"step"}]`
+		if investigation.Timeline == nil {
+			investigation.Timeline = models.AssistantTimeline{}
+		}
+		if investigation.Evidence == "" {
+			investigation.Evidence = `[{"kind":"step"}]`
+		}
 		err := db.InTransaction(func(tx *reform.TX) error {
 			return models.CreateAssistantInvestigation(tx, user, investigation)
 		})
@@ -88,6 +100,7 @@ func TestAssistantInvestigations(t *testing.T) {
 		author := models.AssistantUser{ID: alice, Filters: `["{a=\"1\"}"]`, Role: models.AssistantRoleEditor}
 		i := create(t, author, &models.AssistantInvestigation{
 			Author: "alice", Title: "Slow orders", Summary: "s", RootCause: "r", Fix: "f",
+			Timeline: testTimeline, Confidence: "medium", ConfidenceReason: "c",
 			ServiceNames: []string{"mysql-1", "pg 'a, b'"}, Shared: true, Drafted: true, ConversationID: newAssistantChat(t, db, author),
 		})
 		assert.Equal(t, models.AssistantUser{ID: i.UserID, Filters: i.AuthorFilters, Role: i.AuthorRole}, author)
@@ -122,14 +135,21 @@ func TestAssistantInvestigations(t *testing.T) {
 
 	t.Run("ListAndSearch", func(t *testing.T) {
 		now := models.Now()
+		chat := newAssistantChat(t, db, aliceNow)
 		for n, i := range []*models.AssistantInvestigation{
 			{UserID: alice, Title: "Slow ORDERS", ServiceNames: []string{"mysql-1", "mysql-2"}},
 			{UserID: alice, Title: "Disk", Summary: "100% full", Status: models.AssistantInvestigationStatusResolved, ServiceNames: []string{"pg_1"}},
 			{UserID: alice, Title: "Shared by me", RootCause: "orders index", Shared: true, ServiceNames: []string{"mysql-1"}},
 			{UserID: bob, Title: "Private of Bob", Fix: "orders"},
 			{UserID: bob, Title: "Shared by Bob", Fix: "Add an index on orders", Shared: true, ServiceNames: []string{"mysql-1"}},
+			{
+				UserID: alice, Title: "Locks", ConfidenceReason: "Only one deadlock", ConversationID: chat,
+				Timeline: models.AssistantTimeline{{Text: "Deploy"}, {Text: "First \"<timeout>\""}},
+			},
 		} {
-			i.ConversationID = newAssistantChat(t, db, newAssistantViewer(i.UserID))
+			if i.ConversationID == nil {
+				i.ConversationID = newAssistantChat(t, db, newAssistantViewer(i.UserID))
+			}
 			create(t, newAssistantViewer(i.UserID), i)
 			setUpdatedAt(t, i.ID, now.Add(-time.Duration(n)*time.Minute))
 		}
@@ -139,8 +159,8 @@ func TestAssistantInvestigations(t *testing.T) {
 			params params
 			want   []string
 		}{
-			"All":           {params{}, []string{"Slow ORDERS", "Disk", "Shared by me", "Shared by Bob"}},
-			"Mine":          {params{Scope: "mine"}, []string{"Slow ORDERS", "Disk", "Shared by me"}},
+			"All":           {params{}, []string{"Slow ORDERS", "Disk", "Shared by me", "Shared by Bob", "Locks"}},
+			"Mine":          {params{Scope: "mine"}, []string{"Slow ORDERS", "Disk", "Shared by me", "Locks"}},
 			"Shared":        {params{Scope: "shared"}, []string{"Shared by Bob"}},
 			"Resolved":      {params{Status: "resolved"}, []string{"Disk"}},
 			"Service":       {params{ServiceName: "mysql-1"}, []string{"Slow ORDERS", "Shared by me", "Shared by Bob"}},
@@ -149,7 +169,12 @@ func TestAssistantInvestigations(t *testing.T) {
 			"SearchLiteral": {params{Search: "0%"}, []string{"Disk"}},
 			"SearchService": {params{Search: "PG_1"}, []string{"Disk"}},
 			"SearchNothing": {params{Search: "_1%"}, []string{}},
-			"Everything":    {params{Scope: "mine", Status: "open", ServiceName: "mysql-1", Search: "index"}, []string{"Shared by me"}},
+			"SearchReason":  {params{Search: "DEADLOCK"}, []string{"Locks"}},
+			"SearchEvent":   {params{Search: `"<Timeout>"`}, []string{"Locks"}},
+			// Of the timeline, only the texts are searched.
+			"SearchJSON": {params{Search: "0001-01"}, []string{}},
+			"Chat":       {params{ConversationID: *chat}, []string{"Locks"}},
+			"Everything": {params{Scope: "mine", Status: "open", ServiceName: "mysql-1", Search: "index"}, []string{"Shared by me"}},
 		} {
 			investigations, err := models.FindAssistantInvestigations(q, aliceNow, tt.params, 0, 0)
 			require.NoError(t, err)
@@ -163,10 +188,36 @@ func TestAssistantInvestigations(t *testing.T) {
 			assert.Equal(t, len(tt.want), count, name)
 		}
 
-		page, err := models.FindAssistantInvestigations(q, aliceNow, params{}, 1, 3)
+		page, err := models.FindAssistantInvestigations(q, aliceNow, params{}, 1, 4)
 		require.NoError(t, err)
 		require.Len(t, page, 1)
-		assert.Equal(t, models.AssistantText("Shared by Bob"), page[0].Title)
+		assert.Equal(t, models.AssistantText("Locks"), page[0].Title)
+
+		// Nobody learns that a shared investigation is from a chat that they know the ID of.
+		_, err = db.Exec("UPDATE assistant_investigations SET shared = TRUE")
+		require.NoError(t, err)
+		others, err := models.FindAssistantInvestigations(q, bobNow, params{ConversationID: *chat}, 0, 0)
+		require.NoError(t, err)
+		assert.Empty(t, others)
+		count, err := models.CountAssistantInvestigations(q, bobNow, params{ConversationID: *chat})
+		require.NoError(t, err)
+		assert.Zero(t, count)
+	})
+
+	t.Run("QueryIDs", func(t *testing.T) {
+		i := create(t, aliceNow, &models.AssistantInvestigation{Title: "T", ConversationID: newAssistantChat(t, db, aliceNow)})
+		assert.Empty(t, i.QueryIDs)
+
+		evidence := models.AssistantText(`[{"type":"block","snapshot":{"queryid": "B_2","data":{"queries":[{"queryid":"A1"},{"queryid":"A1"}]}}},` +
+			`{"type":"step","input":"{\n  \"queryid\": \"C-3\"\n}","output":"{\"queryid\":\"D4\"}"},{"type":"step","input":"{\"query_ref\":{\"queryid\":\"E5\"}}"},` +
+			`{"type":"step","input":"{\"queryid\": \"cut"},{"snapshot":{"queryid":5}},{"snapshot":{"queryid":"no id"}},{"queryid":"F6"},7]`)
+		updated, err := update(aliceNow, i.ID, &models.UpdateAssistantInvestigationParams{Evidence: &evidence, FromConversation: true})
+		require.NoError(t, err)
+		assert.Equal(t, pq.StringArray{"B_2", "C-3", "E5"}, updated.QueryIDs)
+		found, err := models.FindAssistantInvestigation(q, aliceNow, i.ID)
+		require.NoError(t, err)
+		assert.Equal(t, updated, found)
+		assert.Equal(t, evidence, found.Evidence)
 	})
 
 	t.Run("Update", func(t *testing.T) {
@@ -186,13 +237,103 @@ func TestAssistantInvestigations(t *testing.T) {
 		updated, err = update(aliceNow, i.ID, &models.UpdateAssistantInvestigationParams{
 			Title: new(models.AssistantText("T2")), Summary: new(models.AssistantText("")), RootCause: new(models.AssistantText("r2")),
 			Fix: new(models.AssistantText("f2")), Shared: new(true),
+			Timeline: &testTimeline, Confidence: new(models.AssistantConfidence("high")), ConfidenceReason: new(models.AssistantText("c2")),
+			// Without the chat, the evidence stays.
+			Evidence: new(models.AssistantText(`[]`)),
 		})
 		require.NoError(t, err)
 		want.Title, want.Summary, want.RootCause, want.Fix, want.Shared = "T2", "", "r2", "f2", true
+		want.Timeline, want.Confidence, want.ConfidenceReason = testTimeline, "high", "c2"
 		want.UpdatedAt = updated.UpdatedAt
 		found, err := models.FindAssistantInvestigation(q, aliceNow, i.ID)
 		require.NoError(t, err)
 		assert.Equal(t, &want, found)
+	})
+
+	t.Run("Similar", func(t *testing.T) {
+		similar := func(t *testing.T, user models.AssistantUser, id string) []string {
+			t.Helper()
+
+			investigations, err := models.FindSimilarAssistantInvestigations(q, user, id)
+			require.NoError(t, err)
+			titles := make([]string, 0, len(investigations))
+			for _, i := range investigations {
+				assert.Empty(t, i.Evidence)
+				titles = append(titles, string(i.Title))
+			}
+			return titles
+		}
+		const evidence = models.AssistantText(`[{"snapshot":{"queryid":"A1"}},{"snapshot":{"queryid":"B2"}}]`)
+		now := models.Now()
+		save := func(t *testing.T, age time.Duration, i *models.AssistantInvestigation) *models.AssistantInvestigation {
+			t.Helper()
+
+			i.ConversationID = newAssistantChat(t, db, newAssistantViewer(i.UserID))
+			create(t, newAssistantViewer(i.UserID), i)
+			_, err := db.Exec("UPDATE assistant_investigations SET created_at = $1 WHERE id = $2", now.Add(-age), i.ID)
+			require.NoError(t, err)
+			return i
+		}
+		orders := func() *models.AssistantInvestigation {
+			return &models.AssistantInvestigation{
+				UserID: alice, Title: "Slow orders on mysql-1", RootCause: "The table orders has no index on customer_id, so MySQL scans it.",
+				Evidence: evidence, ServiceNames: []string{"mysql-1", "mysql-2"},
+			}
+		}
+
+		t.Run("Order", func(t *testing.T) {
+			this := save(t, 0, orders())
+			assert.Empty(t, similar(t, aliceNow, this.ID))
+			save(t, time.Hour, &models.AssistantInvestigation{UserID: alice, Title: "Orders scans again", ServiceNames: []string{"mysql-2"}})
+			save(t, 3*time.Hour, &models.AssistantInvestigation{UserID: alice, Title: "Scanning of tables", ServiceNames: []string{"mysql-1"}})
+			assert.Equal(t, []string{"Orders scans again", "Scanning of tables"}, similar(t, aliceNow, this.ID))
+			save(t, 2*time.Hour, &models.AssistantInvestigation{
+				UserID: bob, Title: "Orders is slow without an index", ServiceNames: []string{"mysql-1"}, Shared: true,
+			})
+			assert.Equal(t, []string{"Orders is slow without an index", "Orders scans again", "Scanning of tables"}, similar(t, aliceNow, this.ID))
+			save(t, 4*time.Hour, &models.AssistantInvestigation{
+				UserID: alice, Title: "CPU", ServiceNames: []string{"mysql-1"}, Evidence: `[{"snapshot":{"queryid":"C3"}},{"snapshot":{"queryid":"B2"}}]`,
+			})
+			assert.Equal(t, []string{"CPU", "Orders is slow without an index", "Orders scans again"}, similar(t, aliceNow, this.ID))
+		})
+
+		t.Run("NotSimilar", func(t *testing.T) {
+			this := save(t, 0, orders())
+			for _, i := range []*models.AssistantInvestigation{
+				{Title: "Slow orders, no index", Evidence: evidence, ServiceNames: []string{"mysql-3"}},
+				{Title: "Slow orders, no index", Evidence: evidence},
+				{Title: "Slow", ServiceNames: []string{"mysql-1"}},
+				// The names of the services and common words are in most texts.
+				{Title: "This is on mysql-1, so it has no mysql-2", ServiceNames: []string{"mysql-1", "mysql-2"}},
+				{Title: "Slow disk", RootCause: "Binary logs of an orders import filled the volume, after replication stopped.", ServiceNames: []string{"mysql-1"}},
+			} {
+				i.UserID = alice
+				save(t, time.Hour, i)
+			}
+			assert.Empty(t, similar(t, aliceNow, this.ID))
+		})
+
+		t.Run("Access", func(t *testing.T) {
+			this := save(t, 0, orders())
+			_, err := db.Exec("UPDATE assistant_investigations SET shared = TRUE")
+			require.NoError(t, err)
+			for title, shared := range map[models.AssistantText]bool{"Slow orders, private of Bob": false, "Slow orders, shared by Bob": true} {
+				i := orders()
+				i.UserID, i.Title, i.Shared = bob, title, shared
+				save(t, time.Hour, i)
+			}
+			beyond := orders()
+			beyond.Title = "Slow orders, as an Editor"
+			editor := models.AssistantUser{ID: alice, Filters: models.AssistantNoFilters, Role: models.AssistantRoleEditor}
+			beyond.Shared, beyond.ConversationID = true, newAssistantChat(t, db, editor)
+			create(t, editor, beyond)
+
+			// Alice still finds what she saved with a higher role, as in her list.
+			assert.ElementsMatch(t, []string{"Slow orders, shared by Bob", "Slow orders, as an Editor"}, similar(t, aliceNow, this.ID))
+			assert.ElementsMatch(t, []string{"Slow orders, shared by Bob", "Slow orders, private of Bob"}, similar(t, bobNow, this.ID))
+			limited := models.AssistantUser{ID: bob + 1, Filters: `["{a=\"1\"}"]`, Role: models.AssistantRoleViewer}
+			assert.Empty(t, similar(t, limited, this.ID))
+		})
 	})
 
 	t.Run("Limit", func(t *testing.T) {
@@ -200,7 +341,7 @@ func TestAssistantInvestigations(t *testing.T) {
 		_, err := db.Exec(`
 			INSERT INTO assistant_investigations
 			SELECT 'i' || n, user_id, author, title, status, summary, root_cause, fix, evidence, service_names, shared, author_filters, author_role,
-				shareable, drafted, conversation_id, created_at, updated_at
+				shareable, drafted, conversation_id, created_at, updated_at, timeline, confidence, confidence_reason, query_ids
 			FROM assistant_investigations, generate_series(2, $1) n`, models.MaxAssistantInvestigations)
 		require.NoError(t, err)
 
@@ -426,7 +567,128 @@ func TestAssistantInvestigationSharing(t *testing.T) {
 		assert.True(t, reads(t, as(bob, none, grafanaAdmin), i.ID))
 	})
 
+	// Newer answers of the chat go into an investigation that the author's old answers stay in.
+	for name, tt := range map[string]struct {
+		// What the author could read when the investigation was saved, and when it takes in newer answers.
+		saved, updated models.AssistantUser
+		// What the author could read each time that the chat went on in between.
+		chat []models.AssistantUser
+		want bool
+	}{
+		"SameAccess":        {author, author, []models.AssistantUser{author}, true},
+		"NoNewerAnswers":    {author, author, nil, true},
+		"WiderAnswers":      {author, author, []models.AssistantUser{as(alice, none, admin)}, false},
+		"NarrowerAnswers":   {author, author, []models.AssistantUser{as(alice, mysql, viewer), author}, false},
+		"WiderNow":          {author, as(alice, none, editor), nil, false},
+		"HigherRoleNow":     {author, as(alice, mysql, admin), nil, false},
+		"NarrowerNow":       {author, as(alice, mysql, viewer), nil, false},
+		"WiderNowAndChat":   {author, as(alice, none, editor), []models.AssistantUser{as(alice, none, editor)}, false},
+		"SavedWithWider":    {as(alice, none, editor), author, nil, false},
+		"SavedWithNarrower": {as(alice, mysql, viewer), author, nil, false},
+	} {
+		for _, shared := range []bool{true, false} {
+			t.Run(fmt.Sprintf("NewerAnswers/%s/Shared=%t", name, shared), func(t *testing.T) {
+				cleanup(t)
+				chat := newAssistantChat(t, db, author)
+				shareable := tt.saved == author
+				i, err := save(tt.saved, shared && shareable, chat)
+				require.NoError(t, err)
+				require.Equal(t, shareable, i.Shareable)
+				for n, user := range tt.chat {
+					require.NoError(t, db.InTransaction(func(tx *reform.TX) error {
+						_, err := models.AppendAssistantMessages(tx, user, *chat, 2*n, newAssistantExchange(uuid.NewString(), "q", "a"))
+						return err
+					}))
+				}
+				readers := []models.AssistantUser{as(bob, mysql, editor), as(bob, none, grafanaAdmin)}
+				for _, reader := range readers {
+					assert.Equal(t, i.Shared, reads(t, reader, i.ID))
+				}
+
+				params := models.UpdateAssistantInvestigationParams{
+					Summary: new(models.AssistantText("new")), Evidence: new(models.AssistantText(`[{}]`)), FromConversation: true,
+				}
+				updated, err := update(tt.updated, i.ID, params)
+				require.NoError(t, err)
+				assert.Equal(t, models.AssistantText("new"), updated.Summary)
+				assert.Equal(t, models.AssistantText(`[{}]`), updated.Evidence)
+				assert.Equal(t, tt.want, updated.Shareable)
+				assert.Equal(t, tt.want && shared, updated.Shared)
+				assert.Equal(t, tt.updated, as(updated.UserID, updated.AuthorFilters, updated.AuthorRole))
+				assert.Equal(t, !tt.want, updated.IsBeyondAccessOf(tt.updated))
+				for _, reader := range readers {
+					assert.Equal(t, tt.want && shared, reads(t, reader, i.ID))
+				}
+				assert.False(t, reads(t, as(bob, postgres, grafanaAdmin), i.ID))
+
+				// Neither the access that the author had nor another update shares it again.
+				params.Shared = new(true)
+				_, err = update(author, i.ID, params)
+				if tt.want {
+					require.NoError(t, err)
+				} else {
+					require.ErrorIs(t, err, models.ErrAssistantNotShareable)
+				}
+				for _, reader := range readers {
+					assert.Equal(t, tt.want, reads(t, reader, i.ID))
+				}
+			})
+		}
+	}
+
+	t.Run("NewerAnswers/NoChat", func(t *testing.T) {
+		cleanup(t)
+		private, err := save(author, false, nil)
+		require.NoError(t, err)
+		shared, err := save(author, true, newAssistantChat(t, db, author))
+		require.NoError(t, err)
+		_, err = db.DeleteFrom(models.AssistantConversationTable, "")
+		require.NoError(t, err)
+
+		for _, i := range []*models.AssistantInvestigation{private, shared} {
+			_, err := update(author, i.ID, models.UpdateAssistantInvestigationParams{
+				Summary: new(models.AssistantText("new")), Evidence: new(models.AssistantText(`[{}]`)), FromConversation: true,
+			})
+			require.ErrorIs(t, err, models.ErrAssistantChatGone)
+			found, err := models.FindAssistantInvestigation(q, author, i.ID)
+			require.NoError(t, err)
+			assert.Equal(t, i.Summary, found.Summary)
+			assert.Equal(t, i.Evidence, found.Evidence)
+			assert.Equal(t, i.Shared, found.Shared)
+		}
+	})
+
+	t.Run("NewerAnswers/AnotherUser", func(t *testing.T) {
+		cleanup(t)
+		i, err := save(author, true, newAssistantChat(t, db, author))
+		require.NoError(t, err)
+		_, err = update(as(bob, none, grafanaAdmin), i.ID, models.UpdateAssistantInvestigationParams{FromConversation: true})
+		require.ErrorIs(t, err, models.ErrNotFound)
+	})
+
 	for name, other := range otherAccesses {
+		for field, params := range map[string]models.UpdateAssistantInvestigationParams{
+			"Timeline":         {Timeline: &testTimeline},
+			"ConfidenceReason": {ConfidenceReason: new(models.AssistantText("new"))},
+		} {
+			t.Run("Edit"+field+"/"+name, func(t *testing.T) {
+				cleanup(t)
+				i, err := save(author, true, newAssistantChat(t, db, author))
+				require.NoError(t, err)
+
+				// The confidence alone holds no data, and neither does what stays as it is.
+				updated, err := update(other, i.ID, models.UpdateAssistantInvestigationParams{
+					Confidence: new(models.AssistantConfidence("low")), Timeline: &i.Timeline, ConfidenceReason: &i.ConfidenceReason,
+				})
+				require.NoError(t, err)
+				assert.True(t, updated.Shared)
+
+				updated, err = update(other, i.ID, params)
+				require.NoError(t, err)
+				assert.False(t, updated.Shared)
+				assert.False(t, updated.Shareable)
+			})
+		}
 		t.Run("Edit/"+name, func(t *testing.T) {
 			cleanup(t)
 			i, err := save(author, true, newAssistantChat(t, db, author))

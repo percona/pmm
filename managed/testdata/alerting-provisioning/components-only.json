@@ -22,6 +22,7 @@
           },
           "annotations": {
             "description": "{{ if $labels.node_name }}VictoriaMetrics on '{{ $labels.node_name }}' is not responding.{{ else }}{{ $values.A.Value }} of the {{ $values.B.Value }} pods of the VictoriaMetrics component '{{ $labels.job }}' are not responding.{{ end }}\nDepending on which component is affected, PMM may stop storing new metrics, stop answering\nqueries, or both. Dashboards and metric-based alerts become unreliable while this lasts.\n\nRemediation steps:\n  1. Find the process or pod of that component that is not running (in Kubernetes, list the pods of that component) and restart it.\n  2. Check free disk space. VictoriaMetrics stops accepting writes when its storage fills up.\n  3. Review the component's logs for out-of-memory kills, which are the most common cause under load.\n  4. Confirm PMM Server can reach the address configured in PMM_VM_URL.\n  5. Once it is back, confirm metrics are arriving again on any dashboard.",
+            "investigate_url": "{{ reReplaceAll \"/graph/?$\" \"\" externalURL }}/pmm-ui/alerting/investigate?rule={{ urlquery $labels.__alert_rule_uid__ }}{{ with or $labels.service_name $values.A.Labels.service_name }}\u0026service={{ urlquery . }}{{ end }}{{ with or $labels.node_name $values.A.Labels.node_name }}\u0026node={{ urlquery . }}{{ end }}",
             "summary": "{{ if $labels.node_name }}PMM VictoriaMetrics is down on '{{ $labels.node_name }}'{{ else }}{{ $values.A.Value }} of {{ $values.B.Value }} PMM VictoriaMetrics '{{ $labels.job }}' pods are down{{ end }}"
           },
           "data": [
@@ -94,6 +95,7 @@
           },
           "annotations": {
             "description": "{{ if $labels.node_name }}The ClickHouse instance on '{{ $labels.node_name }}' that PMM Server stores Query Analytics data in is not responding.{{ else }}{{ $values.A.Value }} of the {{ $values.B.Value }} ClickHouse replicas that PMM stores Query Analytics data in are not responding.{{ end }}\nQuery Analytics may stop collecting and existing QAN data may not be readable while this lasts. Metrics are unaffected.\n\nRemediation steps:\n  1. Find the ClickHouse process or pod that is not running (in Kubernetes, list the ClickHouse pods) and restart it.\n  2. Check free disk space. ClickHouse refuses writes and can shut down when its data directory fills up.\n  3. Review the ClickHouse logs for startup failures, corrupted parts or out-of-memory kills.\n  4. Confirm PMM Server can reach the configured address in PMM_CLICKHOUSE_ADDR.\n  5. Once it is back, confirm new data is arriving on the Query Analytics page.",
+            "investigate_url": "{{ reReplaceAll \"/graph/?$\" \"\" externalURL }}/pmm-ui/alerting/investigate?rule={{ urlquery $labels.__alert_rule_uid__ }}{{ with or $labels.service_name $values.A.Labels.service_name }}\u0026service={{ urlquery . }}{{ end }}{{ with or $labels.node_name $values.A.Labels.node_name }}\u0026node={{ urlquery . }}{{ end }}",
             "summary": "{{ if $labels.node_name }}PMM ClickHouse is down on '{{ $labels.node_name }}'{{ else }}{{ $values.A.Value }} of {{ $values.B.Value }} PMM ClickHouse replicas are down{{ end }}"
           },
           "data": [
@@ -166,6 +168,7 @@
           },
           "annotations": {
             "description": "The Grafana instance on '{{ $labels.instance }}' is not responding.\nThe PMM user interface, dashboards and alert rule evaluation all depend on it. Data collection\ncontinues, so no metrics are lost, but nobody can see them and alerts on that node do not run.\n\nRemediation steps:\n  1. Check the Grafana process or pod on that node and restart it if it has stopped.\n  2. Review the Grafana logs for startup failures. A failed database migration after an upgrade is a common cause.\n  3. Confirm Grafana can reach the PMM PostgreSQL database that holds its configuration.\n  4. Check free disk space and memory on the node.\n  5. Once it is back, confirm the PMM user interface loads and the alert rules are evaluating.",
+            "investigate_url": "{{ reReplaceAll \"/graph/?$\" \"\" externalURL }}/pmm-ui/alerting/investigate?rule={{ urlquery $labels.__alert_rule_uid__ }}{{ with or $labels.service_name $values.A.Labels.service_name }}\u0026service={{ urlquery . }}{{ end }}{{ with or $labels.node_name $values.A.Labels.node_name }}\u0026node={{ urlquery . }}{{ end }}",
             "summary": "PMM Grafana is down on '{{ $labels.instance }}'"
           },
           "data": [
@@ -202,6 +205,7 @@
           },
           "annotations": {
             "description": "The Query Analytics API (qan-api2) on '{{ $labels.instance }}' is not responding.\nQuery Analytics stops accepting new query data from PMM Clients and the Query Analytics page\ncannot load. Metric collection and dashboards are unaffected.\n\nRemediation steps:\n  1. Check the qan-api2 process or pod on that node and restart it if it has stopped.\n  2. Check whether ClickHouse is reachable. qan-api2 fails to start when it cannot connect to its data store.\n  3. Review the qan-api2 logs for startup failures and database migration errors.\n  4. Check free disk space and memory on the node.\n  5. Once it is back, confirm new data is arriving on the Query Analytics page.",
+            "investigate_url": "{{ reReplaceAll \"/graph/?$\" \"\" externalURL }}/pmm-ui/alerting/investigate?rule={{ urlquery $labels.__alert_rule_uid__ }}{{ with or $labels.service_name $values.A.Labels.service_name }}\u0026service={{ urlquery . }}{{ end }}{{ with or $labels.node_name $values.A.Labels.node_name }}\u0026node={{ urlquery . }}{{ end }}",
             "summary": "PMM Query Analytics API is down on '{{ $labels.instance }}'"
           },
           "data": [

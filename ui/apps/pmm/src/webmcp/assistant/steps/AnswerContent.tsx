@@ -5,6 +5,7 @@ import { type FC, useMemo } from 'react';
 import { SaveInvestigation } from '../investigations/SaveInvestigation';
 import { ItemBoundary } from '../ItemBoundary';
 import { OpenAsPage } from '../pages/OpenAsPage';
+import { AnswerTokens } from '../usage/AnswerTokens';
 import { LiveSteps } from './LiveSteps';
 import { Sources } from './Sources';
 import { sourcesFromParts } from './steps';
@@ -39,7 +40,7 @@ const Steps: FC = () => {
   );
 };
 
-// The content of a message, followed by the steps that made it.
+// The content of a message, followed by the steps that made it and what they took.
 export const AnswerContent: FC<ChatMessageContentProps> = ({
   afterContent,
   ...props
@@ -50,6 +51,9 @@ export const AnswerContent: FC<ChatMessageContentProps> = ({
       <>
         <ItemBoundary>
           <Steps />
+        </ItemBoundary>
+        <ItemBoundary>
+          <AnswerTokens />
         </ItemBoundary>
         <ItemBoundary>
           <OpenAsPage />

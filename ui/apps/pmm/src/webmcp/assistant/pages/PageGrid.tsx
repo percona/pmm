@@ -22,7 +22,17 @@ export const PageGrid: FC<PageGridProps> = ({
   renderActions,
   ref,
 }) => (
-  <Box sx={{ containerType: 'inline-size' }}>
+  // Paper has room for one card in a row. A grid and a size container can't break between pages in every browser.
+  <Box
+    sx={{
+      containerType: 'inline-size',
+      '@media print': {
+        containerType: 'normal',
+        '& > ul': { display: 'block' },
+        '& > ul > li': { mb: 2 },
+      },
+    }}
+  >
     <Box
       component="ul"
       ref={ref}

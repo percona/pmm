@@ -15,6 +15,8 @@ export const Messages = {
   notChecked: (parts: string[]) => `Not checked: ${parts.join('; ')}.`,
   ask: 'Ask',
   askAbout: (what: string) => `Ask about: ${what}`,
+  investigate: 'Investigate',
+  investigateAlert: (what: string) => `Investigate: ${what}`,
   open: (what: string) => `Open in PMM: ${what}`,
   since: (time: string) => `since ${time}`,
   severities: {

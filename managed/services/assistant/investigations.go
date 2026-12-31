@@ -19,6 +19,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 
 	"google.golang.org/grpc/codes"
@@ -47,10 +48,11 @@ func (s *Service) ListInvestigations(
 
 	q := s.db.WithContext(ctx)
 	params := models.FindAssistantInvestigationsParams{
-		Scope:       models.AssistantInvestigationScope(req.Scope),
-		Status:      models.AssistantInvestigationStatus(req.Status),
-		ServiceName: string(cleanText(req.ServiceName)),
-		Search:      cleanText(strings.TrimSpace(req.Search)),
+		Scope:          models.AssistantInvestigationScope(req.Scope),
+		Status:         models.AssistantInvestigationStatus(req.Status),
+		ServiceName:    string(cleanText(req.ServiceName)),
+		Search:         cleanText(strings.TrimSpace(req.Search)),
+		ConversationID: req.ConversationId,
 	}
 	total, err := models.CountAssistantInvestigations(q, user, params)
 	if err != nil {
@@ -95,6 +97,31 @@ func (s *Service) GetInvestigation(
 	}, nil
 }
 
+// ListSimilarInvestigations returns investigations that the caller can read and that are like one that the caller can read.
+func (s *Service) ListSimilarInvestigations(
+	ctx context.Context, req *assistantv1beta1.ListSimilarInvestigationsRequest,
+) (*assistantv1beta1.ListSimilarInvestigationsResponse, error) {
+	user, _, err := s.user(ctx)
+	if err != nil {
+		return nil, err
+	}
+	q := s.db.WithContext(ctx)
+	investigation, err := models.FindAssistantInvestigation(q, user, req.InvestigationId)
+	if err != nil {
+		return nil, convertInvestigationError(err)
+	}
+	similar, err := models.FindSimilarAssistantInvestigations(q, user, investigation.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	res := &assistantv1beta1.ListSimilarInvestigationsResponse{Investigations: make([]*assistantv1beta1.Investigation, 0, len(similar))}
+	for _, i := range similar {
+		res.Investigations = append(res.Investigations, convertInvestigation(i, user))
+	}
+	return res, nil
+}
+
 // CreateInvestigation saves a new investigation of the caller, with what the caller can read now.
 func (s *Service) CreateInvestigation(
 	ctx context.Context, req *assistantv1beta1.CreateInvestigationRequest,
@@ -107,29 +134,29 @@ func (s *Service) CreateInvestigation(
 	if err != nil {
 		return nil, err
 	}
-	if len(req.Evidence) > maxEvidenceBytes {
-		return nil, status.Errorf(codes.InvalidArgument, "The evidence can't be larger than %d bytes.", maxEvidenceBytes)
+	evidence, err := parseEvidence(req.Evidence)
+	if err != nil {
+		return nil, err
 	}
-	var items []map[string]json.RawMessage
-	err = json.Unmarshal([]byte(req.Evidence), &items)
-	if err != nil || items == nil {
-		return nil, status.Error(codes.InvalidArgument, "The evidence must be a JSON array of objects.")
-	}
-	if len(items) > maxEvidenceItems {
-		return nil, status.Errorf(codes.InvalidArgument, "The evidence can't have more than %d items.", maxEvidenceItems)
+	timeline, err := parseTimeline(req.Timeline)
+	if err != nil {
+		return nil, err
 	}
 
 	investigation := &models.AssistantInvestigation{
-		Author:       login,
-		Title:        title,
-		Status:       models.AssistantInvestigationStatus(req.Status),
-		Summary:      cleanText(req.Summary),
-		RootCause:    cleanText(req.RootCause),
-		Fix:          cleanText(req.Fix),
-		Evidence:     models.AssistantText(req.Evidence),
-		ServiceNames: make([]string, 0, len(req.ServiceNames)),
-		Shared:       req.Shared,
-		Drafted:      req.Drafted,
+		Author:           login,
+		Title:            title,
+		Status:           models.AssistantInvestigationStatus(req.Status),
+		Summary:          cleanText(req.Summary),
+		RootCause:        cleanText(req.RootCause),
+		Fix:              cleanText(req.Fix),
+		Timeline:         timeline,
+		Confidence:       models.AssistantConfidence(req.Confidence),
+		ConfidenceReason: cleanText(req.ConfidenceReason),
+		Evidence:         evidence,
+		ServiceNames:     make([]string, 0, len(req.ServiceNames)),
+		Shared:           req.Shared,
+		Drafted:          req.Drafted,
 	}
 	for _, name := range req.ServiceNames {
 		investigation.ServiceNames = append(investigation.ServiceNames, string(cleanText(name)))
@@ -155,10 +182,12 @@ func (s *Service) UpdateInvestigation(
 		return nil, err
 	}
 	params := &models.UpdateAssistantInvestigationParams{
-		Summary:   cleanOptionalText(req.Summary),
-		RootCause: cleanOptionalText(req.RootCause),
-		Fix:       cleanOptionalText(req.Fix),
-		Shared:    req.Shared,
+		Summary:          cleanOptionalText(req.Summary),
+		RootCause:        cleanOptionalText(req.RootCause),
+		Fix:              cleanOptionalText(req.Fix),
+		ConfidenceReason: cleanOptionalText(req.ConfidenceReason),
+		Shared:           req.Shared,
+		FromConversation: req.FromConversation,
 	}
 	if req.Title != nil {
 		title, err := parseTitle(*req.Title)
@@ -169,6 +198,26 @@ func (s *Service) UpdateInvestigation(
 	}
 	if req.Status != nil {
 		params.Status = new(models.AssistantInvestigationStatus(*req.Status))
+	}
+	if req.Confidence != nil {
+		params.Confidence = new(models.AssistantConfidence(*req.Confidence))
+	}
+	if req.Timeline != nil {
+		timeline, err := parseTimeline(req.Timeline.Events)
+		if err != nil {
+			return nil, err
+		}
+		params.Timeline = &timeline
+	}
+	if req.Evidence != nil {
+		if !req.FromConversation {
+			return nil, status.Error(codes.InvalidArgument, "New evidence has to come from the chat of the investigation.")
+		}
+		evidence, err := parseEvidence(*req.Evidence)
+		if err != nil {
+			return nil, err
+		}
+		params.Evidence = &evidence
 	}
 
 	var investigation *models.AssistantInvestigation
@@ -200,6 +249,35 @@ func (s *Service) DeleteInvestigation(
 	return &assistantv1beta1.DeleteInvestigationResponse{}, nil
 }
 
+// parseEvidence checks what PMM Server has to know of evidence. The rest is only known to PMM's UI.
+func parseEvidence(evidence string) (models.AssistantText, error) {
+	if len(evidence) > maxEvidenceBytes {
+		return "", status.Errorf(codes.InvalidArgument, "The evidence can't be larger than %d bytes.", maxEvidenceBytes)
+	}
+	var items []map[string]json.RawMessage
+	err := json.Unmarshal([]byte(evidence), &items)
+	if err != nil || items == nil {
+		return "", status.Error(codes.InvalidArgument, "The evidence must be a JSON array of objects.")
+	}
+	if len(items) > maxEvidenceItems {
+		return "", status.Errorf(codes.InvalidArgument, "The evidence can't have more than %d items.", maxEvidenceItems)
+	}
+	return models.AssistantText(evidence), nil
+}
+
+// parseTimeline returns the events in the order of their times.
+func parseTimeline(events []*assistantv1beta1.TimelineEvent) (models.AssistantTimeline, error) {
+	timeline := make(models.AssistantTimeline, 0, len(events))
+	for _, event := range events {
+		if !event.Time.IsValid() {
+			return nil, status.Error(codes.InvalidArgument, "Each event of the timeline needs a valid time.")
+		}
+		timeline = append(timeline, models.AssistantEvent{Time: event.Time.AsTime(), Text: cleanText(event.Text)})
+	}
+	slices.SortStableFunc(timeline, func(a, b models.AssistantEvent) int { return a.Time.Compare(b.Time) })
+	return timeline, nil
+}
+
 func cleanOptionalText(text *string) *models.AssistantText {
 	if text == nil {
 		return nil
@@ -209,22 +287,28 @@ func cleanOptionalText(text *string) *models.AssistantText {
 
 func convertInvestigation(i *models.AssistantInvestigation, user models.AssistantUser) *assistantv1beta1.Investigation {
 	res := &assistantv1beta1.Investigation{
-		InvestigationId: i.ID,
-		Title:           string(i.Title),
-		Status:          string(i.Status),
-		Summary:         string(i.Summary),
-		RootCause:       string(i.RootCause),
-		Fix:             string(i.Fix),
-		ServiceNames:    i.ServiceNames,
-		Author:          i.Author,
-		IsAuthor:        i.UserID == user.ID,
-		Shared:          i.Shared,
-		Shareable:       i.Shareable,
-		CanDelete:       i.CanBeDeletedBy(user),
-		BeyondAccess:    i.IsBeyondAccessOf(user),
-		Drafted:         i.Drafted,
-		CreatedAt:       timestamppb.New(i.CreatedAt),
-		UpdatedAt:       timestamppb.New(i.UpdatedAt),
+		InvestigationId:  i.ID,
+		Title:            string(i.Title),
+		Status:           string(i.Status),
+		Summary:          string(i.Summary),
+		RootCause:        string(i.RootCause),
+		Fix:              string(i.Fix),
+		Timeline:         make([]*assistantv1beta1.TimelineEvent, 0, len(i.Timeline)),
+		Confidence:       string(i.Confidence),
+		ConfidenceReason: string(i.ConfidenceReason),
+		ServiceNames:     i.ServiceNames,
+		Author:           i.Author,
+		IsAuthor:         i.UserID == user.ID,
+		Shared:           i.Shared,
+		Shareable:        i.Shareable,
+		CanDelete:        i.CanBeDeletedBy(user),
+		BeyondAccess:     i.IsBeyondAccessOf(user),
+		Drafted:          i.Drafted,
+		CreatedAt:        timestamppb.New(i.CreatedAt),
+		UpdatedAt:        timestamppb.New(i.UpdatedAt),
+	}
+	for _, event := range i.Timeline {
+		res.Timeline = append(res.Timeline, &assistantv1beta1.TimelineEvent{Time: timestamppb.New(event.Time), Text: string(event.Text)})
 	}
 	if res.IsAuthor && i.ConversationID != nil {
 		res.ConversationId = *i.ConversationID
@@ -238,6 +322,8 @@ func convertInvestigationError(err error) error {
 		return status.Error(codes.NotFound, "Investigation not found.")
 	case errors.Is(err, models.ErrAssistantChatUnknown):
 		return status.Error(codes.FailedPrecondition, "Only an investigation from a saved chat can be shared.")
+	case errors.Is(err, models.ErrAssistantChatGone):
+		return status.Error(codes.FailedPrecondition, "This investigation has no saved chat to take newer answers from.")
 	case errors.Is(err, models.ErrAssistantNotShareable):
 		return status.Error(codes.FailedPrecondition, "This chat holds data that you read with other permissions, so it can't be shared.")
 	case errors.Is(err, models.ErrAssistantInvestigationsFull):

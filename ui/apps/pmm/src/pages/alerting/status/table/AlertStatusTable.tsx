@@ -26,17 +26,21 @@ import {
   filterTriggeredAt,
   getTableRows,
 } from './AlertStatusTable.utils';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import NotificationsOffOutlinedIcon from '@mui/icons-material/NotificationsOffOutlined';
 import NotificationsActiveOutlinedIcon from '@mui/icons-material/NotificationsActiveOutlined';
 import { Messages } from './AlertStatusTable.messages';
 import { useUser } from 'contexts/user';
+import { isActive } from 'webmcp/assistant/problems/alerts.utils';
+import { Messages as ProblemMessages } from 'webmcp/assistant/problems/problems.messages';
 import AlertsStatusEmptyState from './empty-state/AlertsStatusEmptyState';
 
 const AlertStatusTable: FC<AlertStatusTableProps> = ({
   rows,
   onOpenDetail,
+  onInvestigate,
   onNavigableRowsChange,
 }) => {
   const [groupByNodes, setGroupByNodes] = useState(false);
@@ -155,6 +159,23 @@ const AlertStatusTable: FC<AlertStatusTableProps> = ({
             <ListItemText>{Messages.notificationDetails}</ListItemText>
           </MenuItem>,
         ];
+
+        if (onInvestigate && isActive(alert.rawAlert.state)) {
+          items.push(
+            <MenuItem
+              key="investigate"
+              onClick={() => {
+                onInvestigate(alert);
+                closeMenu();
+              }}
+            >
+              <ListItemIcon>
+                <AutoAwesomeIcon />
+              </ListItemIcon>
+              <ListItemText>{ProblemMessages.investigate}</ListItemText>
+            </MenuItem>
+          );
+        }
 
         if (ruleGroupUid) {
           items.push(

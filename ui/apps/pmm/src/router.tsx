@@ -12,6 +12,7 @@ import {
   ASSISTANT_PAGES_PATH,
   ASSISTANT_PATH,
   ASSISTANT_SHARED_PATH,
+  ASSISTANT_USAGE_PATH,
   HOME_PATH,
   INVESTIGATIONS_PATH,
   PMM_NEW_NAV_PATH,
@@ -49,9 +50,11 @@ import { INSIGHT_FILTER_PARAMS } from 'pages/advisors/insights/AdvisorInsights.f
 import { AdvisorRuns } from 'pages/advisors/runs';
 import { RUN_FILTER_PARAMS } from 'pages/advisors/runs/AdvisorRuns.filters';
 import { AdvisorScheduler } from 'pages/advisors/scheduler';
+import { InvestigateAlertPage } from 'pages/alerting/investigate';
 import { AlertsPage } from 'pages/alerting/status';
 import { AssistantPage } from 'pages/assistant';
 import { AssistantPagePage } from 'pages/assistant-page';
+import { AssistantUsagePage } from 'pages/assistant-usage';
 import { HomePage } from 'pages/home';
 import { InvestigationPage } from 'pages/investigation';
 import { InvestigationsPage } from 'pages/investigations';
@@ -116,6 +119,10 @@ const router = createBrowserRouter(
               element: <SharedPagePage />,
             },
             {
+              path: relativeToNav(ASSISTANT_USAGE_PATH),
+              element: <AssistantUsagePage />,
+            },
+            {
               path: relativeToNav(INVESTIGATIONS_PATH),
               element: <InvestigationsPage />,
             },
@@ -142,6 +149,11 @@ const router = createBrowserRouter(
                 {
                   path: 'status',
                   element: <AlertsPage />,
+                },
+                {
+                  // The investigate_url annotation of alert rules has this path.
+                  path: 'investigate',
+                  element: <InvestigateAlertPage />,
                 },
               ],
             },

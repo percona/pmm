@@ -294,15 +294,30 @@ func (c *Client) GetUser(ctx context.Context) (User, error) {
 	return User{ID: u.userID, Login: u.login, Role: u.role.String()}, nil
 }
 
-// CallerUserID returns the ID of the Grafana user, or service account, whose credentials are in the headers of an HTTP request.
-func (c *Client) CallerUserID(ctx context.Context, h http.Header) (int, error) {
+// Caller returns the ID and login of the Grafana user, or service account, whose credentials are in the headers of an HTTP request.
+func (c *Client) Caller(ctx context.Context, h http.Header) (User, error) {
 	authHeaders := make(http.Header)
 	for _, name := range []string{"Authorization", "Cookie"} {
 		if value := h.Get(name); value != "" {
 			authHeaders.Set(name, value)
 		}
 	}
-	return c.getUserID(ctx, authHeaders)
+
+	var u struct {
+		ID    *int   `json:"id"`
+		Login string `json:"login"`
+	}
+	err := c.do(ctx, http.MethodGet, "/api/user", "", authHeaders, nil, &u)
+	if err != nil {
+		return User{}, err
+	}
+	if u.ID == nil {
+		return User{}, errors.New("missing user ID in Grafana response")
+	}
+	if *u.ID == 0 {
+		return User{}, nil
+	}
+	return User{ID: *u.ID, Login: u.Login}, nil
 }
 
 func (c *Client) getUserID(ctx context.Context, authHeaders http.Header) (int, error) {

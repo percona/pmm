@@ -264,6 +264,12 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodGet, "/v1/assistant/shares/s-1", viewer},
 		{http.MethodDelete, "/v1/assistant/shares/s-1", viewer},
 		{http.MethodGet, "/v1/assistant/sharesX", admin},
+		{http.MethodGet, "/v1/assistant/investigations/i-1/similar", viewer},
+		{http.MethodGet, "/v1/assistant/usage/me", viewer},
+		{http.MethodGet, "/v1/assistant/usage", admin},
+		{http.MethodGet, "/v1/assistant/usage/", admin},
+		{http.MethodGet, "/v1/assistant/usage/meX", admin},
+		{http.MethodGet, "/v1/assistant/usage/other", admin},
 		{http.MethodPost, "/assistant.v1beta1.AssistantService/ChangeSettings", grafanaAdmin},
 		// Advisors: editors run checks and schedules, and send test emails to schedule recipients.
 		{http.MethodPost, "/v1/advisors/checks:start", editor},

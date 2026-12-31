@@ -78,17 +78,24 @@ describe('NeedsAttention', () => {
     );
   });
 
-  it('asks the assistant about a problem', async () => {
-    getProblemsMock.mockResolvedValue(found([problem(1)]));
+  it.each<[Partial<Problem>, string, string]>([
+    [
+      { source: 'alert' },
+      'Investigate: Problem 1',
+      'Investigate the alert "Problem 1" on the service "db1".',
+    ],
+    [
+      { source: 'health' },
+      'Ask about: Problem 1',
+      'Look into the problem "Problem 1" on the service "db1"',
+    ],
+  ])('asks the assistant about %j', async (fields, name, prompt) => {
+    getProblemsMock.mockResolvedValue(found([problem(1, fields)]));
     renderSection({ max: 3 });
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Ask about: Problem 1' })
-    );
+    fireEvent.click(await screen.findByRole('button', { name }));
 
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Explain the firing alert "Problem 1" on the service "db1"'
-    );
+    expect(screen.getByRole('status')).toHaveTextContent(prompt);
   });
 
   it('shows the rest of the list in place', async () => {

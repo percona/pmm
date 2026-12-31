@@ -59,19 +59,20 @@ PMM doesn't record who blocks whom. If it happens now, give the user the query: 
 Draw: timeseries of the lock time or the deadlocks.
 Recommend: shorter transactions, the missing index, DDL outside peak hours.`,
 
-  memory: `1. pmm_service_health: memory_available (percent of the node), buffer_pool_miss_ratio on MySQL, cache_hit_ratio on PostgreSQL.
-2. pmm_query_metrics with the node_name from pmm_inventory: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes; rate(node_vmstat_pswpin[5m]). In a container they are the host's, not the container's limit.
+  memory: `1. pmm_service_health: memory_available (percent), buffer_pool_miss_ratio, cache_hit_ratio.
+2. The memory limit, by node_name: node_memory_MemTotal_bytes. With node_type="container" in its labels it is the host's: the limit is container_spec_memory_limit_bytes, only with Kubernetes monitoring (0 or near 2^63 is none). Else PMM can't see it: say so, call the host's an upper bound, and give the command cat /sys/fs/cgroup/memory.max in the container. Steady swap-in, rate(node_vmstat_pswpin[5m]), means that memory is short.
 3. For the service_name:
-- MySQL: mysql_global_variables_innodb_buffer_pool_size; rate(mysql_global_status_innodb_buffer_pool_wait_free[5m]).
-- PostgreSQL: pg_settings_shared_buffers_bytes, pg_settings_work_mem_bytes; sum by (datname) (rate(pg_stat_database_temp_bytes[5m])).
-- MongoDB: mongodb_mongod_wiredtiger_cache_bytes{type="total"} / ignoring (type) mongodb_mongod_wiredtiger_cache_max_bytes.
+- MySQL: mysql_global_variables_innodb_buffer_pool_size, mysql_global_status_innodb_buffer_pool_bytes_data (how full), sum(mysql_info_schema_table_size{component!="data_free"}) (the data), mysql_global_variables_max_connections.
+- PostgreSQL: pg_settings_shared_buffers_bytes, pg_settings_work_mem_bytes, pg_settings_max_connections, rate(pg_stat_database_temp_bytes[5m]).
+- MongoDB: mongodb_mongod_wiredtiger_cache_bytes{type="total"}, mongodb_mongod_wiredtiger_cache_max_bytes.
 Conclude:
-- PMM's alert templates fire under 20% available and over 80% of swap. Used swap without swap-in is harmless; steady swap-in slows every query.
-- MySQL miss ratio over 1% with high disk reads, or any wait_free: the buffer pool is too small for the active data, or a query scans it out: load the guide slow_query first.
-- PostgreSQL temp bytes: queries don't fit in work_mem; pmm_top_queries order_by temp_blks_written finds them.
-- MongoDB cache over 95%: the operations themselves have to evict.
+- MySQL miss ratio over 1% with high disk reads: too small, or a query scans it out (guide slow_query). Not full, or larger than the data: more gains nothing.
+- PostgreSQL temp bytes: work_mem is too small. MongoDB cache over 95%: too small.
 Draw: timeseries of the available memory.
-Recommend: fix the query before the setting. Give the new size with the memory it takes: work_mem counts per sort and per connection. innodb_buffer_pool_size changes online, shared_buffers needs a restart.`,
+Recommend: name the limit, the current setting and a new value. Cache + memory per connection x max_connections + 20% must fit the limit.
+- MySQL: SET PERSIST innodb_buffer_pool_size (8.0 and later), online.
+- PostgreSQL: ALTER SYSTEM SET shared_buffers, 25% of the limit, and restart. work_mem is per sort.
+- MongoDB: cacheSizeGB, by default 50% of the memory less 1 GB.`,
 
   disk: `1. pmm_service_health: min_space_available (percent), disk_read_latency and disk_write_latency (seconds). no_data: a remote service, whose disk PMM can't see.
 2. Space, with the node_name from pmm_inventory: node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"} / node_filesystem_size_bytes by mountpoint; predict_linear(node_filesystem_avail_bytes[6h], 86400) < 0 is full within a day.

@@ -10,6 +10,7 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { useUser } from 'contexts/user';
 import { useAssistantSettings } from 'hooks/api/useAssistant';
+import { ASSISTANT_SETTINGS_PATH } from 'lib/constants';
 import { type FC, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AssistantButton } from './AskAboutThis';
@@ -20,7 +21,6 @@ import { ChatLoader } from './history/ChatLoader';
 import { useAssistantAvailable } from './useAssistantAvailable';
 
 const PANEL_WIDTH = 440;
-const ASSISTANT_SETTINGS_PATH = '/settings/ai-clients#pmm-assistant';
 
 // A chat panel where the model set up by an administrator answers with the WebMCP tools this tab registers.
 export const Assistant: FC = () => {

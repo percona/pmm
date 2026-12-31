@@ -2,6 +2,7 @@ import {
   AlertEvalResponse,
   AlertmanagerAlert,
   AlertmanagerSilence,
+  AlertStateChange,
   GrafanaAlertQuery,
   GrafanaRulerRuleDTO,
   BatchUpdateThresholdsResponse,
@@ -16,6 +17,31 @@ export const getPrometheusAlertRules = async () => {
   const response = await grafanaApi.get<PrometheusAlertRulesResponse>(
     '/prometheus/grafana/api/v1/rules'
   );
+  return response.data;
+};
+
+// One rule with its alerts, or null without one that the user can read.
+export const getAlertRule = async (uid: string, signal?: AbortSignal) => {
+  const response = await grafanaApi.get<PrometheusAlertRulesResponse>(
+    '/prometheus/grafana/api/v1/rules',
+    { params: { rule_uid: uid }, signal }
+  );
+  return (
+    response.data.data.groups
+      .flatMap(({ rules }) => rules)
+      .find((rule) => rule.uid === uid) ?? null
+  );
+};
+
+// The last state changes of a rule's alerts, newest first.
+export const getAlertStateChanges = async (
+  ruleUid: string,
+  signal?: AbortSignal
+) => {
+  const response = await grafanaApi.get<AlertStateChange[]>('/annotations', {
+    params: { alertUID: ruleUid, limit: 100 },
+    signal,
+  });
   return response.data;
 };
 

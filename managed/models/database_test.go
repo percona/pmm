@@ -601,6 +601,39 @@ func TestDatabaseMigrations(t *testing.T) {
 		require.NoError(t, err)
 		assert.Zero(t, count)
 	})
+
+	t.Run("rows of the assistant get the values of new columns once", func(t *testing.T) {
+		sqlDB := testdb.Open(t, models.SkipFixtures, new(136))
+		t.Cleanup(func() {
+			assert.NoError(t, sqlDB.Close())
+		})
+
+		_, err := sqlDB.ExecContext(t.Context(), `
+			INSERT INTO assistant_investigations (id, user_id, author, title, status, summary, root_cause, fix, evidence, service_names, shared,
+				author_filters, author_role, shareable, drafted, created_at, updated_at)
+			VALUES ('i1', 7, 'alice', 'T', 'open', '', '', '', '[]', '{}', false, '[]', 1, false, false, now(), now())`)
+		require.NoError(t, err)
+
+		testdb.SetupDB(t, sqlDB, models.SkipFixtures, new(137))
+
+		var timeline, confidence, reason, queryIDs, template string
+		var limit int
+		var enforced bool
+		err = sqlDB.QueryRowContext(t.Context(), `
+			SELECT timeline, confidence, confidence_reason, query_ids, ticket_url_template, daily_token_limit, enforce_daily_token_limit
+			FROM assistant_investigations, assistant_settings`).
+			Scan(&timeline, &confidence, &reason, &queryIDs, &template, &limit, &enforced)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"[]", "", "", "{}", ""}, []string{timeline, confidence, reason, queryIDs, template})
+		assert.Zero(t, limit)
+		assert.False(t, enforced)
+
+		var defaults int
+		err = sqlDB.QueryRowContext(t.Context(), `
+			SELECT count(*) FROM information_schema.columns WHERE table_name LIKE 'assistant\_%' AND column_default IS NOT NULL`).Scan(&defaults)
+		require.NoError(t, err)
+		assert.Zero(t, defaults)
+	})
 }
 
 func TestSetupDBKeepsRolePasswordOutOfPgStatStatements(t *testing.T) {

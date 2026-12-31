@@ -49,7 +49,7 @@ const renderCard = (
         isLoading: false,
         user: {
           ...user,
-          preferences: { ...user.preferences, timezone: 'UTC' },
+          preferences: { timezone: 'UTC', ...user.preferences },
         },
       }}
     >
@@ -93,35 +93,80 @@ describe('BlockCard', () => {
     );
   });
 
-  it('draws a chart with its legend, threshold and the series left out', () => {
+  // The text of each row of the table that is the legend of the chart.
+  const seriesRows = () =>
+    within(screen.getByRole('table', { name: 'Series of the chart' }))
+      .getAllByRole<HTMLTableRowElement>('row')
+      .map(({ cells }) => [...cells].map((cell) => cell.textContent));
+
+  it('draws a chart with the numbers of each series, the threshold and the series left out', () => {
     const { container } = renderCard(timeseries);
 
     expect(container.querySelectorAll('.MuiLineChart-line')).toHaveLength(2);
+    expect(seriesRows()).toEqual([
+      ['Series', 'Min', 'Avg', 'Max', 'Last'],
+      ['<b>db1</b>', '1 ops/s', '1.5 ops/s', '2 ops/s', '2 ops/s'],
+      ['db2', '3 ops/s', '3.5 ops/s', '4 ops/s', '4 ops/s'],
+    ]);
     expect(
-      screen.getAllByRole('listitem').map((item) => item.textContent)
-    ).toEqual(['<b>db1</b>', 'db2', 'Limit']);
+      screen.getByText('Dashed line: Limit, 3 ops/s.')
+    ).toBeInTheDocument();
     expect(
       screen.getByText('Showing the 2 highest of 18 series.')
     ).toBeInTheDocument();
+    expect(screen.queryByText(/changed at/i)).not.toBeInTheDocument();
+  });
+
+  const steps = (names: string[]): BlockSnapshot<'timeseries'> => ({
+    ...timeseries,
+    data: {
+      ...timeseries.data,
+      series: names.map((name) => ({
+        name,
+        points: Array.from({ length: 20 }, (_, i) => [
+          Date.parse('2026-12-30T13:55:00Z') / 1000 + i * 60,
+          i < 10 ? 5 : 12,
+        ]),
+      })),
+    },
+  });
+
+  it('says when the level of a series changed, in the time zone of the user', () => {
+    renderCard(steps(['db1']), {
+      ...TEST_USER_ADMIN,
+      preferences: { ...TEST_USER_ADMIN.preferences, timezone: 'Asia/Tokyo' },
+    });
+
+    expect(
+      screen.getByText('Changed at 23:05: 5 ops/s to 12 ops/s')
+    ).toBeInTheDocument();
+  });
+
+  it('names the series that changed when there are several', () => {
+    renderCard(steps(['db1', 'db2']));
+
+    for (const name of ['db1', 'db2']) {
+      expect(
+        screen.getByText(`${name} changed at 14:05: 5 ops/s to 12 ops/s`)
+      ).toBeInTheDocument();
+    }
   });
 
   it.each([
-    [16, ['<b>db1</b>', 'db2', 'Limit'], false],
-    [1000, ['<b>db1</b>', 'db2'], true],
+    [16, 'Dashed line: Limit, 16 ops/s.', 1],
+    [1000, 'Limit: 1k ops/s, far above this chart.', 0],
   ])(
     'keeps a threshold of %d off the chart when it would flatten the lines',
-    (value, legend, far) => {
-      renderCard({
+    (value, note, lines) => {
+      const { container } = renderCard({
         ...timeseries,
         data: { ...timeseries.data, threshold: { value, label: 'Limit' } },
       });
 
+      expect(screen.getByText(note)).toBeInTheDocument();
       expect(
-        screen.getAllByRole('listitem').map((item) => item.textContent)
-      ).toEqual(legend);
-      expect(
-        screen.queryAllByText('Limit: 1k ops/s, far above this chart.')
-      ).toHaveLength(far ? 1 : 0);
+        container.querySelectorAll('.MuiChartsReferenceLine-root')
+      ).toHaveLength(lines);
     }
   );
 
@@ -183,7 +228,7 @@ describe('BlockCard', () => {
     expect(card).toHaveTextContent('Showing the first 1 of 4.');
     expect(card).toHaveTextContent('Not checked: Query Analytics (it failed).');
     expect(
-      within(card).getByRole('button', { name: 'Ask about: Down' })
+      within(card).getByRole('button', { name: 'Investigate: Down' })
     ).toBeInTheDocument();
     expect(
       within(card).getByRole('link', { name: 'Open the full list' })
@@ -194,7 +239,7 @@ describe('BlockCard', () => {
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Down');
     expect(
-      within(dialog).queryByRole('button', { name: 'Ask about: Down' })
+      within(dialog).queryByRole('button', { name: 'Investigate: Down' })
     ).not.toBeInTheDocument();
   });
 
@@ -204,7 +249,7 @@ describe('BlockCard', () => {
 
     expect(screen.getByRole('group')).toHaveTextContent('Down');
     expect(
-      screen.queryByRole('button', { name: 'Ask about: Down' })
+      screen.queryByRole('button', { name: 'Investigate: Down' })
     ).not.toBeInTheDocument();
   });
 

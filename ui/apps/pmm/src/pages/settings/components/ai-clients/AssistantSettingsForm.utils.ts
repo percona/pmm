@@ -2,20 +2,21 @@ import type {
   AssistantSettings,
   ChangeAssistantSettingsPayload,
 } from 'types/assistant.types';
+import {
+  isTicketUrlTemplate,
+  parseHttpUrl,
+} from 'webmcp/assistant/export/ticketUrl';
 import { z } from 'zod';
 import { Messages } from './AssistantSettingsForm.messages';
 
 // A select shows its label over an empty value, so the provider's default has a name in the form.
 export const REASONING_EFFORTS = ['default', 'low', 'medium', 'high'] as const;
 
-const parseHttpUrl = (value: string) => {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url : null;
-  } catch {
-    return null;
-  }
-};
+// What PMM Server takes.
+const MAX_TICKET_URL = 2048;
+
+const isTokenLimit = (value: string) =>
+  value === '' || (/^\d+$/.test(value) && Number.isSafeInteger(Number(value)));
 
 export const assistantSettingsSchema = z
   .object({
@@ -29,6 +30,18 @@ export const assistantSettingsSchema = z
     model: z.string().trim(),
     reasoningEffort: z.enum(REASONING_EFFORTS),
     apiKey: z.string().trim(),
+    ticketUrlTemplate: z
+      .string()
+      .trim()
+      .max(MAX_TICKET_URL, Messages.ticketUrlTooLong(MAX_TICKET_URL))
+      .refine((value) => value === '' || isTicketUrlTemplate(value), {
+        message: Messages.ticketUrlInvalid,
+      }),
+    dailyTokenLimit: z
+      .string()
+      .trim()
+      .refine(isTokenLimit, { message: Messages.dailyTokenLimitInvalid }),
+    enforceDailyTokenLimit: z.boolean(),
   })
   .superRefine((values, ctx) => {
     for (const name of ['baseUrl', 'model'] as const) {
@@ -54,15 +67,22 @@ export const toFormValues = (
   model: settings.model,
   reasoningEffort: settings.reasoningEffort || 'default',
   apiKey: '',
+  ticketUrlTemplate: settings.ticketUrlTemplate,
+  dailyTokenLimit: settings.dailyTokenLimit
+    ? String(settings.dailyTokenLimit)
+    : '',
+  enforceDailyTokenLimit: settings.enforceDailyTokenLimit,
 });
 
 export const toPayload = ({
   reasoningEffort,
   apiKey,
+  dailyTokenLimit,
   ...values
 }: AssistantSettingsFormValues): ChangeAssistantSettingsPayload => ({
   ...values,
   reasoningEffort: reasoningEffort === 'default' ? '' : reasoningEffort,
+  dailyTokenLimit: Number(dailyTokenLimit),
   // An empty key would remove the stored one.
   ...(apiKey && { apiKey }),
 });

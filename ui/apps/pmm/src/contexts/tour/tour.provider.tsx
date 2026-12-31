@@ -21,6 +21,7 @@ import { getAlertingTourSteps } from './steps/alerting.steps';
 import { TourCloseButton } from 'components/tour-close-button';
 import { useNavigation } from 'contexts/navigation';
 import { useLocation } from 'react-router-dom';
+import { INVESTIGATE_ALERT_PATH } from 'lib/constants';
 import { useTheme } from '@mui/material/styles';
 
 export const TourProvider: FC<PropsWithChildren> = ({ children }) => {
@@ -109,7 +110,9 @@ export const TourProvider: FC<PropsWithChildren> = ({ children }) => {
     if (
       !alertingAutoStarted.current &&
       !user.info.alertingTourCompleted &&
-      location.pathname.includes('/alerting')
+      location.pathname.includes('/alerting') &&
+      // Whoever opens an alert from a notification came for that alert.
+      !location.pathname.includes(INVESTIGATE_ALERT_PATH)
     ) {
       alertingAutoStarted.current = true;
       startTour('alerting');

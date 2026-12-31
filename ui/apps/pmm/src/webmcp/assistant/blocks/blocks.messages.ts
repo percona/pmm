@@ -12,8 +12,16 @@ export const Messages = {
   lastValue: 'Latest value',
   highestSeries: (shown: number, total: number) =>
     `Showing the ${shown} highest of ${total} series.`,
+  threshold: (label: string, value: string) =>
+    `Dashed line: ${label}, ${value}.`,
   farThreshold: (label: string, value: string) =>
     `${label}: ${value}, far above this chart.`,
+  seriesTable: 'Series of the chart',
+  series: 'Series',
+  stats: { min: 'Min', avg: 'Avg', max: 'Max', last: 'Last' },
+  // The name is left out when the chart has one series.
+  changed: (time: string, before: string, after: string, name?: string) =>
+    `${name ? `${name} changed` : 'Changed'} at ${time}: ${before} to ${after}`,
   highestBars: (shown: number, total: number) =>
     `Showing the ${shown} highest of ${total}.`,
   topQueries: (shown: number, total: number) =>

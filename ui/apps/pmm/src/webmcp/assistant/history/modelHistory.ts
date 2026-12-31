@@ -1,5 +1,6 @@
 import type { ChatMessage } from '@mui/x-chat/headless';
 import type { ApiMessage } from '../chatCompletionsAdapter';
+import type { AnswerUsage } from '../usage/answerUsage';
 
 export const LEFT_OUT = '[result left out to save space]';
 // The last exchanges that the model gets with all their tool results.
@@ -18,6 +19,8 @@ export interface AnswerData {
   questionId?: string;
   // The question, the answer and the tool calls between them; missing for an answer that did not finish.
   apiMessages?: ApiMessage[];
+  // Missing when the provider sent none.
+  usage?: AnswerUsage;
 }
 
 export const answerData = ({ metadata }: ChatMessage) =>

@@ -132,8 +132,8 @@ describe('timeseries', () => {
     expect(forModel).toBe(
       [
         DREW('timeseries'),
-        '- db1: min 1 ops/s, max 5 ops/s, last 3 ops/s',
-        '- db2: min 10 ops/s, max 40 ops/s, last 10 ops/s',
+        '- db1: min 1 ops/s, avg 3 ops/s, max 5 ops/s, last 3 ops/s',
+        '- db2: min 10 ops/s, avg 23.33 ops/s, max 40 ops/s, last 10 ops/s',
         SEEN,
       ].join('\n')
     );

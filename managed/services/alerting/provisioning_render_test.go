@@ -217,6 +217,7 @@ func renderedLabels(t *testing.T, templates map[string]models.Template, bundle p
 	require.NoError(t, err)
 	assert.Equal(t, provisionedNoDataState, rendered.NoDataState)
 	assert.Equal(t, provisionedExecErrState, rendered.ExecErrState)
+	assert.Equal(t, buildInvestigateURLTemplate("A"), rendered.Annotations["investigate_url"], "rule %q has no link to its investigation", rule.uid)
 	assert.NotEmpty(t, bundle.folder)
 	return rendered.Labels
 }

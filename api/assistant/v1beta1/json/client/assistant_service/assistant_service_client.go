@@ -81,11 +81,15 @@ type ClientService interface {
 
 	GetInvestigation(params *GetInvestigationParams, opts ...ClientOption) (*GetInvestigationOK, error)
 
+	GetMyUsage(params *GetMyUsageParams, opts ...ClientOption) (*GetMyUsageOK, error)
+
 	GetPage(params *GetPageParams, opts ...ClientOption) (*GetPageOK, error)
 
 	GetSettings(params *GetSettingsParams, opts ...ClientOption) (*GetSettingsOK, error)
 
 	GetShare(params *GetShareParams, opts ...ClientOption) (*GetShareOK, error)
+
+	GetUsage(params *GetUsageParams, opts ...ClientOption) (*GetUsageOK, error)
 
 	ListConversations(params *ListConversationsParams, opts ...ClientOption) (*ListConversationsOK, error)
 
@@ -96,6 +100,8 @@ type ClientService interface {
 	ListPins(params *ListPinsParams, opts ...ClientOption) (*ListPinsOK, error)
 
 	ListShares(params *ListSharesParams, opts ...ClientOption) (*ListSharesOK, error)
+
+	ListSimilarInvestigations(params *ListSimilarInvestigationsParams, opts ...ClientOption) (*ListSimilarInvestigationsOK, error)
 
 	RenameConversation(params *RenameConversationParams, opts ...ClientOption) (*RenameConversationOK, error)
 
@@ -773,6 +779,50 @@ func (a *Client) GetInvestigation(params *GetInvestigationParams, opts ...Client
 }
 
 /*
+GetMyUsage gets your own PMM assistant usage
+
+Returns the tokens that the user who asks used on the present UTC day, and the daily limit.
+*/
+func (a *Client) GetMyUsage(params *GetMyUsageParams, opts ...ClientOption) (*GetMyUsageOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewGetMyUsageParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "GetMyUsage",
+		Method:             "GET",
+		PathPattern:        "/v1/assistant/usage/me",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &GetMyUsageReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*GetMyUsageOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*GetMyUsageDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 GetPage gets a PMM assistant page
 
 Returns a page of the user who asks, with its content. The page of another user is not found, for administrators too.
@@ -819,7 +869,7 @@ func (a *Client) GetPage(params *GetPageParams, opts ...ClientOption) (*GetPageO
 /*
 GetSettings gets PMM assistant settings
 
-Returns the model provider that the PMM Assistant uses. Callers who are not administrators get only whether it is on, and its model.
+Returns the model provider that the PMM Assistant uses. Callers who are not administrators don't get its address, its reasoning effort and whether a key is stored.
 */
 func (a *Client) GetSettings(params *GetSettingsParams, opts ...ClientOption) (*GetSettingsOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -900,6 +950,50 @@ func (a *Client) GetShare(params *GetShareParams, opts ...ClientOption) (*GetSha
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*GetShareDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+GetUsage gets PMM assistant usage
+
+Returns the requests, tokens and cost of a range of UTC days: in total, by user, by model and by day. PMM keeps the usage of 90 days.
+*/
+func (a *Client) GetUsage(params *GetUsageParams, opts ...ClientOption) (*GetUsageOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewGetUsageParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "GetUsage",
+		Method:             "GET",
+		PathPattern:        "/v1/assistant/usage",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &GetUsageReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*GetUsageOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*GetUsageDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -1125,6 +1219,50 @@ func (a *Client) ListShares(params *ListSharesParams, opts ...ClientOption) (*Li
 }
 
 /*
+ListSimilarInvestigations lists similar PMM assistant investigations
+
+Returns up to 3 investigations that the user who asks can read. They have a service in common with this one, and the same query in their evidence or similar words in their title and root cause.
+*/
+func (a *Client) ListSimilarInvestigations(params *ListSimilarInvestigationsParams, opts ...ClientOption) (*ListSimilarInvestigationsOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewListSimilarInvestigationsParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ListSimilarInvestigations",
+		Method:             "GET",
+		PathPattern:        "/v1/assistant/investigations/{investigation_id}/similar",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ListSimilarInvestigationsReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ListSimilarInvestigationsOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ListSimilarInvestigationsDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 RenameConversation renames a PMM assistant conversation
 
 Changes the title of a saved conversation.
@@ -1303,7 +1441,7 @@ func (a *Client) TestConnection(params *TestConnectionParams, opts ...ClientOpti
 /*
 UpdateInvestigation changes a PMM assistant investigation
 
-Changes the texts, the status or the sharing of an investigation of the user who asks. Fields that are not set stay unchanged. If the permissions of the user changed since it was saved, new texts make it private.
+Changes the texts, the evidence, the status or the sharing of an investigation of the user who asks. Fields that are not set stay unchanged. If the permissions of the user changed since it was saved, new texts and evidence make it private.
 */
 func (a *Client) UpdateInvestigation(params *UpdateInvestigationParams, opts ...ClientOption) (*UpdateInvestigationOK, error) {
 	// NOTE: parameters are not validated before sending

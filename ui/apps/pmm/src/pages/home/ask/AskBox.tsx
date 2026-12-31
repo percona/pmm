@@ -12,6 +12,7 @@ import { useUser } from 'contexts/user';
 import { useAssistantSettings } from 'hooks/api/useAssistant';
 import { useReadonlySettings } from 'hooks/api/useSettings';
 import { useLocalStorage } from 'hooks/utils/useLocalStorage';
+import { ASSISTANT_SETTINGS_PATH } from 'lib/constants';
 import { type FC, type SyntheticEvent, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useAssistant } from 'webmcp/assistant/assistantContext';
@@ -19,7 +20,6 @@ import { LoadError } from 'webmcp/assistant/LoadError';
 import { useAssistantAvailable } from 'webmcp/assistant/useAssistantAvailable';
 import { Messages } from './ask.messages';
 
-const SETTINGS_PATH = '/settings/ai-clients#pmm-assistant';
 const AS_PAGE_KEY = 'pmm-ui.assistant.answer-as-page';
 
 const Prompt: FC = () => {
@@ -86,8 +86,8 @@ const Prompt: FC = () => {
   );
 };
 
-// What the user can do about it, instead of the box.
-const Unavailable: FC = () => {
+// What the user can do to get the assistant.
+export const Unavailable: FC = () => {
   const { user } = useUser();
   const [before, after] = Messages.setUp;
 
@@ -97,7 +97,7 @@ const Unavailable: FC = () => {
   return user?.isPMMAdmin ? (
     <Typography>
       {before}
-      <Link component={RouterLink} to={SETTINGS_PATH}>
+      <Link component={RouterLink} to={ASSISTANT_SETTINGS_PATH}>
         {Messages.settings}
       </Link>
       {after}

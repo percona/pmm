@@ -64,7 +64,11 @@ export const Page: FC<PageProps> = ({
         }
       >
         {topBar}
-        {!!title && !hideTitle && <Typography variant="h2">{title}</Typography>}
+        {!!title && !hideTitle && (
+          <Typography variant="h2" sx={{ overflowWrap: 'anywhere' }}>
+            {title}
+          </Typography>
+        )}
         <Box
           sx={{
             flex: 1,

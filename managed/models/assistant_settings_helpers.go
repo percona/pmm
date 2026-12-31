@@ -33,6 +33,10 @@ type ChangeAssistantSettingsParams struct {
 	ReasoningEffort *string
 	// APIKey removes the stored key when it is empty.
 	APIKey *string
+	// TicketURLTemplate removes the stored one when it is empty.
+	TicketURLTemplate      *string
+	DailyTokenLimit        *int64
+	EnforceDailyTokenLimit *bool
 }
 
 // FindAssistantSettings returns the PMM Assistant's settings with the API key decrypted.
@@ -76,6 +80,18 @@ func ChangeAssistantSettings(tx *reform.TX, params *ChangeAssistantSettingsParam
 		}
 		settings.APIKey = AssistantAPIKey(key)
 	}
+	if params.TicketURLTemplate != nil {
+		settings.TicketURLTemplate, err = normalizeAssistantTicketURLTemplate(*params.TicketURLTemplate)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if params.DailyTokenLimit != nil {
+		settings.DailyTokenLimit = *params.DailyTokenLimit
+	}
+	if params.EnforceDailyTokenLimit != nil {
+		settings.EnforceDailyTokenLimit = *params.EnforceDailyTokenLimit
+	}
 	if params.Enabled != nil {
 		settings.Enabled = *params.Enabled
 	}
@@ -106,6 +122,28 @@ func normalizeAssistantBaseURL(s string) (string, error) {
 		return "", NewInvalidArgumentError("the base URL can't have a user name, a password, a query or a fragment")
 	}
 	return strings.TrimRight(u.String(), "/"), nil
+}
+
+// normalizeAssistantTicketURLTemplate validates the address of the form for a new ticket and removes the spaces around it; empty stays
+// empty. The address stays as it is, because an encoded placeholder would not be one.
+func normalizeAssistantTicketURLTemplate(s string) (string, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return "", nil
+	}
+
+	// Parse refuses a host with braces, so no value of a placeholder can change the host.
+	u, err := url.Parse(s)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+		return "", NewInvalidArgumentError("the address for tickets must be an http or https URL, with placeholders only after the host")
+	}
+	if u.User != nil {
+		return "", NewInvalidArgumentError("the address for tickets can't have a user name or a password")
+	}
+	if !strings.Contains(s, "{title}") {
+		return "", NewInvalidArgumentError("the address for tickets needs the placeholder {title}")
+	}
+	return s, nil
 }
 
 // assistantOrigin returns the scheme, host and port of a URL that normalizeAssistantBaseURL returned.

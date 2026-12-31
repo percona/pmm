@@ -2,6 +2,7 @@ import type { TopQuery } from 'types/qan.types';
 import type { BlockSnapshot } from './blocks.types';
 import { describeSkipped } from '../problems/problems.utils';
 import { formatValue } from './blocks.utils';
+import { seriesStats } from './seriesStats';
 
 const MAX_NAME = 60;
 
@@ -33,8 +34,15 @@ export const describeBlock = (
       const { series, leftOut, threshold } = snapshot.data;
       return [
         ...series.map(({ name, points }) => {
-          const values = points.map(([, value]) => value);
-          return `- ${clip(name)}: min ${format(Math.min(...values))}, max ${format(Math.max(...values))}, last ${format(values[values.length - 1])}`;
+          const { min, avg, max, last, change } = seriesStats(points);
+          return [
+            `- ${clip(name)}: min ${format(min)}, avg ${format(avg)}, max ${format(max)}, last ${format(last)}`,
+            ...(change
+              ? [
+                  `level changed at ${new Date(change.at * 1000).toISOString()} from ${format(change.before)} to ${format(change.after)}`,
+                ]
+              : []),
+          ].join('; ');
         }),
         ...left(leftOut, 'series'),
         ...(threshold

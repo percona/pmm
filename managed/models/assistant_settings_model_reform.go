@@ -34,6 +34,9 @@ func (v *assistantSettingsTableType) Columns() []string {
 		"model",
 		"reasoning_effort",
 		"api_key",
+		"ticket_url_template",
+		"daily_token_limit",
+		"enforce_daily_token_limit",
 	}
 }
 
@@ -64,6 +67,9 @@ var AssistantSettingsTable = &assistantSettingsTableType{
 			{Name: "Model", Type: "string", Column: "model"},
 			{Name: "ReasoningEffort", Type: "string", Column: "reasoning_effort"},
 			{Name: "APIKey", Type: "AssistantAPIKey", Column: "api_key"},
+			{Name: "TicketURLTemplate", Type: "string", Column: "ticket_url_template"},
+			{Name: "DailyTokenLimit", Type: "int64", Column: "daily_token_limit"},
+			{Name: "EnforceDailyTokenLimit", Type: "bool", Column: "enforce_daily_token_limit"},
 		},
 		PKFieldIndex: 0,
 	},
@@ -72,13 +78,16 @@ var AssistantSettingsTable = &assistantSettingsTableType{
 
 // String returns a string representation of this struct or record.
 func (s AssistantSettings) String() string {
-	res := make([]string, 6)
+	res := make([]string, 9)
 	res[0] = "ID: " + reform.Inspect(s.ID, true)
 	res[1] = "Enabled: " + reform.Inspect(s.Enabled, true)
 	res[2] = "BaseURL: " + reform.Inspect(s.BaseURL, true)
 	res[3] = "Model: " + reform.Inspect(s.Model, true)
 	res[4] = "ReasoningEffort: " + reform.Inspect(s.ReasoningEffort, true)
 	res[5] = "APIKey: " + reform.Inspect(s.APIKey, true)
+	res[6] = "TicketURLTemplate: " + reform.Inspect(s.TicketURLTemplate, true)
+	res[7] = "DailyTokenLimit: " + reform.Inspect(s.DailyTokenLimit, true)
+	res[8] = "EnforceDailyTokenLimit: " + reform.Inspect(s.EnforceDailyTokenLimit, true)
 	return strings.Join(res, ", ")
 }
 
@@ -92,6 +101,9 @@ func (s *AssistantSettings) Values() []interface{} {
 		s.Model,
 		s.ReasoningEffort,
 		s.APIKey,
+		s.TicketURLTemplate,
+		s.DailyTokenLimit,
+		s.EnforceDailyTokenLimit,
 	}
 }
 
@@ -105,6 +117,9 @@ func (s *AssistantSettings) Pointers() []interface{} {
 		&s.Model,
 		&s.ReasoningEffort,
 		&s.APIKey,
+		&s.TicketURLTemplate,
+		&s.DailyTokenLimit,
+		&s.EnforceDailyTokenLimit,
 	}
 }
 

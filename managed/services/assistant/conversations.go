@@ -221,6 +221,18 @@ func (s *Service) callerID(ctx context.Context) (int, error) {
 }
 
 func (s *Service) caller(ctx context.Context) (grafana.User, error) {
+	caller, err := s.callerOrServiceAccount(ctx)
+	if err != nil {
+		return grafana.User{}, err
+	}
+	// Service accounts all have the ID 0.
+	if caller.ID == 0 {
+		return grafana.User{}, status.Error(codes.PermissionDenied, "PMM Assistant saves data only for PMM users, not for service accounts.")
+	}
+	return caller, nil
+}
+
+func (s *Service) callerOrServiceAccount(ctx context.Context) (grafana.User, error) {
 	caller, err := s.grafana.GetUser(ctx)
 	if status.Code(err) == codes.Unauthenticated {
 		return grafana.User{}, err
@@ -228,10 +240,6 @@ func (s *Service) caller(ctx context.Context) (grafana.User, error) {
 	if err != nil {
 		s.l.WithError(err).Error("Failed to look up the caller.")
 		return grafana.User{}, status.Error(codes.Internal, "Failed to look up your PMM user.")
-	}
-	// Service accounts all have the ID 0.
-	if caller.ID == 0 {
-		return grafana.User{}, status.Error(codes.PermissionDenied, "PMM Assistant saves data only for PMM users, not for service accounts.")
 	}
 	return caller, nil
 }

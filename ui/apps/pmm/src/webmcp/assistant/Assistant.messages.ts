@@ -29,13 +29,13 @@ export const Messages = {
   askedNext: (prompt: string) => `Next: ${prompt}`,
   askAbout: {
     query: 'Ask about this query',
-    alert: 'Ask about this alert',
+    alert: 'Investigate this alert',
     page: 'Ask about this page',
   },
   explainQuery: (queryid: string, service?: string) =>
     `Explain the query ${queryid} ${service ? `on ${service}` : 'selected in Query Analytics'}: what it does, why it is slow and how to fix it.`,
-  explainAlert: (ruleUid: string) =>
-    `Explain the alert rule on this page (UID ${ruleUid}): what it checks, why it fires if it does, and how to fix it.`,
+  investigateRule: (ruleUid: string) =>
+    `Investigate the alert rule on this page (UID ${ruleUid}): which of its alerts fire and since when, their likely cause with data from before and after they started, and the fix.`,
   explainPage:
     'What does this page show now, and does anything on it need attention?',
   startersTitle: 'Ask PMM',

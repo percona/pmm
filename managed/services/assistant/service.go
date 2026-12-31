@@ -13,8 +13,8 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-// Package assistant holds the model provider of the PMM Assistant and relays its requests. It also stores what users save: chats,
-// pages with their links, pins and investigations. The chat itself, with its tools, runs in PMM's UI.
+// Package assistant holds the model provider of the PMM Assistant, relays its requests and counts what they take. It also stores what
+// users save: chats, pages with their links, pins and investigations. The chat itself, with its tools, runs in PMM's UI.
 package assistant
 
 import (
@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"sync/atomic"
 	"time"
 
 	"github.com/sirupsen/logrus"
@@ -44,11 +45,17 @@ type Service struct {
 
 	db       *reform.DB
 	settings func() (*models.AssistantSettings, error)
+	// addUsage and countTokens change and read the usage of a user on a day.
+	addUsage    func(ctx context.Context, usage *models.AssistantUsage) error
+	countTokens func(ctx context.Context, userID int, day time.Time) (int64, error)
+
 	grafana  grafanaClient
 	roles    accessRoles
 	provider *http.Client
-	limits   *limits
-	l        *logrus.Entry
+	// withoutUsage is the base URL and the model that last refused to report the usage.
+	withoutUsage atomic.Pointer[string]
+	limits       *limits
+	l            *logrus.Entry
 }
 
 // New creates the PMM Assistant service.
@@ -56,6 +63,12 @@ func New(db *reform.DB, grafana grafanaClient, roles accessRoles) *Service {
 	return &Service{
 		db:       db,
 		settings: func() (*models.AssistantSettings, error) { return models.FindAssistantSettings(db.Querier) },
+		addUsage: func(ctx context.Context, usage *models.AssistantUsage) error {
+			return models.AddAssistantUsage(db.WithContext(ctx), usage)
+		},
+		countTokens: func(ctx context.Context, userID int, day time.Time) (int64, error) {
+			return models.CountAssistantTokens(db.WithContext(ctx), userID, day)
+		},
 		grafana:  grafana,
 		roles:    roles,
 		provider: newProviderClient(),
@@ -64,7 +77,7 @@ func New(db *reform.DB, grafana grafanaClient, roles accessRoles) *Service {
 	}
 }
 
-// GetSettings returns the settings, reduced to what the chat panel needs for a caller who is not an administrator.
+// GetSettings returns the settings, reduced to what PMM's UI needs for a caller who is not an administrator.
 func (s *Service) GetSettings(ctx context.Context, _ *assistantv1beta1.GetSettingsRequest) (*assistantv1beta1.GetSettingsResponse, error) {
 	settings, err := s.settings()
 	if err != nil {
@@ -78,7 +91,13 @@ func (s *Service) GetSettings(ctx context.Context, _ *assistantv1beta1.GetSettin
 
 	res := convertSettings(settings)
 	if assistantRole(user.Role) < models.AssistantRoleAdmin {
-		res = &assistantv1beta1.Settings{Enabled: res.Enabled, Model: res.Model}
+		res = &assistantv1beta1.Settings{
+			Enabled:                res.Enabled,
+			Model:                  res.Model,
+			TicketUrlTemplate:      res.TicketUrlTemplate,
+			DailyTokenLimit:        res.DailyTokenLimit,
+			EnforceDailyTokenLimit: res.EnforceDailyTokenLimit,
+		}
 	}
 	return &assistantv1beta1.GetSettingsResponse{Settings: res}, nil
 }
@@ -89,11 +108,14 @@ func (s *Service) ChangeSettings(ctx context.Context, req *assistantv1beta1.Chan
 	err := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		var err error
 		settings, err = models.ChangeAssistantSettings(tx, &models.ChangeAssistantSettingsParams{
-			Enabled:         req.Enabled,
-			BaseURL:         req.BaseUrl,
-			Model:           req.Model,
-			ReasoningEffort: req.ReasoningEffort,
-			APIKey:          req.ApiKey,
+			Enabled:                req.Enabled,
+			BaseURL:                req.BaseUrl,
+			Model:                  req.Model,
+			ReasoningEffort:        req.ReasoningEffort,
+			APIKey:                 req.ApiKey,
+			TicketURLTemplate:      req.TicketUrlTemplate,
+			DailyTokenLimit:        req.DailyTokenLimit,
+			EnforceDailyTokenLimit: req.EnforceDailyTokenLimit,
 		})
 		return err
 	})
@@ -116,6 +138,12 @@ func (s *Service) TestConnection(ctx context.Context, _ *assistantv1beta1.TestCo
 	if !settings.IsConfigured() {
 		return &assistantv1beta1.TestConnectionResponse{Reason: "Set a base URL and a model first."}, nil
 	}
+	caller, err := s.callerOrServiceAccount(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// The few tokens don't count: the test ends at the first event, before the provider reports them.
+	defer s.saveUsage(ctx, newUsage(caller, settings.Model))
 
 	ctx, cancel := context.WithTimeout(ctx, testTimeout)
 	defer cancel()
@@ -145,10 +173,13 @@ func (s *Service) TestConnection(ctx context.Context, _ *assistantv1beta1.TestCo
 
 func convertSettings(settings *models.AssistantSettings) *assistantv1beta1.Settings {
 	return &assistantv1beta1.Settings{
-		Enabled:         settings.Enabled,
-		BaseUrl:         settings.BaseURL,
-		Model:           settings.Model,
-		ReasoningEffort: settings.ReasoningEffort,
-		ApiKeySet:       settings.APIKey.Reveal() != "",
+		Enabled:                settings.Enabled,
+		BaseUrl:                settings.BaseURL,
+		Model:                  settings.Model,
+		ReasoningEffort:        settings.ReasoningEffort,
+		ApiKeySet:              settings.APIKey.Reveal() != "",
+		TicketUrlTemplate:      settings.TicketURLTemplate,
+		DailyTokenLimit:        settings.DailyTokenLimit,
+		EnforceDailyTokenLimit: settings.EnforceDailyTokenLimit,
 	}
 }

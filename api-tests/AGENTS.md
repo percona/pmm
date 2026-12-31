@@ -27,7 +27,7 @@ Tests are grouped by API domain, mirroring the `/api` directory structure:
 |-----------|------------|---------------|
 | `accesscontrol/` | Access Control API | LBAC filtering on every Grafana data source route, the VictoriaMetrics surface a viewer must not reach, and the URL shapes that once got past both |
 | `alerting/` | Alerting API | Template CRUD, rule creation |
-| `assistant/` | Assistant API | PMM Assistant settings: round trip, roles, the key that is never returned; saved conversations: ownership, search, repeated appends; pins; pages: ownership, revisions, limits of the content, their pins; who can read the texts of a page through a link, and who can read and delete a shared investigation, by Access Role and Grafana role |
+| `assistant/` | Assistant API | PMM Assistant settings: round trip, roles, the key that is never returned; saved conversations: ownership, search, repeated appends; pins; pages: ownership, revisions, limits of the content, their pins; who can read the texts of a page through a link, and who can read and delete a shared investigation, by Access Role and Grafana role; similar investigations; who can read the usage |
 | `backup/` | Backup API | Backup operations, storage locations |
 | `inventory/` | Inventory API | Node/Service/Agent CRUD, listing, filtering |
 | `management/` | Management API | Add/remove MySQL, PostgreSQL, MongoDB, etc. |

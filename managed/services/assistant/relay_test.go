@@ -34,6 +34,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/percona/pmm/managed/models"
+	"github.com/percona/pmm/managed/services/grafana"
 )
 
 const (
@@ -56,9 +57,9 @@ func startRelay(t *testing.T, handler http.HandlerFunc) (*httptest.Server, *Serv
 	provider := httptest.NewServer(handler)
 	t.Cleanup(provider.Close)
 	s, gc, hook := newTestService(t, newTestSettings(provider.URL+"/v1"))
-	gc.On("CallerUserID", mock.Anything, mock.MatchedBy(func(h http.Header) bool {
+	gc.On("Caller", mock.Anything, mock.MatchedBy(func(h http.Header) bool {
 		return h.Get("Cookie") == "pmm_session=s"
-	})).Return(userID, nil).Maybe()
+	})).Return(grafana.User{ID: userID, Login: "alice"}, nil).Maybe()
 	relay := httptest.NewServer(s.Handler())
 	t.Cleanup(relay.Close)
 	return relay, s, hook
@@ -106,6 +107,7 @@ func TestRelayRequest(t *testing.T) {
 			"messages": [{"role": "user", "content": "question text"}],
 			"tools": [{"type": "function"}],
 			"stream": true,
+			"stream_options": {"include_usage": true},
 			"reasoning_effort": "low"
 		}`, string(body))
 		streamOf(events)(rw, req)
@@ -287,7 +289,7 @@ func TestRelayRefusals(t *testing.T) {
 		t.Parallel()
 
 		s, gc, _ := newTestService(t, newTestSettings("http://127.0.0.1:1"))
-		gc.On("CallerUserID", mock.Anything, mock.Anything).Return(0, errors.New("grafana is down")).Once()
+		gc.On("Caller", mock.Anything, mock.Anything).Return(grafana.User{}, errors.New("grafana is down")).Once()
 		relay := httptest.NewServer(s.Handler())
 		t.Cleanup(relay.Close)
 		resp := post(t.Context(), t, relay.URL, requestBody) //nolint:bodyclose

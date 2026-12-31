@@ -5,6 +5,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { getAlertRule } from 'api/alerting';
 import { getMetricsDatasourceUid, queryInstant, queryRange } from 'api/metrics';
 import { TEST_USER_ADMIN, TEST_USER_VIEWER } from 'utils/testStubs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -20,6 +21,7 @@ import {
   sendInPanel,
 } from './testUtils';
 
+vi.mock('api/alerting');
 vi.mock('api/metrics');
 vi.mock('api/assistant');
 vi.mock(import('hooks/api/useAssistant'), async (importOriginal) => ({
@@ -253,9 +255,9 @@ it('offers three problems, questions about the page and guided checks in a new c
   renderAssistant();
   openPanel();
 
-  expect(screen.getAllByRole('button', { name: /^Ask about: / })).toHaveLength(
-    3
-  );
+  expect(
+    screen.getAllByRole('button', { name: /^Investigate: / })
+  ).toHaveLength(3);
   expect(screen.getByRole('link', { name: 'Show all 4' })).toHaveAttribute(
     'href',
     '/home'
@@ -270,7 +272,7 @@ it('offers three problems, questions about the page and guided checks in a new c
     expect.stringContaining('Check replication lag.'),
   ]);
   expect(
-    screen.queryByRole('button', { name: 'Ask about: Problem 1' })
+    screen.queryByRole('button', { name: 'Investigate: Problem 1' })
   ).not.toBeInTheDocument();
 });
 
@@ -282,6 +284,40 @@ it('opens and asks about the query on the page', async () => {
   await answered();
 
   expect(questions()).toEqual([expect.stringContaining(QUERY_PROMPT)]);
+});
+
+it("asks about the alert that fires on its rule's page", async () => {
+  answerWith();
+  vi.mocked(getAlertRule).mockResolvedValue({
+    uid: 'u1',
+    name: 'MySQL down',
+    alerts: [
+      {
+        state: 'Alerting',
+        labels: { service_name: 'db1' },
+        annotations: {},
+      },
+    ],
+  });
+  renderAssistant(TEST_USER_ADMIN, '/graph/alerting/grafana/u1/view');
+  await waitFor(() =>
+    expect(getAlertRule).toHaveBeenCalledExactlyOnceWith(
+      'u1',
+      expect.any(AbortSignal)
+    )
+  );
+  await act(async () => {});
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Investigate this alert' })
+  );
+  await answered();
+
+  expect(questions()).toEqual([
+    expect.stringContaining(
+      'Investigate the alert "MySQL down" on the service "db1".'
+    ),
+  ]);
 });
 
 it('can open on the page of a query without asking', () => {

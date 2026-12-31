@@ -14,4 +14,7 @@ export const Messages = {
   empty: 'Nothing on this page that you may read',
   copy: 'Save a copy',
   copied: 'Saved as a page of yours',
+  until: (range: string, time: string) => `${range}, until ${time}`,
+  author: (author: string) => `Shared by ${author}`,
+  ticketLink: 'Anyone who can sign in to this PMM can open the link in it.',
 };

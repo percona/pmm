@@ -127,6 +127,31 @@ describe('saved exchanges', () => {
     expect(saved.apiMessages).toBe('[]');
   });
 
+  it('keep what the answer took, also when it ended early', () => {
+    const usage = {
+      inputTokens: 1000,
+      cachedTokens: 800,
+      outputTokens: 50,
+      cost: 0.0012,
+    };
+    const answer = answerOf([{ type: 'text', text: 'Beca' }]);
+
+    const [, message] = toChatMessages(
+      toSavedExchange(
+        question,
+        { ...answer, metadata: { usage } },
+        'Stopped before the end.'
+      )
+    );
+
+    expect(message.metadata).toEqual({ apiMessages: [], usage });
+    // The chat shows it on its own.
+    expect(message.parts).toEqual([
+      { type: 'text', text: 'Beca', state: 'done' },
+      { type: 'text', text: 'Stopped before the end.', state: 'done' },
+    ]);
+  });
+
   it("leave out the largest results that don't fit, the model's first", () => {
     const large = 'é'.repeat(300_000);
     const small = 'x'.repeat(1000);
@@ -216,6 +241,21 @@ describe('toChatMessages', () => {
     ['a wrong type', [{ role: 'user', content: 1 }]],
   ])('gives the model no API messages with %s', (_name, apiMessages) => {
     expect(load([], apiMessages).metadata).toEqual({ apiMessages: undefined });
+  });
+
+  it.each([
+    ['an old chat', []],
+    [
+      'numbers that make no sense',
+      [
+        {
+          type: 'data-usage',
+          data: { inputTokens: '1', cachedTokens: 0, outputTokens: -1 },
+        },
+      ],
+    ],
+  ])('knows no usage from %s', (_name, parts) => {
+    expect(load(parts).metadata).toEqual({ apiMessages: [], usage: undefined });
   });
 
   it('shows an empty message for text that is not JSON', () => {
