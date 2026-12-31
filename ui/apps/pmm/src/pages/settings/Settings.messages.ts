@@ -8,6 +8,7 @@ export const Messages = {
     metrics: 'Metrics resolution',
     advanced: 'Advanced settings',
     advisors: 'Advisors',
+    otel: 'OTEL',
     serviceNow: 'ServiceNow connection',
   },
   advanced: {
@@ -120,6 +121,35 @@ export const Messages = {
       'Sends a sample report to the recipients above for the selected severities, unsaved changes included. No checks are run.',
     sendTestEmailSuccess: (recipients: string) =>
       `Test email sent to ${recipients}`,
+  },
+  otel: {
+    storageOff: 'Log storage is off. PMM applies these rules once it is on.',
+    rulesLabel: 'Masking rules',
+    rulesDescription:
+      'PMM always masks passwords and common tokens in logs. Add names and patterns for other secrets. New rules apply to new log lines within a minute.',
+    namesLabel: 'Names of fields',
+    namesHelper: 'One name per line. PMM masks the whole value.',
+    patternsLabel: 'Patterns',
+    patternsHelper:
+      'One regular expression (Go syntax) per line. Never enter a secret itself.',
+    testLabel: 'Test the rules',
+    testDescription:
+      'See how PMM would store a log line with the rules above, unsaved changes included. PMM saves neither the text nor the rules.',
+    sampleLabel: 'Sample text',
+    sampleHelper:
+      'The text of one log record. PMM also masks what follows a match in it.',
+    test: 'Test rules',
+    testPending: 'Testing…',
+    storedAs: 'Stored as:',
+    nothingMasked: 'Nothing was masked. Stored as:',
+    validation: {
+      name: (name: string) =>
+        `"${name.length > 50 ? `${name.slice(0, 50)}…` : name}" isn't a valid name. Use 2 to 64 letters, digits, "_", "-" or "."`,
+      patternLength: (max: number) =>
+        `Enter up to ${max} characters per pattern`,
+      maxRules: (max: number) =>
+        `Enter up to ${max} names and patterns together`,
+    },
   },
   metrics: {
     label: 'Metrics resolution',

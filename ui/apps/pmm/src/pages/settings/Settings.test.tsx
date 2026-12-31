@@ -14,8 +14,10 @@ import * as settingsApi from 'api/settings';
 import * as versionApi from 'api/version';
 import { SETTINGS_MOCK } from 'api/__mocks__/settings';
 import { VERSION_MOCK } from 'api/__mocks__/version';
+import { TEST_USER_VIEWER } from 'utils/testStubs';
 import { DistributionMethod } from 'types/version.types';
 
+vi.mock('api/otel');
 vi.mock('api/settings');
 vi.mock('api/version');
 vi.mock('./components/metrics-resolution/MetricsResolutionForm', () => ({
@@ -158,6 +160,33 @@ describe('Settings', () => {
           'true'
         )
       );
+    });
+
+    it('opens the OTEL tab with the stored masking rules', async () => {
+      renderWithRoute('/settings/otel');
+
+      expect(await screen.findByTestId('settings-tab-otel')).toHaveAttribute(
+        'aria-selected',
+        'true'
+      );
+      expect(screen.getByTestId('mask-names-input')).toHaveValue(
+        'badge_no\ncustomer_pin'
+      );
+      expect(screen.getByTestId('mask-patterns-input')).toHaveValue(
+        'EMP-[0-9]{6}'
+      );
+    });
+
+    it('does not show the masking rules to a viewer', async () => {
+      renderWithRoute('/settings/otel', {
+        userContext: { isLoading: false, user: TEST_USER_VIEWER },
+      });
+
+      await waitFor(() =>
+        expect(screen.queryByTestId('settings-loading')).not.toBeInTheDocument()
+      );
+      expect(screen.queryByTestId('settings-tab-otel')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('mask-names-input')).not.toBeInTheDocument();
     });
 
     it('redirects from ssh tab for /settings/ssh to default', async () => {

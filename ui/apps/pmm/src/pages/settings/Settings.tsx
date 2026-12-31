@@ -5,11 +5,13 @@ import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import { FC } from 'react';
 import { Page } from 'components/page';
+import { PreviewChip } from 'components/preview-chip';
 import { useSettings } from 'hooks/api/useSettings';
 import { SshKeyForm } from './components/ssh-key/SshKeyForm';
 import { MetricsResolutionForm } from './components/metrics-resolution/MetricsResolutionForm';
 import { AdvancedSettingsForm } from './components/advanced/AdvancedSettingsForm';
 import { AdvisorsForm } from './components/advisors/AdvisorsForm';
+import { OtelTab } from './components/otel';
 import { ServiceNowConnectionTab } from './components/servicenow';
 import { Messages } from './Settings.messages';
 import { TabValue } from './Settings.types';
@@ -83,6 +85,16 @@ export const Settings: FC = () => {
             value="advisors"
             label={Messages.tabs.advisors}
           />
+          <Tab
+            data-testid="settings-tab-otel"
+            value="otel"
+            label={
+              <Stack direction="row" alignItems="center" gap={1}>
+                {Messages.tabs.otel}
+                <PreviewChip level="tech" />
+              </Stack>
+            }
+          />
           {showSshKeyTab && (
             <Tab
               data-testid="settings-tab-ssh"
@@ -107,6 +119,7 @@ export const Settings: FC = () => {
             <AdvancedSettingsForm settings={settings!} />
           )}
           {tab === 'advisors' && <AdvisorsForm settings={settings!} />}
+          {tab === 'otel' && <OtelTab settings={settings!} />}
           {tab === 'ssh-key' && <SshKeyForm settings={settings!} />}
           {tab === 'servicenow-connection' && <ServiceNowConnectionTab />}
         </Box>
