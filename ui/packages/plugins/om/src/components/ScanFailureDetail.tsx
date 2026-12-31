@@ -17,6 +17,7 @@
 
 import { Box, Link, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router-dom';
+import { CodeBlock } from '@percona/peak-ui';
 import { formatTimestamp } from '@pmm-extensions/framework';
 import { OM_ROUTE_AUTOMATIONS } from '../constants';
 import { formatCompactDuration } from '../format';
@@ -61,22 +62,13 @@ export const ScanFailureDetail = ({
           : ', 1 failed scan.'}
       </Typography>
       {failure.error ? (
-        <Box
-          component="pre"
-          data-testid="scan-error"
-          sx={{
-            m: 0,
-            mb: 1,
-            p: 1,
-            fontFamily: 'monospace',
-            fontSize: '0.8125rem',
-            whiteSpace: 'pre-wrap',
-            wordBreak: 'break-word',
-            bgcolor: 'action.hover',
-            borderRadius: 1,
-          }}
-        >
-          {failure.error}
+        <Box sx={{ mb: 1 }}>
+          <CodeBlock
+            data-testid="scan-error"
+            content={failure.error}
+            wrap
+            copyable
+          />
         </Box>
       ) : (
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
