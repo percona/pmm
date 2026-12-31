@@ -130,6 +130,12 @@ var samples = []string{
 	`"ACL" "SETUSER" "bob" "on" ">SECRET"`,
 	`db.auth("bob", "SECRET")`, `db.auth({user: "bob", pwd: "SECRET"})`, "requirepass SECRET", "masterauth SECRET", "CONFIG SET requirepass SECRET",
 	"sentinel auth-pass mymaster SECRET",
+	"curl -d '{\n\"a\": 1\n}' -u bob:SECRET http://app/", "curl -H \"X: 1\n2\" -u bob:SECRET http://app/",
+	// Commands as a list.
+	`argv: ["curl", "-u", "bob:SECRET"] failed`, `"Cmd": ["redis-cli", "-a", "SECRET"], "Tty": false`, `["mysql","-uroot","-pSECRET"] failed`,
+	`exec {"args":["mysql","-uroot","-pSECRET"]} (pid 4)`, `{"args":["redis-cli","-a","SECRET"]} done`, `cmd=['redis-cli', '-a', 'SECRET'] failed`,
+	`argv: [curl, -s, -u, bob:SECRET] failed`, `argv: ["curl" "-u" "bob:SECRET"] failed`, "argv: [\n  \"mysql\",\n  \"-u\",\n  \"root\",\n  \"-pSECRET\"\n] failed",
+	`argv: ["mysqldump", "--password", "SECRET"] failed`, `argv: ["ACL", "SETUSER", "bob", "on", ">SECRET"] failed`, `argv: ["SENTINEL", "SET", "db1", "auth-pass", "SECRET"] failed`,
 	// SQL.
 	"CREATE USER a IDENTIFIED BY 'SECRET'", `create user a identified by "SECRET"`, "ALTER USER a IDENTIFIED WITH caching_sha2_password BY 'SECRET'",
 	"CREATE USER a IDENTIFIED WITH mysql_native_password AS 'SECRET'", "CREATE USER a IDENTIFIED VIA ed25519 USING PASSWORD('SECRET')",
@@ -142,6 +148,9 @@ var samples = []string{
 	"postgres://bob:SECRET@db1:5432/app", "mongodb+srv://bob:SECRET@db1/app", "postgres://bob@server1:SECRET@db1/app", "dial http://:SECRET@db1/",
 	`postgres:\/\/bob:SECRET@db1\/app`, "https://SECRETTOKEN@github.com/percona/pmm",
 	"bob:SECRET@tcp(db1:3306)/app", "dsn=bob:SECRET@tcp(db1:3306)/app", "connect to bob:SECRET@unix(/tmp/mysql.sock)/app", "bob:SECRET@udp(db1:3306)/",
+	"app-01:12SECRET@tcp(db1:3306)/app", "dsn=db-01:99SECRET@tcp(db1)/", "app-01:12 SECRET@tcp(db1:3306)/app", ":SECRET@tcp(db1:3306)/", "dsn=:SECRET@tcp(db1:3306)/",
+	"2026-12-31 10:00:01.123 root:SECRET@tcp(db1:3306)/app", "bob:SECRET@/app", "dsn=bob:SECRET@/", "bob:SECRET@(db1:3306)/app", "bob:SECRET@tcp4(db1:3306)/app", "bob:SECRET@tcp6([::1]:3306)/app", "bob:SECRET@cloudsql(app:eu:db1)/app",
+	"mysql://bob:SECRET@tcp(db1:3306)/app",
 	"DefaultEndpointsProtocol=https;AccountKey=SECRET;EndpointSuffix=x", "https://blob/x?sv=1&sig=SECRET", "GET /cb?access_token=SECRET&state=1",
 	// A name and its value side by side.
 	`("DB_PASSWORD", "SECRET")`, "- name: DB_PASSWORD\n  value: SECRET", "{Name:DB_PASSWORD Value:SECRET}", `<property name="password" value="SECRET"/>`,
@@ -152,6 +161,8 @@ var samples = []string{
 	"Authorization: Basic SECRET", "sent Bearer aaaaaaSECRET", "token -> SECRET", "password%3DSECRET", "password[0]=SECRET", "user[password]=SECRET",
 	`{"a":"password\u003dSECRET"`,
 	`~ password = null -> "SECRET"`, `~ password = "" -> "SECRET"`, `~ password = "[REDACTED]" => "SECRET"`, "key AKIA" + "ABCDEFGHIJKLMNOPSECRET",
+	"\x1b[36mpassword\x1b[0m=SECRET", `\u001b[36mpassword\u001b[0m=SECRET`, `\x1b[36mpassword\x1b[0m=SECRET`, "\x1b[1;36mtoken\x1b[0m: \x1b[32mSECRET\x1b[0m",
+	`\033[36mpassword\033[0m=SECRET`, "password: NO)SECRET", "password=YES)SECRET", "password: NO) SECRET",
 }
 
 // tokens returns one token of each format that shows by itself what it is.
@@ -339,6 +350,15 @@ func TestText(t *testing.T) {
 		"password=true user=bob token=abc":                       "password=true user=bob token=[REDACTED]",
 		"(using password: YES) password=abc":                     "(using password: YES) password=[REDACTED]",
 		"password=[REDACTED] user=bob":                           "password=[REDACTED] user=bob",
+		"password: YES) token=abc":                               "password: [REDACTED]",
+		"\x1b[36mpassword\x1b[0m=abc \x1b[36muser\x1b[0m=bob":    "\x1b[36mpassword\x1b[0m=[REDACTED]",
+		"\x1b[36mpassword\x1b[0m=\x1b[1mnone\x1b[0m user=bob":    "\x1b[36mpassword\x1b[0m=\x1b[1mnone\x1b[0m user=bob",
+		`argv: ["curl", "-u", "bob:x"] failed`:                   `argv: ["curl", "-u", [REDACTED]`,
+		`argv: ["redis-cli","-h","db1"] failed`:                  `argv: ["redis-cli","-h","db1"] failed`,
+		"at 10:00 root:abc@tcp(db1:3306)/app":                    "at 10:00 root:[REDACTED]",
+		"at 2026-12-31T10:00:01.123Z root:abc@tcp(db1:3306)/app": "at 2026-12-31T10:00:01.123Z root:[REDACTED]",
+		"mysql://root:abc@tcp(db1:3306)/app":                     "mysql://[REDACTED]",
+		"curl -d '{\n\"a\": 1\n}' -u bob:x\nnext":                "curl -d '{\n\"a\": 1\n}' -u [REDACTED]",
 		"password=[REDACTED]abc":                                 "password=[REDACTED]",
 		"password=[REDACTED] token=abc":                          "password=[REDACTED] token=[REDACTED]",
 		"password='none' user=bob":                               "password='none' user=bob",
@@ -646,6 +666,29 @@ func TestLongLines(t *testing.T) {
 		assert.Less(t, long, 6*short)
 		assert.Less(t, long, 10*time.Second)
 	})
+}
+
+// A word that repeats without a blank must not cost more for each one, however long the run is.
+func TestRepeatedWords(t *testing.T) {
+	t.Parallel()
+
+	const length = longLine / 16
+	m := newMasker(t, Config{Names: []string{"badge_no"}})
+	for _, r := range m.rules {
+		for _, word := range r.words {
+			t.Run(word, func(t *testing.T) {
+				t.Parallel()
+
+				for _, behind := range []string{"", "-", "_", ".", ":", "/", "@", "=", "\"", " '", "\\", "\n", "1", "a:", "\":\""} {
+					part := word + behind
+					text := strings.Repeat(part, length/len(part))
+					start := time.Now()
+					m.Text(text)
+					assert.Less(t, time.Since(start), 2*time.Second, "'%s' repeated", part)
+				}
+			})
+		}
+	}
 }
 
 func BenchmarkText(b *testing.B) {

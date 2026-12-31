@@ -205,7 +205,7 @@ func (m *Masker) firstSecret(s string) int {
 	var next []int
 	for i := 0; i+1 < len(s); i++ {
 		for _, t := range m.triggers.at(s, i) {
-			if i >= end && !t.inFront || !t.matches(s, i) {
+			if i >= end && (!t.inFront || i > end+maxDSNLength) || !t.matches(s, i) {
 				continue
 			}
 			if next == nil {

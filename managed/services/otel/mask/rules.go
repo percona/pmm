@@ -36,20 +36,30 @@ type rule struct {
 
 const (
 	maxNameLength = 80
+	maxDSNLength  = 512
+	// How far an expression looks. A regular expression takes longer for a long text, also when it matches only the start.
+	maxExpressionLength = 1024
 
 	// A blank or a line break, which a text inside another one has as an escape.
 	space = `(?:\s|\\+[nrt\s])`
+	// What stands between a word and the next one, also in a list such as ["requirepass", "x"].
+	between = `(?:\\*["']?` + space + `+|\\*["']` + space + `*,` + space + `*)`
+	// A color of a terminal.
+	color = `(?:\x1b|\\+u001[bB]|\\+x1[bB]|\\+033|\\+e)\[[0-9;]*m`
 	mark  = `\[REDACTED\]`
 	// Values that aren't a secret.
 	noSecret = `(?i:true|false|null|nil|none|\*{3,}|` + mark + `)`
 )
 
 var (
-	// MySQL writes "(using password: YES)". In quotes, the word must be the whole value, which can also be empty.
-	kept = regexp.MustCompile(`^(?:\s*(?:YES|NO)\)|\s*(?:\\*"` + noSecret + `?\\*"|\\*'` + noSecret + `?\\*'|` + noSecret + `\\*["']?)(?:` + space + `|[,;)}\]&<]|$))`)
+	// In quotes, the word must be the whole value, which can also be empty.
+	kept = regexp.MustCompile(`^(?:\s*(?:\\*"` + noSecret + `?\\*"|\\*'` + noSecret + `?\\*'|` + noSecret + `\\*["']?)(?:` + space + `|` + color + `|[,;)}\]&<]|$))`)
+	// MySQL writes "(using password: YES)".
+	usingPassword = regexp.MustCompile(`using password:\s*$`)
+	yesOrNo       = regexp.MustCompile(`^\s*(?:YES|NO)\)`)
 
-	// What stands between a name and its value: closing quotes and brackets, blanks and a sign.
-	sign = regexp.MustCompile("^(?:\\\\*[\"'`*]|\\[\\d*\\]|[\\])]){0,3}" + space + `*(?:=>|->|:=|==|[:=>]|-?\\+u003[aAdDeE]|%3[aAdD])\s*`)
+	// What stands between a name and its value: closing quotes and brackets, colors, blanks and a sign.
+	sign = regexp.MustCompile("^(?:\\\\*[\"'`*]|\\[\\d*\\]|[\\])]|" + color + "){0,4}" + space + `*(?:=>|->|:=|==|[:=>]|-?\\+u003[aAdDeE]|%3[aAdD])(?:\s|` + color + `)*`)
 	// The end of an item and the next one, as in "DB_PASSWORD", "x".
 	nextItem = regexp.MustCompile(`^(\\*["']\s*,\s*)\\*["']`)
 	blanks   = regexp.MustCompile(`^` + space + `+`)
@@ -61,17 +71,17 @@ var (
 
 	setBefore     = regexp.MustCompile(`(?i:set)` + space + `+$`)
 	passwordFor   = regexp.MustCompile(`^(?i:password` + space + `+for` + space + `)`)
-	aclBefore     = regexp.MustCompile(`(?i:acl)\\*["']?` + space + `+\\*["']?$`)
+	aclBefore     = regexp.MustCompile(`(?i:acl)` + between + `\\*["']?$`)
 	helloBefore   = regexp.MustCompile(`(?i:hello)\s+\d\s+$`)
 	port          = regexp.MustCompile(`^\d{1,5}(?:[/?#\s"'),;\]}\\]|\.\s|\.?$)`)
 	escapeBefore  = regexp.MustCompile(`(?:\\[nrt]|\\u[0-9a-fA-F]{4}|%[0-9a-fA-F]{2}|(?:\x1b|\\u001[bB]|\\x1b|\\033|\\e)\[[0-9;]*m)$`)
 	slashes       = regexp.MustCompile(`^:(?:\\*/){2}`)
-	restOfCommand = regexp.MustCompile(`^[a-z_-]*(?:\.exe)?\\*["']?\s`)
+	behindCommand = regexp.MustCompile(`^\\*["']?[\s,]`)
 )
 
 // isKept returns true if what starts at i isn't a secret.
 func isKept(s string, i int) bool {
-	if strings.TrimLeft(s[i:], " \t\r\n\"'})]\\") == "" {
+	if strings.TrimLeft(s[i:], " \t\r\n\"'})]\\") == "" || yesOrNo.MatchString(s[i:]) && usingPassword.MatchString(before(s, i)) {
 		return true
 	}
 	loc := kept.FindStringIndex(s[i:])
@@ -109,7 +119,11 @@ func isNameChar(c byte) bool {
 
 // startsWord returns true if a word starts at i. An escape such as \n, \u0026 or %3D isn't a part of it, and no color either.
 func startsWord(s string, i int) bool {
-	return i == 0 || !isWord(s[i-1]) || escapeBefore.MatchString(before(s, i))
+	if i == 0 || !isWord(s[i-1]) {
+		return true
+	}
+	front := before(s, i)
+	return strings.ContainsAny(front, "\\%\x1b") && escapeBefore.MatchString(front)
 }
 
 // name is a word that makes the name around it the name of a secret.
@@ -178,7 +192,7 @@ func isShortName(s, low string, i, end int) bool {
 	if end < len(s) && (isLower(s[end]) || isUpper(s[end]) && isUpper(s[end-1])) {
 		return false
 	}
-	for _, word := range []string{"by", "com", "tres", "over", "under", "sur", "multi", "low", "high", "band"} {
+	for _, word := range []string{"by", "com", "tres", "over", "under", "sur", "multi", "low", "high", "band", "wrong"} {
 		if s[end-1]|0x20 == 's' && strings.HasSuffix(low[:i], word) {
 			return false
 		}
@@ -283,17 +297,19 @@ var builtInRules = []rule{
 	expression("identified", nil, `(IDENTIFIED`+space+`+(?:(?:WITH|VIA)`+space+`+\S{1,64}`+space+`+)?(?:BY|AS|USING)`+space+`+)`),
 
 	// Commands.
-	expression("requirepass|masterauth|auth-pass|sentinel-pass|key-file-pass", nil, `([A-Za-z-]+\\*["']?`+space+`+)`),
+	expression("requirepass|masterauth", nil, `((?i:requirepass|masterauth)\\*["']?`+space+`+)`),
+	expression("auth-pass|sentinel-pass|key-file-pass", nil, `((?i:auth-pass|sentinel-pass|key-file-pass)`+between+`)`),
 	{words: []string{"auth"}, find: findAuth},
 	expression(".auth(", nil, `(\.(?i:auth)\()`),
-	expression("setuser", func(s string, i int) bool { return aclBefore.MatchString(before(s, i)) }, `((?i:setuser)\\*["']?`+space+`+)`),
-	command("curl|wget", `(?:-[a-zA-Z]{0,6}[ubU]|--user|--proxy-user|--cookie|--oauth2-bearer)\\*["']?[ =]?\s*`),
-	command("redis-cli|valkey-cli|redis-benchmark|valkey-benchmark", `-a\\*["']?\s+`),
-	command("mysql|mariadb|mongo|sshpass|xtrabackup|mariabackup|login", `-p\\*["']?\s*`),
+	expression("setuser", func(s string, i int) bool { return aclBefore.MatchString(before(s, i)) }, `((?i:setuser)`+between+`)`),
+	command("curl|wget", `(?:-[a-zA-Z]{0,6}[ubU]|--user|--proxy-user|--cookie|--oauth2-bearer)`, `[ =]?\s*`),
+	command("redis-cli|valkey-cli|redis-benchmark|valkey-benchmark", `-a`, `\s+`),
+	command("mysql|mariadb|mongo|sshpass|xtrabackup|mariabackup|login", `-p`, `\s*`),
 
 	// Addresses.
 	{words: []string{"://", `:\`}, find: findURL},
-	{words: []string{"@tcp(", "@udp(", "@unix("}, find: findDSN, inFront: true},
+	{words: []string{"@tcp(", "@tcp4(", "@tcp6(", "@udp(", "@unix(", "@cloudsql("}, find: findDSN, inFront: true},
+	{words: []string{"@/", "@("}, find: findShortDSN, inFront: true},
 
 	// Hashes of passwords.
 	expression("$2", nil, `\$2[abxy]?\$\d\d\$`),
@@ -333,7 +349,7 @@ func expression(words string, starts func(s string, i int) bool, pattern string)
 		if starts != nil && !starts(s, i) {
 			return -1, i + 1
 		}
-		loc := re.FindStringSubmatchIndex(s[i:])
+		loc := re.FindStringSubmatchIndex(s[i:min(len(s), i+maxExpressionLength)])
 		switch {
 		case loc == nil:
 			return -1, i + 1
@@ -380,6 +396,9 @@ var (
 
 // findAuth finds the command of Valkey and Redis, and AUTH of other protocols.
 func findAuth(s, _ string, i int) (int, int) {
+	if isReplicationError(s, i) {
+		return -1, i + 1
+	}
 	var re *regexp.Regexp
 	line := strings.TrimRight(before(s, i), " \t")
 	switch {
@@ -402,15 +421,35 @@ func findAuth(s, _ string, i int) (int, int) {
 	return i + loc[3], i + 1
 }
 
-// command returns a rule for commands that take a secret in a short option anywhere behind them.
-func command(words, option string) rule {
-	re := regexp.MustCompile(`^(?:` + option + `)`)
+// isReplicationError returns true for the AUTH in "MASTER AUTH failed: ERR ..." and "Unable to AUTH to MASTER: ..." of
+// Valkey and Redis, which have the reason of an error behind them.
+func isReplicationError(s string, i int) bool {
+	for _, primary := range []string{"MASTER", "PRIMARY"} {
+		if strings.HasPrefix(s[i:], "AUTH failed: ") && strings.HasSuffix(s[:i], primary+" ") ||
+			strings.HasPrefix(s[i:], "AUTH to "+primary+": ") && strings.HasSuffix(s[:i], "Unable to ") {
+			return true
+		}
+	}
+	return false
+}
+
+// command returns a rule for commands that take a secret in a short option anywhere behind them, also as a list of words.
+// What can stand between the option and the secret is the last parameter.
+func command(words, option, behind string) rule {
+	re := regexp.MustCompile(`^(?:` + option + `)(?:\\*["']` + space + `*,` + space + `*|,` + space + `+|\\*["']?` + behind + `)`)
 	return rule{words: strings.Split(words, "|"), find: func(s, low string, i int) (int, int) {
-		loc := restOfCommand.FindStringIndex(low[i:])
+		from := i
+		for from < len(low) && from-i < maxNameLength && (isLower(low[from]) || low[from] == '_' || low[from] == '-') {
+			from++
+		}
+		if strings.HasPrefix(low[from:], ".exe") {
+			from += len(".exe")
+		}
+		loc := behindCommand.FindStringIndex(s[from:])
 		if loc == nil || !startsWord(s, i) {
 			return -1, i + 1
 		}
-		from := i + loc[1]
+		from += loc[1]
 		end := commandEnd(s, from)
 		for from < end {
 			dash := strings.IndexByte(s[from:end], '-')
@@ -419,7 +458,7 @@ func command(words, option string) rule {
 			}
 			from += dash
 			loc = re.FindStringIndex(s[from:])
-			if loc != nil && strings.IndexByte(" \t\r\n\"'", s[from-1]) >= 0 && !isKept(s, from+loc[1]) {
+			if loc != nil && strings.IndexByte(" \t\r\n\"',[", s[from-1]) >= 0 && !isKept(s, from+loc[1]) {
 				return from + loc[1], end
 			}
 			from++
@@ -428,18 +467,39 @@ func command(words, option string) rule {
 	}}
 }
 
-// commandEnd returns the end of a command, which goes on behind a line that ends with a backslash.
+// commandEnd returns the end of a command. It goes on behind a line break in quotes, and behind a line that ends with a
+// backslash or, in a list of words, with a comma.
 func commandEnd(s string, i int) int {
 	for {
-		j := strings.IndexByte(s[i:], '\n')
+		j := strings.IndexAny(s[i:], "\n\"'")
 		if j < 0 {
 			return len(s)
 		}
-		if !strings.HasSuffix(strings.TrimSuffix(s[i:i+j], "\r"), `\`) {
-			return i + j
+		i += j
+		switch {
+		case s[i] == '\n':
+			line := strings.TrimSuffix(s[:i], "\r")
+			if !strings.HasSuffix(line, `\`) && !strings.HasSuffix(line, ",") {
+				return i
+			}
+		case strings.IndexByte(" \t\n=", s[i-1]) >= 0:
+			i = quoteEnd(s, i)
 		}
-		i += j + 1
+		i++
 	}
+}
+
+// quoteEnd returns where the quote that opens at i closes, or i when it doesn't.
+func quoteEnd(s string, i int) int {
+	for j := i + 1; j < len(s); j++ {
+		switch {
+		case s[j] == s[i]:
+			return j
+		case s[j] == '\\' && s[i] == '"':
+			j++
+		}
+	}
+	return i
 }
 
 // findURL finds scheme://user:x@host and scheme://x@host. A password that isn't encoded can hold any character.
@@ -483,22 +543,81 @@ func findURL(s, _ string, i int) (int, int) {
 
 // findDSN finds user:x@tcp(host), from the first name with a colon on that line on.
 func findDSN(s, _ string, i int) (int, int) {
-	const maxLength = 512
-
-	start := max(0, i-maxLength)
-	start += strings.LastIndexByte(s[start:i], '\n') + 1
-	for c := start + 1; c < i-1; c++ {
-		if s[c] == ':' && strings.IndexByte(" \t\"'=(,[\\", s[c-1]) < 0 && strings.IndexByte(" \t", s[c+1]) < 0 && !isTime(s, c) {
-			return c + 1, i + 1
-		}
-	}
-	return -1, i + 1
+	return dsnPassword(s, i, false), i + 1
 }
 
-// isTime returns true if the colon at c is the one of a time such as 10:00.
-func isTime(s string, c int) bool {
-	return c > 1 && c+2 < len(s) && isDigit(s[c-1]) && isDigit(s[c-2]) && isDigit(s[c+1]) && isDigit(s[c+2]) &&
-		(c == 2 || !isWord(s[c-3]) || s[c-3] == 'T')
+// findShortDSN finds user:x@/db and user:x@(host)/db. These signs also stand in paths, so the name must not be a part of one.
+func findShortDSN(s, _ string, i int) (int, int) {
+	return dsnPassword(s, i, true), i + 1
+}
+
+// dsnPassword returns where the password of a DSN starts that ends at i, or -1.
+func dsnPassword(s string, i int, noPath bool) int {
+	start := max(0, i-maxDSNLength)
+	start += strings.LastIndexByte(s[start:i], '\n') + 1
+	for c := start; c < i-1; c++ {
+		if s[c] != ':' || strings.IndexByte(" \t", s[c+1]) >= 0 || strings.HasPrefix(s[c+1:], "//") || strings.HasPrefix(s[c+1:], `\/`) {
+			continue
+		}
+		end := timeEnd(s, c)
+		if end > 0 {
+			c = end - 1
+			continue
+		}
+		if c == start || strings.IndexByte(" \t\"'=(,[\\", s[c-1]) >= 0 {
+			// The user can be empty, but a colon behind a name in quotes is one of JSON.
+			name := strings.TrimRight(s[start:c], `\"'`)
+			if strings.IndexByte("\"'\\", s[c+1]) < 0 && (len(name) == c-start || name == "" || !isWord(name[len(name)-1])) {
+				return c + 1
+			}
+			continue
+		}
+		user := c
+		for user > start && (isNameChar(s[user-1]) || s[user-1] == '@') {
+			user--
+		}
+		if !noPath || user < c && (user == start || s[user-1] != '/') {
+			return c + 1
+		}
+	}
+	return -1
+}
+
+// timeEnd returns the end of a time such as 10:00 or 10:00:01.123Z whose first colon is at c, or 0 when there is none.
+func timeEnd(s string, c int) int {
+	digits := func(i int) bool {
+		return i >= 0 && i+1 < len(s) && isDigit(s[i]) && isDigit(s[i+1])
+	}
+	if !digits(c-2) || !digits(c+1) {
+		return 0
+	}
+	if c > 2 && strings.IndexByte("-./@:+", s[c-3]) >= 0 {
+		return 0
+	}
+	end := c + 3
+	if end < len(s) && s[end] == ':' && digits(end+1) {
+		end += 3
+	}
+	if end < len(s) && (s[end] == '.' || s[end] == ',') {
+		for end++; end < len(s) && isDigit(s[end]); end++ {
+		}
+	}
+	switch {
+	case end < len(s) && s[end] == 'Z':
+		end++
+	case end < len(s) && (s[end] == '+' || s[end] == '-') && digits(end+1):
+		end += 3
+		if end < len(s) && s[end] == ':' {
+			end++
+		}
+		if digits(end) {
+			end += 2
+		}
+	}
+	if end < len(s) && strings.IndexByte(" \t\r\"'`])},;|\\", s[end]) < 0 || c > 2 && s[c-3] != 'T' && !startsWord(s, c-2) {
+		return 0
+	}
+	return end
 }
 
 // findJWT finds a JSON Web Token: three parts with dots between them, of which the first is a JSON text:

@@ -18,4 +18,4 @@
 package mask
 
 // longLine is shorter here, because the race detector makes a regular expression about 30 times as slow.
-const longLine = 1 << 16
+const longLine = 1 << 15
