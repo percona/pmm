@@ -7,16 +7,12 @@ import { initExtensionsAuth } from './extensions/bootstrap';
 // alone, and here rather than deeper in the tree so it runs before the first request.
 import 'api/api.interceptors';
 
-import '@fontsource/roboto/300.css';
-import '@fontsource/roboto/400.css';
-import '@fontsource/roboto/500.css';
-import '@fontsource/roboto/700.css';
-
 import '@fontsource/poppins/400.css';
 import '@fontsource/poppins/500.css';
 import '@fontsource/poppins/600.css';
 
 import '@fontsource/roboto-mono';
+import '@fontsource-variable/inter';
 
 initExtensionsAuth();
 
