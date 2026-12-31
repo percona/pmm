@@ -30,6 +30,15 @@ export const SETTINGS_MOCK: Settings = {
   awsPartitions: ['aws'],
   enableInternalPgQan: false,
   defaultRoleId: 1,
+  otel: {
+    collectorEnabled: true,
+    logsRetentionDays: 7,
+    tracesRetentionDays: 7,
+    maxDiskGb: 100,
+    diskPauseEnabled: true,
+    maskNames: ['badge_no', 'customer_pin'],
+    maskPatterns: ['EMP-[0-9]{6}'],
+  },
 };
 
 export const FRONTEND_SETTINGS_MOCK: FrontendSettings = {

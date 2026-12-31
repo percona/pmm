@@ -24,6 +24,16 @@ export interface StringArray {
   values: string[];
 }
 
+export interface OtelSettings {
+  collectorEnabled: boolean;
+  logsRetentionDays: number;
+  tracesRetentionDays: number;
+  maxDiskGb: number;
+  diskPauseEnabled: boolean;
+  maskNames: string[];
+  maskPatterns: string[];
+}
+
 export interface GetReadonlySettingsResponse {
   settings: ReadonlySettings;
 }
@@ -40,6 +50,7 @@ export interface Settings extends ReadonlySettings {
   telemetrySummaries?: string[];
   enableInternalPgQan?: boolean;
   defaultRoleId?: number;
+  otel?: OtelSettings;
 }
 
 /** Payload for PUT /server/settings - partial updates supported */
