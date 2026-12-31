@@ -149,7 +149,9 @@ const pmmThemeOptions = (mode: PaletteMode): ThemeOptions => {
       },
       MuiTableCell: {
         styleOverrides: {
-          root: { fontSize: '0.8125rem' },
+          root: ({ theme }) => ({
+            fontSize: theme.typography.body2.fontSize,
+          }),
           // Nested under the body so it outranks the peak-ui Table's body1 on its cells.
           body: ({ theme }) => ({
             '.MuiTableBody-root &': {
