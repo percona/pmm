@@ -103,11 +103,11 @@ pmmTest.describe('PMM tests for mongodb dashboards', () => {
     async ({ api, dashboard, page, urlHelper }) => {
       const service = await api.inventoryApi.getServiceDetailsByPartialName('rs101');
 
+      // No auto-refresh: each one restarts the Service Summary report, which can take longer than the interval.
       await page.goto(
         urlHelper.buildUrlWithParameters(dashboard.mongo.instanceSummary.url, {
           cluster: service.cluster,
           from: 'now-5m',
-          refresh: '5s',
           serviceName: service.service_name,
         }),
       );
