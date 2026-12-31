@@ -46,6 +46,10 @@ export default class SettingsPage extends BasePage {
     metricsResolutionFrequent: this.page.getByTestId('radio-option-frequent'),
     metricsResolutionRare: this.page.getByTestId('radio-option-rare'),
     metricsResolutionStandard: this.page.getByTestId('radio-option-standard'),
+    openOperations: this.page
+      .getByRole('alert')
+      .filter({ hasText: 'Operations for MongoDB is now enabled.' })
+      .getByRole('link', { exact: true, name: 'Open it' }),
     sendAdvisorTestEmail: this.page.getByTestId('advisor-test-email-button'),
     telemetrySummaries: this.page.getByTestId('telemetry-summaries-link'),
     toggles: {
@@ -67,6 +71,10 @@ export default class SettingsPage extends BasePage {
         locator: this.page.getByTestId('switch-input-backup'),
       },
       checkForUpdates: { locator: this.page.getByTestId('switch-input-updates') },
+      operations: {
+        input: this.page.getByTestId('switch-input-open-manager').getByRole('switch'),
+        locator: this.page.getByTestId('switch-input-open-manager'),
+      },
       perconaAlerting: {
         input: this.page.getByTestId('switch-input-alerting').getByRole('switch'),
         locator: this.page.getByTestId('switch-input-alerting'),

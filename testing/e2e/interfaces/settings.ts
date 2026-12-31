@@ -10,6 +10,7 @@ export interface SettingsResponse {
     data_retention: string;
     default_role_id?: number | string;
     enable_access_control: boolean;
+    om_enabled?: boolean;
     pmm_public_address: string;
     telemetry_enabled?: boolean;
     telemetry_summaries: string[];

@@ -111,11 +111,15 @@ on:
       pmm_extensions_image:
         type: string
         required: false
+      timeout_minutes:
+        type: number
+        required: false
+        default: 60
 jobs:
   tests:
     name: "e2e tests: ${{ inputs.pmm_test_flag || '' }}"
     runs-on: ${{ inputs.arch == 'amd64' && 'ubuntu-22.04' || 'ubuntu-22.04-arm' }}
-    timeout-minutes: 60
+    timeout-minutes: ${{ inputs.timeout_minutes || 60 }}
     env:
       SHA: ${{ inputs.sha || 'null' }}
       PMM_BASE_URL: https://127.0.0.1
@@ -444,7 +448,7 @@ jobs:
           retention-days: 30
 
       - name: Generate and Attach the report
-        if: failure()
+        if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ${{ env.REPORT_NAME }}

@@ -25,6 +25,12 @@ export default class GrafanaHelper {
     return this.page;
   };
 
+  // PMM Extensions refuses Basic credentials, so pages that read from it run on the login session alone.
+  authorizeSession = async (username?: string, password?: string) => {
+    await this.authorize(username, password);
+    await this.page.setExtraHTTPHeaders({});
+  };
+
   changePassword = async (oldPassword: string, newPassword: string) => {
     const response = await this.page.request.put('graph/api/user/password', {
       data: { confirmNew: newPassword, newPassword, oldPassword },
