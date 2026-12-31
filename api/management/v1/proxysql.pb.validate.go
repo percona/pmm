@@ -149,6 +149,12 @@ func (m *AddProxySQLServiceParams) validate(all bool) error {
 
 	// no validation rules for TlsSkipVerify
 
+	// no validation rules for TlsCa
+
+	// no validation rules for TlsCert
+
+	// no validation rules for TlsKey
+
 	// no validation rules for MetricsMode
 
 	// no validation rules for AgentPassword
@@ -439,6 +445,18 @@ func (m *UpdateProxySQLServiceParams) validate(all bool) error {
 
 	if m.TlsSkipVerify != nil {
 		// no validation rules for TlsSkipVerify
+	}
+
+	if m.TlsCa != nil {
+		// no validation rules for TlsCa
+	}
+
+	if m.TlsCert != nil {
+		// no validation rules for TlsCert
+	}
+
+	if m.TlsKey != nil {
+		// no validation rules for TlsKey
 	}
 
 	if m.MetricsMode != nil {

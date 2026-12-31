@@ -258,6 +258,11 @@ func proxysqlServiceChange(p *managementv1.UpdateProxySQLServiceParams) *service
 		tls:           p.Tls,
 		tlsSkipVerify: p.TlsSkipVerify,
 		logLevel:      p.LogLevel,
+		mysql: models.ChangeMySQLOptions{
+			TLSCa:   p.TlsCa,
+			TLSCert: p.TlsCert,
+			TLSKey:  p.TlsKey,
+		},
 		agentPassword: p.AgentPassword,
 		exporter: models.ChangeExporterOptions{
 			DisabledCollectors: stringArray(p.DisableCollectors),

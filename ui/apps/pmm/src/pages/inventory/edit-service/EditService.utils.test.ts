@@ -470,10 +470,28 @@ describe('toServiceUpdate', () => {
         ...initial,
         disableQueryExamples: true,
         querySource: QuerySource.perfschema,
-        tlsCa: 'CA',
+        tlsCertificateKey: 'CERT',
         tls: true,
       })?.changes
     ).toEqual({ tls: true });
+  });
+
+  it('sends the TLS files of a ProxySQL service', () => {
+    const service = { ...SERVICE, serviceType: ManagedServiceType.proxysql };
+    const initial = getInitialValues(
+      editable(service, [agent(AgentType.proxysqlExporter)]),
+      null
+    );
+
+    expect(
+      toServiceUpdate(service, initial, {
+        ...initial,
+        tls: true,
+        tlsCa: 'CA',
+        tlsCert: 'CERT',
+        tlsKey: 'KEY',
+      })?.changes
+    ).toEqual({ tls: true, tlsCa: 'CA', tlsCert: 'CERT', tlsKey: 'KEY' });
   });
 
   it('adds the leading slash to an external metrics path', () => {

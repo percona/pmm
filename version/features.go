@@ -34,6 +34,9 @@ var (
 	// every collector we may have to disable explicitly. In pmm-agent 2.x, which ships 1.4.0, flags
 	// such as "--no-collector.watchdog" do not exist and would make the exporter exit.
 	NodeExporterV1_8 FeatureVersion = MustParse("3.0.0-0")
+
+	// ProxySQLExporterTLSFiles is the first pmm-agent whose proxysql_exporter and ProxySQL connection check take TLS files.
+	ProxySQLExporterTLSFiles FeatureVersion = MustParse("3.14.0-0")
 )
 
 // IsFeatureSupported checks if the feature is supported by the version.

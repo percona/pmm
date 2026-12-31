@@ -163,6 +163,80 @@ func TestRegisterMySQLCerts(t *testing.T) {
 	})
 }
 
+// The subtests share the driver's package-level TLS config registry, so they must not run in parallel.
+func TestParseProxySQLDSN(t *testing.T) {
+	t.Run("gives the connection a TLS config of its own", func(t *testing.T) {
+		t.Cleanup(DeregisterMySQLCerts)
+		require.NoError(t, RegisterMySQLCerts(map[string]string{}, true))
+
+		cert, key := generateCertPair(t)
+		files := map[string]string{agentv1.TLSCaFileName: cert, agentv1.TLSCertFileName: cert, agentv1.TLSKeyFileName: key}
+		cfg, err := ParseProxySQLDSN("user:pass@tcp(127.0.0.1:6032)/?timeout=1s&tls=custom", files, false)
+		require.NoError(t, err)
+		require.NotNil(t, cfg.TLS)
+		assert.False(t, cfg.TLS.InsecureSkipVerify)
+		assert.Len(t, cfg.TLS.Certificates, 1)
+		assert.NotNil(t, cfg.TLS.RootCAs)
+		assert.Equal(t, time.Second, cfg.Timeout)
+
+		registered := registeredMySQLTLSConfig(t)
+		assert.True(t, registered.InsecureSkipVerify)
+		assert.Nil(t, registered.RootCAs)
+	})
+
+	t.Run("needs no TLS config registered under the custom name", func(t *testing.T) {
+		requireNoMySQLTLSConfig(t)
+
+		cert, _ := generateCertPair(t)
+		cfg, err := ParseProxySQLDSN(customTLSDSN, map[string]string{agentv1.TLSCaFileName: cert}, false)
+		require.NoError(t, err)
+		require.NotNil(t, cfg.TLS)
+		assert.NotNil(t, cfg.TLS.RootCAs)
+		requireNoMySQLTLSConfig(t)
+	})
+
+	t.Run("parses the DSN as it is without files", func(t *testing.T) {
+		cfg, err := ParseProxySQLDSN("user:pass@tcp(127.0.0.1:6032)/?tls=skip-verify", nil, false)
+		require.NoError(t, err)
+		require.NotNil(t, cfg.TLS)
+		assert.True(t, cfg.TLS.InsecureSkipVerify)
+	})
+
+	t.Run("refuses a CA without certificates even when skipping verification", func(t *testing.T) {
+		_, err := ParseProxySQLDSN(customTLSDSN, map[string]string{agentv1.TLSCaFileName: "not a certificate"}, true)
+		require.EqualError(t, err, "invalid ProxySQL CA: no PEM certificates found")
+	})
+
+	t.Run("refuses an invalid client certificate", func(t *testing.T) {
+		files := map[string]string{agentv1.TLSCertFileName: "not a cert", agentv1.TLSKeyFileName: "not a key"}
+		_, err := ParseProxySQLDSN(customTLSDSN, files, false)
+		require.EqualError(t, err, "invalid ProxySQL client certificate: tls: failed to find any PEM data in certificate input")
+	})
+}
+
+func TestWithoutTLSParam(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		dsn      string
+		expected string
+	}{
+		{"user:pass@tcp(127.0.0.1:6032)/?timeout=1s&tls=custom&parseTime=true", "user:pass@tcp(127.0.0.1:6032)/?timeout=1s&parseTime=true"},
+		{"user:pass@tcp(127.0.0.1:6032)/?tls=custom", "user:pass@tcp(127.0.0.1:6032)/?"},
+		{"user:pa?ss&tls=x/y@tcp(127.0.0.1:6032)/db?tls=custom&timeout=1s", "user:pa?ss&tls=x/y@tcp(127.0.0.1:6032)/db?timeout=1s"},
+		{"user:pass@tcp(127.0.0.1:6032)/db", "user:pass@tcp(127.0.0.1:6032)/db"},
+	} {
+		t.Run(tc.dsn, func(t *testing.T) {
+			t.Parallel()
+
+			actual := withoutTLSParam(tc.dsn)
+			assert.Equal(t, tc.expected, actual)
+			_, err := mysql.ParseDSN(actual)
+			assert.NoError(t, err)
+		})
+	}
+}
+
 // startValkeyTLSServer starts a TLS listener that only completes handshakes and returns its address.
 func startValkeyTLSServer(t *testing.T, cfg *tls.Config) string {
 	t.Helper()

@@ -635,6 +635,38 @@ func TestAddProxySQL(t *testing.T) {
 		pmmapitests.AssertAPIErrorf(t, err, 400, codes.InvalidArgument, "invalid AddProxySQLServiceParams.Username: value length must be at least 1 runes")
 		assert.Nil(t, addProxySQLOK)
 	})
+
+	// A registered Node's pmm-agent that never connected reports no version, so it may be too old for the files.
+	t.Run("TLS files on a pmm-agent without version", func(t *testing.T) {
+		t.Parallel()
+
+		nodeID, pmmAgentID := RegisterNode(t, mservice.RegisterNodeBody{
+			NodeName: pmmapitests.TestString(t, "node-name"),
+			NodeType: new(mservice.RegisterNodeBodyNodeTypeNODETYPEGENERICNODE),
+		})
+
+		params := &mservice.AddServiceParams{
+			Context: pmmapitests.Context,
+			Body: mservice.AddServiceBody{
+				Proxysql: &mservice.AddServiceParamsBodyProxysql{
+					NodeID:              nodeID,
+					ServiceName:         pmmapitests.TestString(t, "service-name"),
+					Address:             pmmapitests.TestString(t, "10.10.10.10"),
+					Port:                6032,
+					PMMAgentID:          pmmAgentID,
+					Username:            "username",
+					TLS:                 true,
+					TLSCa:               "ca",
+					TLSCert:             "cert",
+					TLSKey:              "key",
+					SkipConnectionCheck: true,
+				},
+			},
+		}
+		addProxySQLOK, err := client.Default.ManagementService.AddService(params)
+		pmmapitests.AssertAPIErrorf(t, err, 400, codes.FailedPrecondition, `pmm agent "%s" has no version info`, pmmAgentID)
+		assert.Nil(t, addProxySQLOK)
+	})
 }
 
 func TestRemoveProxySQL(t *testing.T) {

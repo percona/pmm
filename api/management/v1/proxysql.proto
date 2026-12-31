@@ -58,6 +58,12 @@ message AddProxySQLServiceParams {
   bool tls = 16;
   // Skip TLS certificate and hostname validation.
   bool tls_skip_verify = 17;
+  // Certificate Authority certificate chain.
+  string tls_ca = 25;
+  // Client certificate.
+  string tls_cert = 26 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // Client key.
+  string tls_key = 27 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   // Defines metrics flow model for this exporter.
   // Metrics could be pushed to the server with vmagent,
   // pulled by the server, or the server could choose behavior automatically.
@@ -108,6 +114,12 @@ message UpdateProxySQLServiceParams {
   optional bool tls = 11;
   // Skip TLS certificate and hostname validation.
   optional bool tls_skip_verify = 12;
+  // Certificate Authority certificate chain.
+  optional string tls_ca = 19;
+  // Client certificate.
+  optional string tls_cert = 20 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // Client key.
+  optional string tls_key = 21 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   // Defines metrics flow model for this exporter.
   optional MetricsMode metrics_mode = 13;
   // Replace the list of collector names to disable in this exporter.

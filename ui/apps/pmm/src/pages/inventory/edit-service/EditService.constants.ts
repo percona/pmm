@@ -84,7 +84,13 @@ export const SERVICE_SETTINGS: Record<ManagedServiceType, SettingName[]> = {
     'autoDiscoveryLimit',
     'maxExporterConnections',
   ],
-  [ManagedServiceType.proxysql]: [...DATABASE_SETTINGS, 'disableCollectors'],
+  [ManagedServiceType.proxysql]: [
+    ...DATABASE_SETTINGS,
+    'tlsCa',
+    'tlsCert',
+    'tlsKey',
+    'disableCollectors',
+  ],
   [ManagedServiceType.valkey]: [
     ...DATABASE_SETTINGS,
     'tlsCa',

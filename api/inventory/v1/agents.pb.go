@@ -7419,6 +7419,12 @@ type AddProxySQLExporterParams struct {
 	Tls bool `protobuf:"varint,5,opt,name=tls,proto3" json:"tls,omitempty"`
 	// Skip TLS certificate and hostname validation.
 	TlsSkipVerify bool `protobuf:"varint,6,opt,name=tls_skip_verify,json=tlsSkipVerify,proto3" json:"tls_skip_verify,omitempty"`
+	// Certificate Authority certificate chain.
+	TlsCa string `protobuf:"bytes,15,opt,name=tls_ca,json=tlsCa,proto3" json:"tls_ca,omitempty"`
+	// Client certificate.
+	TlsCert string `protobuf:"bytes,16,opt,name=tls_cert,json=tlsCert,proto3" json:"tls_cert,omitempty"`
+	// Client key.
+	TlsKey string `protobuf:"bytes,17,opt,name=tls_key,json=tlsKey,proto3" json:"tls_key,omitempty"`
 	// Custom user-assigned labels.
 	CustomLabels map[string]string `protobuf:"bytes,7,rep,name=custom_labels,json=customLabels,proto3" json:"custom_labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// Skip connection check.
@@ -7511,6 +7517,27 @@ func (x *AddProxySQLExporterParams) GetTlsSkipVerify() bool {
 	return false
 }
 
+func (x *AddProxySQLExporterParams) GetTlsCa() string {
+	if x != nil {
+		return x.TlsCa
+	}
+	return ""
+}
+
+func (x *AddProxySQLExporterParams) GetTlsCert() string {
+	if x != nil {
+		return x.TlsCert
+	}
+	return ""
+}
+
+func (x *AddProxySQLExporterParams) GetTlsKey() string {
+	if x != nil {
+		return x.TlsKey
+	}
+	return ""
+}
+
 func (x *AddProxySQLExporterParams) GetCustomLabels() map[string]string {
 	if x != nil {
 		return x.CustomLabels
@@ -7585,6 +7612,12 @@ type ChangeProxySQLExporterParams struct {
 	Tls *bool `protobuf:"varint,7,opt,name=tls,proto3,oneof" json:"tls,omitempty"`
 	// Skip TLS certificate and hostname validation.
 	TlsSkipVerify *bool `protobuf:"varint,8,opt,name=tls_skip_verify,json=tlsSkipVerify,proto3,oneof" json:"tls_skip_verify,omitempty"`
+	// Certificate Authority certificate chain.
+	TlsCa *string `protobuf:"bytes,15,opt,name=tls_ca,json=tlsCa,proto3,oneof" json:"tls_ca,omitempty"`
+	// Client certificate.
+	TlsCert *string `protobuf:"bytes,16,opt,name=tls_cert,json=tlsCert,proto3,oneof" json:"tls_cert,omitempty"`
+	// Client key.
+	TlsKey *string `protobuf:"bytes,17,opt,name=tls_key,json=tlsKey,proto3,oneof" json:"tls_key,omitempty"`
 	// List of collector names to disable in this exporter.
 	DisableCollectors []string `protobuf:"bytes,9,rep,name=disable_collectors,json=disableCollectors,proto3" json:"disable_collectors,omitempty"`
 	// Custom password for exporter endpoint /metrics.
@@ -7685,6 +7718,27 @@ func (x *ChangeProxySQLExporterParams) GetTlsSkipVerify() bool {
 		return *x.TlsSkipVerify
 	}
 	return false
+}
+
+func (x *ChangeProxySQLExporterParams) GetTlsCa() string {
+	if x != nil && x.TlsCa != nil {
+		return *x.TlsCa
+	}
+	return ""
+}
+
+func (x *ChangeProxySQLExporterParams) GetTlsCert() string {
+	if x != nil && x.TlsCert != nil {
+		return *x.TlsCert
+	}
+	return ""
+}
+
+func (x *ChangeProxySQLExporterParams) GetTlsKey() string {
+	if x != nil && x.TlsKey != nil {
+		return *x.TlsKey
+	}
+	return ""
 }
 
 func (x *ChangeProxySQLExporterParams) GetDisableCollectors() []string {
@@ -12624,7 +12678,7 @@ const file_inventory_v1_agents_proto_rawDesc = "" +
 	"_log_levelB\x17\n" +
 	"\x15_auto_discovery_limitB\x12\n" +
 	"\x10_expose_exporterB\x1b\n" +
-	"\x19_max_exporter_connections\"\xf9\x05\n" +
+	"\x19_max_exporter_connections\"\xd0\x06\n" +
 	"\x19AddProxySQLExporterParams\x12)\n" +
 	"\fpmm_agent_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\n" +
 	"pmmAgentId\x12&\n" +
@@ -12633,7 +12687,10 @@ const file_inventory_v1_agents_proto_rawDesc = "" +
 	"\busername\x18\x03 \x01(\tB\v\xfaB\x04r\x02\x10\x01\x88\xb5\x18\x01R\busername\x12 \n" +
 	"\bpassword\x18\x04 \x01(\tB\x04\x88\xb5\x18\x01R\bpassword\x12\x10\n" +
 	"\x03tls\x18\x05 \x01(\bR\x03tls\x12&\n" +
-	"\x0ftls_skip_verify\x18\x06 \x01(\bR\rtlsSkipVerify\x12^\n" +
+	"\x0ftls_skip_verify\x18\x06 \x01(\bR\rtlsSkipVerify\x12\x15\n" +
+	"\x06tls_ca\x18\x0f \x01(\tR\x05tlsCa\x12\x1f\n" +
+	"\btls_cert\x18\x10 \x01(\tB\x04\x88\xb5\x18\x01R\atlsCert\x12\x1d\n" +
+	"\atls_key\x18\x11 \x01(\tB\x04\x88\xb5\x18\x01R\x06tlsKey\x12^\n" +
 	"\rcustom_labels\x18\a \x03(\v29.inventory.v1.AddProxySQLExporterParams.CustomLabelsEntryR\fcustomLabels\x122\n" +
 	"\x15skip_connection_check\x18\b \x01(\bR\x13skipConnectionCheck\x12!\n" +
 	"\fpush_metrics\x18\t \x01(\bR\vpushMetrics\x12-\n" +
@@ -12645,7 +12702,7 @@ const file_inventory_v1_agents_proto_rawDesc = "" +
 	"\x12connection_timeout\x18\x0e \x01(\v2\x19.google.protobuf.DurationB\b\xfaB\x05\xaa\x01\x022\x00R\x11connectionTimeout\x1a?\n" +
 	"\x11CustomLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x9c\a\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa6\b\n" +
 	"\x1cChangeProxySQLExporterParams\x12\x1b\n" +
 	"\x06enable\x18\x01 \x01(\bH\x00R\x06enable\x88\x01\x01\x12;\n" +
 	"\rcustom_labels\x18\x02 \x01(\v2\x11.common.StringMapH\x01R\fcustomLabels\x88\x01\x01\x123\n" +
@@ -12654,22 +12711,29 @@ const file_inventory_v1_agents_proto_rawDesc = "" +
 	"\busername\x18\x05 \x01(\tB\x04\x88\xb5\x18\x01H\x03R\busername\x88\x01\x01\x12%\n" +
 	"\bpassword\x18\x06 \x01(\tB\x04\x88\xb5\x18\x01H\x04R\bpassword\x88\x01\x01\x12\x15\n" +
 	"\x03tls\x18\a \x01(\bH\x05R\x03tls\x88\x01\x01\x12+\n" +
-	"\x0ftls_skip_verify\x18\b \x01(\bH\x06R\rtlsSkipVerify\x88\x01\x01\x12-\n" +
+	"\x0ftls_skip_verify\x18\b \x01(\bH\x06R\rtlsSkipVerify\x88\x01\x01\x12\x1a\n" +
+	"\x06tls_ca\x18\x0f \x01(\tH\aR\x05tlsCa\x88\x01\x01\x12$\n" +
+	"\btls_cert\x18\x10 \x01(\tB\x04\x88\xb5\x18\x01H\bR\atlsCert\x88\x01\x01\x12\"\n" +
+	"\atls_key\x18\x11 \x01(\tB\x04\x88\xb5\x18\x01H\tR\x06tlsKey\x88\x01\x01\x12-\n" +
 	"\x12disable_collectors\x18\t \x03(\tR\x11disableCollectors\x120\n" +
 	"\x0eagent_password\x18\n" +
-	" \x01(\tB\x04\x88\xb5\x18\x01H\aR\ragentPassword\x88\x01\x01\x128\n" +
-	"\tlog_level\x18\v \x01(\x0e2\x16.inventory.v1.LogLevelH\bR\blogLevel\x88\x01\x01\x12,\n" +
-	"\x0fexpose_exporter\x18\f \x01(\bH\tR\x0eexposeExporter\x88\x01\x01\x12R\n" +
+	" \x01(\tB\x04\x88\xb5\x18\x01H\n" +
+	"R\ragentPassword\x88\x01\x01\x128\n" +
+	"\tlog_level\x18\v \x01(\x0e2\x16.inventory.v1.LogLevelH\vR\blogLevel\x88\x01\x01\x12,\n" +
+	"\x0fexpose_exporter\x18\f \x01(\bH\fR\x0eexposeExporter\x88\x01\x01\x12R\n" +
 	"\x12connection_timeout\x18\r \x01(\v2\x19.google.protobuf.DurationB\b\xfaB\x05\xaa\x01\x022\x00R\x11connectionTimeout\x127\n" +
-	"\x15skip_connection_check\x18\x0e \x01(\bH\n" +
-	"R\x13skipConnectionCheck\x88\x01\x01B\t\n" +
+	"\x15skip_connection_check\x18\x0e \x01(\bH\rR\x13skipConnectionCheck\x88\x01\x01B\t\n" +
 	"\a_enableB\x10\n" +
 	"\x0e_custom_labelsB\x16\n" +
 	"\x14_enable_push_metricsB\v\n" +
 	"\t_usernameB\v\n" +
 	"\t_passwordB\x06\n" +
 	"\x04_tlsB\x12\n" +
-	"\x10_tls_skip_verifyB\x11\n" +
+	"\x10_tls_skip_verifyB\t\n" +
+	"\a_tls_caB\v\n" +
+	"\t_tls_certB\n" +
+	"\n" +
+	"\b_tls_keyB\x11\n" +
 	"\x0f_agent_passwordB\f\n" +
 	"\n" +
 	"_log_levelB\x12\n" +

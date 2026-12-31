@@ -76,8 +76,11 @@ type ChangeAgentProxysqlExporterCommand struct {
 	AgentPassword *string `help:"Custom password for agent /metrics endpoint"`
 
 	// TLS options
-	TLS           *bool `help:"Use TLS for database connections"`
-	TLSSkipVerify *bool `help:"Skip TLS certificate and hostname validation"`
+	TLS           *bool   `help:"Use TLS for database connections"`
+	TLSSkipVerify *bool   `help:"Skip TLS certificate and hostname validation"`
+	TLSCaFile     *string `help:"TLS CA certificate file"`
+	TLSCertFile   *string `help:"TLS certificate file"`
+	TLSKeyFile    *string `help:"TLS certificate key file"`
 
 	// Exporter options
 	DisableCollectors []string       `help:"List of collector names to disable"`
@@ -99,12 +102,44 @@ func (cmd *ChangeAgentProxysqlExporterCommand) RunCmd() (commands.Result, error)
 	// Parse custom labels if provided
 	customLabels := commands.ParseKeyValuePair(cmd.CustomLabels)
 
+	var tlsCa, tlsCert, tlsKey *string
+
+	if cmd.TLSCaFile != nil {
+		content, err := commands.ReadFile(*cmd.TLSCaFile)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read TLS CA file: %w", err)
+		}
+
+		tlsCa = &content
+	}
+
+	if cmd.TLSCertFile != nil {
+		content, err := commands.ReadFile(*cmd.TLSCertFile)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read TLS cert file: %w", err)
+		}
+
+		tlsCert = &content
+	}
+
+	if cmd.TLSKeyFile != nil {
+		content, err := commands.ReadFile(*cmd.TLSKeyFile)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read TLS key file: %w", err)
+		}
+
+		tlsKey = &content
+	}
+
 	body := &agents.ChangeAgentParamsBodyProxysqlExporter{
 		Enable:              cmd.Enable,
 		Username:            cmd.Username,
 		Password:            cmd.Password,
 		TLS:                 cmd.TLS,
 		TLSSkipVerify:       cmd.TLSSkipVerify,
+		TLSCa:               tlsCa,
+		TLSCert:             tlsCert,
+		TLSKey:              tlsKey,
 		DisableCollectors:   cmd.DisableCollectors,
 		AgentPassword:       cmd.AgentPassword,
 		ExposeExporter:      cmd.ExposeExporter,
@@ -163,6 +198,15 @@ func (cmd *ChangeAgentProxysqlExporterCommand) RunCmd() (commands.Result, error)
 		} else {
 			changes = append(changes, "disabled TLS skip verification")
 		}
+	}
+	if cmd.TLSCaFile != nil {
+		changes = append(changes, "updated TLS CA certificate")
+	}
+	if cmd.TLSCertFile != nil {
+		changes = append(changes, "updated TLS certificate")
+	}
+	if cmd.TLSKeyFile != nil {
+		changes = append(changes, "updated TLS certificate key")
 	}
 	if cmd.DisableCollectors != nil {
 		changes = append(changes, fmt.Sprintf("updated disabled collectors: %v", cmd.DisableCollectors))

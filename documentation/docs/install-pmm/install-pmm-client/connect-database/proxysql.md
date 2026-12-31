@@ -64,3 +64,21 @@ pmm-admin add proxysql \
   --service-name=my-new-proxysql \
   --host=127.0.0.1 \
   --port=6032
+```
+
+**TLS connection with your own CA and a client certificate:**
+
+To verify ProxySQL with your own CA certificate, pass its path with `--tls-ca` together with `--tls`. To connect with a client certificate, also pass `--tls-cert` and `--tls-key`. PMM Client uses these files starting with PMM 3.14.0. For all options, see [`pmm-admin add proxysql`](../../../use/commands/pmm-admin/add.md#add-proxysql).
+
+```sh
+pmm-admin add proxysql \
+  --username=pmm \
+  --password=pmm \
+  --service-name=my-proxysql-tls \
+  --host=proxysql.example.com \
+  --port=6032 \
+  --tls \
+  --tls-ca=/path/to/ca.pem \
+  --tls-cert=/path/to/client-cert.pem \
+  --tls-key=/path/to/client-key.pem
+```
