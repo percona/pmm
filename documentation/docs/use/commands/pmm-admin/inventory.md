@@ -702,7 +702,7 @@ To check which names are currently stored, run `pmm-admin inventory change agent
 
 The command returns a clear error message in these cases:
 
-- **Non-existent agent ID**: The specified agent ID does not exist in PMM inventory.
+- **Non-existent agent ID**: The specified agent ID does not exist in PMM inventory. With `--server-url`, the command looks for the agent on the PMM Server that the flag points to. The error names that server, except in `--json` output. Agent IDs from `pmm-admin list` without `--server-url` belong to the PMM Server that `pmm-agent` is connected to. To change one of those agents, run the command without `--server-url`.
 - **Mismatched agent type**: The agent ID exists but belongs to a different agent type, for example a `qan-postgresql-pgstatmonitor-agent` ID used with the `qan-postgresql-pgstatements-agent` subcommand. The agent is left unchanged, and the error names both types: `Agent with ID <AGENT_ID> has type qan_postgresql_pgstatmonitor_agent, expected qan_postgresql_pgstatements_agent.`
 - **QAN for PMM Server's PostgreSQL set by an environment variable**: PMM Server was started with `PMM_ENABLE_INTERNAL_PG_QAN`, and the command tries to enable or disable the QAN agent of PMM Server's own PostgreSQL against that value, for example: `QAN for PMM's internal PostgreSQL server is set to false via an environment variable.` Other changes to that agent are accepted. To control this QAN agent from PMM, start PMM Server without the variable. See [Monitor PMM Server's internal PostgreSQL](../../qan/QAN-stored-metrics.md#monitor-pmm-servers-internal-postgresql).
 - **Invalid flag value**: A flag receives a value outside its allowed range (e.g., an invalid log level).

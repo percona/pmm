@@ -30,6 +30,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/percona/pmm/admin/commands"
 	"github.com/percona/pmm/admin/commands/base"
 	"github.com/percona/pmm/admin/commands/inventory"
 	"github.com/percona/pmm/admin/pkg/clienttest"
@@ -115,6 +116,29 @@ func TestExplainTransportErrorNginx(t *testing.T) {
 		opts := &flags.GlobalFlags{JSON: true} //nolint:exhaustruct
 
 		assert.Equal(t, nginxErr, explainTransportError(opts, nginxErr))
+	})
+
+	t.Run("names the server --server-url points to", func(t *testing.T) {
+		t.Parallel()
+
+		serverURL, err := url.Parse("https://admin:admin@pmm-server-second:8443/")
+		require.NoError(t, err)
+		opts := &flags.GlobalFlags{ServerURL: serverURL, ServerURLFromFlag: true} //nolint:exhaustruct
+
+		wrapped := explainTransportError(opts, nginxErr)
+		require.ErrorIs(t, wrapped, nginxErr)
+		assert.Equal(t, nginxErr.Error()+"\n"+servererror.NginxHint+"\nThis response comes from pmm-server-second:8443, which --server-url points to",
+			wrapped.Error())
+	})
+
+	t.Run("doesn't name the server of pmm-agent", func(t *testing.T) {
+		t.Parallel()
+
+		serverURL, err := url.Parse("https://admin:admin@pmm-server:8443/")
+		require.NoError(t, err)
+		opts := &flags.GlobalFlags{ServerURL: serverURL} //nolint:exhaustruct
+
+		assert.NotContains(t, explainTransportError(opts, nginxErr).Error(), "--server-url")
 	})
 }
 
@@ -211,6 +235,41 @@ func TestChangeAgentAgainstMismatchedCertificate(t *testing.T) {
 		defer mu.Unlock()
 		assert.Equal(t, "Basic YWRtaW46YWRtaW4=", gotAuth)
 	})
+}
+
+// TestChangeAgentNotFoundNamesServerURL checks that an Agent ID unknown to the PMM Server
+// --server-url points to is reported together with that server's host.
+func TestChangeAgentNotFoundNamesServerURL(t *testing.T) {
+	// Not parallel: SetupClients configures the package-level API clients.
+	clienttest.RestoreDefaults(t)
+
+	const agentID = "c63dfc62-3ffc-4cf0-b021-420b309b451d"
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{
+			"code":    5,
+			"message": "Agent with ID " + agentID + " not found.",
+		}))
+	}))
+	t.Cleanup(srv.Close)
+
+	serverURL, err := url.Parse(srv.URL)
+	require.NoError(t, err)
+	serverURL.User = url.UserPassword("admin", "secret")
+
+	opts := &flags.GlobalFlags{ServerURL: serverURL} //nolint:exhaustruct
+	base.SetupClients(opts)
+
+	cmd := &inventory.ChangeAgentPostgresExporterCommand{AgentID: agentID} //nolint:exhaustruct
+	_, cmdErr := cmd.RunCmd()
+	errResp, ok := errors.AsType[commands.ErrorResponse](cmdErr)
+	require.True(t, ok, "%#v", cmdErr)
+
+	assert.Equal(t,
+		"Agent with ID "+agentID+" not found. This error comes from PMM Server "+serverURL.Host+", which --server-url points to.",
+		commands.ServerErrorMessage(commands.GetError(errResp), opts))
 }
 
 // cloneURL returns a copy of u, since SetupClients mutates the URL it is given.

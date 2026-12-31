@@ -16,7 +16,9 @@ package base
 
 import (
 	"errors"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"testing"
 
@@ -27,6 +29,7 @@ import (
 	"github.com/percona/pmm/admin/agentlocal"
 	"github.com/percona/pmm/admin/pkg/clienttest"
 	"github.com/percona/pmm/admin/pkg/flags"
+	agentlocalClient "github.com/percona/pmm/api/agentlocal/v1/json/client"
 	inventoryClient "github.com/percona/pmm/api/inventory/v1/json/client"
 )
 
@@ -301,6 +304,7 @@ func TestSetupClientsServerURL(t *testing.T) {
 			}
 
 			SetupClients(globals)
+			assert.True(t, globals.ServerURLFromFlag)
 
 			transport := serverTransport(t)
 			require.NotNil(t, transport.TLSClientConfig)
@@ -319,6 +323,39 @@ func TestSetupClientsServerURL(t *testing.T) {
 			} else {
 				assert.Nil(t, runtime.DefaultAuthentication)
 			}
+		})
+	}
+}
+
+// TestSetupClientsServerURLFromAgent checks that a PMM Server URL reported by the local pmm-agent is not taken for --server-url.
+func TestSetupClientsServerURLFromAgent(t *testing.T) {
+	// Not parallel: SetupClients and agentlocal.SetTransport configure package-level API clients.
+	clienttest.RestoreDefaults(t)
+	agentTransport := agentlocalClient.Default.Transport
+	t.Cleanup(func() { agentlocalClient.Default.SetTransport(agentTransport) })
+
+	agent := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, err := w.Write([]byte(`{"agent_id": "pmm-agent-id", "runs_on_node_id": "node-id", ` +
+			`"server_info": {"url": "https://admin:admin@pmm-server:8443/"}}`))
+		assert.NoError(t, err)
+	}))
+	t.Cleanup(agent.Close)
+
+	addr, ok := agent.Listener.Addr().(*net.TCPAddr)
+	require.True(t, ok)
+	agentlocal.SetTransport(false, uint32(addr.Port))
+
+	for name, serverURL := range map[string]*url.URL{
+		"no --server-url":    nil,
+		"empty --server-url": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			globals := &flags.GlobalFlags{ServerURL: serverURL} //nolint:exhaustruct
+			SetupClients(globals)
+
+			assert.Equal(t, "pmm-server:8443", globals.ServerURL.Host)
+			assert.False(t, globals.ServerURLFromFlag)
 		})
 	}
 }
