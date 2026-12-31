@@ -80,6 +80,21 @@ Use this field to control how PMM Server stores logs and traces from OpenTelemet
 | `traces_retention_days` | `7` | Number of days to keep traces, from 1 to 365 |
 | `max_disk_gb` | `100` | Maximum size of the stored logs and traces, in GB. The minimum is 1. When they are larger, PMM Server deletes the oldest days. |
 | `disk_pause_enabled` | `true` | Stops the collector when the ClickHouse disk is 80% full, until the usage is below 75% |
+| `mask_names` | Empty | Names of log fields whose value PMM Server masks, besides the built-in names. A name has 2 to 64 letters, digits, `_`, `-` or `.`, and matches in upper and lower case. |
+| `mask_patterns` | Empty | Regular expressions in Go syntax, up to 500 characters each. In log text, PMM Server masks a match and everything after it, besides the built-in rules. |
+
+`mask_names` and `mask_patterns` are objects with a `values` list. A list replaces the stored one, an empty list removes your rules, and a field that you don't send stays as it is. You can store up to 50 names and patterns together. PMM Server refuses a broken pattern, and one that matches an empty text, with the HTTP status `400` and the reason:
+
+```json
+{
+  "otel": {
+    "mask_names": {"values": ["badge_no"]},
+    "mask_patterns": {"values": ["EMP-[0-9]{6}"]}
+  }
+}
+```
+
+The rules apply within a minute, to new logs only. Every user who can read the settings sees them, so never put a secret itself into a rule. To see what a rule does before you save it, [test it on a sample text](ref:pmm-server-otel).
 
 If you set `PMM_ENABLE_OTEL`, `PMM_OTEL_LOGS_RETENTION_DAYS` or `PMM_OTEL_MAX_DISK_GB` on PMM Server, a request that changes the matching field fails. In high availability (HA) mode, requests can't change `logs_retention_days` and `max_disk_gb`.
 

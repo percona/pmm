@@ -1,6 +1,6 @@
 # Logs and traces (OpenTelemetry)
 
-PMM Server runs an OpenTelemetry (OTEL) Collector that receives logs, masks passwords and tokens in them, and stores them in ClickHouse. This page explains how to turn the collector on and off, how PMM limits the stored logs, and what PMM masks.
+PMM Server runs an OpenTelemetry (OTEL) Collector that receives logs, masks passwords, tokens and other secrets in them, and stores them in ClickHouse. This page explains how to turn the collector on and off, how PMM limits the stored logs, what PMM masks, and how to add your own rules.
 
 !!! warning "Technical Preview"
     Log storage is in [Technical Preview](../reference/glossary.md#technical-preview) and is subject to change. Use it for testing and feedback, not on production or business-critical systems.
@@ -102,30 +102,90 @@ This doesn't change metrics or QAN data. The collector stores the logs that are 
 
 ## Masked secrets
 
-The collector replaces passwords and tokens with `[REDACTED]` before it stores a log line. It looks for known forms in the text of the line, its severity and its event name, in the name and version of the scope, and in all attributes:
-
-- **Names with a value**: `password=...`, `"token": "..."`, `api_key: ...`, `AWS_SECRET_ACCESS_KEY=...`, `--password ...`
-- **Connection strings**: `postgres://user:...@host/db`, `user:...@tcp(host:3306)/db`
-- **SQL statements**: `IDENTIFIED BY '...'`, `PASSWORD '...'`, `SET PASSWORD FOR ... = '...'`
-- **Valkey and Redis commands**: `AUTH ...`, `requirepass ...`
-- **HTTP headers and Grafana tokens**: `Authorization`, `Cookie`, `Bearer ...`, `glsa_...`
-
-The collector also masks the whole value of an attribute whose name is a secret, such as `db.password`, `PGPASSWORD` or `private_key`.
+The collector replaces passwords, tokens and other secrets with `[REDACTED]` before it stores a log line. It looks at every part of the line: the text, the attributes, the resource, the scope, the severity, the event name and the schema URLs.
 
 !!! caution "Masking doesn't find every secret"
     Treat the stored logs as confidential.
 
-The collector doesn't mask the following data:
+In free text, PMM keeps what is before the first secret, and stores nothing after it. This way, no part of a secret with spaces or quotes stays. For example, PMM stores `login failed for bob password=hunter2 from 10.0.0.5` as `login failed for bob password=[REDACTED]`.
 
-- Passwords in free text, such as `the password is ...`
-- Passwords that follow a short option, such as `mysql -p...`
-- Values shorter than four characters without quotes, such as `password: abc`
-- Values in SQL statements that aren't listed here, such as `INSERT INTO users VALUES (...)`
-- Binary values, which PMM stores as Base64 text
-- Names of attributes, and schema URLs
+In a field with a secret name, such as the attribute `db.password`, PMM masks the whole value, also when it is a number, a list or an object. The other fields stay. PMM reads a JSON object in the text, or at the end of the text, as fields too. For example, `{"user": "bob", "password": "hunter2"}` becomes `{"user":"bob","password":"[REDACTED]"}`.
+
+PMM always masks the following secrets:
+
+- **Values with a secret name**: `password=...`, `"token": "..."`, `api_key: ...`, `AWS_SECRET_ACCESS_KEY=...`, `Authorization: ...`, `Cookie: ...`
+- **Tokens without a name**: AWS key IDs, private keys, JSON Web Tokens (JWT), password hashes, and the tokens of GitHub, GitLab, Slack, Grafana, Google, Stripe, npm, HashiCorp Vault and SendGrid
+- **Commands**: `--password ...`, `mysql -p...`, `curl -u user:...`, `redis-cli -a ...`, `docker login -p ...`, `AUTH ...`, `requirepass ...`
+- **SQL statements**: `IDENTIFIED BY '...'`, `PASSWORD '...'`, `SET PASSWORD ...`
+- **Connection strings**: `postgres://user:...@host/db`, `user:...@tcp(host:3306)/db`
+
+### Add your own rules
+
+If your logs contain secrets that PMM doesn't know, such as badge numbers or the tokens of another service, add your own rules. The rules are in two lists:
+
+| Setting | What it holds | What PMM masks |
+|---------|---------------|----------------|
+| `mask_names` | Names of fields, 2 to 64 letters, digits, `_`, `-` or `.`. Upper and lower case are the same. | The value after the name. The name `badge_no` also applies to `user.badge_no`, but not to `badge_no2`. |
+| `mask_patterns` | Regular expressions in [Go syntax](https://pkg.go.dev/regexp/syntax), up to 500 characters | The match and, in free text, everything after it |
+
+You can add up to 50 names and patterns together.
+
+!!! danger "Never put a secret into a rule"
+    The settings show the rules in clear text. Describe the form of a secret, such as `EMP-[0-9]{6}`, not the secret itself.
+
+To add rules, send these requests as a user with the Admin role:
+{.power-number}
+
+1. Test the rules on a sample text. PMM returns the text as it would store it, and saves nothing:
+
+    ```sh
+    curl -X POST https://<pmm-server-address>/v1/otel:testMasking \
+      -H "Authorization: Bearer glsa_xxxxx" \
+      -H "Content-Type: application/json" \
+      -d '{"text": "checked in EMP-123456", "mask_names": {"values": ["badge_no"]}, "mask_patterns": {"values": ["EMP-[0-9]{6}"]}}'
+    ```
+
+    The response is `{"text":"checked in [REDACTED]"}`. Also test a few ordinary lines. A pattern that matches too much, such as `.`, hides every line.
+
+2. Save the rules. This replaces the lists that you send, so include the rules that you want to keep:
+
+    ```sh
+    curl -X PUT https://<pmm-server-address>/v1/server/settings \
+      -H "Authorization: Bearer glsa_xxxxx" \
+      -H "Content-Type: application/json" \
+      -d '{"otel": {"mask_names": {"values": ["badge_no"]}, "mask_patterns": {"values": ["EMP-[0-9]{6}"]}}}'
+    ```
+
+The collector restarts with the new rules within a minute, on every PMM Server of a PMM HA Cluster. The rules apply to the lines that it receives from then on, and don't change the stored logs. To remove those, [delete all logs](#delete-all-logs).
+
+To remove your rules, send empty lists. The built-in rules always stay:
+
+```sh
+curl -X PUT https://<pmm-server-address>/v1/server/settings \
+  -H "Authorization: Bearer glsa_xxxxx" \
+  -H "Content-Type: application/json" \
+  -d '{"otel": {"mask_names": {"values": []}, "mask_patterns": {"values": []}}}'
+```
+
+### What PMM doesn't mask
+
+PMM can't recognize a secret that nothing marks. The following secrets stay readable, unless one of your rules matches them:
+
+- Secrets in a sentence, such as `the password is ...`, or before their name, such as `... is the token`
+- Secrets with only a space or a tab between the name and the value, such as `password abc`
+- Values in SQL statements that aren't listed here, such as `INSERT INTO users (name, password) VALUES (...)`
+- Tokens of other services, and AWS secret keys without their name
+- The later lines of a private key, if the sender makes a log line of each
+
+The following data also stays readable:
+
+- Text before the first secret, and the names of fields
+- Binary data that isn't text, which PMM stores as Base64
 - Personal data, such as email addresses and card numbers
 
-The collector can also mask too much. For example, it stores `--password is required` as `--password [REDACTED] required`.
+In free text, PMM keeps `true`, `false`, `null`, `none` and `***` after a secret name, and what follows them, because they are rarely secrets. For the same reason, it keeps `(using password: YES)` in MySQL errors.
+
+PMM can also mask too much. For example, it stores `the option --password is required` as `the option --password [REDACTED]`.
 
 ## Delivery
 

@@ -1,12 +1,12 @@
 ---
-title: Check and delete stored logs
+title: Check, mask and delete stored logs
 slug: pmm-server-otel
 category:
   uri: pmm-server-maintenance
 position: 5
 ---
 
-PMM Server stores logs that it receives through OpenTelemetry (OTEL). Use the OpenTelemetry API to see whether this works and how much space the logs take, and to delete them. Both requests need the Admin role. This feature is in Technical Preview, and PMM doesn't collect logs yet.
+PMM Server stores logs that it receives through OpenTelemetry (OTEL). Use the OpenTelemetry API to see whether this works and how much space the logs take, to test the rules that mask secrets, and to delete the logs. All requests need the Admin role. This feature is in Technical Preview, and PMM doesn't collect logs yet.
 
 To turn log storage on or off and to limit the stored logs, use the [`otel` settings](ref:pmm-server-settings).
 
@@ -50,6 +50,33 @@ The response looks like this:
 | `ingest_paused` | Whether PMM Server stopped the collector to protect ClickHouse or the logs |
 | `ingest_pause_reason` | `disk` when a ClickHouse disk is too full, `datasource_reads_logs` when the user of the Grafana data source can read the logs, `foreign_table` when the table `logs` isn't the one that PMM created |
 | `disk_used_percent` | Used space of the fullest ClickHouse disk that stores logs, checked every two minutes |
+
+## Test masking rules
+
+PMM Server replaces secrets in logs with `[REDACTED]`. This request returns a sample text as PMM Server would store it, and stores nothing. Use it before you save `mask_names` or `mask_patterns` in the [`otel` settings](ref:pmm-server-settings):
+
+```sh
+curl -X POST https://<pmm-server-address>/v1/otel:testMasking \
+  -H "Authorization: Bearer glsa_xxxxx" \
+  -H "Content-Type: application/json" \
+  -d '{"text": "checked in EMP-123456", "mask_patterns": {"values": ["EMP-[0-9]{6}"]}}'
+```
+
+The response looks like this:
+
+```json
+{
+  "text": "checked in [REDACTED]"
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `text` | The text of a log line, or its fields as a JSON object, up to 64 KiB |
+| `mask_names` | Names to use instead of the ones in the settings. Without this field, the names in the settings apply. |
+| `mask_patterns` | Patterns to use instead of the ones in the settings. Without this field, the patterns in the settings apply. |
+
+The built-in rules always apply. PMM Server refuses a broken rule with the HTTP status `400` and the reason.
 
 ## Delete all logs
 
