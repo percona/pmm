@@ -44,6 +44,8 @@ The following questions are being answered related to personal and confidential 
     - Pins, which hold the queries of a chart but not its data, until the user removes them.
     - Saved investigations, with the data that they show, until their author or, for shared ones, a PMM administrator deletes them.
 
+    PMM Server also counts the requests and tokens that each user of the assistant takes per day and model. It stores these numbers with the user's login name for 90 days. PMM administrators can read them.
+
 4. What is the frequency and volume of processed data?
 
     By default, metrics data is gathered every 5, 10 or 60 minutes. In case Query Analytics is enabled and SQL query examples are gathered every minute, we don't use any special processing for personal or confidential data. PMM Server has no clue about the meaning of the data inside the SQL query.

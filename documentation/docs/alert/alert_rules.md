@@ -210,7 +210,7 @@ Custom templates are YAML files that contain general template details and the qu
     The **Alerts > Status** page groups severities into four bands: `emergency`, `alert` and `critical` show as **Critical**; `notice`, `info`, `informational` and `debug` show as **Info**. `error` and `warning` keep their names. The alert label keeps the level you set. An alert with no severity, or with a value outside these levels, shows that value without an icon and is listed under **Unknown** in the **Severity** filter.
 
 - **labels** (optional): labels to add to generated alerts.
-- **annotations** (optional): annotations to add to generated alerts.
+- **annotations** (optional): annotations to add to generated alerts. PMM adds `investigate_url`, a link to [investigate the alert with PMM Assistant](../use/pmm-assistant.md#investigate-an-alert), unless the template has an annotation with that name.
 
 ??? info "Template example"
 

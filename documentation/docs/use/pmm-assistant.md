@@ -41,29 +41,126 @@ To connect a model:
 
 PMM Server keeps the key [encrypted](../admin/security/data_encryption.md) and never returns it. If you change the base URL to another scheme, host or port, PMM Server removes the stored key, so enter the key of the new address.
 
+### Connect your ticket system
+
+With a ticket address, the button **Create ticket** shows on [pages and investigations](#print-copy-or-create-a-ticket) for all users. It opens the form for a new ticket in your ticket system, with the title and text filled in.
+
+To set the address:
+{.power-number}
+
+1. Find the address that opens the form for a new ticket with its fields filled in. Your ticket system's documentation describes it.
+2. Under **PMM Assistant**, enter it as the **Ticket address**, with these placeholders where the values go:
+
+    - `{title}`: the title. The address must have it.
+    - `{text}`: the content as Markdown.
+    - `{link}`: the address of the page or investigation in PMM.
+
+3. Click **Save**.
+
+For example, for Jira Data Center, with the IDs of your project and issue type:
+
+```
+https://jira.example.com/secure/CreateIssueDetails!init.jspa?pid=10000&issuetype=1&summary={title}&description={text}
+```
+
+The address must start with `http://` or `https://`, can't hold a username or password, and can have up to 2048 characters. PMM Server doesn't connect to it: the form opens in the user's browser, with the user's account in the ticket system.
+
 ### Limit the cost
 
-Any signed-in user, Viewers too, can use the model with this key. PMM limits the number of requests, not what they cost, so set a spending limit at the provider.
+Any signed-in user, Viewers too, can use the model with this key. You can limit how many tokens each user can take per day. A token is a piece of text, a few characters long, that providers count and charge for. PMM has no limit in money, so also set a spending limit at the provider.
+
+To limit the tokens:
+{.power-number}
+
+1. Under **PMM Assistant**, enter the **Tokens per user and day**: input and output together, as a whole number, such as `500000`. Leave it empty for no limit.
+2. Choose what happens at the limit:
+
+    - To stop there, turn on **Refuse questions over the limit**. The panel says when users can ask again. An answer that reaches the limit halfway stops.
+    - To only tell users that they are over the limit, leave it off. They can go on.
+
+3. Click **Save**.
+
+A day starts at 00:00 UTC. PMM adds the tokens of a request when it ends, so users can go somewhat over the limit. All service accounts count as one user.
+
+#### Requests
 
 Each user can have 2 requests to the model in progress and start 60 per minute, on each PMM Server node. A question takes one request for each round of tool calls, 20 at most. Each request can take up to 10 minutes, and can hold up to 2 MiB of text and tool results. The [rate limits](../api/mcp.md#rate-limits) of the MCP tools apply too.
 
 PMM Server logs the user ID, model, duration and result of each request, never its text.
 
+### See the tokens and cost of all users
+
+To see who uses how much, go to **Configuration > Settings > AI clients** and, under **PMM Assistant**, click **See the tokens and cost by day, user and model**. The page needs the Admin role. It shows the last 7, 30 or 90 days, in UTC, with:
+
+- the tokens, requests and cost in total
+- the tokens per day
+- the tokens, requests and cost of each user, and of each model
+
+These numbers include the drafts of [investigations](#save-an-investigation). All service accounts are together in one line. PMM keeps the numbers for 90 days.
+
+Tokens and cost are what the provider reports. If it reports no tokens for a request, for example because the user stopped the answer, PMM estimates them from the length of the question and the answer. PMM doesn't know the prices of models and never estimates a cost: many providers send none, and then the cost is **Unknown**. If only some requests came with a cost, the page says for how many it is missing.
+
 ## Ask a question
 
 Click the button in the lower right corner of PMM, and type your question. The assistant also offers ways to start:
 
-- **Needs attention** lists what is wrong now: firing alerts, PMM's alert templates that hold now, failed Advisor checks, and queries that became slower. Click **Ask** next to a problem to have the assistant explain it and suggest a fix, in a new chat. An empty chat shows the first three; [Home](#home) shows the rest. The list has only what your role and Access Roles let you read, and says what it didn't check. To check again, click the button with the time of the last check, next to the title.
-- **Ask about this query** and **Ask about this alert** replace the button when a query is selected in Query Analytics, or when the page of an alert rule is open. The smaller button beside it opens the panel without asking.
+- **Needs attention** lists what is wrong now: firing alerts, PMM's alert templates that hold now, failed Advisor checks, and queries that became slower. Click **Ask** next to a problem to have the assistant explain it and suggest a fix, in a new chat. For an alert, the button is [**Investigate**](#investigate-an-alert). An empty chat shows the first three; [Home](#home) shows the rest. The list has only what your role and Access Roles let you read, and says what it didn't check. To check again, click the button with the time of the last check, next to the title.
+- **Ask about this query** and **Investigate this alert** replace the button when a query is selected in Query Analytics, or when the page of an alert rule is open. The smaller button beside it opens the panel without asking.
 - **Guided checks** follow a procedure for slow queries, replication lag, connections, locks, memory or disk, with the metrics that PMM collects for MySQL, PostgreSQL and MongoDB.
 
 An answer can include charts, key numbers, and queries from Query Analytics. A chart shows the period that its data covers, and it doesn't update after the answer. To open the same data in PMM, click **Open in Query Analytics** or, for metrics, **Open in Explore**, which needs at least the Editor role.
 
+The table under a chart shows the lowest, average, highest and last value of each line. If the level of a line changed for good in that period, PMM shows when, and the typical value before and after. PMM calculates these numbers from the points of the chart, not the model. It leaves out short peaks, regular ups and downs, and changes under 20%, so a chart without such a line can still show something worth a look.
+
 To check where an answer comes from, open **How this answer was made** at its end: it lists each step in order, with its time range, the reason when a step failed or found nothing, its input and output, and a link to the same data in PMM where there is one.
+
+Below that, you see how many tokens the answer took and, if the provider sent it, its cost, for example **37.5k tokens · $0.0028**. Click it to see the input, how much of it came from the provider's cache, and the output. If your provider doesn't report tokens, nothing shows.
 
 If you ask for a page, a dashboard or a report, the assistant makes a [page](#make-a-page-from-an-answer) that you can edit, keep and share.
 
 In a long chat, the model gets all earlier questions and answers, but the tool results of only the last two.
+
+## Investigate an alert
+
+When an alert fires, the assistant can look into it: what fires and since when, the likely cause with data from before and after the start, and the fix. To start, do one of the following:
+
+- In a notification, open the link **investigate_url**, then click **Investigate**.
+- In **Needs attention**, click **Investigate** next to the alert.
+- In **Alerts > Status**, choose **Investigate** in the menu of the alert's row, or open the alert's details and click **Investigate** there.
+- On the page of an alert rule, click **Investigate this alert**.
+
+The assistant works in your browser, with your permissions, and answers in a new chat. You can [save the result](#save-an-investigation).
+
+### Open an alert from a notification
+
+The link in a notification opens a PMM page about that alert. If you aren't signed in, PMM asks you to sign in first and then opens the page. It shows the alert's state and since when, its severity, service, node and description, a link to its rule, and the saved investigations of the service that you can read. If you can't see the rule, the page says that the alert isn't found.
+
+Opening the link sends nothing to the model. The assistant starts only when you click **Investigate**, and the question holds what PMM reads about the alert, not what the link says.
+
+The page also covers these cases:
+
+- **Several alerts match the link**: the page lists them, and you choose one.
+- **The alert doesn't fire anymore**: the page shows when it last fired, if Grafana still knows, and you can ask what happened.
+- **The assistant is off**: the page still shows the alert, without the button.
+
+### Add the link to alert rules
+
+PMM adds the link, as the annotation `investigate_url`, to its [built-in alert rules](../alert/built_in_alerts.md) and to each rule that you create from an alert template. If a template has its own `investigate_url` annotation, PMM keeps that one.
+
+Rules that you created with an earlier version of PMM, and rules that you didn't create from a template, don't have the link. To add it to a rule:
+{.power-number}
+
+1. Go to **Alerts > Alert rules** and edit the rule.
+2. Under **Configure notification message**, click **Add custom annotation**.
+3. Enter `investigate_url` as the name and the following text as the value, on one line:
+
+    ```
+    {% raw %}{{ reReplaceAll "/graph/?$" "" externalURL }}/pmm-ui/alerting/investigate?rule={{ urlquery $labels.__alert_rule_uid__ }}{{ with $labels.service_name }}&service={{ urlquery . }}{{ end }}{{ with $labels.node_name }}&node={{ urlquery . }}{{ end }}{% endraw %}
+    ```
+
+4. Save the rule.
+
+Grafana fills in PMM's address, the rule, and the service and node of the alert. If the query of the rule returns no `service_name` or `node_name` label, the link opens all alerts of the rule that fire. The address is PMM's [public address](../configure-pmm/advanced_settings.md#public-address), so set it to one that the readers of your notifications can open.
 
 ## Go back to a chat
 
@@ -128,6 +225,22 @@ PMM saves each change at once, and **Undo** takes back the last one. The charts 
 
 Only you can open your pages. The page **PMM Assistant** in the main menu lists them. You can have 100 pages, each with up to 12 blocks. PMM deletes a page 90 days after its last change, unless you pin it or make a link to it. When you remove its last pin or link, PMM keeps the page for another 90 days.
 
+### Print, copy or create a ticket
+
+On a page, open the menu **More actions**. On a shared page and in an investigation, the same actions are buttons:
+
+- **Print or save as PDF** opens the print dialog of your browser, where you can also choose to save a PDF. The print has only the content, in light colors, with lists and query texts in full. Its header shows the title, who printed it and when, and for a page its time range.
+- **Copy as Markdown** copies the texts and the data that you see as plain lines. The copy has no images, and the addresses of other sites are plain text in it.
+- **Create ticket** opens the form for a new ticket in a new tab, if an administrator [set a ticket address](#connect-your-ticket-system). Check the text there before you save the ticket. If it is too long for an address, PMM leaves out the end and adds the link to the rest.
+
+A print, a copy and a ticket hold data that your permissions let you read. PMM can't limit who reads them after that.
+
+The link in a ticket doesn't give anyone access:
+
+- **Your own page**: only you can open it. To give others a link, [share the page](#share-a-page) and create the ticket from the shared page.
+- **A shared page**: anyone who can sign in to this PMM Server can open it, and sees what their permissions let them read.
+- **An investigation**: only you can open it until you share it. Then the users who [can read it](#who-can-read-an-investigation) can.
+
 ### Share a page
 
 To show a page to other PMM users, click **Share**, then **Make a link**, and send them the link. It shows the page as it is now: later changes don't show, and its period ends when you made the link.
@@ -146,24 +259,44 @@ If you delete the page, its links stop working.
 
 ## Save an investigation
 
-An investigation is a record of a problem: what was seen, why it happened, and how it was fixed. PMM keeps it until somebody deletes it, also when the chat that it comes from is gone.
+An investigation is a record of a problem: what was seen, when it happened, why, and how it was fixed. PMM keeps it until somebody deletes it, also when the chat that it comes from is gone.
 
 To save one:
 {.power-number}
 
 1. Under the last answer of a chat, click **Save as investigation**. PMM asks the model for a draft of the texts, which counts as one request to the model.
 2. Check the draft, which can be wrong, and change it where needed. If there is no draft, fill in the fields yourself.
-3. Under **Evidence**, choose the charts and steps of the chat to keep. PMM saves them with the data that the chat showed, and you can't change them later.
-4. To let other users read it, turn on **Share with other PMM users**.
-5. Click **Save**.
+3. Under **Timeline**, check what happened and when. To change the list, edit an event, remove it, or click **Add an event**. The times are in the time zone of your PMM profile, and a timeline can have 30 events.
+4. In **Confidence in the root cause**, choose how sure the root cause is, or **Not set**, and say why.
+5. Under **Evidence**, choose the charts and steps of the chat to keep. PMM saves them with the data that the chat showed. Charts of a page that the chat made are loaded again, for the time of the answer.
+6. To let other users read it, turn on **Share with other PMM users**.
+7. Click **Save**.
 
-The page **PMM Assistant** lists the latest investigations, and **Show all** opens the full list, where you can search and filter. In an investigation of your own, you can edit the texts, mark it as resolved, go on with its chat, share it or stop sharing it, and delete it.
+The page **PMM Assistant** lists the latest investigations, and **Show all** opens the full list, where you can search and filter. In an investigation of your own, you can edit the texts, the timeline and the confidence, mark it as resolved, go on with its chat, share it or stop sharing it, and delete it.
 
-**Copy as Markdown** copies the texts and the evidence as plain lines, for example for a ticket. The copy has no images, and the addresses of other sites are plain text in it.
+You can also [print an investigation, copy it as Markdown, or create a ticket from it](#print-copy-or-create-a-ticket), with its evidence.
+
+An investigation also shows up to three **Similar investigations** that you can read, so that you can see whether the problem happened before. PMM finds them without the model. When there are none, the section isn't there.
 
 Before the assistant looks into why a service has a problem, it searches the investigations that you can read. If the same problem happened before, it says so.
 
-Each user can save 200 investigations, each with up to 200 pieces of evidence and 2 MiB.
+Each user can save 200 investigations, each with up to 199 pieces of evidence and 2 MiB.
+
+### Update an investigation from its chat
+
+When you ask more in a chat after you saved it, you can take the newer answers into the investigation:
+{.power-number}
+
+1. Open the chat. If you are on the page of the investigation, click **Continue in chat**.
+2. Ask your question.
+3. Under the last answer, click **Update investigation**. If you saved more than one investigation from the chat, choose which one to update. To keep the saved one as it is, click **Save as a new one** instead.
+4. Check what the model proposes, which counts as one request to the model. Where a field differs from the investigation, you see what is saved now. To go back to it, click **Keep what is saved**.
+5. Under **Evidence**, choose what to keep. The saved evidence and the newer charts are selected, and what you left out before is not. Your choice replaces the saved evidence.
+6. Click **Save**.
+
+Nothing changes until you save. The services of the investigation stay the same.
+
+You can't update an investigation from its chat when the chat is gone, but you can still edit its texts.
 
 ### Who can read an investigation
 
@@ -174,7 +307,7 @@ An investigation is private until you share it. Its evidence holds data that you
 
 For all other users, it isn't in the list, and its address says that there is no such investigation. PMM checks this with the reader's current permissions each time. If nothing limited what you could read when you saved it, users with a limiting Access Role can't read it, even if you turn on access control later.
 
-You can share only an investigation from a saved chat. You also can't share one if its chat holds data that you read with other permissions than you have when you save it, for example because your role changed during the chat. PMM can't tell then who may read that data. If your permissions change later and you edit the texts of a shared investigation, it becomes private for the same reason, and PMM tells you so.
+You can share only an investigation from a saved chat. You also can't share one if its chat holds data that you read with other permissions than you have when you save it, for example because your role changed during the chat. PMM can't tell then who may read that data. If your permissions change later and you edit the texts of a shared investigation, or update it from its chat, it becomes private for the same reason, and PMM tells you so. You can't share it again after that.
 
 Only you can change your investigations. PMM administrators can delete a shared one that they can read, but not a private one, which they can't see in PMM. Like chats, investigations, pages, links and pins are [not encrypted](../admin/security/data_encryption.md#what-pmm-encrypts) in PMM's internal database.
 
