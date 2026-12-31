@@ -76,6 +76,12 @@ const (
 	redisWord  = `(?:[^\s"\\]|(?-i:\\+[^\s"\\nrt]))`
 	redisValue = `(?:` + doubleQuoted + `|` + singleQuoted + redisWord + `*|` + redisWord + `+)`
 
+	// A cookie header or key up to its value, which is on the same line, a value in quotes, and cookies without quotes.
+	cookieName     = wordStart + `(?:set-)?cookie\\?["']?` + blank + `*(?:=>|[:=])` + blank + `*(?:\\?["'])?`
+	cookiePair     = `[^\s=;,"'\\]+=[^\s;"'\\>][^\s;"'\\]*`
+	cookieInQuotes = `=(?:"[^"\\\s,;]*"|\\"[^"\\\s,;]*\\")`
+	cookies        = cookiePair + `(?:(?:;|` + blank + `)` + blank + `*` + cookiePair + `)*`
+
 	// What comes before the quoted password in a CREATE USER or ALTER USER statement.
 	identifiedBy = `identified` + space + `+(?:with` + space + `+\S+` + space + `+)?(?:by|as)` + space + `+`
 
@@ -98,7 +104,8 @@ var redactions = []struct{ pattern, replacement string }{
 	},
 	{`(?i)(bearer\s+)[A-Za-z0-9._~+/=-]+`, `$1[REDACTED]`},
 	{`(` + wordStart + `)(?:glsa|pmmat)_[A-Za-z0-9_]+`, `$1[REDACTED]`},
-	{`(?i)(` + wordStart + `(?:set-)?cookie\\?["']?\s*(?:=>|[:=])(?:` + gap + `)?\\?["']?)[^"'\\]+`, `$1[REDACTED]`},
+	// Before the patterns that can take the name of the cookie for a value. A name without a value stays, such as secret="x".
+	{`(?i)(` + cookieName + `)` + cookies, `$1[REDACTED]`},
 	{`(?i)(` + secretKey + `\\"\s*(?:=>|[:=])\s*\\")[^"\\]*`, `$1[REDACTED]`},
 	{`(?i)(` + secretKey + `["']?\s*(?:=>|[:=])\s*\\?")` + inDoubleQuotes, `$1[REDACTED]`},
 	{`(?i)(` + secretKey + `["']?\s*(?:=>|[:=])\s*')` + inSingleQuotes, `$1[REDACTED]`},
@@ -123,6 +130,8 @@ var redactions = []struct{ pattern, replacement string }{
 			`(?:\[REDACTED\]` + redisWord + `*|` + redisValue + `(?:(?:` + blank + `|` + continuation + `)+` + redisValue + `)?)`, `$1[REDACTED]`,
 	},
 	{`(?i)(--?` + secretKey + gap + `)` + flagValue, `$1[REDACTED]`},
+	// The last one, because it masks the rest of the line up to a quote, with the names of other secrets in it.
+	{`(?i)(` + cookieName + `)(?:` + cookieInQuotes + `|[^\s"'\\])(?:` + cookieInQuotes + `|[^"'\\\r\n])*`, `$1[REDACTED]`},
 }
 
 // ServerConfigParams are the values that the config of the server collector depends on.

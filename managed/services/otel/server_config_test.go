@@ -21,6 +21,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -214,11 +215,19 @@ func TestSecretAttributeShortWords(t *testing.T) {
 
 // redact masks as the collector does, which uses Go's regexp too. So a wrong pattern shows without a collector.
 func redact(s string) string {
-	for _, r := range redactions {
-		s = regexp.MustCompile(r.pattern).ReplaceAllString(s, r.replacement)
+	for i, re := range compiledRedactions() {
+		s = re.ReplaceAllString(s, redactions[i].replacement)
 	}
 	return s
 }
+
+var compiledRedactions = sync.OnceValue(func() []*regexp.Regexp {
+	res := make([]*regexp.Regexp, len(redactions))
+	for i, r := range redactions {
+		res[i] = regexp.MustCompile(r.pattern)
+	}
+	return res
+})
 
 func TestRedactions(t *testing.T) {
 	t.Parallel()
@@ -253,14 +262,19 @@ func TestRedactionsOfLines(t *testing.T) {
 	t.Parallel()
 
 	for text, want := range map[string]string{
-		"AUTH hunter2\nAUTH hunter2\nPING":                "AUTH [REDACTED]\nAUTH [REDACTED]\nPING",
-		"AUTH default hunter2\nGET a":                     "AUTH [REDACTED]\nGET a",
-		"Authorization: hunter2\r\nCookie: a=hunter2":     "Authorization: [REDACTED]\r\nCookie: [REDACTED]",
-		"Authorization: Basic hunter2\r\nHost: app":       "Authorization: [REDACTED]\r\nHost: app",
-		"requirepass hunter2\nmasterauth hunter2\nport 1": "requirepass [REDACTED]\nmasterauth [REDACTED]\nport 1",
-		"a --password hunter2\nb --password hunter2\nc":   "a --password [REDACTED]\nb --password [REDACTED]\nc",
-		"ALTER USER a\nPASSWORD 'hunter2'\nVALID":         "ALTER USER a\nPASSWORD '[REDACTED]'\nVALID",
-		"the token is\nglsa_hunter2\nok":                  "the token is\n[REDACTED]\nok",
+		"AUTH hunter2\nAUTH hunter2\nPING":                    "AUTH [REDACTED]\nAUTH [REDACTED]\nPING",
+		"AUTH default hunter2\nGET a":                         "AUTH [REDACTED]\nGET a",
+		"Authorization: hunter2\r\nCookie: a=hunter2":         "Authorization: [REDACTED]\r\nCookie: [REDACTED]",
+		"Authorization: Basic hunter2\r\nHost: app":           "Authorization: [REDACTED]\r\nHost: app",
+		"requirepass hunter2\nmasterauth hunter2\nport 1":     "requirepass [REDACTED]\nmasterauth [REDACTED]\nport 1",
+		"a --password hunter2\nb --password hunter2\nc":       "a --password [REDACTED]\nb --password [REDACTED]\nc",
+		"ALTER USER a\nPASSWORD 'hunter2'\nVALID":             "ALTER USER a\nPASSWORD '[REDACTED]'\nVALID",
+		"the token is\nglsa_hunter2\nok":                      "the token is\n[REDACTED]\nok",
+		"cookie:\n  secret: \"hunter2\"\nport: 80":            "cookie:\n  secret: \"[REDACTED]\"\nport: 80",
+		"session-cookie:\r\nadmin_password: 'hunter2'":        "session-cookie:\r\nadmin_password: '[REDACTED]'",
+		"Cookie: a=hunter2\nrequirepass \"hunter2\"\nport 80": "Cookie: [REDACTED]\nrequirepass [REDACTED]\nport 80",
+		"Cookie:\r\nHost: app":                                "Cookie:\r\nHost: app",
+		"Cookie: a=hunter2\npassword='hunter2'\nHost: app":    "Cookie: [REDACTED]\npassword='[REDACTED]'\nHost: app",
 	} {
 		assert.Equal(t, want, redact(text))
 		escape := strings.NewReplacer("\n", `\n`, "\r", `\r`)
@@ -275,6 +289,32 @@ func TestRedactionsOfLines(t *testing.T) {
 		for _, br := range []string{`\n`, `\r\n`, "\n"} {
 			text := `{"text":"first` + br + line + br + line + br + `last"}`
 			assert.NotContains(t, redact(text), "hunter2", text)
+		}
+	}
+}
+
+// No secret hides the name of another one, which can be on the same line or the next one.
+func TestRedactionsNextToACookie(t *testing.T) {
+	t.Parallel()
+
+	for text, want := range map[string]string{
+		`{"msg":"cookie: secret=\"hunter2\"","id":"7"}`:       `{"msg":"cookie: [REDACTED]\"[REDACTED]","id":"7"}`,
+		`{"msg":"Cookie: a=\"hunter2\"; b=hunter2","id":"7"}`: `{"msg":"Cookie: [REDACTED]","id":"7"}`,
+		`{"conf":"cookie: \r\nadmin_password: 'hunter2'"}`:    `{"conf":"cookie: \r\nadmin_password: '[REDACTED]'"}`,
+		`{"cookie":"a=","user":"bob"}`:                        `{"cookie":"[REDACTED]","user":"bob"}`,
+		`{"cookie":"a=hunter2; b=hunter2","user":"bob"}`:      `{"cookie":"[REDACTED]","user":"bob"}`,
+		`cookie="a=hunter2" user="bob"`:                       `cookie="[REDACTED]" user="bob"`,
+		"cookie: \nport: 80":                                  "cookie: \nport: 80",
+	} {
+		assert.Equal(t, want, redact(text))
+	}
+
+	for _, cookie := range []string{"cookie:", "Cookie: a=hunter2", `Set-Cookie: a="hunter2"; Path=/`, "session-cookie = a"} {
+		for _, line := range corpus(t, "must-mask") {
+			for _, sep := range []string{" ", "; ", "\n", "\r\n  ", `\n`, `\r\n  `} {
+				text := cookie + sep + line
+				assert.NotContains(t, redact(text), "hunter2", text)
+			}
 		}
 	}
 }

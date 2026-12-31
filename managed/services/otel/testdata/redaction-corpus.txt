@@ -87,6 +87,17 @@ requirepass pa'hunter2
 {"line":"{\"cmd\":\"--requirepass hunter2\\n--masterauth hunter2\\nAUTH hunter2\"}"}
 {"line":"{\"http\":\"GET /\\r\\nCookie: a=hunter2\\r\\n\",\"sql\":\"ALTER USER a\\nPASSWORD\\n'hunter2'\"}"}
 {"msg":"the token is\tpmmat_hunter2"}
+{"conf":"port: 80\ncookie:\n  secret: \"hunter2\""}
+{"conf":"port: 80\ncookie:\n  secret: 'hunter2'"}
+{"conf":"session-cookie: \r\nadmin_password: 'hunter2'"}
+{"msg":"loaded config\ncookie: secret=\"hunter2\""}
+{"request":"Cookie: a=hunter2\r\nrequirepass \"hunter2\"\r\npassword='hunter2'"}
+cookie: secret="hunter2"
+Cookie: a=hunter2; token='hunter2' AUTH "hunter2"
+Cookie: a="hunter2"; b=hunter2
+user bob AUTH failed Cookie: a=hunter2; b=hunter2
+cookie: a=b secret=>"hunter2"
+{"request":"Cookie: a=\"hunter2\"; b=hunter2\r\nHost: app"}
 pmm-admin config --server-url=https://admin:hunter2@pmm:443
 
 # must-keep
