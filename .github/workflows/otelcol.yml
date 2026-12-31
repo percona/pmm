@@ -10,6 +10,7 @@ on:
       - "build/otelcol/**"
       - "build/ansible/roles/clickhouse/files/**"
       - "managed/services/otel/**"
+      - "managed/utils/mask/**"
       - "qan-api2/migrations/**"
       - "qan-api2/Makefile"
       - "go.mod"

@@ -402,7 +402,7 @@ func maskedFields(t *testing.T) []parsedRecord {
 func maskLines(t *testing.T, name string) []string {
 	t.Helper()
 
-	b, err := os.ReadFile(filepath.Join("mask", "testdata", name+".txt"))
+	b, err := os.ReadFile(filepath.Join("..", "..", "utils", "mask", "testdata", name+".txt"))
 	require.NoError(t, err)
 	return strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
 }

@@ -29,7 +29,7 @@ import (
 
 	otelv1 "github.com/percona/pmm/api/otel/v1"
 	"github.com/percona/pmm/managed/models"
-	"github.com/percona/pmm/managed/services/otel/mask"
+	"github.com/percona/pmm/managed/utils/mask"
 )
 
 // statusCacheTime limits the more expensive queries, because the UI asks for the status all the time.

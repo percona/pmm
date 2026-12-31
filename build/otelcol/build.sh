@@ -20,7 +20,7 @@ mkdir -p "${build_dir}"
 
 rm -rf maskprocessor/mask
 mkdir maskprocessor/mask
-find ../../managed/services/otel/mask -maxdepth 1 -name '*.go' ! -name '*_test.go' -exec cp {} maskprocessor/mask/ \;
+find ../../managed/utils/mask -maxdepth 1 -name '*.go' ! -name '*_test.go' -exec cp {} maskprocessor/mask/ \;
 
 # The builder runs on this machine, also when GOOS and GOARCH ask for a collector for another one.
 env -u GOOS -u GOARCH GOBIN="${build_dir}" go install "go.opentelemetry.io/collector/cmd/builder@${builder_version}"

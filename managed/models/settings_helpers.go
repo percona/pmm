@@ -28,7 +28,7 @@ import (
 	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/managed/pi/common"
-	"github.com/percona/pmm/managed/services/otel/mask"
+	"github.com/percona/pmm/managed/utils/mask"
 	"github.com/percona/pmm/managed/utils/validators"
 )
 
