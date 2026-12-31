@@ -313,24 +313,52 @@ describe('usePerconaTableUrlState', () => {
     const CPU_MIN_2 = 'f.cpu=%5B%222%22%2C%22%22%5D';
     const CPU_MIN_23 = 'f.cpu=%5B%2223%22%2C%22%22%5D';
 
-    function DelayedRouterHarness() {
-      // Like the PMM and OM wrappers: a new object for every navigation, even one that keeps the URL.
-      const [location, setLocation] = useState({ search: '' });
-      const searchParams = useMemo(
+    // navigationKey: like the PMM and OM wrappers, useSearchParams() plus location.key.
+    // perNavigationObject: a new searchParams object for every navigation, and no key.
+    // searchParamsOnly: useSearchParams() alone, whose object changes only with the search string.
+    type RouterCaller =
+      | 'navigationKey'
+      | 'perNavigationObject'
+      | 'searchParamsOnly';
+    const ROUTER_CALLERS: RouterCaller[] = [
+      'navigationKey',
+      'perNavigationObject',
+      'searchParamsOnly',
+    ];
+
+    function DelayedRouterHarness({
+      caller = 'navigationKey',
+      debounceMs = 0,
+    }: {
+      caller?: RouterCaller;
+      debounceMs?: number;
+    }) {
+      // Every navigation gets a new location and key, even one that keeps the URL.
+      const [location, setLocation] = useState({ search: '', key: 0 });
+      const searchParamsForSearch = useMemo(
+        () => new URLSearchParams(location.search),
+        [location.search]
+      );
+      const searchParamsForLocation = useMemo(
         () => new URLSearchParams(location.search),
         [location]
       );
       const navigate = (next: URLSearchParams) =>
-        setLocation({ search: next.toString() });
+        setLocation((prev) => ({ search: next.toString(), key: prev.key + 1 }));
       const queueRef = useRef<URLSearchParams[]>([]);
       const [queued, setQueued] = useState(0);
       const { tableProps } = usePerconaTableUrlState({
-        searchParams,
+        searchParams:
+          caller === 'perNavigationObject'
+            ? searchParamsForLocation
+            : searchParamsForSearch,
+        navigationKey:
+          caller === 'navigationKey' ? String(location.key) : undefined,
         setSearchParams: (next) => {
           queueRef.current.push(next);
           setQueued(queueRef.current.length);
         },
-        debounceMs: 0,
+        debounceMs,
       });
       const setMin = (min: string) =>
         tableProps.onColumnFiltersChange([{ id: 'cpu', value: [min, ''] }]);
@@ -342,7 +370,13 @@ describe('usePerconaTableUrlState', () => {
               .map((f) => `${f.id}=${f.value}`)
               .join(',')}
           </div>
-          <div data-testid="search">{searchParams.toString()}</div>
+          <div data-testid="global-filter">{tableProps.state.globalFilter}</div>
+          <div data-testid="sorting">
+            {tableProps.state.sorting
+              .map((s) => `${s.id}:${s.desc ? 'desc' : 'asc'}`)
+              .join(',')}
+          </div>
+          <div data-testid="search">{location.search}</div>
           <div data-testid="queued">{queued}</div>
           <button
             type="button"
@@ -381,6 +415,35 @@ describe('usePerconaTableUrlState', () => {
                 navigate(next);
               }
             }}
+          />
+          <button
+            type="button"
+            data-testid="type-search"
+            onClick={() => tableProps.onGlobalFilterChange('abc')}
+          />
+          <button
+            type="button"
+            data-testid="sort-asc"
+            onClick={() =>
+              tableProps.onSortingChange([{ id: 'name', desc: false }])
+            }
+          />
+          <button
+            type="button"
+            data-testid="sort-desc"
+            onClick={() =>
+              tableProps.onSortingChange([{ id: 'name', desc: true }])
+            }
+          />
+          <button
+            type="button"
+            data-testid="sort-none"
+            onClick={() => tableProps.onSortingChange([])}
+          />
+          <button
+            type="button"
+            data-testid="navigate-same-url"
+            onClick={() => navigate(new URLSearchParams(location.search))}
           />
           <button
             type="button"
@@ -542,6 +605,70 @@ describe('usePerconaTableUrlState', () => {
 
       expect(screen.getByTestId('search').textContent).toBe(CPU_MIN_2);
       expect(screen.getByTestId('filters').textContent).toBe('cpu=2,');
+    });
+
+    it.each(ROUTER_CALLERS)(
+      'keeps search text waiting on its debounce through a navigation that keeps the URL (%s)',
+      async (caller) => {
+        render(<DelayedRouterHarness caller={caller} debounceMs={300} />);
+
+        await click('type-search');
+        await click('navigate-same-url');
+        expect(screen.getByTestId('global-filter').textContent).toBe('abc');
+
+        await act(async () => {
+          vi.advanceTimersByTime(300);
+        });
+        expect(screen.getByTestId('queued').textContent).toBe('1');
+
+        await click('deliver-next');
+        expect(screen.getByTestId('search').textContent).toBe('q=abc');
+        expect(screen.getByTestId('global-filter').textContent).toBe('abc');
+      }
+    );
+
+    it.each(ROUTER_CALLERS)(
+      'keeps writing sorts after the router lands several on the URL already shown (%s)',
+      async (caller) => {
+        render(<DelayedRouterHarness caller={caller} />);
+
+        await click('sort-asc');
+        await click('sort-desc');
+        await click('sort-none');
+        expect(screen.getByTestId('queued').textContent).toBe('3');
+
+        await click('deliver-latest-only');
+        expect(screen.getByTestId('search').textContent).toBe('');
+
+        await click('sort-asc');
+        expect(screen.getByTestId('queued').textContent).toBe('1');
+        await click('deliver-next');
+        expect(screen.getByTestId('search').textContent).toBe(
+          'sort=name%3Aasc'
+        );
+
+        await click('sort-desc');
+        await click('deliver-next');
+        expect(screen.getByTestId('search').textContent).toBe(
+          'sort=name%3Adesc'
+        );
+        expect(screen.getByTestId('sorting').textContent).toBe('name:desc');
+      }
+    );
+
+    it('keeps a cleared bound cleared when its writes render late, without a navigation key', async () => {
+      render(<DelayedRouterHarness caller="searchParamsOnly" />);
+
+      await click('set-min-2');
+      await click('clear-min');
+
+      await click('deliver-next');
+      expect(screen.getByTestId('search').textContent).toBe(CPU_MIN_2);
+      expect(screen.getByTestId('filters').textContent).toBe('cpu=,');
+
+      await click('deliver-next');
+      expect(screen.getByTestId('search').textContent).toBe('');
+      expect(screen.getByTestId('filters').textContent).toBe('cpu=,');
     });
 
     it('writes a value again after the router skipped it and stayed on the same URL', async () => {

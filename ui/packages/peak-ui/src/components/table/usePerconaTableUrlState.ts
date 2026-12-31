@@ -34,8 +34,10 @@ import {
 } from './tableUrlState.utils';
 
 export interface UsePerconaTableUrlStateOptions extends TableUrlStateOptions {
-  /** Current URL query parameters, as a new object for every navigation, even one to the same URL, for example memoized on React Router's `useLocation()`. */
+  /** Current URL query parameters, for example from React Router's `useSearchParams`. */
   searchParams: URLSearchParams;
+  /** A value that changes on every navigation, even one that keeps the URL, such as React Router's `location.key`; lets the table tell a late URL write from one the router skipped, so a slow page keeps showing the newest value. */
+  navigationKey?: string;
   /** Writes updated query parameters back to the URL. */
   setSearchParams: (
     next: URLSearchParams,
@@ -170,6 +172,7 @@ const createStateFromUrl = (
 export function usePerconaTableUrlState({
   searchParams,
   setSearchParams,
+  navigationKey,
   paramPrefix,
   defaults,
   sync,
@@ -212,7 +215,11 @@ export function usePerconaTableUrlState({
   const deferredWriteRef = useRef<URLSearchParams | null>(null);
   // The URL as it will be once pending writes land; the base for the next write.
   const latestSearchParamsRef = useRef(searchParams);
+  // The URL the router rendered last.
+  const renderedKeyRef = useRef(normalizeSearchParamsKey(searchParams));
+  const reconciledUrlOptionsRef = useRef(urlOptions);
   const latestTableStateRef = useRef(state);
+  const hasNavigationKey = navigationKey !== undefined;
 
   const sendUrlWrite = useCallback(
     (nextParams: URLSearchParams) => {
@@ -243,6 +250,7 @@ export function usePerconaTableUrlState({
 
   useEffect(() => {
     const incomingKey = normalizeSearchParamsKey(searchParams);
+    renderedKeyRef.current = incomingKey;
     const pendingKeys = pendingWrittenKeysRef.current;
     const pendingIndex = pendingKeys.indexOf(incomingKey);
     if (pendingIndex !== -1) {
@@ -264,6 +272,18 @@ export function usePerconaTableUrlState({
       return;
     }
 
+    const urlOptionsChanged = reconciledUrlOptionsRef.current !== urlOptions;
+    reconciledUrlOptionsRef.current = urlOptions;
+    // A navigation that keeps the URL, such as a hash or state change, leaves the table and its unwritten text alone.
+    if (
+      !urlOptionsChanged &&
+      pendingKeys.length === 0 &&
+      !deferredWriteRef.current &&
+      incomingKey === normalizeSearchParamsKey(latestSearchParamsRef.current)
+    ) {
+      return;
+    }
+
     pendingWrittenKeysRef.current = [];
     deferredWriteRef.current = null;
     latestSearchParamsRef.current = searchParams;
@@ -273,7 +293,7 @@ export function usePerconaTableUrlState({
       const next = mergeStateFromUrl(prev, searchParams, urlOptions);
       return isSameFullTableUrlState(prev, next) ? prev : next;
     });
-  }, [searchParams, searchParamsKey, urlOptions]);
+  }, [searchParams, searchParamsKey, navigationKey, urlOptions]);
 
   const writeUrl = useCallback(
     (nextState: TableStateValues) => {
@@ -290,6 +310,14 @@ export function usePerconaTableUrlState({
         return;
       }
       latestSearchParamsRef.current = nextParams;
+      const pendingKeys = pendingWrittenKeysRef.current;
+      // Without a navigation key a router that skips writes onto the URL it shows sends no signal, so take them as skipped.
+      if (
+        !hasNavigationKey &&
+        pendingKeys[pendingKeys.length - 1] === renderedKeyRef.current
+      ) {
+        pendingWrittenKeysRef.current = [];
+      }
       // A repeated pending key would make its two renders indistinguishable.
       if (pendingWrittenKeysRef.current.includes(nextKey)) {
         deferredWriteRef.current = nextParams;
@@ -298,7 +326,7 @@ export function usePerconaTableUrlState({
       deferredWriteRef.current = null;
       sendUrlWrite(nextParams);
     },
-    [sendUrlWrite, urlOptions]
+    [hasNavigationKey, sendUrlWrite, urlOptions]
   );
 
   const scheduleDebouncedUrlWrite = useCallback(

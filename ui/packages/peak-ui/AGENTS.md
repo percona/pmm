@@ -81,26 +81,22 @@ const methods = useForm<Values>({ defaultValues: { host: '' } });
 
 ## Table URL state
 
-`usePerconaTableUrlState` keeps a table's filters, search, sorting and pagination in the URL. It tells its own writes apart from other navigations by watching `searchParams`, so pass a new `searchParams` object for every navigation, including one that leaves the URL unchanged. With React Router, memoize it on the location from `useLocation()` and take the setter from `useSearchParams`:
+`usePerconaTableUrlState` keeps a table's filters, search, sorting and pagination in the URL. Pass `searchParams` and `setSearchParams` from your router, and a `navigationKey` that changes on every navigation, even one that leaves the URL unchanged. With React Router, that is `location.key`:
 
 ```tsx
-import { useMemo } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { usePerconaTableUrlState } from '@percona/peak-ui';
 
-const [, setSearchParams] = useSearchParams();
-const location = useLocation();
-const searchParams = useMemo(
-  () => new URLSearchParams(location.search),
-  [location]
-);
+const [searchParams, setSearchParams] = useSearchParams();
+const { key: navigationKey } = useLocation();
 const { tableProps } = usePerconaTableUrlState({
   searchParams,
   setSearchParams,
+  navigationKey,
 });
 ```
 
-- **Do not pass the `searchParams` from `useSearchParams`.** React Router keeps that object while the search string is unchanged, so the hook can miss a write that landed and hold back a value typed again until the URL changes.
+- **Pass `navigationKey`.** When a page renders slowly, the router can render several URL writes late or skip some and land on the URL already shown. The key tells the hook which of them happened. Without it the hook still works, but it takes writes it cannot see land as skipped, so a slow page can briefly show an older value when every write renders late.
 - Give each table on a page its own `paramPrefix`, and spread `tableProps` into `Table`.
 
 ## Naming and layout conventions

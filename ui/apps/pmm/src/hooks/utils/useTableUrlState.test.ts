@@ -23,13 +23,11 @@ vi.mock('@percona/peak-ui', async (importOriginal) => {
 });
 
 const setup = (params: string) => {
+  const searchParams = new URLSearchParams(params);
   const setSearchParams = vi.fn();
 
-  vi.mocked(useLocation).mockReturnValue({ search: `?${params}` } as Location);
-  vi.mocked(useSearchParams).mockReturnValue([
-    new URLSearchParams(),
-    setSearchParams,
-  ]);
+  vi.mocked(useLocation).mockReturnValue({ key: 'nav-1' } as Location);
+  vi.mocked(useSearchParams).mockReturnValue([searchParams, setSearchParams]);
   vi.mocked(usePerconaTableUrlState).mockReturnValue({
     tableState: {
       state: {
@@ -61,15 +59,12 @@ const setup = (params: string) => {
     },
   });
 
-  return { setSearchParams };
+  return { searchParams, setSearchParams };
 };
 
-const passedSearchParams = () =>
-  vi.mocked(usePerconaTableUrlState).mock.lastCall?.[0].searchParams.toString();
-
 describe('useTableUrlState', () => {
-  it('passes react-router search params to percona useTableUrlState', () => {
-    const { setSearchParams } = setup(
+  it('passes react-router search params and the location key to percona useTableUrlState', () => {
+    const { searchParams, setSearchParams } = setup(
       'serviceIds=123&overview.sort=queryText:desc'
     );
 
@@ -80,17 +75,15 @@ describe('useTableUrlState', () => {
     );
 
     expect(usePerconaTableUrlState).toHaveBeenCalledWith({
-      searchParams: expect.any(URLSearchParams),
+      searchParams,
       setSearchParams,
+      navigationKey: 'nav-1',
       paramPrefix: 'overview',
     });
-    expect(passedSearchParams()).toBe(
-      'serviceIds=123&overview.sort=queryText%3Adesc'
-    );
   });
 
   it('forwards optional hook configuration', () => {
-    const { setSearchParams } = setup('');
+    const { searchParams, setSearchParams } = setup('');
 
     renderHook(() =>
       useTableUrlState({
@@ -102,8 +95,9 @@ describe('useTableUrlState', () => {
     );
 
     expect(usePerconaTableUrlState).toHaveBeenCalledWith({
-      searchParams: expect.any(URLSearchParams),
+      searchParams,
       setSearchParams,
+      navigationKey: 'nav-1',
       paramPrefix: 'sessions',
       debounceMs: 500,
       replace: false,

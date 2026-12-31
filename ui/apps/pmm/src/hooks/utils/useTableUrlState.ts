@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import {
   usePerconaTableUrlState,
@@ -8,7 +7,7 @@ import {
 
 export type UseTableUrlStateOptions = Omit<
   UsePerconaTableUrlStateOptions,
-  'searchParams' | 'setSearchParams'
+  'searchParams' | 'setSearchParams' | 'navigationKey'
 >;
 
 export type UseTableUrlStateResult = UsePerconaTableUrlStateResult;
@@ -16,17 +15,13 @@ export type UseTableUrlStateResult = UsePerconaTableUrlStateResult;
 export const useTableUrlState = (
   options: UseTableUrlStateOptions = {}
 ): UseTableUrlStateResult => {
-  const [, setSearchParams] = useSearchParams();
-  const location = useLocation();
-  // A new object for every navigation, even to the same URL, so the hook sees each of its writes land.
-  const searchParams = useMemo(
-    () => new URLSearchParams(location.search),
-    [location]
-  );
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { key: navigationKey } = useLocation();
 
   return usePerconaTableUrlState({
     searchParams,
     setSearchParams,
+    navigationKey,
     ...options,
   });
 };
