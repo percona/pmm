@@ -71,7 +71,7 @@ func NewCleaner(db *reform.DB, storage *Storage) *Cleaner {
 		}),
 		unreachable: prom.NewGauge(prom.GaugeOpts{
 			Name: "pmm_managed_otel_cleaner_unreachable_replicas",
-			Help: "Number of ClickHouse replicas that did not answer the last check of the OpenTelemetry data.",
+			Help: "Number of ClickHouse replicas that did not answer or refused the last check of the OpenTelemetry data.",
 		}),
 		droppedPartitions: prom.NewCounterVec(prom.CounterOpts{
 			Name: "pmm_managed_otel_dropped_partitions_total",
@@ -257,17 +257,18 @@ func (c *Cleaner) setPauseReason(state *models.OtelState, reason string) {
 
 // clean drops what has to go, and updates in state how full the disks are and whether that pauses ingest.
 func (c *Cleaner) clean(ctx context.Context, settings *models.Settings, state *models.OtelState) error {
-	hosts, err := c.storage.stored(ctx)
-	if err != nil {
-		if !isRefused(err) {
-			c.unreachable.Set(float64(len(c.storage.hosts)))
-		}
-		return fmt.Errorf("failed to read the stored partitions: %w", err)
+	hosts, readErr := c.storage.stored(ctx)
+	unanswered := len(c.storage.hosts) - len(hosts)
+	c.unreachable.Set(float64(unanswered))
+	if readErr != nil {
+		readErr = fmt.Errorf("failed to read the stored partitions: %w", readErr)
 	}
-	c.unreachable.Set(float64(len(c.storage.hosts) - len(hosts)))
+	if len(hosts) == 0 {
+		return readErr
+	}
 	today, err := c.storage.today(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to read the day from ClickHouse: %w", err)
+		return errors.Join(readErr, fmt.Errorf("failed to read the day from ClickHouse: %w", err))
 	}
 
 	plan := PlanCleanup(CleanupInput{
@@ -284,7 +285,6 @@ func (c *Cleaner) clean(ctx context.Context, settings *models.Settings, state *m
 	c.overCap.Set(overCap)
 	dropErr := c.drop(ctx, plan.Drop, hosts)
 
-	unanswered := len(c.storage.hosts) - len(hosts)
 	missing := unanswered
 	var disks []Disk
 	var disksErr error
@@ -312,7 +312,7 @@ func (c *Cleaner) clean(ctx context.Context, settings *models.Settings, state *m
 	if keep && unanswered > 0 {
 		keepErr = fmt.Errorf("ingest stays paused until all ClickHouse replicas answer: %d of %d did not", unanswered, len(c.storage.hosts))
 	}
-	return errors.Join(dropErr, disksErr, keepErr)
+	return errors.Join(readErr, dropErr, disksErr, keepErr)
 }
 
 // drop drops the partitions and updates hosts. A partition that ClickHouse refuses to drop doesn't stop the others.

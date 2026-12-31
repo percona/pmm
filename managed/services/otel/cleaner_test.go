@@ -480,6 +480,63 @@ func TestCleanerKeepsTheDiskPauseWithoutAllReplicas(t *testing.T) {
 	}
 }
 
+// A replica that refuses the query must not stop the cleanup and the check of the disks of the others.
+func TestCleanerGoesOnWithoutARefusingReplica(t *testing.T) {
+	t.Parallel()
+
+	const refused = "failed to read the stored partitions: code: 241, message: memory limit"
+	for name, c := range map[string]struct {
+		before string
+		used   uint64
+		after  string
+		stored int
+		err    string
+	}{
+		"Pause": {used: 90, after: "disk", stored: 90, err: refused},
+		"Free":  {used: 40, stored: 40, err: refused},
+		"Stay": {
+			before: "disk", used: 40, after: "disk", stored: 42,
+			err: refused + "\ningest stays paused until all ClickHouse replicas answer: 1 of 3 did not",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			tc := newTestCleaner(t, 3)
+			tc.expectStart(enabledRow, c.before, true)
+			tc.expectRead(errNoRight)
+			tc.expectHost(0, c.used, part{id: "20261001", size: 1}, part{id: "20261010", size: 1})
+			tc.storage.hosts[1].ExpectQuery(queryParts).WithArgs("otel").
+				WillReturnError(&clickhouse.Exception{Code: 241, Message: "memory limit"})
+			tc.expectHost(2, 30)
+			tc.expectToday()
+			tc.expectDrop("20261001")
+			tc.expectState(c.after, c.stored)
+			evaluated, err := tc.pass(t.Context())
+			require.EqualError(t, err, c.err)
+			assert.True(t, evaluated)
+			assert.InDelta(t, 1, tc.dropped("retention"), 0)
+			assert.InDelta(t, 1, testutil.ToFloat64(tc.unreachable), 0)
+		})
+	}
+
+	t.Run("All", func(t *testing.T) {
+		t.Parallel()
+
+		tc := newTestCleaner(t, 2)
+		tc.expectStart(enabledRow, "disk", true)
+		tc.expectRead(errNoRight)
+		expectTable(tc.storage.hosts[0])
+		tc.storage.hosts[0].ExpectQuery(queryParts).WithArgs("otel").WillReturnError(errors.New("i/o timeout"))
+		tc.storage.hosts[1].ExpectQuery(queryParts).WithArgs("otel").
+			WillReturnError(&clickhouse.Exception{Code: 241, Message: "memory limit"})
+		tc.expectState("disk", 42)
+		_, err := tc.pass(t.Context())
+		require.EqualError(t, err, refused)
+		assert.InDelta(t, 2, testutil.ToFloat64(tc.unreachable), 0)
+	})
+}
+
 func TestCleanerChecksTheOtherDisks(t *testing.T) {
 	t.Parallel()
 

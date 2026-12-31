@@ -135,8 +135,8 @@ func (s *Storage) Close() error {
 	return errors.Join(errs...)
 }
 
-// queryHosts runs f on all hosts at once and returns the answers. A host without an answer is skipped, unless no host
-// has one. An error that ClickHouse itself returns, such as a missing grant, is an answer, and queryHosts returns it.
+// queryHosts runs f on all hosts at once and returns the answers. An error that ClickHouse itself returns, such as a missing
+// grant, comes with the answers of the other hosts. A host that can't be reached is an error only when no host answers.
 func queryHosts[T any](ctx context.Context, s *Storage, f func(ctx context.Context, db *sql.DB) (T, error)) ([]T, error) {
 	ctx, cancel := context.WithTimeout(ctx, clickHouseTimeout)
 	defer cancel()
@@ -151,21 +151,21 @@ func queryHosts[T any](ctx context.Context, s *Storage, f func(ctx context.Conte
 	wg.Wait()
 
 	var res []T
-	var skipped error
+	var refused, skipped error
 	for i, err := range errs {
 		switch {
 		case err == nil:
 			res = append(res, answers[i])
 		case isRefused(err):
-			return nil, err
+			refused = cmp.Or(refused, err)
 		default:
 			skipped = cmp.Or(skipped, err)
 		}
 	}
 	if len(res) == 0 {
-		return nil, skipped
+		return nil, cmp.Or(refused, skipped)
 	}
-	return res, nil
+	return res, refused
 }
 
 // rowQuerier is a pool or one connection.
@@ -321,7 +321,7 @@ func (h *hostData) markDropped(dropped Partition) {
 	})
 }
 
-// stored returns what the hosts that answer store.
+// stored returns what the hosts store that answer, also when it returns an error of another host.
 func (s *Storage) stored(ctx context.Context) ([]hostData, error) {
 	return queryHosts(ctx, s, func(ctx context.Context, db *sql.DB) (hostData, error) {
 		partitions, inactive, err := s.partitions(ctx, db)

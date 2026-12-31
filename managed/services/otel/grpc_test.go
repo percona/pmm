@@ -477,8 +477,9 @@ func TestDiskBytesOfTheLargestNode(t *testing.T) {
 	ts = newTestStorage(t, "otel", 2)
 	ts.hosts[0].ExpectQuery(queryBytes).WithArgs("otel").WillReturnRows(row(10))
 	ts.hosts[1].ExpectQuery(queryBytes).WithArgs("otel").WillReturnError(denied("no grant"))
-	_, err = ts.diskBytes(t.Context())
-	require.Error(t, err)
+	n, err = ts.diskBytes(t.Context())
+	require.EqualError(t, err, denied("no grant").Error())
+	assert.Equal(t, uint64(10), n)
 }
 
 func TestPurgeDropsOnlyDataTables(t *testing.T) {
