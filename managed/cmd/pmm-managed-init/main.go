@@ -30,6 +30,7 @@ import (
 	"github.com/percona/pmm/managed/utils/encryption"
 	"github.com/percona/pmm/managed/utils/env"
 	"github.com/percona/pmm/managed/utils/envvars"
+	"github.com/percona/pmm/managed/utils/secrets"
 	"github.com/percona/pmm/utils/logger"
 )
 
@@ -40,6 +41,31 @@ func main() {
 	}
 	if on, _ := strconv.ParseBool(os.Getenv("PMM_TRACE")); on {
 		logrus.SetLevel(logrus.TraceLevel)
+	}
+
+	// Before the rest, which the program it runs would wait for.
+	if len(os.Args) > 1 && os.Args[1] == execEnvCommand {
+		err := runExecEnv(os.Args[2:], secrets.RotatedEnvPath)
+		fmt.Fprintf(os.Stderr, "Cannot run %v: %s.\n", os.Args[2:], err)
+		os.Exit(1)
+	}
+
+	if len(os.Args) > 1 && os.Args[1] == vaultEnvCommand {
+		err := runVaultEnv()
+		if err != nil {
+			logrus.Errorf("Configuration error: %s.", err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	if len(os.Args) == 3 && os.Args[1] == vaultPutCommand {
+		err := runVaultPut(os.Args[2])
+		if err != nil {
+			logrus.Errorf("Failed to store the secret in Vault: %s.", err)
+			os.Exit(1)
+		}
+		return
 	}
 
 	// The entrypoint runs this step before supervisord starts; see runSecrets.
@@ -71,6 +97,12 @@ func main() {
 		linkErr := clickhouse.LinkClickHouseConfig(clickHouseConfig)
 		if linkErr != nil {
 			errs = append(errs, linkErr)
+		}
+	}
+	if !disableInternalClickhouse {
+		passwordsErr := clickhouse.ApplyPasswords(os.Getenv)
+		if passwordsErr != nil {
+			errs = append(errs, passwordsErr)
 		}
 	}
 	for _, warn := range warns {
@@ -117,6 +149,11 @@ func main() {
 // All nodes of an HA cluster share one PostgreSQL database but keep their own key file, so
 // letting a node generate its own key leaves it unable to decrypt rows written by the others.
 func checkHAEncryptionKey() error {
+	// Given as a reference to the key in Vault, as a rule, which every node reads the same.
+	if os.Getenv(encryption.KeyEnvVar) != "" {
+		return nil
+	}
+
 	path := encryption.DefaultKeyPath()
 
 	info, err := os.Stat(path)

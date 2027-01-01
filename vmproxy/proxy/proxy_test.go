@@ -623,3 +623,24 @@ func TestLogsFailuresAtWarn(t *testing.T) { //nolint:paralleltest
 		hasWarn(t, hook, "Timed out proxying request")
 	})
 }
+
+// Deliberately not parallel: the hook attaches to the standard logger.
+func TestRunProxyDoesNotLogCredentials(t *testing.T) { //nolint:paralleltest
+	hook := test.NewGlobal()
+	uri, err := url.Parse("http://vmadmin:vmpass@127.0.0.1:9090/prometheus")
+	require.NoError(t, err)
+
+	// An invalid listen address makes RunProxy return right after it logs where it proxies to.
+	err = RunProxy(Config{HeaderName: headerName, ListenAddress: "127.0.0.1:-1", TargetURL: uri})
+	require.Error(t, err)
+
+	entries := hook.AllEntries()
+	logged := make([]string, 0, len(entries))
+	for _, e := range entries {
+		logged = append(logged, e.Message)
+	}
+	assert.Contains(t, logged, "Starting to proxy at http://127.0.0.1:-1 to http://vmadmin:xxxxx@127.0.0.1:9090/prometheus")
+	for _, m := range logged {
+		assert.NotContains(t, m, "vmpass")
+	}
+}

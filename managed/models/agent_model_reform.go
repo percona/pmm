@@ -51,6 +51,7 @@ func (v *agentTableType) Columns() []string {
 		"agent_password",
 		"tls",
 		"tls_skip_verify",
+		"vault_path",
 		"log_level",
 		"exporter_options",
 		"qan_options",
@@ -108,6 +109,7 @@ var AgentTable = &agentTableType{
 			{Name: "AgentPassword", Type: "*AgentAgentPassword", Column: "agent_password"},
 			{Name: "TLS", Type: "bool", Column: "tls"},
 			{Name: "TLSSkipVerify", Type: "bool", Column: "tls_skip_verify"},
+			{Name: "VaultPath", Type: "*string", Column: "vault_path"},
 			{Name: "LogLevel", Type: "*string", Column: "log_level"},
 			{Name: "ExporterOptions", Type: "ExporterOptions", Column: "exporter_options"},
 			{Name: "QANOptions", Type: "QANOptions", Column: "qan_options"},
@@ -126,7 +128,7 @@ var AgentTable = &agentTableType{
 
 // String returns a string representation of this struct or record.
 func (s Agent) String() string {
-	res := make([]string, 33)
+	res := make([]string, 34)
 	res[0] = "AgentID: " + reform.Inspect(s.AgentID, true)
 	res[1] = "AgentType: " + reform.Inspect(s.AgentType, true)
 	res[2] = "RunsOnNodeID: " + reform.Inspect(s.RunsOnNodeID, true)
@@ -150,16 +152,17 @@ func (s Agent) String() string {
 	res[20] = "AgentPassword: " + reform.Inspect(s.AgentPassword, true)
 	res[21] = "TLS: " + reform.Inspect(s.TLS, true)
 	res[22] = "TLSSkipVerify: " + reform.Inspect(s.TLSSkipVerify, true)
-	res[23] = "LogLevel: " + reform.Inspect(s.LogLevel, true)
-	res[24] = "ExporterOptions: " + reform.Inspect(s.ExporterOptions, true)
-	res[25] = "QANOptions: " + reform.Inspect(s.QANOptions, true)
-	res[26] = "RTAOptions: " + reform.Inspect(s.RTAOptions, true)
-	res[27] = "AWSOptions: " + reform.Inspect(s.AWSOptions, true)
-	res[28] = "AzureOptions: " + reform.Inspect(s.AzureOptions, true)
-	res[29] = "MongoDBOptions: " + reform.Inspect(s.MongoDBOptions, true)
-	res[30] = "MySQLOptions: " + reform.Inspect(s.MySQLOptions, true)
-	res[31] = "PostgreSQLOptions: " + reform.Inspect(s.PostgreSQLOptions, true)
-	res[32] = "ValkeyOptions: " + reform.Inspect(s.ValkeyOptions, true)
+	res[23] = "VaultPath: " + reform.Inspect(s.VaultPath, true)
+	res[24] = "LogLevel: " + reform.Inspect(s.LogLevel, true)
+	res[25] = "ExporterOptions: " + reform.Inspect(s.ExporterOptions, true)
+	res[26] = "QANOptions: " + reform.Inspect(s.QANOptions, true)
+	res[27] = "RTAOptions: " + reform.Inspect(s.RTAOptions, true)
+	res[28] = "AWSOptions: " + reform.Inspect(s.AWSOptions, true)
+	res[29] = "AzureOptions: " + reform.Inspect(s.AzureOptions, true)
+	res[30] = "MongoDBOptions: " + reform.Inspect(s.MongoDBOptions, true)
+	res[31] = "MySQLOptions: " + reform.Inspect(s.MySQLOptions, true)
+	res[32] = "PostgreSQLOptions: " + reform.Inspect(s.PostgreSQLOptions, true)
+	res[33] = "ValkeyOptions: " + reform.Inspect(s.ValkeyOptions, true)
 	return strings.Join(res, ", ")
 }
 
@@ -190,6 +193,7 @@ func (s *Agent) Values() []interface{} {
 		s.AgentPassword,
 		s.TLS,
 		s.TLSSkipVerify,
+		s.VaultPath,
 		s.LogLevel,
 		s.ExporterOptions,
 		s.QANOptions,
@@ -230,6 +234,7 @@ func (s *Agent) Pointers() []interface{} {
 		&s.AgentPassword,
 		&s.TLS,
 		&s.TLSSkipVerify,
+		&s.VaultPath,
 		&s.LogLevel,
 		&s.ExporterOptions,
 		&s.QANOptions,

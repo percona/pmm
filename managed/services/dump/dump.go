@@ -185,7 +185,7 @@ func pmmDumpCommand(ctx context.Context, urls *URLs, dumpID string, instances []
 		"--pmm-url=http://127.0.0.1:8080",
 		"--dump-path="+getDumpFilePath(dumpID, false))
 	// The ClickHouse and VictoriaMetrics URLs can carry passwords, so they go into this process's environment, not its command line.
-	cmd.Env = append(os.Environ(),
+	cmd.Env = append(pmmDumpEnv(os.Environ()),
 		"PMM_DUMP_CLICK_HOUSE_URL="+urls.ClickhouseURL,
 		"PMM_DUMP_VICTORIA_METRICS_URL="+urls.VMURL)
 	cmd.Env = append(cmd.Env, pmmDumpCredentials(params)...)
@@ -368,4 +368,21 @@ func validateFilePath(path string) error {
 	}
 
 	return nil
+}
+
+// pmmDumpEnv returns environ without the variables that pmm-dump reads: inherited, they would set its flags.
+func pmmDumpEnv(environ []string) []string {
+	res := make([]string, 0, len(environ))
+	for _, kv := range environ {
+		name, _, _ := strings.Cut(kv, "=")
+		switch name {
+		case "PMM_URL", "PMM_HOST", "PMM_PORT", "PMM_USER", "PMM_PASS", "PMM_TOKEN", "PMM_COOKIE":
+			continue
+		}
+		if strings.HasPrefix(name, "PMM_DUMP_") {
+			continue
+		}
+		res = append(res, kv)
+	}
+	return res
 }

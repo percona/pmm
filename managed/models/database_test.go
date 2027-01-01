@@ -28,6 +28,8 @@ import (
 	"github.com/lib/pq/pqerror"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/reform.v1"
+	"gopkg.in/reform.v1/dialects/postgresql"
 
 	"github.com/percona/pmm/managed/models"
 	"github.com/percona/pmm/managed/utils/testdb"
@@ -601,6 +603,63 @@ func TestDatabaseMigrations(t *testing.T) {
 		require.NoError(t, err)
 		assert.Zero(t, count)
 	})
+}
+
+func TestPMMServerAgentsFollowTheDatabaseCredentials(t *testing.T) {
+	sqlDB := testdb.Open(t, models.SetupFixtures, nil)
+	t.Cleanup(func() { require.NoError(t, sqlDB.Close()) })
+	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+
+	service, err := models.FindServiceByName(db.Querier, models.PMMServerPostgreSQLServiceName)
+	require.NoError(t, err)
+	agents, err := models.FindAgents(db.Querier, models.AgentFilters{ServiceID: service.ServiceID})
+	require.NoError(t, err)
+	require.Len(t, agents, 2)
+	// One Agent connects as pmm-managed does, the other with credentials of its own.
+	credentials := map[string][2]string{
+		agents[0].AgentID: {"pmm-managed", "before"},
+		agents[1].AgentID: {"custom-user", "custom-password"},
+	}
+	for _, agent := range agents {
+		agent.Username = new(models.AgentUsername(credentials[agent.AgentID][0]))
+		agent.Password = new(models.AgentPassword(credentials[agent.AgentID][1]))
+		require.NoError(t, db.Update(agent))
+	}
+
+	// A later start with the password rotated, in Vault for example.
+	_, err = models.SetupDB(t.Context(), sqlDB, models.SetupDBParams{
+		Address:       models.DefaultPostgreSQLAddr,
+		Name:          "pmm-managed-dev",
+		Username:      "pmm-managed",
+		Password:      "rotated",
+		SetupFixtures: models.SetupFixtures,
+	})
+	require.NoError(t, err)
+
+	agents, err = models.FindAgents(db.Querier, models.AgentFilters{ServiceID: service.ServiceID})
+	require.NoError(t, err)
+	require.Len(t, agents, 2)
+	for _, agent := range agents {
+		want := credentials[agent.AgentID]
+		if want[0] == "pmm-managed" {
+			want[1] = "rotated"
+		}
+		assert.Equal(t, want[0], agent.Username.Reveal(), agent.AgentType)
+		assert.Equal(t, want[1], agent.Password.Reveal(), agent.AgentType)
+	}
+}
+
+func TestOpenDBOverUnixSocket(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	db, err := models.OpenDB(models.SetupDBParams{Address: dir, Username: "postgres"})
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, db.Close()) })
+
+	// No server listens there: the error shows the socket that was dialed.
+	err = db.PingContext(t.Context())
+	require.ErrorContains(t, err, "dial unix "+dir+"/.s.PGSQL.5432")
 }
 
 func TestSetupDBKeepsRolePasswordOutOfPgStatStatements(t *testing.T) {

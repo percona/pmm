@@ -35,38 +35,17 @@ import (
 	"github.com/percona/pmm/managed/utils/encryption"
 )
 
-// initDefaultCipher loads the encryption keyset from the default path
-// (PMM_ENCRYPTION_KEY_PATH or DefaultEncryptionKeyPath) and installs it as
-// the process-wide cipher. It must run after the database connection is
-// bootstrapped and before migrations. A missing keyset is generated only when
-// the database holds no data encrypted with the missing key (see keyInUse);
-// otherwise startup is refused to avoid making that data permanently
-// unreadable. It returns whether a keyset was generated.
+// initDefaultCipher installs the process-wide cipher of the keyset that encryption.KeyEnvVar gives, or of the key file,
+// and returns whether a keyset was generated; it runs after the database connection is bootstrapped, before migrations.
 func initDefaultCipher(ctx context.Context, db *sql.DB, ha bool) (bool, error) {
 	keyPath := encryption.DefaultKeyPath()
-	provider := encryption.NewFileKeyProvider(keyPath)
-
-	created := generatedKey.is(keyPath)
-	cipher, err := encryption.LoadCipher(provider)
-	if errors.Is(err, encryption.ErrKeysetNotFound) {
-		var inUse bool
-		inUse, err = keyInUse(ctx, db, ha)
-		if err != nil {
-			return false, err
-		}
-		if inUse {
-			return false, missingKeyError(keyPath, ha)
-		}
-		cipher, err = encryption.CreateCipher(provider)
-		created = err == nil
-		if created {
-			generatedKey.set(keyPath)
-		}
-	}
-	if errors.Is(err, encryption.ErrInvalidKeyset) {
-		// e.g. a key file PMM 3.x left empty: no retry can help
-		return false, &keyError{msg: fmt.Sprintf("the encryption key at %s cannot be used (%s); restore the key file "+
-			"from a backup or point %s at the right one", keyPath, err, encryption.CustomEncryptionKeyPathEnvVar), err: err}
+	var cipher *encryption.Cipher
+	var created bool
+	var err error
+	if given := os.Getenv(encryption.KeyEnvVar); given != "" {
+		cipher, err = loadGivenCipher(given)
+	} else {
+		cipher, created, err = loadFileCipher(ctx, db, ha, keyPath)
 	}
 	if err != nil {
 		return false, err
@@ -88,6 +67,51 @@ func initDefaultCipher(ctx context.Context, db *sql.DB, ha bool) (bool, error) {
 	encryption.SetDefaultCipher(cipher)
 
 	return created, nil
+}
+
+// loadFileCipher loads the key file at keyPath, generating a missing one only when no stored data needs the missing key
+// (see keyInUse), and returns whether it generated it.
+func loadFileCipher(ctx context.Context, db *sql.DB, ha bool, keyPath string) (*encryption.Cipher, bool, error) {
+	provider := encryption.NewFileKeyProvider(keyPath)
+
+	created := generatedKey.is(keyPath)
+	cipher, err := encryption.LoadCipher(provider)
+	if errors.Is(err, encryption.ErrKeysetNotFound) {
+		var inUse bool
+		inUse, err = keyInUse(ctx, db, ha)
+		if err != nil {
+			return nil, false, err
+		}
+		if inUse {
+			return nil, false, missingKeyError(keyPath, ha)
+		}
+		cipher, err = encryption.CreateCipher(provider)
+		created = err == nil
+		if created {
+			generatedKey.set(keyPath)
+		}
+	}
+	if errors.Is(err, encryption.ErrInvalidKeyset) {
+		// e.g. a key file PMM 3.x left empty: no retry can help
+		return nil, false, &keyError{msg: fmt.Sprintf("the encryption key at %s cannot be used (%s); restore the key file "+
+			"from a backup or point %s at the right one", keyPath, err, encryption.CustomEncryptionKeyPathEnvVar), err: err}
+	}
+	if err != nil {
+		return nil, false, err
+	}
+
+	return cipher, created, nil
+}
+
+// loadGivenCipher loads the keyset that encryption.KeyEnvVar gives, which is never generated, as Vault holds its only copy.
+func loadGivenCipher(given string) (*encryption.Cipher, error) {
+	cipher, err := encryption.LoadCipher(encryption.NewVaultKeyProvider(given))
+	if errors.Is(err, encryption.ErrInvalidKeyset) {
+		return nil, &keyError{msg: fmt.Sprintf("the encryption key given by %s cannot be used (%s); store the keyset "+
+			"that PMM Server encrypted its data with there", encryption.KeyEnvVar, err), err: err}
+	}
+
+	return cipher, err
 }
 
 // databaseMigrated reports whether the startup migration has bound the database's values to their columns: the
@@ -164,20 +188,26 @@ func missingKeyError(keyPath string, ha bool) error {
 func acceptKeyLoss(cipher *encryption.Cipher, keyPath string, ha bool) bool {
 	value := os.Getenv(encryption.AcceptKeyLossEnvVar)
 	keyID := keyIDValue(cipher)
+	key := "at " + keyPath
+	restore := fmt.Sprintf("copy %s from a node that works", keyPath)
+	if os.Getenv(encryption.KeyEnvVar) != "" {
+		key = "given by " + encryption.KeyEnvVar
+		restore = "store the key the nodes used in Vault"
+	}
 	switch {
 	case value == "":
 		return false
 	case ha:
 		logrus.Errorf("%s is ignored in HA mode: every PMM Server node must use the same encryption key, "+
-			"so copy %s from a node that works instead.", encryption.AcceptKeyLossEnvVar, keyPath)
+			"so %s instead.", encryption.AcceptKeyLossEnvVar, restore)
 		return false
 	case value != keyID:
-		logrus.Warnf("%s=%s is ignored: it does not name the encryption key at %s, whose ID is %s.",
-			encryption.AcceptKeyLossEnvVar, value, keyPath, keyID)
+		logrus.Warnf("%s=%s is ignored: it does not name the encryption key %s, whose ID is %s.",
+			encryption.AcceptKeyLossEnvVar, value, key, keyID)
 		return false
 	default:
-		logrus.Warnf("%s names the encryption key at %s: stored values it cannot decrypt are treated as lost. "+
-			"Unset it once PMM Server has started.", encryption.AcceptKeyLossEnvVar, keyPath)
+		logrus.Warnf("%s names the encryption key %s: stored values it cannot decrypt are treated as lost. "+
+			"Unset it once PMM Server has started.", encryption.AcceptKeyLossEnvVar, key)
 		return true
 	}
 }
