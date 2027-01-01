@@ -573,7 +573,7 @@
                 "globalPolygonBorderColor": "#000000",
                 "globalPolygonBorderSize": 1,
                 "globalPolygonSize": 50,
-                "globalRegexPattern": "",
+                "globalRegexPattern": "/^([^|]+)\\|/",
                 "globalShape": "hexagon_pointed_top",
                 "globalShowTimestampEnabled": false,
                 "globalShowTimestampFontSize": 12,
@@ -597,7 +597,58 @@
                 "layoutNumColumns": 8,
                 "layoutNumRows": 8,
                 "overrideConfig": {
-                    "overrides": []
+                    "overrides": [
+                        {
+                            "alias": "",
+                            "clickThrough": "/graph/d/mongodb-instance-summary/mongodb-instance-summary?from=$__from&to=$__to&var-service_name=${1}",
+                            "clickThroughCustomTarget": "",
+                            "clickThroughCustomTargetEnabled": false,
+                            "clickThroughOpenNewTab": true,
+                            "clickThroughSanitize": true,
+                            "colors": [
+                                "#299c46",
+                                "#e5ac0e",
+                                "#bf1b00",
+                                "#ffffff"
+                            ],
+                            "decimals": "2",
+                            "enabled": true,
+                            "label": "PMM service",
+                            "metricName": "/^[^|]+\\|service\\|(.+)$/",
+                            "operatorName": "last",
+                            "order": 0,
+                            "prefix": "",
+                            "scaledDecimals": null,
+                            "suffix": "",
+                            "thresholds": [],
+                            "unitFormat": "short"
+                        },
+                        {
+                            "alias": "",
+                            "clickThrough": "/graph/d/mongodb-replicaset-summary/mongodb-replset-summary?from=$__from&to=$__to&var-cluster=${1}&var-rs_nm=${2}&${environment:queryparam}",
+                            "clickThroughCustomTarget": "",
+                            "clickThroughCustomTargetEnabled": false,
+                            "clickThroughOpenNewTab": true,
+                            "clickThroughSanitize": true,
+                            "colors": [
+                                "#299c46",
+                                "#e5ac0e",
+                                "#bf1b00",
+                                "#ffffff"
+                            ],
+                            "decimals": "2",
+                            "enabled": true,
+                            "label": "Replica set",
+                            "metricName": "/^[^|]+\\|replset\\|([^|]*)\\|(.+)$/",
+                            "operatorName": "last",
+                            "order": 1,
+                            "prefix": "",
+                            "scaledDecimals": null,
+                            "suffix": "",
+                            "thresholds": [],
+                            "unitFormat": "short"
+                        }
+                    ]
                 },
                 "panelId": 0,
                 "radius": 100,
@@ -615,10 +666,20 @@
                 {
                     "editorMode": "code",
                     "exemplar": false,
-                    "expr": "max by(host) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replication_set=~\"$rs_nm\"}) OR max by(host) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replica_set=~\"$rs_nm\"}) OR max by(host) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\"}) ",
+                    "expr": "(max by (environment, cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replication_set=~\"$rs_nm\"}) OR max by (environment, cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replica_set=~\"$rs_nm\"}) OR max by (environment, cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\"})) + on (environment, cluster, host, replica_set) group_left (service_name) (0 * topk by (environment, cluster, host, replica_set) (1, max by (environment, cluster, host, replica_set, service_name) (tlast_over_time(mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", self=\"1\"}[$__range] @ end()))))",
                     "hide": false,
                     "instant": true,
-                    "legendFormat": "__auto",
+                    "legendFormat": "{{host}}|service|{{service_name}}",
+                    "range": false,
+                    "refId": "A"
+                },
+                {
+                    "editorMode": "code",
+                    "exemplar": false,
+                    "expr": "(max by (environment, cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replication_set=~\"$rs_nm\"}) OR max by (environment, cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replica_set=~\"$rs_nm\"}) OR max by (environment, cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\"})) unless on (environment, cluster, host, replica_set) topk by (environment, cluster, host, replica_set) (1, max by (environment, cluster, host, replica_set, service_name) (tlast_over_time(mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", self=\"1\"}[$__range] @ end())))",
+                    "hide": false,
+                    "instant": true,
+                    "legendFormat": "{{host}}|replset|{{cluster}}|{{replica_set}}",
                     "range": false,
                     "refId": "B"
                 }
@@ -676,7 +737,44 @@
                         ]
                     }
                 },
-                "overrides": []
+                "overrides": [
+                    {
+                        "matcher": {
+                            "id": "byFrameRefID",
+                            "options": "A"
+                        },
+                        "properties": [
+                            {
+                                "id": "links",
+                                "value": [
+                                    {
+                                        "targetBlank": true,
+                                        "title": "MongoDB Instance Summary",
+                                        "url": "/graph/d/mongodb-instance-summary/mongodb-instance-summary?var-service_name=${__field.labels.service_name:percentencode}&${__url_time_range}"
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byFrameRefID",
+                            "options": "B"
+                        },
+                        "properties": [
+                            {
+                                "id": "links",
+                                "value": [
+                                    {
+                                        "targetBlank": true,
+                                        "title": "MongoDB ReplSet Summary",
+                                        "url": "/graph/d/mongodb-replicaset-summary/mongodb-replset-summary?var-cluster=${__field.labels.cluster:percentencode}&var-rs_nm=${__field.labels.replica_set:percentencode}&${__url_time_range}&${environment:queryparam}"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
             },
             "gridPos": {
                 "h": 8,
@@ -707,13 +805,25 @@
                 {
                     "disableTextWrap": false,
                     "editorMode": "code",
-                    "expr": "min by(host) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replication_set=~\"$rs_nm\"}) OR min by(host) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replica_set=~\"$rs_nm\"}) OR min by(host) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\"}) ",
+                    "expr": "(min by (environment, cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replication_set=~\"$rs_nm\"}) OR min by (environment, cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replica_set=~\"$rs_nm\"}) OR min by (environment, cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\"})) + on (environment, cluster, host, replica_set) group_left (service_name) (0 * topk by (environment, cluster, host, replica_set) (1, max by (environment, cluster, host, replica_set, service_name) (tlast_over_time(mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", self=\"1\"}[$__range] @ end()))))",
                     "fullMetaSearch": false,
                     "includeNullMetadata": true,
                     "instant": false,
                     "legendFormat": "{{host}}",
                     "range": true,
                     "refId": "A",
+                    "useBackend": false
+                },
+                {
+                    "disableTextWrap": false,
+                    "editorMode": "code",
+                    "expr": "(min by (environment, cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replication_set=~\"$rs_nm\"}) OR min by (environment, cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", replica_set=~\"$rs_nm\"}) OR min by (environment, cluster, host, replica_set) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\"})) unless on (environment, cluster, host, replica_set) topk by (environment, cluster, host, replica_set) (1, max by (environment, cluster, host, replica_set, service_name) (tlast_over_time(mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", self=\"1\"}[$__range] @ end())))",
+                    "fullMetaSearch": false,
+                    "includeNullMetadata": true,
+                    "instant": false,
+                    "legendFormat": "{{host}}",
+                    "range": true,
+                    "refId": "B",
                     "useBackend": false
                 }
             ],
@@ -836,6 +946,10 @@
                                         "url": "/graph/d/mongodb-instance-summary/mongodb-instance-summary?var-service_name=${__data.fields.service_name:percentencode}&${__url_time_range}"
                                     }
                                 ]
+                            },
+                            {
+                                "id": "custom.inspect",
+                                "value": true
                             }
                         ]
                     },
@@ -848,6 +962,10 @@
                             {
                                 "id": "filterable",
                                 "value": false
+                            },
+                            {
+                                "id": "custom.inspect",
+                                "value": true
                             }
                         ]
                     },
@@ -864,6 +982,10 @@
                             {
                                 "id": "filterable",
                                 "value": false
+                            },
+                            {
+                                "id": "custom.inspect",
+                                "value": true
                             }
                         ]
                     },
@@ -880,6 +1002,10 @@
                             {
                                 "id": "filterable",
                                 "value": false
+                            },
+                            {
+                                "id": "custom.inspect",
+                                "value": true
                             }
                         ]
                     },

@@ -24,6 +24,8 @@ A hexagon grid per shard, showing the status of each replica set member. Green m
 
 Use these grids to confirm all cluster components are healthy before investigating performance metrics.
 
+Click a config server or shard member to open its [MongoDB Instance Summary](dashboard-mongodb-instance-summary.md) dashboard in a new tab. If PMM can't match the member to a service in the selected time range, the hexagon opens [MongoDB ReplSet Summary](dashboard-mongodb-replset-summary.md) for the member's replica set instead. This happens when the member's `mongod` was down for the whole range, or when PMM doesn't monitor it. It also happens for an arbiter, because an arbiter holds no users and its exporter can't read the replica set's member list.
+
 ??? info "Configuration for correct topology display"
 
     To ensure each component appears in the correct section when adding MongoDB services with `pmm-admin add mongodb` or via the PMM UI:
@@ -161,13 +163,15 @@ To fix a high value, check the common causes and fixes for MongoDB Ops Manager's
 
 ### MongoDB Versions
 
-Shows the MongoDB version running on each service in the cluster. Check this after upgrades to confirm all nodes are on the expected version. Mixed versions in a cluster can indicate a rolling upgrade is in progress or stalled.
+Shows the MongoDB version running on each service in the cluster. Check this after upgrades to confirm all nodes are on the expected version. Mixed versions in a cluster can indicate a rolling upgrade is in progress or stalled. To copy a service name, hover over it, click the eye icon (**Inspect value**), then click **Copy to Clipboard**.
 
 ## Node States
 
 ### All Node States
 
 Shows the PRIMARY, SECONDARY, ARBITER, or other state of each node in a replica set over time as a state timeline. One timeline is shown per replica set. Use this to identify when role changes happened and whether any node has been in an unexpected state for an extended period.
+
+To open a node's dashboard, click its bar, then click **MongoDB Instance Summary** in the tooltip. If PMM can't match the node to a service in the selected time range, the tooltip offers **MongoDB ReplSet Summary** instead, and the node's row comes after the others. This happens when the node's `mongod` was down for the whole range, or when PMM doesn't monitor it. It also happens for an arbiter, because an arbiter holds no users and its exporter can't read the replica set's member list.
 
 ### Fragmentation Analysis
 
@@ -199,7 +203,7 @@ Shows the storage size of collections per shard, excluding system databases. Use
 
 ### Fragmentation Analysis
 
-Shows the fragmentation ratio for collections across shards. A high fragmentation value means a collection has significant wasted space from deleted or moved documents. Use this to identify collections that would benefit from a compact operation.
+Shows the fragmentation ratio for collections across shards. A high fragmentation value means a collection has significant wasted space from deleted or moved documents. Use this to identify collections that would benefit from a compact operation. To copy a node name, hover over it, click the eye icon (**Inspect value**), then click **Copy to Clipboard**.
 
 ### Count of Documents in Shards
 
@@ -253,4 +257,4 @@ Shows the average gigabytes of oplog data generated per hour by the primary for 
 
 A table listing all nodes across the cluster with their current status and key metrics, including replication state, uptime, and version. 
 
-Use this to get a per-node health snapshot without navigating to individual dashboards. Click a node name to open its **Node Summary** dashboard.
+Use this to get a per-node health snapshot without navigating to individual dashboards. Click a node name to open its **Node Summary** dashboard. To copy a node name, hover over it, click the eye icon (**Inspect value**), then click **Copy to Clipboard**.

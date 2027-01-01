@@ -12,6 +12,8 @@ A hexagon grid showing the current status of each mongos router. Green means the
 
 Use this for an instant view of routing layer health across the cluster. Any red hexagon means a router is offline and clients connecting through it will fail.
 
+Click a hexagon to open the router's [MongoDB Instance Summary](dashboard-mongodb-instance-summary.md) dashboard in a new tab.
+
 ## Overview
 
 ### CPU Usage
@@ -104,3 +106,5 @@ Rising ratios indicate worsening query efficiency. Use this alongside **Operatio
 Shows the UP/DOWN status of each mongos router over the selected time range as a state timeline. Each row represents one router, with green meaning UP and red meaning DOWN.
 
 Use this to identify when a router went down or came back up and whether outages coincide with other events such as deployments or network changes.
+
+To open a router's dashboard, click its bar, then click **MongoDB Instance Summary** in the tooltip.
