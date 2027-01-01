@@ -16,30 +16,20 @@
  */
 
 /**
- * Replica-set election settings, as plain functions.
- *
- * MongoDB's `rs.initiate()` rejects some member configurations outright and
- * accepts others that can never elect a primary. Both fail minutes into a
- * bootstrap, after every host already has mongod installed, so the wizard checks
- * the whole plan before Review rather than leaving it to the run.
+ * Replica-set election settings, checked before Review against the member rules and whether the
+ * set can elect a primary.
  */
 
 import type { OmBootstrapMemberConfig } from './types';
 
-/** MongoDB's own defaults for a member `rs.initiate()` names no override for. */
+/** MongoDB's own defaults for a member the replica set config names no override for. */
 export function defaultMemberConfig(): OmBootstrapMemberConfig {
   return { priority: 1, votes: true, hidden: false, delay_secs: 0 };
 }
 
 /**
- * Apply MongoDB's member rules to an edited config, the moment it is edited.
- *
- * A delayed member cannot vote or become primary, and is hidden: its copy is
- * deliberately behind, so an application reading from secondaries must not be
- * served it. A hidden member and a non-voting member cannot become primary.
- * Each rule forces the dependent field
- * rather than letting the form hold a value `rs.initiate()` would reject, and the
- * Configure step says which rule is holding a row (see {@link memberConstraint}).
+ * Apply the member rules as a config is edited: a delayed member is hidden and cannot vote
+ * or become primary, and a hidden or non-voting member cannot become primary.
  */
 export function constrainMemberConfig(
   config: OmBootstrapMemberConfig
@@ -118,11 +108,8 @@ function listNames(names: string[]): string {
 }
 
 /**
- * Check the plan as a whole, the way `rs.initiate()` and the first election will.
- *
- * The per-member rules are checked again here although {@link constrainMemberConfig}
- * enforces them as the form is edited: this is what gates Review, so it must not
- * depend on every edit path having gone through the constraint.
+ * Check the whole plan against the member rules and whether the first election can pick a primary,
+ * since this gates Review whatever path an edit took.
  */
 export function validateElectionPlan(
   members: OmElectionPlanMember[]

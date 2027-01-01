@@ -188,8 +188,8 @@ const StepMatrix = ({
   nodeName: NodeNameOf;
 }) => {
   const rollingBack = run.hosts.some(isHostRollingBack);
-  const seedHost = run.hosts[0];
-  if (!seedHost) {
+  const firstHost = run.hosts[0];
+  if (!firstHost) {
     return null;
   }
   const columnCount = run.hosts.length + 1;
@@ -220,7 +220,7 @@ const StepMatrix = ({
               </TableCell>
             </TableRow>
           )}
-          {seedHost.steps.map((forwardStep) => (
+          {firstHost.steps.map((forwardStep) => (
             <TableRow key={`forward-${forwardStep.name}`}>
               <TableCell>{bootstrapStepLabel(forwardStep.name)}</TableCell>
               {run.hosts.map((host) => {
@@ -245,7 +245,7 @@ const StepMatrix = ({
               ))}
             </TableRow>
           ))}
-          {seedHost.finalize_steps.map((finalizeStep) => (
+          {firstHost.finalize_steps.map((finalizeStep) => (
             <TableRow key={`finalize-${finalizeStep.name}`}>
               <TableCell>{bootstrapStepLabel(finalizeStep.name)}</TableCell>
               {run.hosts.map((host) => {
@@ -276,7 +276,7 @@ const StepMatrix = ({
             </TableRow>
           )}
           {rollingBack &&
-            seedHost.rollback_steps.map((rollbackStep) => (
+            firstHost.rollback_steps.map((rollbackStep) => (
               <TableRow key={`rollback-${rollbackStep.name}`}>
                 <TableCell>{bootstrapStepLabel(rollbackStep.name)}</TableCell>
                 {run.hosts.map((host) => {

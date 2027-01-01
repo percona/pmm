@@ -125,12 +125,7 @@ function defaultMemberConfigs(
   );
 }
 
-/**
- * True once every host's own settings would produce the same `rs.initiate()`
- * PMM already sent before per-member settings existed - used to decide
- * whether `member_configs` is worth sending at all, and whether the Review
- * step's table is worth rendering.
- */
+/** True when any host's settings differ from MongoDB's member defaults. */
 function hasNonDefaultMemberConfig(
   memberConfigs: Record<string, OmBootstrapMemberConfig>
 ): boolean {
@@ -145,15 +140,8 @@ function hasNonDefaultMemberConfig(
 }
 
 /**
- * Per-host replica-set election settings (PMM-15347/plan.md §6 Phase B),
- * matching mockup `02-configure-general.png`'s table.
- *
- * Every edit goes through {@link constrainMemberConfig}, which applies MongoDB's
- * own member rules (a delayed member cannot vote or become primary and is kept
- * hidden; a hidden or non-voting one cannot become primary) in the same action, rather than leaving
- * an operator to discover them once `rs.initiate()` rejects the set minutes into a
- * run. The controls a rule holds grey out, and the Effect column says which rule,
- * in words, so the side effect never lives only in a hover.
+ * Per-host election settings, each edit passed through {@link constrainMemberConfig}, with the
+ * controls a member rule holds greyed out and the Effect column naming the rule.
  */
 const ElectionSettingsTable = ({
   hosts,

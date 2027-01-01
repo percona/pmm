@@ -39,11 +39,11 @@ function perNodePhases(
   run: OmGetBootstrapRunResponse,
   list: StepList
 ): RunPhase[] {
-  const seed = run.hosts[0];
-  if (!seed) {
+  const firstHost = run.hosts[0];
+  if (!firstHost) {
     return [];
   }
-  return seed[list].map(({ name }) => ({
+  return firstHost[list].map(({ name }) => ({
     name,
     perNode: true,
     steps: run.hosts.flatMap((host) => {
