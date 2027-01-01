@@ -544,3 +544,42 @@ func TestAdvanceRunningRunRollbackReason(t *testing.T) {
 			stub.calls[0].body)
 	})
 }
+
+func TestAdvanceRunningRunCancelWaitsForRunningSteps(t *testing.T) {
+	t.Parallel()
+
+	stub := newSEPStub(t, http.StatusOK, `{}`)
+	svc := (&Service{l: logrus.WithField("test", t.Name())}).
+		WithBootstrapSource(stub.server.URL, "test-token")
+
+	// node00's install_package was not stopped by the cancel; node01 had not reached it.
+	run := &extensionsBootstrapRun{
+		ID:              "run-abc",
+		Status:          bootstrapRunRunning,
+		CancelRequested: true,
+		Hosts: []extensionsBootstrapHost{
+			{
+				Host:          "node00",
+				Steps:         []extensionsBootstrapStep{step("configure_repository", bootstrapStepSucceeded, 1), step("install_package", bootstrapStepRunning, 1)},
+				RollbackSteps: []extensionsBootstrapStep{step("stop_service", bootstrapStepPending, 0)},
+			},
+			{
+				Host:          "node01",
+				Steps:         []extensionsBootstrapStep{step("configure_repository", bootstrapStepSucceeded, 1), step("install_package", bootstrapStepPending, 0)},
+				RollbackSteps: []extensionsBootstrapStep{step("stop_service", bootstrapStepPending, 0)},
+			},
+		},
+	}
+	svc.advanceRunningRun(asService(t.Context()), run)
+
+	require.Len(t, stub.calls, 1, "node00 must not roll back while its install_package still runs")
+	assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc/hosts/node01/rollback/stop_service:dispatch", stub.calls[0].path)
+
+	// The task ended (failed, stopped or timed out), so the next tick rolls node00 back too.
+	run.Hosts[0].Steps[1].Status = bootstrapStepFailed
+	run.Hosts[1].RollbackSteps[0].Status = bootstrapStepSucceeded
+	svc.advanceRunningRun(asService(t.Context()), run)
+
+	require.Len(t, stub.calls, 2)
+	assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc/hosts/node00/rollback/stop_service:dispatch", stub.calls[1].path)
+}

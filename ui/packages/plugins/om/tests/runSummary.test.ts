@@ -80,6 +80,19 @@ describe('bootstrapStepLabel', () => {
     expect(bootstrapStepLabel('install_package')).toBe('Installing packages');
   });
 
+  it('labels every rollback step PMM Extensions plans', () => {
+    for (const name of [
+      'stop_service',
+      'remove_config',
+      'remove_keyfile',
+      'purge_package',
+      'restore_repository',
+      'remove_data',
+    ]) {
+      expect(bootstrapStepLabel(name)).not.toBe(name);
+    }
+  });
+
   it('falls back to the raw key for a step it does not know', () => {
     expect(bootstrapStepLabel('tune_kernel')).toBe('tune_kernel');
   });
