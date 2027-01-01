@@ -4,7 +4,7 @@ Use `pmm-admin update` to change the settings of a service that PMM already moni
 
 The service keeps its ID, and so does every agent that the update doesn't add or remove, so metrics and Query Analytics history, alerts, scheduled backups, and backup artifacts stay with the service. The only exception is a [change of the cluster](#change-the-cluster-of-a-service), which removes the scheduled backups of the services in both clusters.
 
-Starting with PMM 3.11.0, `pmm-admin update` supports MySQL, PostgreSQL, MongoDB, Valkey, ProxySQL, HAProxy, and external services.
+Starting with PMM 3.11.0, `pmm-admin update` supports MySQL, PostgreSQL, MongoDB, Valkey, ProxySQL, HAProxy, and external services. To rename a node or change its environment and labels, see [Update a node](#update-a-node).
 
 ## Syntax
 
@@ -207,6 +207,45 @@ To move a service to another cluster, pass `--cluster`. Scheduled backups belong
 
 4. Create the scheduled backups again with the settings that you noted.
 
+## Update a node
+
+`pmm-admin update node` changes the name and the labels of a node: its environment, node model, region, availability zone, and custom labels. The node, its agents, and the services on it keep their IDs and history, and their metrics carry the new labels from the next scrape.
+
+Run it on the node that you want to change, or pass the ID of another node with `--node-id`:
+
+```bash
+pmm-admin update node --environment=prod
+pmm-admin update node --node-id=<NODE_ID> --custom-labels=team=db,tier=1
+```
+
+The same rules apply as for services: only the flags that you pass are changed, an empty value clears a label, `--custom-labels` replaces all custom labels, and `--dry-run` previews the change.
+
+If you gave the node or one of its agents an environment with a custom label, for example `--custom-labels=environment=staging` when you registered the node, `--environment` replaces that custom label. While the node has an environment, it can't also have an `environment` custom label, because the custom label would override it.
+
+A service takes the environment of its node unless it sets its own. To make a service use the environment of its node, clear the environment of the service:
+
+```bash
+pmm-admin update mysql mysql-prod --environment=
+```
+
+The region of an Amazon RDS node can't be changed, because PMM uses it to find the DB instance.
+
+### Rename a node
+
+To rename a node, pass the new name with `--new-node-name`. The name must be unique across all nodes:
+
+```bash
+pmm-admin update node --new-node-name=db-prod-1
+```
+
+The node keeps its ID, agents, and services, and its pmm-agent stays connected to PMM Server. `pmm-admin status` shows the new name after pmm-agent reconnects, for example after a restart.
+
+The metrics of the node and of its services carry the new `node_name` label from the next scrape. Metrics and Query Analytics data that PMM collected before the change keep the old name, so dashboards show them under the old node name. If alert rules, silences, access roles, or dashboards select the node by name, change them to the new name.
+
+If pmm-agent runs `pmm-agent setup` with a node name each time it starts, change that name too. For example, set `PMM_AGENT_SETUP_NODE_NAME` of the [PMM Client container](../../../install-pmm/install-pmm-client/docker.md) to the new name. Otherwise, setup stops, because PMM Server has the pmm-agent on a node with another name. A PMM Client that runs in Kubernetes takes the name of its pod, so don't rename its node.
+
+You can't rename the PMM Server node. In a PMM HA deployment, you also can't rename a node that the deployment manages, or give a node a name that starts like the names of those nodes.
+
 ## Use update in scripts
 
 To check the result of an update in a script, add `--json`. `pmm-admin update` then prints the result as JSON:
@@ -229,9 +268,9 @@ A password or certificate file that you pass always counts as a change, even if 
 
 - the name of the service
 - the node and the pmm-agent that monitor the service (`--node-id`, `--pmm-agent-id`, and `--agent-node-id` and `--service-node-id` of an `external` service)
-- the address and the node properties of an `external-serverless` service
+- the address of an `external-serverless` service
 
-To change them, [remove the service](../../remove-services.md) and add it again with `pmm-admin add`.
+To change them, [remove the service](../../remove-services.md) and add it again with `pmm-admin add`. The node model, region, and availability zone of an `external-serverless` service belong to its node: change them with [`pmm-admin update node`](#update-a-node).
 
 PMM also refuses a few changes:
 

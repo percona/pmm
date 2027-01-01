@@ -834,6 +834,11 @@
                         "description": "True if this node was provisioned by a PMM deployment for itself (e.g. the PMM Client pods\nof the HA Helm chart) and cannot be removed while its pmm-agent is connected.",
                         "type": "boolean",
                         "x-order": 20
+                      },
+                      "environment": {
+                        "description": "Environment name.",
+                        "type": "string",
+                        "x-order": 21
                       }
                     }
                   },
@@ -995,6 +1000,11 @@
                   "description": "AWS instance ID.",
                   "type": "string",
                   "x-order": 16
+                },
+                "environment": {
+                  "description": "Environment name.",
+                  "type": "string",
+                  "x-order": 17
                 }
               }
             }
@@ -1062,6 +1072,11 @@
                       "description": "True if this node is a PMM Server node (HA mode).",
                       "type": "boolean",
                       "x-order": 9
+                    },
+                    "environment": {
+                      "description": "Environment name.",
+                      "type": "string",
+                      "x-order": 10
                     }
                   },
                   "x-order": 0
@@ -1127,6 +1142,11 @@
                       "description": "True if this node is a PMM Server node (HA mode).",
                       "type": "boolean",
                       "x-order": 10
+                    },
+                    "environment": {
+                      "description": "Environment name.",
+                      "type": "string",
+                      "x-order": 11
                     }
                   },
                   "x-order": 1
@@ -1401,6 +1421,11 @@
                       "description": "True if this node was provisioned by a PMM deployment for itself (e.g. the PMM Client pods\nof the HA Helm chart) and cannot be removed while its pmm-agent is connected.",
                       "type": "boolean",
                       "x-order": 20
+                    },
+                    "environment": {
+                      "description": "Environment name.",
+                      "type": "string",
+                      "x-order": 21
                     }
                   },
                   "x-order": 0
@@ -5996,6 +6021,11 @@
                           "description": "AWS DB instance identifier.",
                           "type": "string",
                           "x-order": 7
+                        },
+                        "environment": {
+                          "description": "Environment name.",
+                          "type": "string",
+                          "x-order": 8
                         }
                       },
                       "x-order": 0

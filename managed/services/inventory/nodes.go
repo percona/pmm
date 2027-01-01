@@ -19,8 +19,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"strings"
 
 	"github.com/AlekSi/pointer"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"gopkg.in/reform.v1"
 
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
@@ -104,6 +108,150 @@ func (s *NodesService) Get(ctx context.Context, req *inventoryv1.GetNodeRequest)
 	}
 
 	return node, nil
+}
+
+// errDryRun rolls back the transaction of a dry run.
+var errDryRun = errors.New("dry run")
+
+// ChangeNode changes the name and labels of a Node, or with dry_run returns the Node as it would be without changing it.
+func (s *NodesService) ChangeNode(ctx context.Context, req *inventoryv1.ChangeNodeRequest) (inventoryv1.Node, error) { //nolint:ireturn
+	params := &models.ChangeNodeParams{
+		NodeName:    req.NodeName,
+		Environment: req.Environment,
+		NodeModel:   req.NodeModel,
+		Region:      req.Region,
+		AZ:          req.Az,
+	}
+	if req.CustomLabels != nil {
+		params.CustomLabels = req.GetCustomLabels().GetValues()
+		if params.CustomLabels == nil {
+			params.CustomLabels = map[string]string{}
+		}
+	}
+
+	var node *models.Node
+	var notify agentsToNotify
+	var renamedFrom string
+	e := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		oldName, err := s.checkRename(tx.Querier, req)
+		if err != nil {
+			return err
+		}
+
+		node, err = models.ChangeNode(tx.Querier, req.NodeId, params)
+		if err != nil {
+			return err
+		}
+
+		if req.DryRun {
+			return errDryRun
+		}
+
+		notify, err = agentsAffectedBy(tx.Querier, node.NodeID)
+		if err != nil {
+			return err
+		}
+
+		// Last, so that only the commit can fail after Grafana has the new name.
+		if oldName != "" {
+			var mayHaveRenamed bool
+			mayHaveRenamed, err = s.renameServiceAccount(ctx, node, oldName, node.NodeName)
+			if mayHaveRenamed {
+				renamedFrom = oldName
+			}
+			if err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+	if e != nil && renamedFrom != "" {
+		// The Node keeps its name, so its account has to keep it too.
+		_, err := s.renameServiceAccount(context.WithoutCancel(ctx), node, node.NodeName, renamedFrom)
+		if err != nil {
+			logger.Get(ctx).WithField("node_id", node.NodeID).WithField("node_name", renamedFrom).
+				Errorf("Failed to rename the Grafana service account back from %s: %s", node.NodeName, err)
+		}
+	}
+	if e != nil && !errors.Is(e, errDryRun) {
+		return nil, e
+	}
+
+	if req.DryRun {
+		return services.ToAPINode(node)
+	}
+
+	// The labels of a Node are on the metrics of the Node and of every Service on it. Pull mode takes
+	// them from the scrape configuration, push mode from the vmagent configuration of each pmm-agent.
+	s.vmdb.RequestConfigurationUpdate()
+	maps.Copy(notify.setState, notify.kick)
+	for id := range notify.setState {
+		s.state.RequestStateUpdate(ctx, id)
+	}
+
+	return services.ToAPINode(node)
+}
+
+// checkRename returns the current name of a Node the request renames, or an empty string when it doesn't rename it.
+func (s *NodesService) checkRename(q *reform.Querier, req *inventoryv1.ChangeNodeRequest) (string, error) {
+	if req.NodeName == nil {
+		return "", nil
+	}
+
+	node, err := models.FindNodeByIDForUpdate(q, req.NodeId)
+	if err != nil {
+		return "", err
+	}
+	if node.NodeName == req.GetNodeName() {
+		return "", nil
+	}
+
+	// The deployment recognizes the Nodes it provisions by their name prefixes.
+	if s.reservedNodeNamePrefix(node.NodeName) != "" {
+		return "", status.Errorf(codes.FailedPrecondition, "Node '%s' is managed by this PMM deployment and can't be renamed.", node.NodeName)
+	}
+	prefix := s.reservedNodeNamePrefix(req.GetNodeName())
+	if prefix != "" {
+		return "", status.Errorf(codes.FailedPrecondition,
+			"Node names starting with '%s' are reserved for the Nodes this PMM deployment manages.", prefix)
+	}
+
+	return node.NodeName, nil
+}
+
+// reservedNodeNamePrefix returns the prefix of the name that this deployment reserves for the Nodes it provisions, if any.
+func (s *NodesService) reservedNodeNamePrefix(name string) string {
+	for _, prefix := range s.protectedNodePrefixes {
+		if strings.HasPrefix(name, prefix) {
+			return prefix
+		}
+	}
+
+	return ""
+}
+
+// renameServiceAccount renames the Grafana service account that pmm-agent authenticates with, named after the
+// Node, and reports whether Grafana may have the new name, which a failed rename may have too.
+func (s *NodesService) renameServiceAccount(ctx context.Context, node *models.Node, oldName, newName string) (bool, error) {
+	// See removeServiceAccount.
+	if node.NodeType != models.GenericNodeType && node.NodeType != models.ContainerNodeType {
+		return false, nil
+	}
+
+	err := services.RenameNodeServiceAccount(ctx, s.grafanaClient, oldName, newName)
+	switch {
+	case errors.Is(err, services.ErrServiceAccountNotFound):
+		return false, nil
+	case errors.Is(err, services.ErrServiceAccountNameTaken):
+		return false, status.Errorf(codes.FailedPrecondition,
+			"Grafana already has a service account named after Node '%s'. Delete or rename it in Grafana, then rename the Node again.", newName)
+	case err != nil:
+		// A request that timed out may still have been applied.
+		return true, fmt.Errorf("failed to rename the Grafana service account of Node %s: %w", oldName, err)
+	}
+
+	return true, nil
 }
 
 // AddNode adds any type of Node.

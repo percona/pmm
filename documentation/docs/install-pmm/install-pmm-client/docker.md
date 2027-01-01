@@ -84,7 +84,7 @@ To deploy and register PMM Client using Docker:
     
             **Parameters explained:**
     
-            - `PMM_AGENT_SETUP_NODE_NAME`: name of the Node in PMM. Keep it fixed: it defaults to the hostname, which a re-created container does not keep, and `pmm-agent setup` stops if PMM Server has the pmm-agent registered under another name
+            - `PMM_AGENT_SETUP_NODE_NAME`: name of the Node in PMM. Keep it fixed: it defaults to the hostname, which a re-created container does not keep, and `pmm-agent setup` stops if PMM Server has the pmm-agent registered under another name. After you [rename the node](../../use/commands/pmm-admin/update.md#rename-a-node), set it to the new name
             - `pmm-client-config`: named volume holding `pmm-agent.yaml` with the identity PMM Server issued to the pmm-agent. Without it a re-created container has nothing to keep, and registering the same Node name again fails
             - `PMM_AGENT_SETUP_NODE_TYPE` - (Optional) Node type: generic, container, etc.
             - `PMM_AGENT_SERVER_ADDRESS` - Your PMM Server’s IP address or hostname

@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -168,10 +169,11 @@ func checkRegistration(ctx context.Context, cfg *config.Config, lookup agentLook
 		// registered one behind with every Service on it, monitored by nothing. A configuration file
 		// copied from another host looks like this too, and there --force is the answer.
 		fmt.Printf("PMM Server at %s has pmm-agent %s on Node %s, not on %s.\n"+
-			"Re-run with %s as the Node name argument to keep that Node together with its Services.\n"+
+			"Re-run with %s as the Node name argument to keep that Node together with its Services,"+
+			" and rename it with pmm-admin update node --new-node-name=%s.\n"+
 			"Use --force to register %s as a new Node instead: Node %s and its Services stay on PMM Server,"+
 			" monitored by nothing.\n",
-			cfg.Server.Address, cfg.ID, node.Name, cfg.Setup.NodeName, node.Name, cfg.Setup.NodeName, node.Name)
+			cfg.Server.Address, cfg.ID, node.Name, cfg.Setup.NodeName, node.Name, cfg.Setup.NodeName, cfg.Setup.NodeName, node.Name)
 		return registrationConflict
 	default:
 		reportRegisteredNode(cfg, node)
@@ -179,9 +181,8 @@ func checkRegistration(ctx context.Context, cfg *config.Config, lookup agentLook
 	}
 }
 
-// reportRegisteredNode reports what PMM Server holds about the Node where it no longer matches what
-// setup was given. The name, the address and the type of a Node are only set when it is registered, and
-// nothing updates them afterwards, so a difference is kept rather than applied.
+// reportRegisteredNode reports what PMM Server holds about the Node where it no longer matches what setup
+// was given, as setup sets the name, the address and the type of a Node only when it registers the Node.
 func reportRegisteredNode(cfg *config.Config, node serverNode) {
 	// Only reached for a name setup was not given, since a name it was given is a conflict rather than a
 	// difference to report. Saying nothing would leave the Node on PMM Server named something the operator
@@ -276,9 +277,27 @@ func keepRegistration(cfg, fileCfg *config.Config) {
 		cfg.Server.Password = fileCfg.Server.Password
 	}
 
-	if len(flags) > 0 {
-		fmt.Printf("Settings %s only take effect when the Node is registered.\n", strings.Join(flags, ", "))
+	msg := unappliedSetupMessage(flags)
+	if msg != "" {
+		fmt.Println(msg)
 	}
+}
+
+// nodeLabelFlags are the setup flags that pmm-admin update node changes on a registered Node.
+var nodeLabelFlags = []string{"--node-model", "--region", "--az", "--environment", "--custom-labels"}
+
+// unappliedSetupMessage tells which of the given settings only take effect when the Node is registered.
+func unappliedSetupMessage(flags []string) string {
+	if len(flags) == 0 {
+		return ""
+	}
+
+	msg := fmt.Sprintf("Settings %s only take effect when the Node is registered.", strings.Join(flags, ", "))
+	if slices.ContainsFunc(flags, func(f string) bool { return slices.Contains(nodeLabelFlags, f) }) {
+		msg += " Change the labels of the registered Node with pmm-admin update node."
+	}
+
+	return msg
 }
 
 // unappliedCredentials names the credentials given to setup which the Agent is not going to use, because
@@ -349,6 +368,7 @@ func unappliedSetupFlags(s *config.Setup) []string {
 		{"--node-model", s.NodeModel != ""},
 		{"--region", s.Region != ""},
 		{"--az", s.Az != ""},
+		{"--environment", s.Environment != ""},
 		{"--metrics-mode", s.MetricsMode != "" && s.MetricsMode != "auto"},
 		{"--disable-collectors", s.DisableCollectors != ""},
 		{"--custom-labels", s.CustomLabels != ""},

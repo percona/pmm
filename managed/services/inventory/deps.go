@@ -80,4 +80,5 @@ type inventoryMetrics interface {
 // We use it instead of real type for testing and to avoid dependency cycle.
 type grafanaClient interface {
 	DeleteServiceAccount(ctx context.Context, nodeName string, force bool) (string, error)
+	RenameServiceAccount(ctx context.Context, nodeName, newNodeName string) error
 }

@@ -50,6 +50,9 @@ export const minPmmClientVersion: Record<string, string> = {
 // First pmm-client with pmm-admin update; the update specs require it for their whole group.
 export const pmmAdminUpdateVersion = '3.11.0';
 
+// First pmm-client with pmm-admin update node; update then sends the Node label flags of a Service to it.
+export const pmmAdminUpdateNodeVersion = '3.12.1';
+
 export const versionBelow = (version: string, minVersion: string): boolean => {
   const [major, minor, patch] = version.split('.').map(Number);
   const [minMajor, minMinor, minPatch] = minVersion.split('.').map(Number);
