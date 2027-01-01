@@ -19,12 +19,16 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"errors"
 	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/jmoiron/sqlx"
 	"github.com/prometheus/prometheus/model/labels"
 	"github.com/sirupsen/logrus"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/metadata"
 
@@ -400,4 +404,58 @@ func TestQueryDimensionTemplate(t *testing.T) {
 			require.Equal(t, tc.expected, render(t, tc.args))
 		})
 	}
+}
+
+func TestSelectTotalRows(t *testing.T) {
+	const reportQuery = `count\(\) OVER \(\) AS total_rows`
+	errFirstPage := errors.New("first page failed")
+	columns := []string{"dimension", "total_rows"}
+
+	newReporter := func(t *testing.T) (Reporter, sqlmock.Sqlmock) {
+		t.Helper()
+		db, mock, err := sqlmock.New()
+		require.NoError(t, err)
+		t.Cleanup(func() {
+			require.NoError(t, mock.ExpectationsWereMet())
+			_ = db.Close()
+		})
+		return NewReporter(sqlx.NewDb(db, "clickhouse")), mock
+	}
+	selectPage := func(t *testing.T, r Reporter, offset uint32) ([]M, error) {
+		t.Helper()
+		return r.Select(rowsErrCtx(t), 1750322640, 1750322640+3600, nil, nil, "queryid", "load", "", offset, 10,
+			[]string{"load"}, []string{"query_time"}, nil)
+	}
+	totals := func() *sqlmock.Rows { return sqlmock.NewRows(columns).AddRow("", uint64(1)) }
+
+	t.Run("from the first row", func(t *testing.T) {
+		r, mock := newReporter(t)
+		mock.ExpectQuery(reportQuery).WillReturnRows(sqlmock.NewRows(columns).AddRow("a", uint64(42)), totals())
+
+		got, err := selectPage(t, r, 0)
+		require.NoError(t, err)
+		require.Len(t, got, 2)
+		assert.EqualValues(t, 42, got[0]["total_rows"])
+	})
+
+	t.Run("from the first page when the page is past the end", func(t *testing.T) {
+		r, mock := newReporter(t)
+		mock.ExpectQuery(reportQuery).WillReturnRows(sqlmock.NewRows(columns), totals())
+		mock.ExpectQuery(reportQuery).WillReturnRows(sqlmock.NewRows(columns).AddRow("a", uint64(42)), totals())
+
+		got, err := selectPage(t, r, 50)
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		assert.EqualValues(t, 42, got[0]["total_rows"])
+	})
+
+	t.Run("first page fails", func(t *testing.T) {
+		r, mock := newReporter(t)
+		mock.ExpectQuery(reportQuery).WillReturnRows(sqlmock.NewRows(columns), totals())
+		mock.ExpectQuery(reportQuery).WillReturnError(errFirstPage)
+
+		got, err := selectPage(t, r, 50)
+		require.EqualError(t, err, "QueryxContext error: first page failed")
+		assert.Nil(t, got)
+	})
 }

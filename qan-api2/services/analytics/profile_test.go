@@ -173,6 +173,50 @@ func TestService_GetReport(t *testing.T) {
 	}
 }
 
+func TestService_GetReport_TotalRows(t *testing.T) {
+	db := setup()
+	s := &Service{rm: models.NewReporter(db), mm: models.NewMetrics(db)}
+	t1, _ := time.Parse(time.RFC3339, "2019-01-01T00:00:00Z")
+	t2, _ := time.Parse(time.RFC3339, "2019-01-01T10:00:00Z")
+
+	var groups uint32
+	err := db.Get(&groups, "SELECT toUInt32(uniqExact(queryid)) FROM metrics WHERE period_start >= ? AND period_start <= ?", t1.Unix(), t2.Unix())
+	require.NoError(t, err)
+	require.Greater(t, groups, uint32(2))
+
+	tests := []struct {
+		name      string
+		search    string
+		offset    uint32
+		wantTotal uint32
+		wantRows  int
+	}{
+		// Every report also has the TOTAL row.
+		{name: "first page", offset: 0, wantTotal: groups, wantRows: 3},
+		{name: "last page", offset: groups - 1, wantTotal: groups, wantRows: 2},
+		{name: "page past the end", offset: groups, wantTotal: groups, wantRows: 1},
+		{name: "nothing found", search: "no such query", offset: 0, wantTotal: 0, wantRows: 1},
+		{name: "nothing found, page past the end", search: "no such query", offset: 10, wantTotal: 0, wantRows: 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := s.GetReport(makeContext(t), &qanpb.GetReportRequest{
+				PeriodStartFrom: &timestamppb.Timestamp{Seconds: t1.Unix()},
+				PeriodStartTo:   &timestamppb.Timestamp{Seconds: t2.Unix()},
+				GroupBy:         "queryid",
+				Columns:         []string{"query_time"},
+				OrderBy:         "-query_time",
+				Search:          tt.search,
+				Offset:          tt.offset,
+				Limit:           2,
+			})
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantTotal, got.TotalRows)
+			assert.Len(t, got.Rows, tt.wantRows)
+		})
+	}
+}
+
 func TestService_GetReport_Mix(t *testing.T) {
 	db := setup()
 	rm := models.NewReporter(db)
