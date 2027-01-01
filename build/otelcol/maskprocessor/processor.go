@@ -57,6 +57,7 @@ func (o ownFields) has(name, text string) bool {
 type masker interface {
 	Text(s string) string
 	SecretFields(names, texts []string) []bool
+	Arguments(names []string, words func(i int) []string) map[int][]string
 	List(items []string) []string
 }
 
@@ -128,7 +129,7 @@ func (p *maskProcessor) value(v pcommon.Value, depth int) {
 			v.SetStr(mask.Mark)
 			return
 		}
-		p.list(v.Slice(), depth+1)
+		p.list(v.Slice(), nil, depth+1)
 	default:
 		text := textOf(v)
 		setText(v, text, p.masker.Text(text))
@@ -142,10 +143,16 @@ func (p *maskProcessor) fields(m pcommon.Map, depth int, own ownFields) {
 		texts = append(texts, textOf(v))
 	}
 	secrets := p.masker.SecretFields(names, texts)
+	arguments := p.masker.Arguments(names, func(i int) []string {
+		v, _ := m.Get(names[i])
+		return wordsOf(v)
+	})
 	var i int
 	for name, v := range m.All() {
 		switch {
 		case own.has(name, texts[i]):
+		case !secrets[i] && arguments[i] != nil:
+			p.arguments(v, arguments[i], depth)
 		case !secrets[i]:
 			p.value(v, depth)
 		case v.Type() != pcommon.ValueTypeEmpty && (v.Type() != pcommon.ValueTypeStr || v.Str() != ""):
@@ -155,12 +162,25 @@ func (p *maskProcessor) fields(m pcommon.Map, depth int, own ownFields) {
 	}
 }
 
-func (p *maskProcessor) list(items pcommon.Slice, depth int) {
-	texts := make([]string, 0, items.Len())
-	for _, v := range items.All() {
-		texts = append(texts, textOf(v))
+// arguments masks a value whose new words are known.
+func (p *maskProcessor) arguments(v pcommon.Value, words []string, depth int) {
+	switch {
+	case v.Type() != pcommon.ValueTypeSlice:
+		setText(v, textOf(v), p.masker.Text(words[0]))
+	case depth >= maxDepth:
+		v.SetStr(mask.Mark)
+	default:
+		p.list(v.Slice(), words, depth+1)
 	}
-	masked := p.masker.List(texts)
+}
+
+// list masks a list. Its new words are nil when it isn't the arguments of a command in another field.
+func (p *maskProcessor) list(items pcommon.Slice, words []string, depth int) {
+	texts := textsOf(items)
+	if words == nil {
+		words = texts
+	}
+	masked := p.masker.List(words)
 	for i, text := range masked {
 		v := items.At(i)
 		if text == texts[i] && (v.Type() == pcommon.ValueTypeMap || v.Type() == pcommon.ValueTypeSlice) {
@@ -186,6 +206,26 @@ func textOf(v pcommon.Value) string {
 		return string(v.Bytes().AsRaw())
 	default:
 		return v.AsString()
+	}
+}
+
+func textsOf(items pcommon.Slice) []string {
+	texts := make([]string, 0, items.Len())
+	for _, v := range items.All() {
+		texts = append(texts, textOf(v))
+	}
+	return texts
+}
+
+// wordsOf returns the words of a command in a value: one for a text, and none for a value that is neither a text nor a list.
+func wordsOf(v pcommon.Value) []string {
+	switch v.Type() {
+	case pcommon.ValueTypeStr, pcommon.ValueTypeBytes:
+		return []string{textOf(v)}
+	case pcommon.ValueTypeSlice:
+		return textsOf(v.Slice())
+	default:
+		return nil
 	}
 }
 

@@ -103,3 +103,18 @@ services ["mysql","mongodb"] listening -port 3306
 "db1","mysql","up" listening -port 3306
 see http://db1/docs for root@tcp(db1:3306)/app
 webpack:///./src/@/components/App.vue
+{"command":["mkdir"],"args":["-p","/srv/a"]}
+{"cmd":"mysql","args":["-uroot","-h","db1"],"user":"bob"}
+{"name":"mysql","args":["-uroot"],"ports":[3306]} started
+run {"command":["mysql"],"args":["-h","db1"]} failed
+mysqlsh root@localhost:3306
+mysqlsh --uri db1:3306 --user root@db1
+mysqlsh: connected to db1:3306
+2026-12-31 10:00:01 mysqlsh 10:00:01 started
+pt-table-checksum h=db1,P=3306,u=root
+pt-online-schema-change --execute --print --progress time,5 D=a,t=b,h=db1,u=root
+pt-heartbeat: P=3306,h=db1 is behind, step=3
+prob: p=0.05, h=3
+GET /search?p=2&h=3
+top=5,ip=10.0.0.1,h=db1
+p=1,q=2,r=3

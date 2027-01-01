@@ -6,3 +6,5 @@ password: none hunter2
 passphrase: null hunter2
 token: *** hunter2
 hunter2 is the token
+run {"args":["-phunter2"],"command":["mysql"]} failed
+mysqlsh> \connect root:hunter2@localhost

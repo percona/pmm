@@ -78,6 +78,9 @@ var (
 	slashes       = regexp.MustCompile(`^:(?:\\*/){2}`)
 	behindCommand = regexp.MustCompile(`^\\*["']?\s`)
 	behindItem    = regexp.MustCompile(`^\\*["']?,`)
+	// What stands between the command and its arguments in the next field, such as "],"args": in JSON.
+	argumentsField = regexp.MustCompile(`^\\*["']?\s*\]?(?:,|` + space + `)*\\*["']?(?:[A-Za-z][\w.-]{0,40})?` +
+		`(?i:args|argv|arguments|command|cmd|params|parameters|options)\\*["']?\s*[:=]`)
 )
 
 // isKept returns true if what starts at i isn't a secret.
@@ -307,9 +310,12 @@ var builtInRules = []rule{
 	{words: []string{"auth"}, find: findAuth},
 	expression(".auth(", nil, `(\.(?i:auth)\()`),
 	expression("setuser", func(s string, i int) bool { return aclBefore.MatchString(before(s, i)) }, `((?i:setuser)`+between+`)`),
-	command("curl|wget", `(?:-[a-zA-Z]{0,6}[ubU]|--user|--proxy-user|--cookie|--oauth2-bearer)`, `[ =]?\s*`),
-	command("redis-cli|valkey-cli|redis-benchmark|valkey-benchmark", `-a`, `\s+`),
-	command("mysql|mariadb|mongo|sshpass|xtrabackup|mariabackup|login", `-p`, `\s*`),
+	command("curl|wget", option(`(?:-[a-zA-Z]{0,6}[ubU]|--user|--proxy-user|--cookie|--oauth2-bearer)`, `[ =]?\s*`)),
+	command("redis-cli|valkey-cli|redis-benchmark|valkey-benchmark", option(`-a`, `\s+`)),
+	command("mysql|mariadb|mongo|sshpass|xtrabackup|mariabackup|login", option(`-p`, `\s*`)),
+	command("pt-", option(`-p`, `\s*`), findDSNPassword),
+	command("mysqlsh", findUserInfo),
+	{words: []string{"p="}, find: findToolkitDSN},
 
 	// Addresses.
 	{words: []string{"://", `:\`}, find: findURL},
@@ -439,10 +445,26 @@ func isReplicationError(s string, i int) bool {
 	return false
 }
 
-// command returns a rule for commands that take a secret in a short option anywhere behind them, also as a list of words.
-// What can stand between the option and the secret is the last parameter.
-func command(words, option, behind string) rule {
-	re := regexp.MustCompile(`^(?:` + option + `)(?:\\*["']` + space + `*,` + space + `*|,` + space + `*|\\*["']?` + behind + `)`)
+// argumentFinder returns where the secret of the argument at i starts, or -1.
+type argumentFinder func(s string, i int) int
+
+// option finds the secret of a short option, also in a list of words. What can stand between them is the last parameter.
+func option(pattern, behind string) argumentFinder {
+	re := regexp.MustCompile(`^(?:` + pattern + `)(?:\\*["']` + space + `*,` + space + `*|,` + space + `*|\\*["']?` + behind + `)`)
+	return func(s string, i int) int {
+		if s[i] != '-' {
+			return -1
+		}
+		loc := re.FindStringIndex(s[i:])
+		if loc == nil {
+			return -1
+		}
+		return i + loc[1]
+	}
+}
+
+// command returns a rule for commands with a secret in an argument anywhere behind them, also as a list of words.
+func command(words string, finders ...argumentFinder) rule {
 	return rule{words: strings.Split(words, "|"), find: func(s, low string, i int) (int, int) {
 		from := i
 		for from < len(low) && from-i < maxNameLength && (isLower(low[from]) || low[from] == '_' || low[from] == '-') {
@@ -451,47 +473,125 @@ func command(words, option, behind string) rule {
 		if strings.HasPrefix(low[from:], ".exe") {
 			from += len(".exe")
 		}
-		if !startsWord(s, i) {
+		if from == len(s) || strings.IndexByte(" \t\r\n\v\f\"'\\],", s[from]) < 0 || !startsWord(s, i) {
 			return -1, i + 1
 		}
-		// secretAt returns where the secret of an option at the dash starts, or -1.
-		secretAt := func(dash int) int {
-			loc := re.FindStringIndex(s[dash:])
-			if loc == nil || isKept(s, dash+loc[1]) {
-				return -1
+		secretAt := func(i int) int {
+			for _, find := range finders {
+				at := find(s, i)
+				if at >= 0 && !isKept(s, at) {
+					return at
+				}
 			}
-			return dash + loc[1]
+			return -1
 		}
 		if behindItem.MatchString(s[from:]) && startsItem(s, i) {
 			return findInList(s, from, secretAt)
 		}
-		loc := behindCommand.FindStringIndex(s[from:])
+		loc := findArgumentsField(s, from)
+		if loc == nil {
+			loc = behindCommand.FindStringIndex(s[from:])
+		}
 		if loc == nil {
 			return -1, i + 1
 		}
 		from += loc[1]
 		end := commandEnd(s, from)
-		return findOption(s, from, end, secretAt), end
+		return findArgument(s, from, end, secretAt), end
 	}}
 }
 
-// findOption returns where the secret of the first option between from and end starts, or -1.
-func findOption(s string, from, end int, secretAt func(dash int) int) int {
+// findArgumentsField returns where the field with the arguments of a command ends, as a place behind i, or nil.
+func findArgumentsField(s string, i int) []int {
+	const maxDistance = 200
+
+	return argumentsField.FindStringIndex(s[i:min(len(s), i+maxDistance)])
+}
+
+// findArgument returns where the first secret in an argument between from and end starts, or -1.
+func findArgument(s string, from, end int, secretAt func(i int) int) int {
+	const front = " \t\r\n\"',[("
+
 	for from < end {
-		dash := strings.IndexByte(s[from:end], '-')
-		if dash < 0 {
-			break
-		}
-		from += dash
-		if strings.IndexByte(" \t\r\n\"'", s[from-1]) >= 0 {
+		if strings.IndexByte(front, s[from-1]) >= 0 {
 			at := secretAt(from)
 			if at >= 0 {
 				return at
 			}
 		}
-		from++
+		next := strings.IndexAny(s[from:end], front)
+		if next < 0 {
+			break
+		}
+		from += next + 1
 	}
 	return -1
+}
+
+// findDSNPassword finds the password in p=x, which can be a part of a DSN of Percona Toolkit.
+func findDSNPassword(s string, i int) int {
+	const length = len("p=")
+
+	if !strings.HasPrefix(s[i:], "p=") || i+length == len(s) || strings.IndexByte(" \t\r\n,", s[i+length]) >= 0 {
+		return -1
+	}
+	return i + length
+}
+
+// findUserInfo finds the password in user:x@host, also behind an option with an equals sign. A password that isn't encoded can
+// hold any character.
+func findUserInfo(s string, i int) int {
+	user := i
+	for ; i < len(s) && i-user < maxNameLength && (isNameChar(s[i]) || strings.IndexByte("%+=", s[i]) >= 0); i++ {
+		if s[i] == '=' {
+			user = i + 1
+		}
+	}
+	if i == user || i+1 >= len(s) || s[i] != ':' || strings.IndexByte(" \t\r\n/\\", s[i+1]) >= 0 {
+		return -1
+	}
+	stop := "\n"
+	if port.MatchString(s[i+1:]) {
+		stop = " \t\r\n\"'"
+	}
+	rest := s[i+1 : min(len(s), i+1+maxDSNLength)]
+	last := strings.IndexAny(rest, "@"+stop)
+	if last < 0 || rest[last] != '@' {
+		return -1
+	}
+	return i + 1
+}
+
+// findToolkitDSN finds the password in a DSN of Percona Toolkit such as h=db1,u=root,p=x. The names of its parts have one letter.
+func findToolkitDSN(s, _ string, i int) (int, int) {
+	const parts = "=,"
+
+	end := i
+	for end < len(s) && strings.IndexByte(" \t\r\n\"'()[]{}", s[end]) < 0 {
+		end++
+	}
+	start := i
+	for start > 0 && strings.IndexByte(" \t\r\n\"'()[]{}", s[start-1]) < 0 {
+		start--
+	}
+	at, isDSN := -1, false
+	for k := start; k+1 < end; k++ {
+		if s[k+1] != '=' || k > start && strings.IndexByte(parts, s[k-1]) < 0 {
+			continue
+		}
+		switch s[k] {
+		case 'p':
+			if at < 0 {
+				at = findDSNPassword(s, k)
+			}
+		case 'h', 'u', 'S', 'F', 'D':
+			isDSN = true
+		}
+	}
+	if !isDSN {
+		return -1, end
+	}
+	return at, end
 }
 
 // startsItem returns true if the word at i starts an item in a list of words. It can have a path and a quote in front.
@@ -518,7 +618,7 @@ func startsItem(s string, i int) bool {
 
 // findInList finds the secret of an option in a list of words such as ["mysql", "-px"], and returns also where the list ends.
 // Behind i, the list goes on with the end of an item. Without quotes, only a whole item is an option.
-func findInList(s string, i int, secretAt func(dash int) int) (int, int) {
+func findInList(s string, i int, secretAt func(i int) int) (int, int) {
 	starts := false
 	for i < len(s) {
 		next := i
@@ -532,19 +632,24 @@ func findInList(s string, i int, secretAt func(dash int) int) (int, int) {
 		c := s[next]
 		switch {
 		case c == ']' || c == '\n' && !starts:
-			return -1, next
+			loc := findArgumentsField(s, next)
+			if loc == nil {
+				return -1, next
+			}
+			end := commandEnd(s, next+loc[1])
+			return findArgument(s, next+loc[1], end, secretAt), end
 		case strings.IndexByte(",[({", c) >= 0:
 			starts = true
 		case strings.IndexByte(" \t\r\n", c) >= 0 || escaped && strings.IndexByte("nrt", c) >= 0:
 		case starts && (c == '"' || c == '\''):
 			end := itemEnd(s, next+1, s[i:next+1])
-			at := findOption(s, next+1, end, secretAt)
+			at := findArgument(s, next+1, end, secretAt)
 			if at >= 0 {
 				return at, end
 			}
 			starts = false
 			next = end - 1
-		case starts && c == '-':
+		case starts:
 			at := secretAt(next)
 			if at >= 0 {
 				return at, next

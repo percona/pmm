@@ -220,6 +220,27 @@ func TestAttributesOfPMM(t *testing.T) {
 	}
 }
 
+// The name of a command and its arguments can be two attributes.
+func TestSplitCommands(t *testing.T) {
+	t.Parallel()
+
+	ld, lr := newLogs()
+	fields := map[string]any{
+		"process.executable.path": "/usr/bin/mysql", "process.command_args": []any{"-uroot", "-p" + leak, "app"},
+		"run": map[string]any{"cmd": []any{"curl"}, "args": "-u bob:" + leak + " http://a", "n": int64(1)},
+		"b":   []any{map[string]any{"command": "redis-cli", "params": []any{"-a", int64(12345), map[string]any{"a": "b"}}}},
+	}
+	require.NoError(t, lr.Attributes().FromRaw(fields))
+	require.NoError(t, lr.Body().FromRaw(map[string]any{"args": []any{[]any{"a"}, "-p" + leak}, "command": []any{"mysql"}}))
+	got := process(t, &Config{}, ld).ResourceLogs().At(0).ScopeLogs().At(0).LogRecords().At(0)
+	assert.Equal(t, map[string]any{
+		"process.executable.path": "/usr/bin/mysql", "process.command_args": []any{"-uroot", "-p" + mask.Mark},
+		"run": map[string]any{"cmd": []any{"curl"}, "args": "-u " + mask.Mark, "n": int64(1)},
+		"b":   []any{map[string]any{"command": "redis-cli", "params": []any{"-a", mask.Mark}}},
+	}, got.Attributes().AsRaw())
+	assert.Equal(t, map[string]any{"args": []any{[]any{"a"}, "-p" + mask.Mark}, "command": []any{"mysql"}}, got.Body().AsRaw())
+}
+
 func TestNesting(t *testing.T) {
 	t.Parallel()
 

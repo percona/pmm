@@ -17,6 +17,7 @@ package mask
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 )
 
@@ -59,6 +60,90 @@ func (m *Masker) SecretFields(names, texts []string) []bool {
 	return res
 }
 
+var fieldSigns = strings.NewReplacer("_", "", "-", "")
+
+// fieldWord returns the last part of a field's name without signs: process.command_args is commandargs.
+func fieldWord(name string) string {
+	return fieldSigns.Replace(lower(name[strings.LastIndexByte(name, '.')+1:]))
+}
+
+// Arguments returns the new words of the fields with the arguments of a command, such as "args", when they have a secret that
+// shows only with the command in another field: {"command": ["mysql"], "args": ["-px"]}. The function returns the words of a
+// field: one for a text, and none for a value that is neither a text nor a list.
+func (m *Masker) Arguments(names []string, words func(i int) []string) map[int][]string {
+	// An object that isn't a command can have any number of these names.
+	const maxFields, maxCommandLength = 4, 4096
+
+	var commands, arguments []int
+	for i, name := range names {
+		if len(name) > maxNameLength {
+			continue
+		}
+		word := fieldWord(name)
+		switch word {
+		case "command", "cmd", "path", "entrypoint", "exe", "exec", "executable", "program", "binary", "comm", "name", "file":
+			commands = append(commands, i)
+		}
+		switch word {
+		case "args", "argv", "arg", "arguments", "commandargs", "cmdargs", "cmdline", "commandline", "command", "cmd", "params", "parameters", "options", "opts", "flags":
+			arguments = append(arguments, i)
+		}
+	}
+	res := make(map[int][]string)
+	for _, a := range arguments[:min(len(arguments), maxFields)] {
+		for _, c := range commands[:min(len(commands), maxFields)] {
+			if a == c {
+				continue
+			}
+			command := strings.Join(words(c), " ")
+			items := words(a)
+			if command == "" || len(command) > maxCommandLength || len(items) == 0 {
+				continue
+			}
+			old, ok := res[a]
+			if ok {
+				items = old
+			}
+			cut := m.cutArguments(command, items)
+			if cut != nil {
+				res[a] = cut
+			}
+		}
+	}
+	return res
+}
+
+// cutArguments returns the items up to the secret that they have behind the command, or nil when they have none that they
+// don't have alone too.
+func (m *Masker) cutArguments(command string, items []string) []string {
+	alone := strings.Join(items, " ")
+	text := command + " " + alone
+	at := m.firstSecret(text)
+	if at == len(text) {
+		return nil
+	}
+	at -= len(command) + 1
+	if at < 0 {
+		return []string{Mark}
+	}
+	if at >= m.firstSecret(alone) {
+		return nil
+	}
+	return cut(items, at)
+}
+
+// cut masks the items from a place in their text on, in which a blank stands between two items.
+func cut(items []string, at int) []string {
+	for i, item := range items {
+		if at <= len(item) && (at < len(item) || i+1 == len(items)) {
+			return append(slices.Clone(items[:i]), item[:at]+Mark)
+		}
+		// The blank between two items belongs to the next one.
+		at = max(at-len(item)-1, 0)
+	}
+	return items
+}
+
 // List returns the items of a list without secrets, with an empty text for each map and list in it.
 // The result is shorter when a secret is an item of its own, as in ["--password", "x", "-v"]: its last item is the mask then.
 func (m *Masker) List(items []string) []string {
@@ -83,14 +168,7 @@ func (m *Masker) list(items []string, depth int) []string {
 		command := strings.Join(res, " ")
 		at := m.firstSecret(command)
 		if at < len(command) {
-			for i, item := range res {
-				if at <= len(item) && (at < len(item) || i+1 == named) {
-					res[i] = item[:at] + Mark
-					return res[:i+1]
-				}
-				// The blank between two items belongs to the next one.
-				at = max(at-len(item)-1, 0)
-			}
+			return cut(res, at)
 		}
 	}
 	if named < len(items) {
@@ -131,7 +209,7 @@ func (j *jsonText) value(v span, depth int) {
 	case c == '{':
 		j.object(v, depth+1)
 	case c == '[':
-		j.array(v, depth+1)
+		j.array(v, nil, depth+1)
 	default:
 		text := j.text(v)
 		masked := j.m.text(text, depth+1)
@@ -161,8 +239,11 @@ func (j *jsonText) object(v span, depth int) {
 			i = j.next(i + 1)
 		}
 	}
+	arguments := j.m.Arguments(names, func(i int) []string { return j.words(values[i]) })
 	for i, secret := range j.m.SecretFields(names, texts) {
 		switch raw := j.s[values[i].start:values[i].end]; {
+		case !secret && arguments[i] != nil:
+			j.arguments(values[i], arguments[i], depth)
 		case !secret:
 			j.value(values[i], depth)
 		case raw != "null" && raw != `""` && raw != quote(Mark):
@@ -171,9 +252,35 @@ func (j *jsonText) object(v span, depth int) {
 	}
 }
 
-func (j *jsonText) array(v span, depth int) {
-	var texts []string
+// words returns the words of a command in a value: one for a text, and none for a value that is neither a text nor a list.
+func (j *jsonText) words(v span) []string {
+	switch j.s[v.start] {
+	case '"':
+		return []string{j.text(v)}
+	case '[':
+		_, texts := j.items(v)
+		return texts
+	default:
+		return nil
+	}
+}
+
+// arguments masks a value whose new words are known.
+func (j *jsonText) arguments(v span, words []string, depth int) {
+	switch {
+	case j.s[v.start] == '"':
+		j.replace(v, j.m.text(words[0], depth+1))
+	case depth >= maxDepth:
+		j.replace(v, Mark)
+	default:
+		j.array(v, words, depth+1)
+	}
+}
+
+// items returns the values of a list and their texts, an empty one for an object or a list.
+func (j *jsonText) items(v span) ([]span, []string) {
 	var values []span
+	var texts []string
 	for i := j.next(v.start + 1); j.s[i] != ']'; {
 		value := span{i, j.end(i)}
 		values = append(values, value)
@@ -187,7 +294,16 @@ func (j *jsonText) array(v span, depth int) {
 			i = j.next(i + 1)
 		}
 	}
-	masked := j.m.list(texts, depth)
+	return values, texts
+}
+
+// array masks a list. Its new words are nil when it isn't the arguments of a command in another field.
+func (j *jsonText) array(v span, words []string, depth int) {
+	values, texts := j.items(v)
+	if words == nil {
+		words = texts
+	}
+	masked := j.m.list(words, depth)
 	for i, text := range masked {
 		value := values[i]
 		if i+1 == len(masked) {

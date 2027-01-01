@@ -143,6 +143,20 @@ var samples = []string{
 	`argv: ["mysql", "-e", "select a[1]", "-pSECRET"] failed`, `["/usr/bin/mysql","-uroot -pSECRET"] failed`, `[docker, exec, db1, mysql, -pSECRET] failed`,
 	`run('mysql', '-uroot', '-pSECRET')`, `argv: [redis-cli,-a,SECRET] failed`, `["docker","login","-u","bob","-p","SECRET","registry"] failed`,
 	`argv: ["mysqldump", "--password", "SECRET"] failed`, `argv: ["ACL", "SETUSER", "bob", "on", ">SECRET"] failed`, `argv: ["SENTINEL", "SET", "db1", "auth-pass", "SECRET"] failed`,
+	// The name of the command and its arguments in two fields. TestSplitCommands has them as JSON.
+	`run {"command":["mysql"],"args":["-uroot","-pSECRET"]} failed`, `run {"cmd":"redis-cli","args":["-a","SECRET"]} failed`,
+	`run {"cmd":"curl","args":"-u bob:SECRET http://a"} failed`, `run {"Path":"/usr/bin/mysql", "Args":["-pSECRET"]} failed`,
+	`{\"command\":[\"mysql\"],\"args\":[\"-pSECRET\"]} failed`, `command=["mysql","-h","db1"] args=["-uroot","-pSECRET"]`,
+	`cmd=curl args="-u bob:SECRET http://a"`, "Entrypoint:[mysql] Cmd:[-pSECRET]", "command: [mysql]\nargs: [-uroot, -pSECRET]",
+	// Percona Toolkit.
+	"pt-table-checksum h=db1,P=3306,u=root,p=SECRET", "pt-online-schema-change --execute D=a,t=b,h=db1,u=root,p=SECRET", "pt-table-sync --execute h=db1 h=db2,p=SECRET",
+	"pt-table-checksum --recursion-method dsn=h=db1,D=percona,t=dsns,p=SECRET", "pt-archiver --source h=db1,D=a,t=b --dest p=SECRET", "pt-query-digest -pSECRET slow.log",
+	"pt-query-digest --user root -p SECRET", `["pt-table-sync","--execute","h=db1,u=root,p=SECRET"] failed`, "[pt-table-sync, h=db1, -pSECRET] failed",
+	"Cannot connect to P=3306,h=db1,p=SECRET", "DBI connect(h=db1,u=root,p=SECRET) failed",
+	// MySQL Shell takes an address without a scheme.
+	"mysql -pargs=SECRET", "mysqlsh root:SECRET@localhost", "mysqlsh --uri root:SECRET@localhost:3306", "mysqlsh --uri=root:SECRET@localhost", "/usr/bin/mysqlsh --js 'root:SECRET@db1:3306/app'",
+	`mysqlsh -e "shell.connect('root:SECRET@db1')"`, `["mysqlsh","root:SECRET@localhost"] failed`, "[mysqlsh, root:SECRET@localhost] failed",
+	`{"cmd":"mysqlsh","args":["root:SECRET@localhost"]} failed`, "mysqlsh -u root -pSECRET", "mysqlsh -- util dump-instance x --uri app%40a:SECRET@db1",
 	// SQL.
 	"CREATE USER a IDENTIFIED BY 'SECRET'", `create user a identified by "SECRET"`, "ALTER USER a IDENTIFIED WITH caching_sha2_password BY 'SECRET'",
 	"CREATE USER a IDENTIFIED WITH mysql_native_password AS 'SECRET'", "CREATE USER a IDENTIFIED VIA ed25519 USING PASSWORD('SECRET')",
@@ -449,6 +463,61 @@ func TestNesting(t *testing.T) {
 	assert.Equal(t, nested(16, `[]`), m.Text(nested(16, `[]`)))
 }
 
+// TestSplitCommands has commands whose name and arguments are in two fields of a JSON text, in any order.
+func TestSplitCommands(t *testing.T) {
+	t.Parallel()
+
+	m := newMasker(t, Config{})
+	type fields map[string]any
+	for name, tc := range map[string]struct {
+		command, args, want any
+	}{
+		"list":            {[]string{"mysql"}, []string{"-uroot", "-phunter2", "app"}, []string{"-uroot", "-p" + Mark}},
+		"next item":       {"redis-cli", []string{"-a", "hunter2", "ping"}, []string{"-a", Mark}},
+		"text":            {"curl", "-s -u bob:hunter2 http://a", "-s -u " + Mark},
+		"path":            {"/usr/bin/curl", []string{"-u", "bob:hunter2", "http://a"}, []string{"-u", Mark}},
+		"list and text":   {[]string{"mysql", "-h", "db1"}, "-phunter2", "-p" + Mark},
+		"option in front": {"mysql --password", []string{"hunter2"}, []string{Mark}},
+		"address":         {"mysqlsh", []string{"root:hunter2@localhost"}, []string{"root:" + Mark}},
+		"AUTH":            {"AUTH", []string{"hunter2"}, []string{Mark}},
+		"toolkit":         {"pt-query-digest", []string{"--source", "p=hunter2"}, []string{"--source", "p=" + Mark}},
+		"both":            {"mysql -phunter2", []string{"-phunter2"}, []string{Mark}},
+		"other command":   {"mysqld", []string{"--port", "3306"}, []string{"--port", "3306"}},
+		"no option":       {"mysql", []string{"-uroot", "-h", "db1"}, []string{"-uroot", "-h", "db1"}},
+		"no command":      {"mkdir", []string{"-p", "/srv/a"}, []string{"-p", "/srv/a"}},
+		"resource":        {"token-cleaner", []string{"-v", "2"}, []string{"-v", "2"}},
+		"own secret":      {"run", []string{"--token", "hunter2"}, []string{"--token", Mark}},
+		"JSON in a text":  {"mysql", `{"password":"hunter2","a":1}`, `{"password":"[REDACTED]","a":1}`},
+		"nested":          {"mysql", []any{map[string]any{"password": "hunter2"}, "-h"}, []any{map[string]any{"password": Mark}, "-h"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			command := tc.command
+			if name == "both" {
+				command = "mysql -p" + Mark
+			}
+			for _, names := range [][2]string{
+				{"command", "args"},
+				{"cmd", "arguments"},
+				{"Path", "Args"},
+				{"Entrypoint", "Cmd"},
+				{"executable", "argv"},
+				{"z.cmd", "a.command_args"},
+				{"process.executable.path", "process.command_args"},
+				{"name", "commandArgs"},
+			} {
+				text := asJSON(t, fields{names[0]: tc.command, names[1]: tc.args, "n": 1})
+				want := asJSON(t, fields{names[0]: command, names[1]: tc.want, "n": 1})
+				assert.JSONEq(t, want, m.Text(text))
+				assert.JSONEq(t, want, m.Text(want))
+				assert.JSONEq(t, asJSON(t, fields{"a": want}), m.Text(asJSON(t, fields{"a": text})))
+			}
+		})
+	}
+	assert.JSONEq(t, `{"cmd":"mysql","params":"-p`+Mark+`","args":["-p`+Mark+`"]}`, m.Text(`{"cmd":"mysql","params":"-phunter2","args":["-phunter2"]}`))
+}
+
 func TestIsSecretName(t *testing.T) {
 	t.Parallel()
 
@@ -543,6 +612,20 @@ func TestSecretFields(t *testing.T) {
 	assert.Equal(t, []bool{false, false}, m.SecretFields([]string{"name", "value"}, []string{"bob", "x"}))
 }
 
+func TestArguments(t *testing.T) {
+	t.Parallel()
+
+	m := newMasker(t, Config{})
+	words := [][]string{{"-uroot", "-phunter2", "-v"}, {"mysql"}, nil}
+	arguments := func(names ...string) map[int][]string {
+		return m.Arguments(names, func(i int) []string { return words[i] })
+	}
+	assert.Equal(t, map[int][]string{0: {"-uroot", "-p" + Mark}}, arguments("args", "command", "n"))
+	assert.Empty(t, arguments("args", "user", "command"))
+	assert.Empty(t, arguments("n", "command", "args"))
+	assert.Equal(t, []string{"-uroot", "-phunter2", "-v"}, words[0])
+}
+
 func TestList(t *testing.T) {
 	t.Parallel()
 
@@ -624,7 +707,8 @@ func longLines(tb testing.TB, m *Masker) map[string]string {
 		"values that are no secret": "password=true ", "addresses": "http://db1:8080/x ", "addresses with a user": "a: http://b ", "no blanks": "a:b://", "JWT": "eyJ",
 		"JWT with dashes": "-eyJ", "accounts": "a: @tcp(", "backslashes": `\`, "keys": "-----BEGIN ", "names with a value": "name=token ", "options": "--token-",
 		"commands": "curl mysql login redis-cli ", "SET PASSWORD": "set password for ", "identified": `identified\nwith\n`, "brackets": "[", "JSON": `{"a":`,
-		"names": "token", "JSON lists": `["a"],`, "braces": "{",
+		"names": "token", "JSON lists": `["a"],`, "braces": "{", "commands in two fields": `"mysql"],"args":[`, "lists of commands in two fields": `["mysql"],"args":["a"],`,
+		"arguments": "pt-archiver mysqlsh a:b a,b:", "parts of a DSN": "h=1,", "fields of commands": `{"cmd":"mysql","args":["-h"]},`,
 	}
 	var all strings.Builder
 	for _, r := range m.rules {
