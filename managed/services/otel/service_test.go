@@ -21,6 +21,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
+	"syscall"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -356,6 +358,22 @@ func TestUpdateConfigurationStopsTheOldConfig(t *testing.T) {
 		require.ErrorIs(t, ts.UpdateConfiguration(t.Context()), fs.ErrNotExist)
 	})
 
+	t.Run("no new config", func(t *testing.T) {
+		t.Parallel()
+
+		ts := newTestService(t)
+		// The name of the temporary file is too long, for root too.
+		ts.configPath = filepath.Join(t.TempDir(), strings.Repeat("c", 250))
+		ts.runs(t)
+		ts.expectSettings(newRules)
+		ts.expectState("", true)
+		ts.expectStatus("RUNNING")
+		ts.supervisord.On("StopSupervisedService", "otel-collector").Return(nil).Once()
+		err := ts.UpdateConfiguration(t.Context())
+		require.ErrorContains(t, err, "failed to write the collector config: cannot create a temporary file for '"+ts.configPath+"'")
+		require.ErrorIs(t, err, syscall.ENAMETOOLONG)
+	})
+
 	t.Run("no answer to the stop", func(t *testing.T) {
 		t.Parallel()
 
@@ -408,6 +426,28 @@ func TestUpdateConfigurationStopsTheOldConfigAfterARestart(t *testing.T) {
 	ts.expectPass("")
 	ts.clickHouseM.ExpectQuery(queryTable).WithArgs("otel").WillReturnError(errors.New("connection refused"))
 	require.EqualError(t, ts.UpdateConfiguration(t.Context()), "the collector waits for the logs table in ClickHouse: connection refused")
+}
+
+// A mark that stays says that the collector doesn't run with the new rules, so the update must not look successful.
+func TestUpdateConfigurationReportsAMarkThatStays(t *testing.T) {
+	t.Parallel()
+
+	ts := newTestService(t)
+	ts.runs(t)
+	ts.expectSettings(newRules)
+	ts.expectState("", true)
+	ts.expectPass("")
+	expectTable(ts.clickHouseM)
+	expectTable(ts.writerM)
+	configDir := filepath.Dir(ts.configPath)
+	ts.supervisord.On("RestartSupervisedService", mock.Anything, "otel-collector").Return(nil).Once().Run(func(mock.Arguments) {
+		// Nothing can be removed below a file, not by root either.
+		assert.NoError(t, os.RemoveAll(configDir))
+		assert.NoError(t, os.WriteFile(configDir, nil, 0o600))
+	})
+	err := ts.UpdateConfiguration(t.Context())
+	require.ErrorContains(t, err, "failed to remove the mark for old mask rules: ")
+	require.ErrorIs(t, err, syscall.ENOTDIR)
 }
 
 // A collector with the current mask rules goes on while ClickHouse is away, because it keeps the logs in its queue.
