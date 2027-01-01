@@ -283,7 +283,9 @@ export const UNAVAILABLE_PHRASE: Record<OmUnavailableReason, string> = {
   no_version_catalog:
     'No version catalog yet — PMM has no PSMDB release data to compare against',
   not_applicable:
-    'Not applicable — a standalone or a router has no replica-set oplog, and a single-member set has no peer to lag behind',
+    'Not applicable — a standalone or a router has no replica-set oplog',
+  no_replication_lag:
+    'Not applicable — only a secondary trails the primary, so a primary, a standalone, a router and a single-member set have no replication lag',
   // The two the fleet view adds. Both mean "no scan has an answer", and they are kept
   // apart because they need different things done about them: one is a service
   // Operations has never been asked about, the other is a node a scan cannot reach.

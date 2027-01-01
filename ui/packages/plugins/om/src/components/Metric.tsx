@@ -17,6 +17,7 @@
 
 import { UNMEASURED } from '../constants';
 import { formatCompactDuration } from '../format';
+import type { OmUnavailableReason } from '../types';
 import { Unavailable } from './Unavailable';
 
 /**
@@ -39,9 +40,15 @@ export const Percent = ({ value }: { value: number }) => {
  * Null here means the field does not apply to this topology — a router has no oplog —
  * which is a different statement from the percentage columns' `-1`.
  */
-export const Duration = ({ value }: { value: number | null | undefined }) => {
+export const Duration = ({
+  value,
+  reason = 'not_applicable',
+}: {
+  value: number | null | undefined;
+  reason?: OmUnavailableReason;
+}) => {
   if (value === null || value === undefined) {
-    return <Unavailable reason="not_applicable" />;
+    return <Unavailable reason={reason} />;
   }
   return <>{formatCompactDuration(value) || '0s'}</>;
 };
