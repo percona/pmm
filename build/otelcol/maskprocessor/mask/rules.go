@@ -90,6 +90,15 @@ var (
 		`mongodb-[a-z-]+|mysql-summary|online-schema-change|pg-summary|query-digest|(?:replica|slave)-[a-z]+|show-grants|stalk|summary|table-[a-z]+|` +
 		`upgrade|variable-advisor|visual-explain)\b`)
 	ipv6 = regexp.MustCompile(`^\[[0-9a-fA-F:.]{2,45}(?:%[\w.-]{1,16})?\]`)
+	// A number that can be a measurement or a process ID, as in p=99 or p=12ms.
+	measurement = regexp.MustCompile(`^\d{1,7}(?:\.\d{1,9})?(?:%|[a-zA-Z]{1,2})?$`)
+
+	// A time: its hour with a date, and the rest behind it.
+	hour  = regexp.MustCompile(`^(?:\d{4}-\d\d-\d\dT)?\d{1,2}$`)
+	clock = regexp.MustCompile(`^\d\d(?::\d\d)?(?:[.,]\d{1,9})?(?:Z|[+-]\d\d:?\d\d)?\\*[\s"',;)\]]`)
+	// The words in front of an account such as backup@localhost, and the ends of the names of its field.
+	accountWords  = []string{"for", "of", "by", "from", "as", "to", "with", "user", "account"}
+	accountFields = []string{"user", "account", "name", "login", "owner", "client", "host", "from", "by", "address", "email"}
 )
 
 // isKept returns true if what starts at i isn't a secret.
@@ -632,7 +641,7 @@ func dsnStart(s string, i int) int {
 		if s[i-1] == ']' {
 			from := max(0, i-maxNameLength)
 			open := from + strings.LastIndexByte(s[from:i], '[')
-			if open > from && s[open-1] == '=' && dsnEnd(s, open) >= i {
+			if open > from && s[open-1] == '=' && len(ipv6.FindString(s[open:i])) == i-open {
 				i = open
 				continue
 			}
@@ -645,87 +654,154 @@ func dsnStart(s string, i int) int {
 	return i
 }
 
-// findUserInfo finds the password in user:x@host, also behind an option with an equals sign. It can have a blank only when the
-// argument is in quotes or the blank has a backslash.
+// findUserInfo finds the password in user:x@host, also behind an option with an equals sign.
 func findUserInfo(s string, i int) int {
-	stops, escapes := frontInText, true
-	switch s[i-1] {
-	case '\'':
-		stops, escapes = "\n'", false
-	case '"':
-		stops, escapes = "\n\"", !strings.HasSuffix(s[:i-1], `\`)
-	}
-	user := i
+	start, user := i, i
 	for ; i < len(s) && i-user < maxNameLength && (isNameChar(s[i]) || strings.IndexByte("%+=", s[i]) >= 0); i++ {
 		if s[i] == '=' {
 			user = i + 1
 		}
 	}
-	if i == user || i+1 >= len(s) || s[i] != ':' || strings.IndexByte(" \t\r\n/\\", s[i+1]) >= 0 {
+	if i == user || i+1 >= len(s) || s[i] != ':' {
 		return -1
 	}
-	for at := i + 1; at < min(len(s), i+maxDSNLength); at++ {
-		switch {
-		case s[at] == '@':
-			return i + 1
-		case s[at] == '\\' && escapes:
-			at++
-		case strings.IndexByte(stops, s[at]) >= 0:
-			return -1
-		}
+	name := s[user:i]
+	i++
+	rest := s[i:min(len(s), i+maxDSNLength)]
+	quote := quoteAt(rest)
+	if quote == "" && strings.IndexByte(" \t\r\n/\\", rest[0]) >= 0 || hour.MatchString(name) && clock.MatchString(rest) {
+		return -1
 	}
-	return -1
+	end := strings.IndexAny(rest, "@\n")
+	if end < 0 || rest[end] != '@' {
+		return -1
+	}
+	text := rest[:end]
+	switch {
+	case quote != "" && (strings.Count(text, quote) == 1 || strings.HasSuffix(text, quote)):
+		return i
+	case port.MatchString(rest) && strings.ContainsAny(text, frontInText) && (!isArgument(s, start, text) || endsWithAccount(text)):
+		return -1
+	case isArgument(s, start, text) || isBehindURI(s, user) || !endsWithAccount(text):
+		return i
+	default:
+		// Another account follows, as in "util:dump finished for backup@localhost".
+		return -1
+	}
+}
+
+// quoteAt returns the quote that the text starts with, and the backslashes in front of it.
+func quoteAt(text string) string {
+	quote := strings.TrimLeft(text, `\`)
+	if quote == "" || quote[0] != '"' && quote[0] != '\'' {
+		return ""
+	}
+	return text[:len(text)-len(quote)+1]
+}
+
+// isBehindURI returns true for the value of an option that is always an address.
+func isBehindURI(s string, i int) bool {
+	front := before(s, i)
+	option := strings.TrimRight(front, ` ="'\`)
+	return option != front && (strings.HasSuffix(option, "--uri") || strings.HasSuffix(option, "connect"))
+}
+
+// endsWithAccount returns true if the text ends with the user of another account, as in "finished for backup" or "a user=backup".
+func endsWithAccount(text string) bool {
+	const blank, quotes = " \t\r\n", "\"'\\"
+
+	user := len(text)
+	for user > 0 && (isNameChar(text[user-1]) || strings.IndexByte("%+", text[user-1]) >= 0) {
+		user--
+	}
+	front := strings.TrimRight(before(text, user), quotes)
+	rest := strings.TrimRight(front, blank)
+	words, isField := accountWords, strings.HasSuffix(rest, "=") || strings.HasSuffix(rest, ":")
+	switch {
+	case isField:
+		words = accountFields
+		rest = strings.TrimRight(rest[:len(rest)-1], blank+quotes)
+	case rest == front:
+		return false
+	}
+	start := len(rest)
+	for start > 0 && isNameChar(rest[start-1]) {
+		start--
+	}
+	// The first word is a part of the password.
+	if start == 0 {
+		return false
+	}
+	word := lower(rest[start:])
+	return slices.ContainsFunc(words, func(w string) bool { return word == w || isField && strings.HasSuffix(word, w) })
+}
+
+// isArgument returns true if the argument at start is in quotes that don't end in the text between its ":" and "@".
+func isArgument(s string, start int, text string) bool {
+	if s[start-1] != '"' && s[start-1] != '\'' {
+		return false
+	}
+	front := before(s, start-1)
+	quote := s[start-1-len(front)+len(strings.TrimRight(front, `\`)) : start]
+	end := strings.Index(text, quote)
+	for end > 0 && text[end-1] == '\\' {
+		next := strings.Index(text[end+len(quote):], quote)
+		if next < 0 {
+			return true
+		}
+		end += len(quote) + next
+	}
+	return end < 0 || end+len(quote) == len(text)
 }
 
 // findToolkitDSN finds the password in a DSN of Percona Toolkit such as h=db1,u=root,p=x without the name of a command. The
-// names of its parts have one letter.
+// names of its parts have one letter. A label such as "DSN:" or an option can stand in front.
 func findToolkitDSN(s, _ string, i int) (int, int) {
 	const names = "AabDFhiLmpPsStu"
 
 	start, end := dsnStart(s, i), dsnEnd(s, i)
 	at := -1
-	var host, database, table bool
-	isDSN := func() bool { return host || database && table }
-	for part := start; part < end; {
-		next := end
-		comma := strings.IndexByte(s[part:end], ',')
-		if comma >= 0 {
-			next = part + comma
+	// Which names the parts have, if one has a name that isn't from a DSN, and if a value is more than a number.
+	var found [256]bool
+	var letter, word, text bool
+	named := true
+	for k := start; k < end; k++ {
+		if k == start || s[k-1] == ',' {
+			word = word || !named
+			named = false
 		}
-		name := strings.IndexByte(s[part:next], '=')
-		// An option, as in --source=h=db1.
-		for name > 1 && part+name+2 < next && s[part+name+2] == '=' {
-			part += name + 1
-			name = 1
+		if k+1 >= end || s[k+1] != '=' || !isLetter(s[k]) || k > start && strings.IndexByte("=,:>", s[k-1]) < 0 {
+			continue
 		}
-		switch {
-		case name == 1 && strings.IndexByte(names, s[part]) >= 0:
-			switch s[part] {
-			case 'h', 'u', 'S', 'F':
-				host = true
-			case 'D':
-				database = true
-			case 't':
-				table = true
-			case 'p':
-				if at < 0 {
-					at = partValue(s, part)
-				}
-				if at >= 0 && isDSN() {
-					return at, end
-				}
+		named = true
+		found[s[k]] = true
+		letter = letter || strings.IndexByte(names, s[k]) < 0
+		switch s[k] {
+		case 'p':
+			if at < 0 {
+				at = partValue(s, k)
 			}
-		case name < 0 && at >= 0:
-			// A password can have a comma.
-		default:
-			return -1, end
+		case 'h', 'u', 'S', 'F', 'D':
+			text = text || !measurement.MatchString(part(s, k, end))
 		}
-		part = next + 1
 	}
-	if !isDSN() {
+	word = word || !named
+	host := found['h'] || found['u'] || found['S'] || found['F']
+	if at < 0 || !host && !found['D'] {
+		return -1, end
+	}
+	// In "p=99,D=120ms,qps=500" and "u=app,d=shop,p=812", p isn't a password.
+	isDSN := !letter && (text || !word && (host || found['t']))
+	if !isDSN && measurement.MatchString(part(s, at-len("p="), end)) {
 		return -1, end
 	}
 	return at, end
+}
+
+// part returns the value of the part x=value at i in a DSN that ends at end.
+func part(s string, i, end int) string {
+	value, _, _ := strings.Cut(s[i+len("x="):end], ",")
+	return value
 }
 
 // startsItem returns true if the word at i starts an item in a list of words. It can have a path and a quote in front.

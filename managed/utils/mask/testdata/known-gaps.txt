@@ -8,3 +8,4 @@ token: *** hunter2
 hunter2 is the token
 run {"args":["-phunter2"],"command":["mysql"]} failed
 mysqlsh> \connect root:hunter2@localhost
+mysqlsh root:one for hunter2@localhost

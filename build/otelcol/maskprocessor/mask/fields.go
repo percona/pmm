@@ -17,6 +17,7 @@ package mask
 
 import (
 	"encoding/json"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -126,6 +127,21 @@ func (m *Masker) Arguments(names []string, words func(i int) []string) map[int][
 	return res
 }
 
+// accountArgument matches an argument such as root:x@db1 or --uri=root:x@db1.
+var accountArgument = regexp.MustCompile(`^(?:--?[\w-]{1,64}=)?[\w.%+-]{1,64}:[^\s@/][^@\n]{0,512}@`)
+
+// firstArgument returns where the first secret is that only a command shows in a text of these items. A password with blanks
+// gets other signs for this, because it is one argument.
+func firstArgument(command string, items []string) int {
+	res := append([]string{command}, items...)
+	for i, item := range res[1:] {
+		if accountArgument.MatchString(item) {
+			res[i+1] = strings.ReplaceAll(item, " ", "_")
+		}
+	}
+	return commandMasker.firstSecret(strings.Join(res, " "))
+}
+
 // cutArguments returns the items up to the secret that they have because of the command, or nil when they have none.
 func (m *Masker) cutArguments(command string, items []string) []string {
 	// How far the end of the command reaches: "AUTH" and "ACL" make the next words a secret.
@@ -138,7 +154,7 @@ func (m *Masker) cutArguments(command string, items []string) []string {
 	at := m.firstSecret(text[:end])
 	if at == end || at >= start+m.firstSecret(text[start:end]) {
 		// Another secret in front doesn't hide the one of an option.
-		at = commandMasker.firstSecret(text)
+		at = firstArgument(command, items)
 	}
 	switch {
 	case at == len(text):
@@ -184,7 +200,7 @@ func (m *Masker) list(items []string, depth int) []string {
 	// A command with an item for each word.
 	if named > 1 {
 		command := strings.Join(res, " ")
-		at := m.firstSecret(command)
+		at := min(m.firstSecret(command), firstArgument(res[0], res[1:]))
 		if at < len(command) {
 			return cut(res, at)
 		}

@@ -156,10 +156,14 @@ var samples = []string{
 	"pt-table-checksum --recursion-method dsn=h=db1,D=percona,t=dsns,p=SECRET", "pt-archiver --source h=db1,D=a,t=b --dest p=SECRET", "pt-query-digest -pSECRET slow.log",
 	"pt-query-digest --user root -p SECRET", `["pt-table-sync","--execute","h=db1,u=root,p=SECRET"] failed`, "[pt-table-sync, h=db1, -pSECRET] failed",
 	"pt-table-checksum h=[fd00::5],P=3306,p=SECRET", "Cannot connect to h=[fd00::5],P=3306,p=SECRET", "[pt-table-sync,h=db1,p=SECRET] failed",
+	"DSN:h=db1,u=root,p=SECRET", "map[dsn:h=db1,u=root,p=SECRET]", "{DSN:h=db1,u=root,p=SECRET Timeout:5s}", "source:h=db1,p=SECRET",
+	"h=db1,port=3306,u=root,p=SECRET", "h=db1,u=root,mysql_read_default_file=/x,p=SECRET", "D=shop,p=SECRET",
 	"Cannot connect to P=3306,h=db1,p=SECRET", "DBI connect(h=db1,u=root,p=SECRET) failed",
 	// MySQL Shell takes an address without a scheme.
 	"mysql -pargs=SECRET", "mysqlsh root:SECRETTOKEN@localhost", "mysqlsh --uri root:SECRETTOKEN@localhost:3306", "mysqlsh --uri=root:SECRETTOKEN@localhost",
-	"/usr/bin/mysqlsh --js 'root:SECRETTOKEN@db1:3306/app'",
+	"/usr/bin/mysqlsh --js 'root:SECRETTOKEN@db1:3306/app'", "mysqlsh root:'SECRET!x'@db1:3306", `mysqlsh --uri=root:"SECRET"@db1`, "mysqlsh 'root:SECRET'@db1",
+	`sh -c "mysqlsh root:'SECRET'@db1"`, `sh -c "mysqlsh root:\"SECRET\"@db1"`, "mysqlsh --uri='root:SECRET'@db1", "mysqlsh root:'for user SECRET'@db1",
+	`["mysqlsh","root:for user SECRETTOKEN@db1"] failed`, `["mysqlsh","--js","root:for user SECRETTOKEN@db1"]`, "exec mysqlsh root:SECRETTOKEN x@db1", "mysqlsh '--uri=root:SECRETTOKEN x@db1'",
 	`mysqlsh -e "shell.connect('root:SECRETTOKEN@db1')"`, `["mysqlsh","root:SECRETTOKEN@localhost"] failed`, "[mysqlsh, root:SECRETTOKEN@localhost] failed",
 	`{"cmd":"mysqlsh","args":["root:SECRETTOKEN@localhost"]} failed`, "mysqlsh -u root -pSECRET", "mysqlsh -- util dump-instance x --uri app%40a:SECRETTOKEN@db1",
 	// SQL.
@@ -396,6 +400,11 @@ func TestText(t *testing.T) {
 		"auth service password=abc at start":                     "auth service password=[REDACTED]",
 		"mysqlsh 'root:pa ss,\"x@h' --js":                        "mysqlsh 'root:[REDACTED]",
 		`mysqlsh root:pa\ ss@h --js`:                             "mysqlsh root:[REDACTED]",
+		"dsn:p=abc,h=db1":                                        "dsn:p=[REDACTED]",
+		// A password of digits.
+		"h=db1,u=root,p=812":                                     "h=db1,u=root,p=[REDACTED]",
+		"h=db1,port=3306,p=812":                                  "h=db1,port=3306,p=[REDACTED]",
+		"DSN:P=3306,h=1,p=812":                                   "DSN:P=3306,h=1,p=[REDACTED]",
 		"DSN p=abc,h=[fe80::1%eth0]":                             "DSN p=[REDACTED]",
 		"D=a,t=b,p=abc":                                          "D=a,t=b,p=[REDACTED]",
 		"auth service abc":                                       "auth [REDACTED]",
@@ -541,6 +550,7 @@ func TestCommandsWithANameOnly(t *testing.T) {
 		`{"name":"app","command":["mysql"],"args":["app","-phunter2"]}`:         `{"name":"app","command":["mysql"],"args":["app","-p[REDACTED]"]}`,
 		`{"Name":"/db1","Path":"/usr/bin/mysql","Args":["app","-phunter2"]}`:    `{"Name":"/db1","Path":"/usr/bin/mysql","Args":["app","-p[REDACTED]"]}`,
 		`{"name":"mysql","command":["mkdir","-p","/var/lib/mysql/conf.d"]}`:     "",
+		`{"command":["mysqlsh"],"args":["root:for user hunter2@db1"]}`:          `{"command":["mysqlsh"],"args":["root:[REDACTED]"]}`,
 		`{"name":"mysqlsh","args":["root:hunter2@db1"]}`:                        `{"name":"mysqlsh","args":["root:[REDACTED]"]}`,
 		`{"name":"curl","args":["https://h/x","-u","bob:hunter2"]}`:             `{"name":"curl","args":["https://h/x","-u","[REDACTED]"]}`,
 		`{"path":"/var/lib/mysql","cmd":"mkdir -p /srv/a"}`:                     "",
@@ -746,7 +756,7 @@ func longLines(tb testing.TB, m *Masker) map[string]string {
 		"JWT with dashes": "-eyJ", "accounts": "a: @tcp(", "backslashes": `\`, "keys": "-----BEGIN ", "names with a value": "name=token ", "options": "--token-",
 		"commands": "curl mysql login redis-cli ", "SET PASSWORD": "set password for ", "identified": `identified\nwith\n`, "brackets": "[", "JSON": `{"a":`,
 		"names": "token", "JSON lists": `["a"],`, "braces": "{", "commands in two fields": `"mysql"],"args":[`, "lists of commands in two fields": `["mysql"],"args":["a"],`,
-		"arguments": "pt-archiver mysqlsh a:b a,b:", "parts of a DSN": "h=1,", "fields of commands": `{"cmd":"mysql","args":["-h"]},`,
+		"arguments": "pt-archiver mysqlsh a:b a,b:", "parts of a DSN": "h=1,", "accounts of MySQL Shell": "mysqlsh a:b for x@db1 ", "one account of MySQL Shell": "mysqlsh " + strings.Repeat("a:b for ", 60) + "x@db1 ", "fields of commands": `{"cmd":"mysql","args":["-h"]},`,
 	}
 	var all strings.Builder
 	for _, r := range m.rules {
@@ -800,6 +810,20 @@ func TestLongLines(t *testing.T) {
 		assert.Less(t, long, 10*short)
 		assert.Less(t, long, 10*time.Second)
 	})
+}
+
+// The start of a DSN is behind all its addresses.
+func TestAddressesInADSN(t *testing.T) {
+	t.Parallel()
+
+	m := newMasker(t, Config{})
+	for _, part := range []string{"h=[::],", "h=[::", "h=::],", "]", "=[", "h=[::]", "p=,h=[::],"} {
+		text := strings.Repeat(part, longLine/len(part)) + ",h=db1,p="
+		start := time.Now()
+		masked := m.Text(text + "abc")
+		assert.Less(t, time.Since(start), 5*time.Second, part)
+		assert.Equal(t, text+Mark, masked)
+	}
 }
 
 // A word that repeats without a blank must not cost more for each one, however long the run is.

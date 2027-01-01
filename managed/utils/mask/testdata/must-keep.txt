@@ -127,3 +127,9 @@ latency p=99,D=120ms
 latency p=99,h=2,qps=500
 node pt-cluster healthy, latency p=99 ms
 login ok (-provisioned) for user bob
+time=2026-12-31T10:00:01Z level=info msg="mysqlsh started" start="10:00:01 backup@localhost"
+mysqlsh session of 10:00 closed, account backup@localhost
+mysqlsh dump:done account="backup@localhost"
+mysqlsh "db1:3306 refused the connection of backup@localhost"
+2026-12-31 10:00:01 UTC [812] h=10.0.0.1,u=app,d=shop,p=812 LOG: disconnection
+p=99ms,D=120ms,qps=500
