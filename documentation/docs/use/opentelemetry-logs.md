@@ -23,7 +23,7 @@ To turn log storage off, use one of these options:
       -d '{"otel": {"collector_enabled": false}}'
     ```
 
-To turn it on again, use `true` instead of `false`.
+To turn it on again, use `true` instead of `false`. PMM Server first checks the space on the ClickHouse disks, and starts the collector within about a minute.
 
 While log storage is off, PMM keeps the stored logs and doesn't delete old ones.
 
@@ -84,7 +84,7 @@ PMM Server also reports these metrics, which you can use in alert rules:
 |--------|-------|
 | `pmm_managed_otel_ingest_paused` | `1` while PMM Server has stopped the collector for one of the reasons above |
 | `pmm_managed_otel_over_cap` | `1` while the logs of today alone are larger than `max_disk_gb` |
-| `pmm_managed_otel_cleaner_unreachable_replicas` | The number of ClickHouse replicas that didn't answer the last check |
+| `pmm_managed_otel_cleaner_unreachable_replicas` | The number of ClickHouse replicas that didn't answer the last check, or answered with an error. PMM goes on with the other replicas. |
 | `pmm_managed_otel_dropped_partitions_total` | The number of days of logs that PMM Server deleted, by `reason`: `retention`, `cap` or `disk` |
 
 In a PMM HA Cluster, only the leader sets these metrics.
@@ -115,9 +115,9 @@ PMM always masks the following secrets:
 
 - **Values with a secret name**: `password=...`, `"token": "..."`, `api_key: ...`, `AWS_SECRET_ACCESS_KEY=...`, `Authorization: ...`, `Cookie: ...`
 - **Tokens without a name**: AWS key IDs, private keys, JSON Web Tokens (JWT), password hashes, and the tokens of GitHub, GitLab, Slack, Grafana, Google, Stripe, npm, HashiCorp Vault and SendGrid
-- **Commands**: `--password ...`, `mysql -p...`, `curl -u user:...`, `redis-cli -a ...`, `docker login -p ...`, `AUTH ...`, `requirepass ...`
+- **Commands**: `--password ...`, `mysql -p...`, `curl -u user:...`, `redis-cli -a ...`, `docker login -p ...`, `mysqlsh user:...@host`, `AUTH ...`, `requirepass ...`, also when the command and its arguments are in two fields, such as `"command": ["mysql"], "args": ["-p..."]`
 - **SQL statements**: `IDENTIFIED BY '...'`, `PASSWORD '...'`, `SET PASSWORD ...`
-- **Connection strings**: `postgres://user:...@host/db`, `user:...@tcp(host:3306)/db`
+- **Connection strings**: `postgres://user:...@host/db`, `user:...@tcp(host:3306)/db`, and the DSN of Percona Toolkit `h=host,u=user,p=...`
 
 ### Add your own rules
 
@@ -144,7 +144,9 @@ To add rules, log in as a user with the Admin role and follow these steps:
 4. Test a few ordinary lines too. A pattern that matches too much, such as `.`, hides every line.
 5. Select **Apply changes**. If PMM can't use a rule, it shows the reason under the field and saves nothing.
 
-The collector restarts with the new rules within a minute, on every PMM Server of a PMM HA Cluster. The rules apply to the lines that it receives from then on, and don't change the stored logs. To remove those, [delete all logs](#delete-all-logs).
+The collector restarts with the new rules within a minute, on every PMM Server of a PMM HA Cluster. If ClickHouse is unavailable, the collector stops and starts with the new rules when ClickHouse answers, so PMM accepts no logs with the old rules. The rules apply to the lines that it receives from then on, and don't change the stored logs. To remove those, [delete all logs](#delete-all-logs).
+
+Your rules never change the IDs of the node, the service and the log source, or the record number in the log file. PMM needs them to find the logs.
 
 To remove a rule, delete its line and select **Apply changes**. The built-in rules always stay.
 
@@ -189,6 +191,7 @@ PMM can't recognize a secret that nothing marks. The following secrets stay read
 - Secrets in a sentence, such as `the password is ...`, or before their name, such as `... is the token`
 - Secrets with only a space or a tab between the name and the value, such as `password abc`
 - Values in SQL statements that aren't listed here, such as `INSERT INTO users (name, password) VALUES (...)`
+- Arguments of a command in a field before the command, such as `{"args": ["-p..."], "command": "mysql"}`, if text follows the JSON object
 - Tokens of other services, and AWS secret keys without their name
 - The later lines of a private key, if the sender makes a log line of each
 
@@ -206,7 +209,7 @@ PMM can also mask too much. For example, it stores `the option --password is req
 
 The collector keeps up to 1 GB of accepted logs in a queue on disk, in `/srv/otelcol/server-queue`. The queue survives a restart of PMM Server. The collector sends the logs to ClickHouse in batches of at least 1 MB, or after 5 seconds. If ClickHouse is unavailable, the collector retries until ClickHouse accepts the logs. When the queue is full, the collector refuses new logs.
 
-PMM starts the collector only when ClickHouse answers and its `otel_writer` user can see the logs table. PMM checks this every 30 seconds. Until then, for example after a restart of PMM Server, the collector accepts no logs, so set your OpenTelemetry clients to retry.
+PMM starts the collector only when ClickHouse answers and its `otel_writer` user can see the logs table. PMM checks this every 30 seconds. Until then, for example after a restart of PMM Server or a change of your [masking rules](#add-your-own-rules), the collector accepts no logs, so set your OpenTelemetry clients to retry.
 
 PMM can store a log line twice after a retry.
 
