@@ -366800,6 +366800,22 @@
         "duration_s": null
       }
     ],
-    "investigations": []
+    "investigations": [],
+    "claims": [
+      {
+        "by": "Investigator routine",
+        "at": "2027-01-01T03:31:01Z",
+        "suites": [
+          "CLI Integration"
+        ]
+      },
+      {
+        "by": "Investigator routine",
+        "at": "2027-01-01T03:31:01Z",
+        "suites": [
+          "Integrations"
+        ]
+      }
+    ]
   }
 ]
