@@ -28,6 +28,15 @@ export interface RemoteUpgradeInstance {
   upgradeService: string;
 }
 
+interface DiscoveredRdsInstance {
+  address: string;
+  az: string;
+  engine: 'DISCOVER_RDS_ENGINE_MYSQL' | 'DISCOVER_RDS_ENGINE_POSTGRESQL';
+  instance_id: string;
+  port: number;
+  region: string;
+}
+
 export interface QanRemoteInstance {
   cluster: string;
   database?: string;
@@ -68,7 +77,7 @@ interface RemoteInstanceBody {
   tls_certificate_key?: string;
   tls_skip_verify?: boolean;
   authentication_mechanism?: string;
-  engine?: 'DISCOVER_RDS_ENGINE_MYSQL';
+  engine?: 'DISCOVER_RDS_ENGINE_MYSQL' | 'DISCOVER_RDS_ENGINE_POSTGRESQL';
   aws_access_key?: string;
   aws_secret_key?: string;
   az?: string;
@@ -81,6 +90,7 @@ interface RemoteInstanceBody {
   replication_set?: string;
   qan_mysql_perfschema?: boolean;
   qan_postgresql_pgstatmonitor_agent?: boolean;
+  qan_postgresql_pgstatements?: boolean;
   qan_mongodb_profiler?: boolean;
 }
 
@@ -120,11 +130,31 @@ export default class RemoteInstanceApi {
     }
   };
 
-  ensureRemoteService = async (instance: QanRemoteInstance) => {
+  discoverRdsInstance = async (credentials: { accessKey: string; secretKey: string }, instanceId: string) => {
+    const response = await this.request.post(apiEndpoints.management.discoverRds, {
+      data: { aws_access_key: credentials.accessKey, aws_secret_key: credentials.secretKey },
+      headers: GrafanaHelper.getAuthHeader(),
+    });
+
+    expect(response.status()).toEqual(200);
+
+    const { rds_instances }: { rds_instances: DiscoveredRdsInstance[] } = await response.json();
+    const instance = rds_instances.find(({ instance_id }) => instance_id === instanceId);
+
+    if (!instance) throw new Error(`RDS discovery did not return instance ${instanceId}`);
+
+    return instance;
+  };
+
+  ensureRemoteInstance = async (serviceName: string, remoteInstance: AddRemoteInstance) => {
     const { services } = await new InventoryApi(this.request).getServices();
 
-    if (services.some(({ service_name }) => service_name === instance.serviceName)) return;
+    if (services.some(({ service_name }) => service_name === serviceName)) return;
 
+    await this.addRemoteInstance(remoteInstance);
+  };
+
+  ensureRemoteService = async (instance: QanRemoteInstance) => {
     const body = {
       add_node: { node_name: instance.serviceName, node_type: 'NODE_TYPE_REMOTE_NODE' as const },
       address: instance.host,
@@ -138,7 +168,8 @@ export default class RemoteInstanceApi {
       username: instance.username,
     };
 
-    await this.addRemoteInstance(
+    await this.ensureRemoteInstance(
+      instance.serviceName,
       {
         mongodb: { mongodb: { ...body, qan_mongodb_profiler: true } },
         mysql: { mysql: { ...body, qan_mysql_perfschema: true } },

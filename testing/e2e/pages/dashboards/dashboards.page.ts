@@ -22,8 +22,9 @@ import OperatingSystemDashboards, { OperatingSystemDashboardsType } from '@pages
 const panelNoDataMarkers = ['None', 'No data', 'NO DATA', 'No Data', 'N/A'];
 // A viz legend entry reading "N/A" is a series name — a state timeline maps its
 // null state to that text — so it must not count as Grafana's own no-data indicator.
+// A panel's own no-data text that gives a reason ("No data. …") counts too.
 const noDataMarkerXPath =
-  '//*[(text()="No data") or (text()="NO DATA") or (text()="N/A") or (text()="-") or (text() = "No Data") or (@data-testid="data-testid Panel data error message")][not(ancestor-or-self::*[starts-with(@data-testid, "data-testid VizLegend series")])]';
+  '//*[starts-with(text(), "No data") or (text()="NO DATA") or (text()="N/A") or (text()="-") or (text() = "No Data") or (@data-testid="data-testid Panel data error message")][not(ancestor-or-self::*[starts-with(@data-testid, "data-testid VizLegend series")])]';
 const hasKnownNoDataMarker = (panelText: string) =>
   panelNoDataMarkers.some((marker) => panelText.includes(marker)) ||
   panelText

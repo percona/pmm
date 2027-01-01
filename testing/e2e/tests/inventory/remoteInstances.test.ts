@@ -2,8 +2,12 @@ import pmmTest from '@fixtures/pmmTest';
 import { Timeouts } from '@helpers/timeouts';
 import { expect } from '@playwright/test';
 import {
+  auroraClusterId,
   auroraInstanceId,
   auroraMysql,
+  auroraPostgresql,
+  auroraPostgresqlInstanceId,
+  auroraRegion,
   awsCredentials,
   azureCredentials,
   azureDatabases,
@@ -21,6 +25,7 @@ const remoteNodeNames = [
   haproxy.serviceName,
   rdsMysql57.serviceName,
   auroraInstanceId,
+  auroraPostgresqlInstanceId,
 ];
 const qanRemoteDatabases = remoteDatabases.filter(
   (database): database is Extract<(typeof remoteDatabases)[number], { type: 'mongodb' | 'mysql' }> =>
@@ -210,6 +215,107 @@ for (const filterName of qanFilters) {
     },
   );
 }
+
+pmmTest(
+  'PMM-T2504 - Verify Amazon RDS page lists the Aurora instance under its cluster @instances',
+  async ({ amazonRdsPage, api, urlHelper }) => {
+    await api.remoteInstanceApi.ensureRemoteInstance(auroraInstanceId, auroraMysql);
+    await expect(async () => {
+      await amazonRdsPage.openGroup(auroraClusterId);
+      await expect(amazonRdsPage.elements.groupCount).toHaveText(amazonRdsPage.texts.oneGroupShown);
+      await expect(amazonRdsPage.builders.groupValue(auroraClusterId, auroraRegion)).toBeVisible();
+      await expect(
+        amazonRdsPage.builders.groupValue(auroraClusterId, amazonRdsPage.texts.auroraCluster),
+      ).toBeVisible();
+      await expect(
+        amazonRdsPage.builders.groupValue(auroraClusterId, amazonRdsPage.texts.auroraMysql),
+      ).toBeVisible();
+      await expect(
+        amazonRdsPage.builders.groupValue(auroraClusterId, amazonRdsPage.texts.oneInstanceConnected),
+      ).toBeVisible();
+      await expect(
+        amazonRdsPage.builders.groupValue(auroraClusterId, amazonRdsPage.texts.oneWriter),
+      ).toBeVisible();
+      await expect(
+        amazonRdsPage.builders.instanceCell(auroraClusterId, auroraInstanceId, amazonRdsPage.texts.writer),
+      ).toBeVisible();
+      await expect(
+        amazonRdsPage.builders.instanceCell(auroraClusterId, auroraInstanceId, amazonRdsPage.texts.up),
+      ).toBeVisible();
+    }).toPass({ intervals: [Timeouts.TEN_SECONDS], timeout: Timeouts.FIVE_MINUTES });
+    await expect(amazonRdsPage.builders.serviceLink(auroraClusterId, auroraInstanceId)).toHaveAttribute(
+      'href',
+      urlHelper.buildUrlWithParameters(amazonRdsPage.auroraDetailsUrl, { serviceName: auroraInstanceId }),
+    );
+    await expect(amazonRdsPage.builders.serviceLink(auroraClusterId, auroraInstanceId)).toHaveAttribute(
+      'target',
+      '_blank',
+    );
+  },
+);
+
+pmmTest(
+  'PMM-T2505 - Verify MySQL Amazon Aurora Details lists Aurora MySQL services without URL variables @instances',
+  async ({ api, dashboard, page, urlHelper }) => {
+    const auroraDetails = dashboard.mysql.mysqlAmazonAuroraDetails;
+    const rds = await api.remoteInstanceApi.discoverRdsInstance(awsCredentials, rdsMysql57.serviceName);
+
+    await api.remoteInstanceApi.ensureRemoteInstance(rdsMysql57.serviceName, {
+      rds: {
+        add_node: { node_name: rdsMysql57.serviceName, node_type: 'NODE_TYPE_REMOTE_NODE' },
+        address: rds.address,
+        aws_access_key: awsCredentials.accessKey,
+        aws_secret_key: awsCredentials.secretKey,
+        az: rds.az,
+        engine: rds.engine,
+        instance_id: rds.instance_id,
+        password: rdsMysql57.password,
+        pmm_agent_id: 'pmm-server',
+        port: String(rds.port),
+        region: rds.region,
+        service_name: rdsMysql57.serviceName,
+        username: rdsMysql57.username,
+      },
+    });
+    await api.grafanaApi.waitForMetric(
+      `mysql_up{service_name="${rdsMysql57.serviceName}"}`,
+      Timeouts.TWO_MINUTES,
+      'now-5m',
+    );
+    await api.remoteInstanceApi.ensureRemoteInstance(auroraInstanceId, auroraMysql);
+    await expect(async () => {
+      await page.goto(urlHelper.buildUrlWithParameters(auroraDetails.url, { from: 'now-5m' }));
+
+      const serviceNames = await dashboard.getVariableValues('Service Name');
+
+      expect(serviceNames).toContain(auroraInstanceId);
+      expect(serviceNames).not.toContain(rdsMysql57.serviceName);
+    }).toPass({ intervals: [Timeouts.TEN_SECONDS], timeout: Timeouts.TWO_MINUTES });
+    await dashboard.selectVariableValue('Service Name', auroraInstanceId);
+    await dashboard.verifyMetricsPresent([...auroraDetails.metrics, ...auroraDetails.extendedMetrics.panels]);
+    await dashboard.verifyAllPanelsHaveData(auroraDetails.noDataMetrics, Timeouts.TWO_MINUTES);
+  },
+);
+
+pmmTest(
+  'PMM-T2506 - Verify PostgreSQL Amazon Aurora Details lists Aurora PostgreSQL services and shows data @instances',
+  async ({ api, dashboard, page, urlHelper }) => {
+    const auroraDetails = dashboard.postgresql.postgresqlAmazonAuroraDetails;
+
+    await api.remoteInstanceApi.ensureRemoteInstance(auroraPostgresqlInstanceId, auroraPostgresql);
+    await expect(async () => {
+      await page.goto(urlHelper.buildUrlWithParameters(auroraDetails.url, { from: 'now-5m' }));
+
+      const serviceNames = await dashboard.getVariableValues('Service Name');
+
+      expect(serviceNames).toContain(auroraPostgresqlInstanceId);
+      expect(serviceNames).not.toContain('pmm-server-postgresql');
+    }).toPass({ intervals: [Timeouts.TEN_SECONDS], timeout: Timeouts.FIVE_MINUTES });
+    await dashboard.selectVariableValue('Service Name', auroraPostgresqlInstanceId);
+    await dashboard.verifyMetricsPresent(auroraDetails.metrics);
+    await dashboard.verifyAllPanelsHaveData(auroraDetails.noDataMetrics, Timeouts.TWO_MINUTES);
+  },
+);
 
 pmmTest(
   'PMM-T2340 - Verify QAN after Aurora instance is added and edited @instances',
