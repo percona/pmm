@@ -3,4 +3,5 @@ export type TabValue =
   | 'metrics-resolution'
   | 'advanced-settings'
   | 'advisors'
+  | 'otel'
   | 'servicenow-connection';

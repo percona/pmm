@@ -128,6 +128,8 @@ var rules = map[string]role{
 
 	"/v1/om": viewer,
 
+	"/v1/otel": admin,
+
 	"/prometheus":      admin,
 	"/victoriametrics": admin,
 	"/nomad":           admin,

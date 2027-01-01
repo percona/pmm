@@ -78,6 +78,28 @@ type OtelSettings struct {
 	MaxDiskGB uint32 `json:"max_disk_gb"`
 	// DiskPauseEnabled pauses ingest while the ClickHouse disk is almost full; nil means OtelDiskPauseEnabledDefault.
 	DiskPauseEnabled *bool `json:"disk_pause_enabled"`
+	// MaskNames and MaskPatterns are the rules of an admin for secrets in logs, see mask.Config.
+	MaskNames    []string `json:"mask_names"`
+	MaskPatterns []string `json:"mask_patterns"`
+}
+
+// Reasons why PMM Server doesn't take OpenTelemetry data, as stored in OtelState.
+const (
+	OtelPausedByDisk       = "disk"
+	OtelPausedByDatasource = "datasource_reads_logs"
+	// OtelPausedByForeignTable is the reason while the logs table in ClickHouse belongs to somebody else.
+	OtelPausedByForeignTable = "foreign_table"
+)
+
+// OtelState is what the last check of the stored OpenTelemetry data found.
+type OtelState struct {
+	// PauseReason is empty while ingest goes on.
+	PauseReason string
+	// DiskPaused stays true until the disks have space again, also while PauseReason is another one.
+	DiskPaused      bool
+	DiskUsedPercent uint32
+	// EvaluatedAt is nil until the first check after OTEL was turned on.
+	EvaluatedAt *time.Time
 }
 
 // Settings contains PMM Server settings.

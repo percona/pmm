@@ -28,6 +28,7 @@ import (
 	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/managed/pi/common"
+	"github.com/percona/pmm/managed/utils/mask"
 	"github.com/percona/pmm/managed/utils/validators"
 )
 
@@ -119,6 +120,9 @@ type ChangeOtelParams struct {
 	TracesRetentionDays *uint32
 	MaxDiskGB           *uint32
 	DiskPauseEnabled    *bool
+	// An empty list that isn't nil removes the stored rules.
+	MaskNames    []string
+	MaskPatterns []string
 }
 
 // SetPMMServerID should be run on start up to generate unique PMM Server ID.
@@ -255,7 +259,10 @@ func UpdateSettings(q reform.DBTX, params *ChangeSettingsParams) (*Settings, err
 	}
 
 	if params.Otel != nil {
-		changeOtelSettings(&settings.Otel, params.Otel)
+		err = changeOtelSettings(&settings.Otel, params.Otel)
+		if err != nil {
+			return nil, err
+		}
 		err = saveOtelSettingsCopy(q, settings.Otel)
 		if err != nil {
 			return nil, err
@@ -269,7 +276,7 @@ func UpdateSettings(q reform.DBTX, params *ChangeSettingsParams) (*Settings, err
 	return settings, nil
 }
 
-func changeOtelSettings(s *OtelSettings, params *ChangeOtelParams) {
+func changeOtelSettings(s *OtelSettings, params *ChangeOtelParams) error {
 	if params.CollectorEnabled != nil {
 		s.CollectorEnabled = params.CollectorEnabled
 	}
@@ -285,6 +292,22 @@ func changeOtelSettings(s *OtelSettings, params *ChangeOtelParams) {
 	if params.DiskPauseEnabled != nil {
 		s.DiskPauseEnabled = params.DiskPauseEnabled
 	}
+
+	if params.MaskNames == nil && params.MaskPatterns == nil {
+		return nil
+	}
+	if params.MaskNames != nil {
+		s.MaskNames = deduplicateStrings(params.MaskNames)
+	}
+	if params.MaskPatterns != nil {
+		s.MaskPatterns = deduplicateStrings(params.MaskPatterns)
+	}
+	// The limit counts the stored rules too, so it can't be checked with the request alone.
+	_, err := mask.New(mask.Config{Names: s.MaskNames, Patterns: s.MaskPatterns})
+	if err != nil {
+		return NewInvalidArgumentError("otel mask rules: %s", err)
+	}
+	return nil
 }
 
 // RestoreOtelSettings puts the copy of the OTEL settings back into s when they are gone: during a rolling upgrade, an
@@ -320,6 +343,27 @@ func saveOtelSettingsCopy(q reform.DBTX, s OtelSettings) error {
 	_, err = q.Exec("UPDATE otel_state SET settings = $1", b)
 	if err != nil {
 		return fmt.Errorf("failed to update the copy of the OTEL settings: %w", err)
+	}
+	return nil
+}
+
+// GetOtelState returns what the last check of the stored OpenTelemetry data found.
+func GetOtelState(q reform.DBTX) (*OtelState, error) {
+	var s OtelState
+	err := q.QueryRow("SELECT pause_reason, disk_paused, disk_used_percent, evaluated_at FROM otel_state").
+		Scan(&s.PauseReason, &s.DiskPaused, &s.DiskUsedPercent, &s.EvaluatedAt)
+	if err != nil {
+		return nil, fmt.Errorf("failed to select the OTEL state: %w", err)
+	}
+	return &s, nil
+}
+
+// SaveOtelState stores what a check of the stored OpenTelemetry data found.
+func SaveOtelState(q reform.DBTX, s *OtelState) error {
+	_, err := q.Exec("UPDATE otel_state SET pause_reason = $1, disk_paused = $2, disk_used_percent = $3, evaluated_at = $4",
+		s.PauseReason, s.DiskPaused, s.DiskUsedPercent, s.EvaluatedAt)
+	if err != nil {
+		return fmt.Errorf("failed to update the OTEL state: %w", err)
 	}
 	return nil
 }

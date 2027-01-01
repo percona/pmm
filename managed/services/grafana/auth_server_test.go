@@ -197,6 +197,9 @@ func TestResolveRule(t *testing.T) {
 		path     string
 		wantRole role
 	}{
+		{http.MethodGet, "/v1/otel/status", admin},
+		{http.MethodPost, "/v1/otel:purge", admin},
+		{http.MethodPost, "/v1/otel:testMasking", admin},
 		// Alerting: only listing templates is viewable; writes need editor.
 		{http.MethodGet, "/v1/alerting/templates", viewer},              // ListTemplates
 		{http.MethodPost, "/v1/alerting/templates", editor},             // CreateTemplate

@@ -1,0 +1,107 @@
+receivers:
+    otlp:
+        protocols:
+            http:
+                endpoint: 127.0.0.1:4318
+                max_request_body_size: 4194304
+                include_metadata: true
+processors:
+    filter/retention:
+        error_mode: ignore
+        log_conditions:
+            - log.time < Now() - Duration("168h")
+    memory_limiter:
+        check_interval: 1s
+        limit_mib: 256
+    pmm_mask: {}
+    resource/identity:
+        attributes:
+            - key: pmm.token_node_id
+              action: delete
+            - key: pmm.sent_node_id
+              action: delete
+            - key: pmm.identity_verified
+              action: delete
+            - key: pmm.token_node_id
+              from_context: metadata.x-pmm-node-id
+              action: upsert
+    transform/identity:
+        error_mode: ignore
+        log_statements:
+            - context: resource
+              statements:
+                - set(resource.attributes["pmm.sent_node_id"], resource.attributes["pmm.node_id"]) where resource.attributes["pmm.token_node_id"] != nil and resource.attributes["pmm.node_id"] != nil and resource.attributes["pmm.node_id"] != resource.attributes["pmm.token_node_id"]
+                - set(resource.attributes["pmm.identity_verified"], "true") where resource.attributes["pmm.token_node_id"] != nil and resource.attributes["pmm.sent_node_id"] == nil
+                - set(resource.attributes["pmm.identity_verified"], "false") where resource.attributes["pmm.identity_verified"] == nil
+                - set(resource.attributes["pmm.node_id"], resource.attributes["pmm.token_node_id"]) where resource.attributes["pmm.token_node_id"] != nil
+                - delete_key(resource.attributes, "pmm.token_node_id")
+    transform/timestamp:
+        error_mode: ignore
+        log_statements:
+            - context: log
+              statements:
+                - delete_key(log.attributes, "pmm.original_timestamp")
+                - set(log.time, log.observed_time) where log.time_unix_nano == 0
+                - set(log.time, Now()) where log.time_unix_nano == 0
+                - set(log.attributes["pmm.original_timestamp"], String(log.time_unix_nano)) where log.time > Now() + Duration("24h")
+                - set(log.time, Now()) where log.attributes["pmm.original_timestamp"] != nil
+exporters:
+    clickhouse:
+        endpoint: tcp://127.0.0.1:9000?dial_timeout=10s
+        database: otel
+        username: otel_writer
+        password: otel_writer
+        logs_table_name: logs
+        create_schema: false
+        timeout: 10s
+        async_insert: false
+        retry_on_failure:
+            enabled: true
+            initial_interval: 5s
+            max_interval: 30s
+            max_elapsed_time: 0
+        sending_queue:
+            enabled: true
+            storage: file_storage
+            sizer: bytes
+            queue_size: 1073741824
+            num_consumers: 4
+            batch:
+                sizer: bytes
+                min_size: 1048576
+                max_size: 33554432
+                flush_timeout: 5s
+extensions:
+    file_storage:
+        directory: /srv/otelcol/server-queue
+        compaction:
+            on_start: true
+            directory: /srv/otelcol/server-queue
+            cleanup_on_start: true
+        fsync: true
+        recreate: true
+service:
+    extensions:
+        - file_storage
+    telemetry:
+        metrics:
+            level: normal
+            readers:
+                - pull:
+                    exporter:
+                        prometheus:
+                            host: 127.0.0.1
+                            port: 4319
+    pipelines:
+        logs:
+            receivers:
+                - otlp
+            processors:
+                - memory_limiter
+                - resource/identity
+                - transform/identity
+                - transform/timestamp
+                - filter/retention
+                - pmm_mask
+            exporters:
+                - clickhouse

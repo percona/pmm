@@ -43,6 +43,8 @@ import (
 )
 
 const (
+	otelCollector = "otel-collector"
+
 	defaultClickhouseDatabase           = "pmm"
 	defaultClickhouseAddr               = "127.0.0.1:9000"
 	defaultClickhouseUser               = "default"
@@ -136,6 +138,11 @@ func (s *Service) UpdateConfiguration(settings *models.Settings) error {
 			continue
 		}
 
+		// UpdateOtelCollector writes this one.
+		if tmpl.Name() == otelCollector {
+			continue
+		}
+
 		b, e := s.marshalConfig(tmpl, settings)
 		if e != nil {
 			s.l.Errorf("Failed to marshal config: %s.", e)
@@ -147,6 +154,36 @@ func (s *Service) UpdateConfiguration(settings *models.Settings) error {
 			s.l.Errorf("Failed to save/reload: %s.", e)
 			err = e
 			continue
+		}
+	}
+	return err
+}
+
+// UpdateOtelCollector installs the program of the collector. Only the otel service starts it, never supervisord itself.
+func (s *Service) UpdateOtelCollector() error {
+	cfg, err := renderConfig(templates.Lookup(otelCollector), nil)
+	if err != nil {
+		return err
+	}
+
+	s.supervisordConfigsM.Lock()
+	defer s.supervisordConfigsM.Unlock()
+
+	path := filepath.Join(s.configDir, otelCollector+".ini")
+	oldCfg, err := os.ReadFile(path) //nolint:gosec
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if bytes.Equal(cfg, oldCfg) {
+		return nil
+	}
+
+	_, err = s.saveConfigAndReload(otelCollector, cfg)
+	if err != nil && oldCfg == nil {
+		// Without an old file nothing is restored, and the next call would take this one for loaded.
+		e := os.Remove(path)
+		if e != nil {
+			s.l.Warnf("Failed to remove %s: %s.", path, e)
 		}
 	}
 	return err
@@ -183,6 +220,22 @@ func (s *Service) ProgramRunning(ctx context.Context, program string) bool {
 //
 // See http://supervisord.org/subprocess.html#process-states
 func (s *Service) ProgramState(ctx context.Context, program string) *bool {
+	switch status := s.ProgramStatus(ctx, program); status {
+	case "STARTING", "RUNNING", "BACKOFF", "STOPPING":
+		return new(true)
+	case "STOPPED", "FATAL":
+		return new(false)
+	case "EXITED", "UNKNOWN", "":
+		return nil
+	default:
+		s.l.Debugf("Unhandled status '%s' of '%s', leaving it alone.", status, program)
+		return nil
+	}
+}
+
+// ProgramStatus returns the state of the given program as supervisord names it, such as RUNNING, or "" when there is no
+// answer.
+func (s *Service) ProgramStatus(ctx context.Context, program string) string {
 	// supervisorctl exits with a non-zero code when the program is not running, so the exit code
 	// cannot tell a stopped program from a failed command. The output is what matters.
 	b, err := s.supervisorctl(ctx, "status", program)
@@ -193,20 +246,9 @@ func (s *Service) ProgramState(ctx context.Context, program string) *bool {
 	f := strings.Fields(string(b))
 	if len(f) < 2 { //nolint:mnd
 		s.l.Debugf("Cannot parse status of '%s': %s", program, b)
-		return nil
+		return ""
 	}
-
-	switch status := f[1]; status {
-	case "STARTING", "RUNNING", "BACKOFF", "STOPPING":
-		return new(true)
-	case "STOPPED", "FATAL":
-		return new(false)
-	case "EXITED", "UNKNOWN":
-		return nil
-	default:
-		s.l.Debugf("Unhandled status '%s' of '%s', leaving it alone.", status, program)
-		return nil
-	}
+	return f[1]
 }
 
 // RestartSupervisedService restarts given service.
@@ -410,6 +452,27 @@ stdout_logfile_maxbytes = 10MB
 stdout_logfile_backups = 3
 redirect_stderr = true
 {{end}}
+
+{{define "otel-collector"}}
+[program:otel-collector]
+priority = 13
+command =
+	/usr/bin/sh -c '
+		rm /etc/otel-collector/start 2>/dev/null &&
+		exec /usr/local/percona/pmm/tools/otelcol --config=/etc/otel-collector/config.yaml ||
+		(echo "PMM Server starts the collector when ClickHouse answers." && sleep 2)'
+autorestart = false
+autostart = false
+startretries = 0
+startsecs = 1
+stopsignal = INT
+stopwaitsecs = 30
+environment = GOMEMLIMIT="320MiB"
+stdout_logfile = /srv/logs/otel-collector.log
+stdout_logfile_maxbytes = 10MB
+stdout_logfile_backups = 3
+redirect_stderr = true
+{{end}}
 `))
 
 func (s *Service) supervisorctl(ctx context.Context, args ...string) ([]byte, error) {
@@ -523,6 +586,10 @@ func (s *Service) marshalConfig(tmpl *template.Template, settings *models.Settin
 		templateParams["PMMServerHost"] = publicURL.Host
 	}
 
+	return renderConfig(tmpl, templateParams)
+}
+
+func renderConfig(tmpl *template.Template, templateParams map[string]any) ([]byte, error) {
 	var buf bytes.Buffer
 	err := tmpl.Execute(&buf, templateParams)
 	if err != nil {

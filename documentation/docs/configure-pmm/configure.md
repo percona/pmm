@@ -13,4 +13,5 @@ This section provides the instructions to configure your PMM instance after you 
     * [Percona Alerting](../configure-pmm/advanced_settings.md#percona-alerting)    
     * [Microsoft Azure Monitoring](../configure-pmm/advanced_settings.md#microsoft-azure-monitoring)
 * [Advisors](../advisors/advisors.md)
+* [OTEL](../use/opentelemetry-logs.md#add-your-own-rules)
 * [SSH key](../install-pmm/install-pmm-server/deployment-options/virtual/ssh.md)

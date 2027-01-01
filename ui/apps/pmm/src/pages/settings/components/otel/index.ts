@@ -1,0 +1,1 @@
+export { OtelTab } from './OtelTab';

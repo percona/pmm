@@ -1,0 +1,359 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+// Package otel runs the OpenTelemetry Collector of PMM Server and looks after the logs it stores in ClickHouse.
+package otel
+
+import (
+	"fmt"
+	"net"
+	"strconv"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
+
+const (
+	maxRequestBodySize = 4 << 20
+	memoryLimitMiB     = 256
+
+	// A batch stays in memory until ClickHouse has it, so its bytes and the number of consumers limit the memory that a
+	// ClickHouse outage takes. A single record above the maximum is lost, and a request can become 6 times as large:
+	// JSON writes a control character with 6.
+	batchMinBytes  = 1 << 20
+	batchMaxBytes  = 8 * maxRequestBodySize
+	queueConsumers = 4
+
+	fileStorage = "file_storage"
+	otlp        = "otlp"
+	clickHouse  = "clickhouse"
+
+	memoryLimiter      = "memory_limiter"
+	resourceIdentity   = "resource/identity"
+	transformIdentity  = "transform/identity"
+	transformTimestamp = "transform/timestamp"
+	filterRetention    = "filter/retention"
+	pmmMask            = "pmm_mask"
+)
+
+// ServerConfigParams are the values that the config of the server collector depends on.
+type ServerConfigParams struct {
+	ClickHouseAddr string
+	Database       string
+	Username       string
+	Password       string
+
+	ReceiverEndpoint  string
+	TelemetryEndpoint string
+
+	// QueueDir keeps the accepted records on disk until ClickHouse has them, up to QueueBytes.
+	QueueDir   string
+	QueueBytes int64
+
+	LogsRetentionDays uint32
+
+	// The rules of an admin, see mask.Config.
+	MaskNames    []string
+	MaskPatterns []string
+}
+
+// anyText is a text of a user, which can have line breaks. The YAML package writes a block for these, which isn't valid
+// when the text starts with a blank or a line break.
+type anyText string
+
+// MarshalYAML implements yaml.Marshaler.
+func (t anyText) MarshalYAML() (any, error) { //nolint:unparam
+	if !strings.ContainsAny(string(t), "\n\r\u0085\u2028\u2029") {
+		return string(t), nil
+	}
+	return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: string(t), Style: yaml.DoubleQuotedStyle}, nil
+}
+
+type collectorConfig struct {
+	Receivers  receivers      `yaml:"receivers"`
+	Processors map[string]any `yaml:"processors"`
+	Exporters  exporters      `yaml:"exporters"`
+	Extensions extensions     `yaml:"extensions"`
+	Service    service        `yaml:"service"`
+}
+
+type receivers struct {
+	OTLP struct {
+		Protocols struct {
+			HTTP httpProtocol `yaml:"http"`
+		} `yaml:"protocols"`
+	} `yaml:"otlp"`
+}
+
+type httpProtocol struct {
+	Endpoint           string `yaml:"endpoint"`
+	MaxRequestBodySize int    `yaml:"max_request_body_size"`
+	IncludeMetadata    bool   `yaml:"include_metadata"`
+}
+
+type memoryLimiterConfig struct {
+	CheckInterval string `yaml:"check_interval"`
+	LimitMiB      int    `yaml:"limit_mib"`
+}
+
+type resourceConfig struct {
+	Attributes []attributeAction `yaml:"attributes"`
+}
+
+type attributeAction struct {
+	Key         string `yaml:"key"`
+	FromContext string `yaml:"from_context,omitempty"`
+	Action      string `yaml:"action"`
+}
+
+type transformConfig struct {
+	ErrorMode     string           `yaml:"error_mode"`
+	LogStatements []statementGroup `yaml:"log_statements"`
+}
+
+type statementGroup struct {
+	Context    string   `yaml:"context"`
+	Statements []string `yaml:"statements"`
+}
+
+type filterConfig struct {
+	ErrorMode     string   `yaml:"error_mode"`
+	LogConditions []string `yaml:"log_conditions"`
+}
+
+type maskConfig struct {
+	Names    []string  `yaml:"names,omitempty"`
+	Patterns []anyText `yaml:"patterns,omitempty"`
+}
+
+type exporters struct {
+	ClickHouse clickHouseExporter `yaml:"clickhouse"`
+}
+
+type clickHouseExporter struct {
+	Endpoint       string         `yaml:"endpoint"`
+	Database       string         `yaml:"database"`
+	Username       string         `yaml:"username"`
+	Password       anyText        `yaml:"password"`
+	LogsTableName  string         `yaml:"logs_table_name"`
+	CreateSchema   bool           `yaml:"create_schema"`
+	Timeout        string         `yaml:"timeout"`
+	AsyncInsert    bool           `yaml:"async_insert"`
+	RetryOnFailure retryOnFailure `yaml:"retry_on_failure"`
+	SendingQueue   sendingQueue   `yaml:"sending_queue"`
+}
+
+type retryOnFailure struct {
+	Enabled         bool   `yaml:"enabled"`
+	InitialInterval string `yaml:"initial_interval"`
+	MaxInterval     string `yaml:"max_interval"`
+	// 0 retries without a limit. It must be in the file: without the key the exporter gives up after its default.
+	MaxElapsedTime int `yaml:"max_elapsed_time"`
+}
+
+type sendingQueue struct {
+	Enabled      bool       `yaml:"enabled"`
+	Storage      string     `yaml:"storage"`
+	Sizer        string     `yaml:"sizer"`
+	QueueSize    int64      `yaml:"queue_size"`
+	NumConsumers int        `yaml:"num_consumers"`
+	Batch        queueBatch `yaml:"batch"`
+}
+
+type queueBatch struct {
+	Sizer        string `yaml:"sizer"`
+	MinSize      int    `yaml:"min_size"`
+	MaxSize      int    `yaml:"max_size"`
+	FlushTimeout string `yaml:"flush_timeout"`
+}
+
+type extensions struct {
+	FileStorage fileStorageConfig `yaml:"file_storage"`
+}
+
+type fileStorageConfig struct {
+	Directory  string            `yaml:"directory"`
+	Compaction storageCompaction `yaml:"compaction"`
+	FSync      bool              `yaml:"fsync"`
+	Recreate   bool              `yaml:"recreate"`
+}
+
+type storageCompaction struct {
+	OnStart   bool   `yaml:"on_start"`
+	Directory string `yaml:"directory"`
+	// CleanupOnStart removes the files (tempdb*) of a compaction that was killed.
+	CleanupOnStart bool `yaml:"cleanup_on_start"`
+}
+
+type service struct {
+	Extensions []string `yaml:"extensions"`
+	Telemetry  struct {
+		Metrics telemetryMetrics `yaml:"metrics"`
+	} `yaml:"telemetry"`
+	Pipelines struct {
+		Logs pipeline `yaml:"logs"`
+	} `yaml:"pipelines"`
+}
+
+type telemetryMetrics struct {
+	Level   string            `yaml:"level"`
+	Readers []telemetryReader `yaml:"readers"`
+}
+
+type telemetryReader struct {
+	Pull struct {
+		Exporter struct {
+			Prometheus prometheusEndpoint `yaml:"prometheus"`
+		} `yaml:"exporter"`
+	} `yaml:"pull"`
+}
+
+type prometheusEndpoint struct {
+	Host string `yaml:"host"`
+	Port int    `yaml:"port"`
+}
+
+type pipeline struct {
+	Receivers  []string `yaml:"receivers"`
+	Processors []string `yaml:"processors"`
+	Exporters  []string `yaml:"exporters"`
+}
+
+// ServerCollectorConfig returns the config file of the collector that receives, cleans and stores the logs.
+func ServerCollectorConfig(p ServerConfigParams) ([]byte, error) {
+	telemetryHost, port, err := net.SplitHostPort(p.TelemetryEndpoint)
+	if err != nil {
+		return nil, fmt.Errorf("invalid telemetry endpoint: %w", err)
+	}
+	telemetryPort, err := strconv.Atoi(port)
+	if err != nil {
+		return nil, fmt.Errorf("invalid telemetry port: %w", err)
+	}
+
+	var cfg collectorConfig
+	cfg.Receivers.OTLP.Protocols.HTTP = httpProtocol{
+		Endpoint:           escapeConfmap(p.ReceiverEndpoint),
+		MaxRequestBodySize: maxRequestBodySize,
+		IncludeMetadata:    true,
+	}
+	cfg.Processors = processors(p)
+	cfg.Exporters.ClickHouse = clickHouseExporter{
+		Endpoint:      escapeConfmap("tcp://" + p.ClickHouseAddr + "?dial_timeout=10s"),
+		Database:      escapeConfmap(p.Database),
+		Username:      escapeConfmap(p.Username),
+		Password:      anyText(escapeConfmap(p.Password)),
+		LogsTableName: logsTable,
+		Timeout:       "10s",
+		RetryOnFailure: retryOnFailure{
+			Enabled:         true,
+			InitialInterval: "5s",
+			MaxInterval:     "30s",
+		},
+		SendingQueue: sendingQueue{
+			Enabled:      true,
+			Storage:      fileStorage,
+			Sizer:        "bytes",
+			QueueSize:    p.QueueBytes,
+			NumConsumers: queueConsumers,
+			Batch:        queueBatch{Sizer: "bytes", MinSize: batchMinBytes, MaxSize: batchMaxBytes, FlushTimeout: "5s"},
+		},
+	}
+	queueDir := escapeConfmap(p.QueueDir)
+	cfg.Extensions.FileStorage = fileStorageConfig{
+		Directory:  queueDir,
+		Compaction: storageCompaction{OnStart: true, Directory: queueDir, CleanupOnStart: true},
+		FSync:      true,
+		Recreate:   true,
+	}
+	cfg.Service.Extensions = []string{fileStorage}
+	var reader telemetryReader
+	reader.Pull.Exporter.Prometheus = prometheusEndpoint{Host: escapeConfmap(telemetryHost), Port: telemetryPort}
+	cfg.Service.Telemetry.Metrics = telemetryMetrics{Level: "normal", Readers: []telemetryReader{reader}}
+	cfg.Service.Pipelines.Logs = pipeline{
+		Receivers: []string{otlp},
+		Processors: []string{
+			memoryLimiter, resourceIdentity, transformIdentity, transformTimestamp, filterRetention,
+			pmmMask,
+		},
+		Exporters: []string{clickHouse},
+	}
+
+	b, err := yaml.Marshal(cfg)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal the collector config: %w", err)
+	}
+	return b, nil
+}
+
+func processors(p ServerConfigParams) map[string]any {
+	return map[string]any{
+		memoryLimiter: memoryLimiterConfig{CheckInterval: "1s", LimitMiB: memoryLimitMiB},
+
+		// A sender can't set these three. nginx puts the node of the sender's token into the header.
+		resourceIdentity: resourceConfig{Attributes: []attributeAction{
+			{Key: "pmm.token_node_id", Action: "delete"},
+			{Key: "pmm.sent_node_id", Action: "delete"},
+			{Key: "pmm.identity_verified", Action: "delete"},
+			{Key: "pmm.token_node_id", FromContext: "metadata.x-pmm-node-id", Action: "upsert"},
+		}},
+		transformIdentity: transform("resource",
+			`set(resource.attributes["pmm.sent_node_id"], resource.attributes["pmm.node_id"]) where resource.attributes["pmm.token_node_id"] != nil `+
+				`and resource.attributes["pmm.node_id"] != nil and resource.attributes["pmm.node_id"] != resource.attributes["pmm.token_node_id"]`,
+			`set(resource.attributes["pmm.identity_verified"], "true") where resource.attributes["pmm.token_node_id"] != nil `+
+				`and resource.attributes["pmm.sent_node_id"] == nil`,
+			`set(resource.attributes["pmm.identity_verified"], "false") where resource.attributes["pmm.identity_verified"] == nil`,
+			`set(resource.attributes["pmm.node_id"], resource.attributes["pmm.token_node_id"]) where resource.attributes["pmm.token_node_id"] != nil`,
+			`delete_key(resource.attributes, "pmm.token_node_id")`,
+		),
+
+		// A record without a time gets the time the node read it. One from the future gets the current time and keeps its
+		// own in an attribute.
+		transformTimestamp: transform("log",
+			`delete_key(log.attributes, "pmm.original_timestamp")`,
+			`set(log.time, log.observed_time) where log.time_unix_nano == 0`,
+			`set(log.time, Now()) where log.time_unix_nano == 0`,
+			`set(log.attributes["pmm.original_timestamp"], String(log.time_unix_nano)) where log.time > Now() + Duration("24h")`,
+			`set(log.time, Now()) where log.attributes["pmm.original_timestamp"] != nil`,
+		),
+		filterRetention: filterConfig{
+			ErrorMode:     "ignore",
+			LogConditions: []string{fmt.Sprintf(`log.time < Now() - Duration("%dh")`, uint64(p.LogsRetentionDays)*24)}, //nolint:mnd
+		},
+
+		pmmMask: maskProcessorConfig(p),
+	}
+}
+
+// transform returns a transform processor that goes on with the next statement when one fails.
+func transform(context string, statements ...string) transformConfig {
+	return transformConfig{
+		ErrorMode:     "ignore",
+		LogStatements: []statementGroup{{Context: context, Statements: statements}},
+	}
+}
+
+// escapeConfmap returns s with every dollar sign doubled, because the collector expands ${env:NAME} in its config.
+func escapeConfmap(s string) string {
+	return strings.ReplaceAll(s, "$", "$$")
+}
+
+func maskProcessorConfig(p ServerConfigParams) maskConfig {
+	patterns := make([]anyText, len(p.MaskPatterns))
+	for i, pattern := range p.MaskPatterns {
+		patterns[i] = anyText(escapeConfmap(pattern))
+	}
+	// A name can't have a dollar sign.
+	return maskConfig{Names: p.MaskNames, Patterns: patterns}
+}

@@ -150,16 +150,22 @@ Before upgrading to PMM 3.9.1, check whether you need to create this user yourse
     
 ## Prepare the otel database and its users
 
-PMM Server stores logs in a separate ClickHouse database, `otel`, in preparation for log collection through OpenTelemetry (OTEL). PMM doesn't collect logs yet, but it already creates the database when it starts. QAN doesn't depend on this database.
+PMM Server stores [logs from OpenTelemetry (OTEL)](../../use/opentelemetry-logs.md) in a separate ClickHouse database, `otel`. It creates the database when it starts, even while log storage is off. PMM doesn't collect logs yet, so the database stays empty until a later release. QAN doesn't depend on this database.
 
 The built-in ClickHouse needs no preparation. On an external ClickHouse, prepare the database and its two users:
 {.power-number}
 
-1. Allow the user that you set in `PMM_CLICKHOUSE_USER` to create the `otel` database and its tables. If this user already has all privileges, skip this step:
+1. Allow the user that you set in `PMM_CLICKHOUSE_USER` to create the `otel` database and its tables, and to read how much space the logs take. If this user already has all privileges, skip this step:
 
     ```sql
     GRANT CREATE DATABASE, CREATE TABLE, ALTER TABLE, SHOW, SELECT, INSERT ON otel.* TO <username>;
+    GRANT SELECT ON system.parts TO <username>;
+    GRANT SELECT ON system.disks TO <username>;
+    GRANT SELECT ON system.storage_policies TO <username>;
+    GRANT SELECT ON system.query_log TO <username>;
     ```
+
+    PMM needs the first three `system` tables to [limit the stored logs](../../use/opentelemetry-logs.md#limit-the-stored-logs). It uses `system.query_log` to report inserts that ClickHouse refused.
 
     If this user must not create databases, leave out `CREATE DATABASE`, and create the database yourself:
 
@@ -170,7 +176,7 @@ The built-in ClickHouse needs no preparation. On an external ClickHouse, prepare
         CREATE DATABASE otel UUID '<uuid>' ENGINE = Replicated('/clickhouse/databases/{uuid}', '{shard}', '{replica}');
         ```
 
-    If you already use a database named `otel` for something else, set `PMM_CLICKHOUSE_OTEL_DATABASE` to a different name, and use that name in all statements on this page. In a PMM HA Cluster, PMM Server doesn't change a database that isn't its own: it logs an error in `qan-api2.log` and stores no logs.
+    If you already use a database named `otel` for something else, set `PMM_CLICKHOUSE_OTEL_DATABASE` to a different name, and use that name in all statements on this page. PMM Server never deletes data from a table `logs` that it didn't create, and stops the collector while such a table is there. In a PMM HA Cluster, it also adds no tables to a database that isn't its own, and logs an error in `qan-api2.log`.
 
     If the database is missing or a privilege isn't granted, PMM Server logs the error in `qan-api2.log` and tries again every minute. QAN keeps working.
 
@@ -192,6 +198,20 @@ The built-in ClickHouse needs no preparation. On an external ClickHouse, prepare
     Grant nothing else to these users. The limits keep log writes and searches from slowing down QAN. If you restrict the users by network, allow the PMM Server host.
 
 3. Set `PMM_CLICKHOUSE_OTEL_WRITER_PASSWORD` and `PMM_CLICKHOUSE_OTEL_READER_PASSWORD` to the passwords of these users. If you set `PMM_ENABLE_OTEL=true` without both passwords, or with a password that equals its user name, PMM Server doesn't start.
+
+4. If log storage is off, [turn it on](../../use/opentelemetry-logs.md#turn-log-storage-on-or-off). Without both passwords, PMM refuses the request with `OTEL can't be turned on`. If log storage was already on before you moved to the external ClickHouse, the collector stays off until both passwords are set.
+
+5. [Check the status](../../use/opentelemetry-logs.md#check-the-status). If `last_error` isn't empty, use this table to find the cause:
+
+    | Error | What to do |
+    |-------|------------|
+    | `the database otel or its table logs is missing` | Look for the cause in `qan-api2.log`, then repeat step 1. |
+    | `an external ClickHouse needs both OTEL passwords` | Repeat steps 2 and 3. |
+    | `the table otel.logs in ClickHouse is not PMM's` | Set `PMM_CLICKHOUSE_OTEL_DATABASE` to the name of another database, then repeat steps 1 and 2 with that name. |
+    | `otel_writer can't insert into otel.logs` | Repeat step 2, and check the password in step 3. |
+    | `PMM can't read system.parts`, or another `system` table | Grant `SELECT` on this table, as in step 1. |
+
+The user of the Grafana data source, `PMM_CLICKHOUSE_DATASOURCE_USER`, must not read the `otel` database. Otherwise every user who can query this data source in Grafana can read the logs. PMM checks this every two minutes, and stops the collector while this user can read the logs. To fix it, [limit the user to the QAN database](#restrict-the-clickhouse-data-source-to-a-read-only-user).
 
 If several PMM Servers share one ClickHouse, give each server its own database for logs. Otherwise the servers mix their logs, and each one can delete the logs of the others. Set `PMM_CLICKHOUSE_OTEL_DATABASE` to a different name on each server, and repeat the `GRANT` statements for each database with that name instead of `otel`. All servers use the same `otel_writer` and `otel_reader` users, so create the users once and set the same two passwords on every server. The `otel_reader` user can then read the logs of all servers.
 

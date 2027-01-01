@@ -1,0 +1,97 @@
+syntax = "proto3";
+
+package otel.v1;
+
+import "common/common.proto";
+import "extensions/v1/redact.proto";
+import "google/api/annotations.proto";
+import "protoc-gen-openapiv2/options/annotations.proto";
+import "validate/validate.proto";
+
+message GetStatusRequest {}
+
+// TopSender is a node that sends many log records.
+message TopSender {
+  // Unique node identifier.
+  string node_id = 1;
+  // Node name; empty when PMM doesn't know the node.
+  string node_name = 2;
+  // Number of log records stored for the last hour.
+  uint64 records = 3;
+}
+
+message GetStatusResponse {
+  // True if OTEL is on in the settings.
+  bool collector_enabled = 1;
+  // True if the OpenTelemetry Collector of the PMM Server that answers is running.
+  bool collector_running = 2;
+  // Space that the stored logs take on disk, in bytes. On a cluster, that of the ClickHouse replica that stores the most.
+  uint64 disk_bytes = 3;
+  // The most important problem with receiving, storing or deleting logs; empty when there is none.
+  string last_error = 4;
+  // Up to 5 nodes with the most log records in the last hour, highest first. Updated every minute.
+  repeated TopSender top_senders = 5;
+  // True if every user who can query the ClickHouse data source in Grafana can read the logs.
+  bool datasource_reads_logs = 6;
+  // True if OTEL is on, but PMM Server stopped the collector to protect ClickHouse or the logs.
+  bool ingest_paused = 7;
+  // Why ingest is paused: "disk", "datasource_reads_logs" or "foreign_table".
+  string ingest_pause_reason = 8;
+  // Used space of the fullest disk that stores logs, in percent, when PMM Server last checked it.
+  uint32 disk_used_percent = 9;
+}
+
+message PurgeRequest {}
+
+message PurgeResponse {}
+
+message TestMaskingRequest {
+  // The text of a log record, or its fields as a JSON object. Up to 64 KiB.
+  string text = 1 [
+    (validate.rules).string.max_bytes = 65536,
+    (extensions.v1.sensitive) = REDACT_TYPE_FULL
+  ];
+  // Names to use instead of the ones in the settings.
+  optional common.StringArray mask_names = 2;
+  // Patterns to use instead of the ones in the settings.
+  optional common.StringArray mask_patterns = 3;
+}
+
+message TestMaskingResponse {
+  // The text as PMM Server would store it.
+  string text = 1 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+}
+
+// OtelService shows and deletes the OpenTelemetry data that PMM Server stores, and tests the rules that mask secrets in it.
+service OtelService {
+  // GetStatus returns the state of the OpenTelemetry Collector and of the stored logs.
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse) {
+    option (google.api.http) = {get: "/v1/otel/status"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get OpenTelemetry status"
+      description: "Returns whether PMM Server receives logs, how much space they take, and what is wrong."
+    };
+  }
+  // Purge deletes all stored logs.
+  rpc Purge(PurgeRequest) returns (PurgeResponse) {
+    option (google.api.http) = {
+      post: "/v1/otel:purge"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Delete all logs"
+      description: "Deletes all logs that PMM Server stores. Logs that wait in the queue of a collector are stored afterwards."
+    };
+  }
+  // TestMasking masks the secrets of a text and stores nothing.
+  rpc TestMasking(TestMaskingRequest) returns (TestMaskingResponse) {
+    option (google.api.http) = {
+      post: "/v1/otel:testMasking"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Test masking rules"
+      description: "Returns a text with its secrets masked. Without names or patterns in the request, those in the settings apply. The built-in rules always apply. Nothing is stored."
+    };
+  }
+}

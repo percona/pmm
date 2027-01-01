@@ -71,14 +71,14 @@ Enable or disable specific PMM features:
 | `PMM_ENABLE_HA_ALERTS` | `true` | Creates the [built-in alert rules](../../../../alert/templates_list.md#pmm_ha_alerts) for a PMM HA Cluster. Set to `false` to remove them. Has no effect on a standalone PMM Server. |
 | `PMM_ENABLE_AZURE_DISCOVER` | `false` | Enables Azure database discovery |
 | `PMM_ENABLE_INTERNAL_PG_QAN` | Not set (disabled) | Enables Query Analytics (QAN) for PMM Server's internal PostgreSQL. Useful for troubleshooting or HA scenarios. Set to `1` or `true` to enable, or `0` or `false` to explicitly disable. When set to either value, neither **Configuration > Settings > Advanced settings** nor `pmm-admin inventory change agent` can override it. Leave it unset to control [QAN for PMM Server's internal PostgreSQL](../../../../use/qan/QAN-stored-metrics.md#monitor-pmm-servers-internal-postgresql) from the UI. |
-| `PMM_ENABLE_OTEL` | Not set (enabled) | Enables log storage through OpenTelemetry (OTEL). PMM doesn't collect logs yet, so this variable has no visible effect. When you set the variable, the [Change Settings API](https://percona-pmm.readme.io/reference/changesettings) can't override it. With an external ClickHouse, PMM Server doesn't start with `true` unless you also set [both OTEL passwords](../../../../reference/third-party/clickhouse.md#prepare-the-otel-database-and-its-users). |
+| `PMM_ENABLE_OTEL` | Not set (enabled) | Starts the OpenTelemetry (OTEL) Collector of PMM Server, which [stores logs](../../../../use/opentelemetry-logs.md). PMM doesn't collect logs yet. Set to `false` to stop the collector. When you set the variable, the [Change Settings API](https://percona-pmm.readme.io/reference/changesettings) can't override it. With an external ClickHouse, PMM Server doesn't start with `true` unless you also set [both OTEL passwords](../../../../reference/third-party/clickhouse.md#prepare-the-otel-database-and-its-users). |
 
-Use the following variables to limit the logs that PMM Server stores. They take effect when PMM starts to collect logs:
+Use the following variables to [limit the logs](../../../../use/opentelemetry-logs.md#limit-the-stored-logs) that PMM Server stores:
 
 | Variable | Default | Description | Example |
 |----------|---------|-------------|----------|
-| `PMM_OTEL_LOGS_RETENTION_DAYS` | `7` | How long to keep logs, as a whole number of days from `1` to `365` | `30` |
-| `PMM_OTEL_MAX_DISK_GB` | `100` | Maximum size of the stored logs, as a whole number of GB. The minimum is `1`. | `50` |
+| `PMM_OTEL_LOGS_RETENTION_DAYS` | `7` | How long to keep logs, as a whole number of days from `1` to `365`. PMM Server deletes older logs. | `30` |
+| `PMM_OTEL_MAX_DISK_GB` | `100` | Maximum size of the stored logs, as a whole number of GB. The minimum is `1`. When the logs are larger, PMM Server deletes the oldest days. | `50` |
 
 ### Debugging and troubleshooting
 Use these variables when diagnosing issues with PMM Server:

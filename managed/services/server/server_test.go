@@ -105,6 +105,14 @@ func newTestServerWithHA(t *testing.T, db *reform.DB, haEnabled bool) (*Server, 
 	ha.On("IsLeader").Return(true)
 	ha.On("Params").Return(&models.HAParams{Enabled: haEnabled})
 
+	var otel mockOtelService
+	otel.Test(t)
+	otel.On("UpdateConfiguration", mock.Anything).Return(nil)
+	otel.On("EnableError").Return(nil)
+	var otelCleaner mockOtelCleaner
+	otelCleaner.Test(t)
+	otelCleaner.On("Trigger")
+
 	s, err := NewServer(&Params{
 		DB:                   db,
 		VMDB:                 &vmdb,
@@ -117,6 +125,8 @@ func newTestServerWithHA(t *testing.T, db *reform.DB, haEnabled bool) (*Server, 
 		TelemetryService:     &telemetry,
 		Nomad:                &nomad,
 		HAService:            &ha,
+		Otel:                 &otel,
+		OtelCleaner:          &otelCleaner,
 	})
 	require.NoError(t, err)
 
@@ -295,6 +305,18 @@ func TestServer(t *testing.T) {
 		require.NoError(t, s.validateChangeSettingsRequest(ctx, &serverv1.ChangeSettingsRequest{
 			EnableAdvisor: new(true),
 		}))
+
+		turnOtelOn := &serverv1.ChangeSettingsRequest{Otel: &serverv1.ChangeOtelSettings{CollectorEnabled: new(true)}}
+		require.NoError(t, s.validateChangeSettingsRequest(ctx, turnOtelOn))
+
+		otel := newMockOtelService(t)
+		otel.On("EnableError").Return(errors.New("set the passwords")).Once()
+		s.otel = otel
+		tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, "OTEL can't be turned on: set the passwords."),
+			s.validateChangeSettingsRequest(ctx, turnOtelOn))
+		require.NoError(t, s.validateChangeSettingsRequest(ctx, &serverv1.ChangeSettingsRequest{
+			Otel: &serverv1.ChangeOtelSettings{CollectorEnabled: new(false)},
+		}))
 	})
 
 	t.Run("OtelSettingsAreLockedByTheEnvironment", func(t *testing.T) {
@@ -387,6 +409,61 @@ func TestServer(t *testing.T) {
 		res, err := s.ChangeSettings(t.Context(), &serverv1.ChangeSettingsRequest{EnableUpdates: new(true)})
 		require.NoError(t, err)
 		assert.True(t, proto.Equal(want, res.Settings.Otel), "%v", res.Settings.Otel)
+	})
+
+	t.Run("OtelMaskRules", func(t *testing.T) {
+		s := newServer(t)
+		change := func(o *serverv1.ChangeOtelSettings) (*serverv1.OtelSettings, error) {
+			res, err := s.ChangeSettings(t.Context(), &serverv1.ChangeSettingsRequest{Otel: o})
+			return res.GetSettings().GetOtel(), err
+		}
+
+		otel, err := change(&serverv1.ChangeOtelSettings{
+			MaskNames:    &common.StringArray{Values: []string{"badge_no"}},
+			MaskPatterns: &common.StringArray{Values: []string{`EMP-\d{6}`}},
+		})
+		require.NoError(t, err)
+		assert.Equal(t, []string{"badge_no"}, otel.MaskNames)
+		assert.Equal(t, []string{`EMP-\d{6}`}, otel.MaskPatterns)
+
+		_, err = change(&serverv1.ChangeOtelSettings{MaskPatterns: &common.StringArray{Values: []string{"EMP-("}}})
+		tests.AssertGRPCError(t, status.New(codes.InvalidArgument,
+			"Invalid argument: otel mask rules: pattern 'EMP-(': missing closing )."), err)
+
+		// protojson decodes an empty array as nil.
+		otel, err = change(&serverv1.ChangeOtelSettings{MaskNames: &common.StringArray{}})
+		require.NoError(t, err)
+		assert.Empty(t, otel.MaskNames)
+		assert.Equal(t, []string{`EMP-\d{6}`}, otel.MaskPatterns)
+
+		otel, err = change(&serverv1.ChangeOtelSettings{MaskPatterns: &common.StringArray{}})
+		require.NoError(t, err)
+		assert.Empty(t, otel.MaskPatterns)
+	})
+
+	t.Run("ChangeOtelSettingsTriggersTheCleaner", func(t *testing.T) {
+		s := newServer(t)
+		for _, c := range []struct {
+			change  *serverv1.ChangeOtelSettings
+			trigger bool
+		}{
+			{&serverv1.ChangeOtelSettings{CollectorEnabled: new(false), DiskPauseEnabled: new(true)}, true},
+			{&serverv1.ChangeOtelSettings{DiskPauseEnabled: new(false)}, false},
+			{&serverv1.ChangeOtelSettings{DiskPauseEnabled: new(true)}, false},
+			{&serverv1.ChangeOtelSettings{CollectorEnabled: new(true)}, true},
+			{&serverv1.ChangeOtelSettings{CollectorEnabled: new(true), LogsRetentionDays: new(uint32(4))}, false},
+			{&serverv1.ChangeOtelSettings{DiskPauseEnabled: new(false)}, true},
+			{&serverv1.ChangeOtelSettings{DiskPauseEnabled: new(true)}, true},
+			{&serverv1.ChangeOtelSettings{CollectorEnabled: new(false)}, true},
+		} {
+			cleaner := newMockOtelCleaner(t)
+			if c.trigger {
+				cleaner.On("Trigger").Once()
+			}
+			s.otelCleaner = cleaner
+			_, err := s.ChangeSettings(t.Context(), &serverv1.ChangeSettingsRequest{Otel: c.change})
+			require.NoError(t, err)
+		}
 	})
 
 	t.Run("ChangeOtelSettings", func(t *testing.T) {
@@ -964,6 +1041,33 @@ func TestApplyOMSwitch(t *testing.T) {
 		s.applyOMSwitch(t.Context(), settings(true), settings(true))
 		s.applyOMSwitch(t.Context(), settings(false), settings(false))
 	})
+}
+
+func TestUpdateConfigurationsAppliesOtel(t *testing.T) {
+	t.Parallel()
+
+	for name, otelErr := range map[string]error{"applied": nil, "failed": errors.New("no supervisord")} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			sqlDB, sqlMock, err := sqlmock.New()
+			require.NoError(t, err)
+			t.Cleanup(func() {
+				require.NoError(t, sqlMock.ExpectationsWereMet())
+				sqlMock.ExpectClose()
+				require.NoError(t, sqlDB.Close())
+			})
+			sqlMock.ExpectQuery("SELECT settings FROM settings").
+				WillReturnRows(sqlmock.NewRows([]string{"settings"}).AddRow(`{"otel":{"collector_enabled":true,"logs_retention_days":3}}`))
+
+			s, _ := newTestServer(t, reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf)))
+			otel := newMockOtelService(t)
+			otel.On("UpdateConfiguration", mock.Anything).Return(otelErr).Once()
+			s.otel = otel
+
+			require.NoError(t, s.UpdateConfigurations(t.Context()))
+		})
+	}
 }
 
 func TestValidateEnableOm(t *testing.T) {

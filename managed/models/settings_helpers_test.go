@@ -448,4 +448,72 @@ func TestSettings(t *testing.T) {
 		}})
 		require.NoError(t, err)
 	})
+
+	t.Run("otel mask rules", func(t *testing.T) {
+		change := func(names, patterns []string) error {
+			_, err := models.UpdateSettings(sqlDB, &models.ChangeSettingsParams{Otel: &models.ChangeOtelParams{
+				MaskNames: names, MaskPatterns: patterns,
+			}})
+			return err
+		}
+		check := func(names, patterns []string) {
+			t.Helper()
+
+			settings, err := models.GetSettings(sqlDB)
+			require.NoError(t, err)
+			assert.Equal(t, names, settings.Otel.MaskNames)
+			assert.Equal(t, patterns, settings.Otel.MaskPatterns)
+		}
+
+		require.NoError(t, change([]string{"x-license", "badge_no", "x-license"}, []string{`EMP-\d{6}$`}))
+		check([]string{"badge_no", "x-license"}, []string{`EMP-\d{6}$`})
+		_, err := models.UpdateSettings(sqlDB, &models.ChangeSettingsParams{Otel: &models.ChangeOtelParams{MaxDiskGB: new(uint32(2))}})
+		require.NoError(t, err)
+		check([]string{"badge_no", "x-license"}, []string{`EMP-\d{6}$`})
+
+		// 2 names are stored, so 49 patterns are too many together with them.
+		many := make([]string, 49)
+		for i := range many {
+			many[i] = fmt.Sprintf("P-%d", i)
+		}
+		for _, tc := range []struct {
+			names, patterns []string
+			want            string
+		}{
+			{[]string{"a b"}, nil, "invalid argument: otel mask rules: name 'a b': should be 2 to 64 letters, digits, '_', '-' or '.'"},
+			{nil, []string{"EMP-("}, "invalid argument: otel mask rules: pattern 'EMP-(': missing closing )"},
+			{nil, []string{"x*"}, "invalid argument: otel mask rules: pattern 'x*': should not match an empty text"},
+			{nil, many, "invalid argument: otel mask rules: should be at most 50 names and patterns together"},
+		} {
+			err := change(tc.names, tc.patterns)
+			_, ok := errors.AsType[*models.InvalidArgumentError](err)
+			assert.True(t, ok, "%T", err)
+			require.EqualError(t, err, tc.want)
+			check([]string{"badge_no", "x-license"}, []string{`EMP-\d{6}$`})
+		}
+
+		require.NoError(t, change([]string{}, nil))
+		check([]string{}, []string{`EMP-\d{6}$`})
+		require.NoError(t, change(nil, []string{}))
+		check([]string{}, []string{})
+	})
+
+	t.Run("otel state", func(t *testing.T) {
+		state, err := models.GetOtelState(sqlDB)
+		require.NoError(t, err)
+		assert.Equal(t, &models.OtelState{}, state)
+
+		want := &models.OtelState{
+			PauseReason:     models.OtelPausedByDatasource,
+			DiskPaused:      true,
+			DiskUsedPercent: 81,
+			EvaluatedAt:     new(time.Date(2026, 10, 10, 1, 2, 3, 0, time.UTC)),
+		}
+		require.NoError(t, models.SaveOtelState(sqlDB, want))
+		state, err = models.GetOtelState(sqlDB)
+		require.NoError(t, err)
+		assert.WithinDuration(t, *want.EvaluatedAt, *state.EvaluatedAt, 0)
+		state.EvaluatedAt = want.EvaluatedAt
+		assert.Equal(t, want, state)
+	})
 }

@@ -64,6 +64,7 @@ domain/v1/
 | `AgentService` | `agent/v1/` | Bidirectional agent ↔ server stream |
 | `AgentLocalService` | `agentlocal/v1/` | Agent local status and reload |
 | `HAService` | `ha/v1/` | HA cluster status |
+| `OtelService` | `otel/v1/` | Status and purge of the stored OpenTelemetry data |
 
 ## Versioning Convention
 

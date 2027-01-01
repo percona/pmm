@@ -1,0 +1,11 @@
+the password is hunter2
+INSERT INTO users (name, password) VALUES ('bob', 'hunter2')
+SELECT * FROM customers WHERE email = 'bob@example.com'
+card 4111 1111 1111 1111 was declined
+password: none hunter2
+passphrase: null hunter2
+token: *** hunter2
+hunter2 is the token
+run {"args":["-phunter2"],"command":["mysql"]} failed
+mysqlsh> \connect root:hunter2@localhost
+mysqlsh root:one for hunter2@localhost

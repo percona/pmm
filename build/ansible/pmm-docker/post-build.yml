@@ -56,6 +56,12 @@
         - qan-api2.ini
         - grafana.ini
         - nomad-server.ini
+        - otel-collector.ini
+
+    - name: Remove the generated OpenTelemetry Collector configuration
+      file:
+        path: /etc/otel-collector/config.yaml
+        state: absent
 
     - name: Clean pmm-server dir
       shell: find /usr/share/pmm-server -mindepth 1 -maxdepth 1 -not -name static -print0 | xargs -0 rm -rf --

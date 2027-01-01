@@ -50,6 +50,8 @@ func TestOtelSettings(t *testing.T) {
 					TracesRetentionDays: &initial.TracesRetentionDays,
 					MaxDiskGb:           &initial.MaxDiskGb,
 					DiskPauseEnabled:    &initial.DiskPauseEnabled,
+					MaskNames:           &server.ChangeSettingsParamsBodyOtelMaskNames{Values: initial.MaskNames},
+					MaskPatterns:        &server.ChangeSettingsParamsBodyOtelMaskPatterns{Values: initial.MaskPatterns},
 				},
 			},
 			Context: pmmapitests.Context,
@@ -80,6 +82,33 @@ func TestOtelSettings(t *testing.T) {
 		expected := *initial
 		expected.LogsRetentionDays = 3
 		assert.Equal(t, &expected, getOtel(t))
+	})
+
+	t.Run("MaskRules", func(t *testing.T) {
+		change := func(names, patterns []string) error {
+			_, err := serverClient.Default.ServerService.ChangeSettings(&server.ChangeSettingsParams{
+				Body: server.ChangeSettingsBody{Otel: &server.ChangeSettingsParamsBodyOtel{
+					MaskNames:    &server.ChangeSettingsParamsBodyOtelMaskNames{Values: names},
+					MaskPatterns: &server.ChangeSettingsParamsBodyOtelMaskPatterns{Values: patterns},
+				}},
+				Context: pmmapitests.Context,
+			})
+			return err
+		}
+
+		require.NoError(t, change([]string{"badge_no"}, []string{`EMP-\d{6}$`}))
+		stored := getOtel(t)
+		assert.Equal(t, []string{"badge_no"}, stored.MaskNames)
+		assert.Equal(t, []string{`EMP-\d{6}$`}, stored.MaskPatterns)
+
+		pmmapitests.AssertAPIErrorf(t, change([]string{"badge_no"}, []string{"EMP-("}), 400, codes.InvalidArgument,
+			"Invalid argument: otel mask rules: pattern 'EMP-(': missing closing ).")
+		assert.Equal(t, stored, getOtel(t))
+
+		require.NoError(t, change([]string{}, []string{}))
+		stored = getOtel(t)
+		assert.Empty(t, stored.MaskNames)
+		assert.Empty(t, stored.MaskPatterns)
 	})
 
 	t.Run("RetentionOutOfRange", func(t *testing.T) {

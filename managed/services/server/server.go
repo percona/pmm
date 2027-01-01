@@ -72,6 +72,8 @@ type Server struct {
 	updater              *Updater
 	nomad                nomadService
 	omService            omService
+	otel                 otelService
+	otelCleaner          otelCleaner
 
 	l *logrus.Entry
 
@@ -105,6 +107,8 @@ type Params struct {
 	HAService            haService
 	Nomad                nomadService
 	OmService            omService
+	Otel                 otelService
+	OtelCleaner          otelCleaner
 }
 
 // NewServer returns new server for Server service.
@@ -131,6 +135,8 @@ func NewServer(params *Params) (*Server, error) {
 		haService:            params.HAService,
 		nomad:                params.Nomad,
 		omService:            params.OmService,
+		otel:                 params.Otel,
+		otelCleaner:          params.OtelCleaner,
 		l:                    logrus.WithField("component", "server"),
 		envSettings:          &models.ChangeSettingsParams{},
 	}
@@ -469,6 +475,8 @@ func (s *Server) convertSettings(settings *models.Settings, disableInternalPgQan
 			TracesRetentionDays: settings.Otel.TracesRetentionDays,
 			MaxDiskGb:           settings.Otel.MaxDiskGB,
 			DiskPauseEnabled:    settings.IsOtelDiskPauseEnabled(),
+			MaskNames:           settings.Otel.MaskNames,
+			MaskPatterns:        settings.Otel.MaskPatterns,
 		},
 	}
 
@@ -578,6 +586,12 @@ func (s *Server) validateChangeSettingsRequest(ctx context.Context, req *serverv
 	err = s.validateOtelEnvLocks(req.Otel)
 	if err != nil {
 		return err
+	}
+	if req.Otel.GetCollectorEnabled() {
+		err = s.otel.EnableError()
+		if err != nil {
+			return status.Errorf(codes.FailedPrecondition, "OTEL can't be turned on: %s.", err)
+		}
 	}
 
 	if !canUpdateDurationSetting(metricsRes.GetHr().AsDuration(), s.envSettings.MetricsResolutions.HR) {
@@ -753,6 +767,13 @@ func (s *Server) ChangeSettings(ctx context.Context, req *serverv1.ChangeSetting
 				MaxDiskGB:           req.Otel.MaxDiskGb,
 				DiskPauseEnabled:    req.Otel.DiskPauseEnabled,
 			}
+			// protojson decodes an empty array as nil, hence the non-nil copies.
+			if req.Otel.MaskNames != nil {
+				settingsParams.Otel.MaskNames = append([]string{}, req.Otel.MaskNames.Values...)
+			}
+			if req.Otel.MaskPatterns != nil {
+				settingsParams.Otel.MaskPatterns = append([]string{}, req.Otel.MaskPatterns.Values...)
+			}
 		}
 
 		if req.AwsPartitions != nil {
@@ -829,6 +850,12 @@ func (s *Server) ChangeSettings(ctx context.Context, req *serverv1.ChangeSetting
 	// from pre-commit state.
 	if internalPgQANAgentID != "" {
 		s.agentsState.RequestStateUpdate(ctx, internalPgQANAgentID)
+	}
+
+	if newSettings.IsOtelCollectorEnabled() != oldSettings.IsOtelCollectorEnabled() ||
+		newSettings.IsOtelCollectorEnabled() && newSettings.IsOtelDiskPauseEnabled() != oldSettings.IsOtelDiskPauseEnabled() {
+		// The collector may be waiting for the answer. When OTEL is off, the cleaner forgets the last one.
+		s.otelCleaner.Trigger()
 	}
 
 	err = s.UpdateConfigurations(ctx)
@@ -960,6 +987,11 @@ func (s *Server) UpdateConfigurations(ctx context.Context) error {
 	err = s.supervisord.UpdateConfiguration(settings)
 	if err != nil {
 		return fmt.Errorf("failed to update supervisord configuration: %w", err)
+	}
+	// Not returned: start-up retries on every error, and OTEL must not hold it up. otel.Service tries again on its own.
+	err = s.otel.UpdateConfiguration(ctx)
+	if err != nil {
+		s.l.Errorf("Failed to update the OpenTelemetry Collector: %s.", err)
 	}
 	// qan-api2 takes its retention from the supervisord configuration, and so does VictoriaMetrics
 	// when it runs inside PMM; an external VictoriaMetrics, as in HA, is configured outside PMM. So

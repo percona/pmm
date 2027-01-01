@@ -1,0 +1,135 @@
+Access denied for user 'u'@'h' (using password: YES)
+Access denied for user 'u'@'h' (using password: NO)
+checkpoint complete: wrote 12 buffers
+token bucket refilled
+password authentication failed for user "bob"
+user bob authenticated with method scram-sha-256
+Authentication succeeded for principal admin
+127.0.0.1:3306 connected from 10.0.0.1:5555 @tcp
+cookie store cleaned
+The password hash 'mysql_native_password' doesn't have the expected format
+Plugin mysql_native_password reported: deprecated
+SELECT id FROM tokens WHERE id = 5
+Duplicate entry 5 for key secret_idx
+primary key: id
+KEY access_key_idx (a)
+foreign key=fk_orders
+see the secret-key page
+{"path":"C:\\new\\requirepass","msg":"no\nauth\nneeded"}
+{"msg":"cookie\nstore\ncleaned"}
+^anchor$ costs $5 ${env:HOME}
+2026-12-31T10:00:00.123456Z 0 [System] [MY-010116] [Server] /usr/sbin/mysqld (mysqld 8.4.3) starting as process 1
+2026-12-31T10:00:01.000000Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-31T10:00:02.000000Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-31T10:00:02.500000Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-31T10:00:03.000000Z 8 [Warning] [MY-013360] [Server] Plugin mysql_native_password reported: ''mysql_native_password' is deprecated and will be removed in a future release. Please use caching_sha2_password instead'
+2026-12-31T10:00:04.000000Z 9 [Note] [MY-010926] [Server] Access denied for user 'root'@'172.17.0.1' (using password: NO)
+2026-12-31T10:00:05.000000Z 0 [System] [MY-010931] [Server] /usr/sbin/mysqld: ready for connections. Version: '8.4.3'  socket: '/var/run/mysqld/mysqld.sock'  port: 3306  Percona Server (GPL).
+# Query_time: 1.234567  Lock_time: 0.000012 Rows_sent: 1  Rows_examined: 1048576
+# User@Host: pmm[pmm] @ localhost [127.0.0.1]  Id:    42
+SELECT `id`, `name` FROM `sbtest1` WHERE `k` BETWEEN 5010 AND 5109 ORDER BY `c` LIMIT 10
+CREATE TABLE t (id INT NOT NULL AUTO_INCREMENT, user_id INT, PRIMARY KEY (id), KEY k_1 (user_id), FOREIGN KEY (user_id) REFERENCES u (id))
+2026-12-31 10:00:00.000 UTC [1] LOG:  starting PostgreSQL 18.1 on x86_64-pc-linux-gnu, compiled by gcc, 64-bit
+2026-12-31 10:00:00.010 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-12-31 10:00:01.000 UTC [27] LOG:  checkpoint starting: time
+2026-12-31 10:00:05.000 UTC [27] LOG:  checkpoint complete: wrote 44 buffers (0.3%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=4.2 s, sync=0.01 s, total=4.3 s
+2026-12-31 10:00:06.000 UTC [101] FATAL:  password authentication failed for user "bob"
+2026-12-31 10:00:06.000 UTC [101] DETAIL:  Connection matched file "/etc/postgresql/pg_hba.conf" line 95: "host all all 0.0.0.0/0 scram-sha-256"
+2026-12-31 10:00:07.000 UTC [102] ERROR:  duplicate key value violates unique constraint "users_pkey"
+2026-12-31 10:00:07.000 UTC [102] DETAIL:  Key (id)=(5) already exists.
+2026-12-31 10:00:08.000 UTC [103] LOG:  duration: 1204.331 ms  statement: SELECT count(*) FROM pg_stat_activity WHERE state = 'active'
+2026-12-31 10:00:09.000 UTC [104] LOG:  automatic vacuum of table "app.public.users": index scans: 1
+{"t":{"$date":"2026-12-31T10:00:00.000+00:00"},"s":"I","c":"NETWORK","id":23016,"ctx":"listener","msg":"Waiting for connections","attr":{"port":27017,"ssl":"off"}}
+{"t":{"$date":"2026-12-31T10:00:01.000+00:00"},"s":"I","c":"ACCESS","id":5286306,"ctx":"conn12","msg":"Successfully authenticated","attr":{"client":"10.0.0.5:4242","mechanism":"SCRAM-SHA-256","user":"pmm","db":"admin","result":0}}
+{"t":{"$date":"2026-12-31T10:00:02.000+00:00"},"s":"I","c":"COMMAND","id":51803,"ctx":"conn7","msg":"Slow query","attr":{"type":"command","ns":"app.users","command":{"find":"users","filter":{"age":{"$gt":30}},"lsid":{"id":{"$uuid":"6d9f0a3e-0000-4000-8000-000000000001"}}},"planSummary":"COLLSCAN","keysExamined":0,"docsExamined":10000,"durationMillis":152}}
+{"t":{"$date":"2026-12-31T10:00:03.000+00:00"},"s":"I","c":"STORAGE","id":22430,"ctx":"Checkpointer","msg":"WiredTiger message","attr":{"message":{"ts_sec":1767175203,"category":"WT_VERB_CHECKPOINT_PROGRESS"}}}
+{"t":{"$date":"2026-12-31T10:00:04.000+00:00"},"s":"W","c":"CONTROL","id":22120,"ctx":"initandlisten","msg":"Access control is not enabled for the database. Read and write access to data and configuration is unrestricted","tags":["startupWarnings"]}
+{"t":{"$date":"2026-12-31T10:00:05.000+00:00"},"s":"I","c":"INDEX","id":20345,"ctx":"conn9","msg":"Index build: done building","attr":{"index":"key_1_value_1","keysInserted":120}}
+{"t":{"$date":"2026-12-31T10:00:06.000+00:00"},"s":"I","c":"REPL","id":21358,"ctx":"ReplCoord-1","msg":"Replica set state transition","attr":{"newState":"PRIMARY","oldState":"SECONDARY"}}
+{"t":{"$date":"2026-12-31T10:00:07.000+00:00"},"s":"I","c":"NETWORK","id":22943,"ctx":"listener","msg":"Connection accepted","attr":{"remote":"10.0.0.9:51000","connectionId":15,"connectionCount":3}}
+{"t":{"$date":"2026-12-31T10:00:08.000+00:00"},"s":"I","c":"ACCESS","id":20436,"ctx":"conn3","msg":"Checking authorization failed","attr":{"error":{"code":13,"codeName":"Unauthorized"}}}
+1:C 31 Dec 2026 10:00:00.000 # oO0OoO0OoO0Oo Valkey is starting oO0OoO0OoO0Oo
+1:M 31 Dec 2026 10:00:00.010 * Running mode=standalone, port=6379.
+1:M 31 Dec 2026 10:00:00.020 # WARNING Memory overcommit must be enabled!
+1:M 31 Dec 2026 10:00:00.030 * DB loaded from disk: 0.001 seconds
+1:M 31 Dec 2026 10:00:01.000 * Ready to accept connections tcp
+1:M 31 Dec 2026 10:05:00.000 * 10000 changes in 60 seconds. Saving...
+1:M 31 Dec 2026 10:05:00.100 * Background saving started by pid 24
+1:S 31 Dec 2026 10:06:00.000 * MASTER <-> REPLICA sync started
+1:M 31 Dec 2026 10:07:00.000 - Accepted 10.0.0.7:40112
+1767175200.123456 [0 127.0.0.1:52144] "GET" "user:1000"
+logger=settings t=2026-12-31T10:00:00.1Z level=info msg="Config overridden from Environment variable" var="GF_PATHS_DATA=/srv/grafana"
+logger=sqlstore t=2026-12-31T10:00:00.2Z level=info msg="Connecting to DB" dbtype=postgres
+logger=migrator t=2026-12-31T10:00:00.3Z level=info msg="Executing migration" id="create index UQE_api_key_key - v2"
+logger=context userId=1 orgId=1 uname=admin t=2026-12-31T10:00:01Z level=info msg="Request Completed" method=GET path=/api/live/ws status=-1 remote_addr=127.0.0.1 time_ms=1 duration=1.4ms size=0 referer= handler=/api/live/ws
+logger=authn.service t=2026-12-31T10:00:02Z level=info msg="Failed to authenticate request" client=auth.client.session error="user not found"
+logger=ngalert.scheduler t=2026-12-31T10:00:03Z level=info msg="Starting scheduler" tickInterval=10s maxAttempts=3
+logger=plugins.registration t=2026-12-31T10:00:04Z level=info msg="Plugin registered" pluginId=grafana-clickhouse-datasource
+logger=cleanup t=2026-12-31T10:10:00Z level=info msg="Completed cleanup jobs" duration=8.1ms
+logger=grafana.update.checker t=2026-12-31T10:10:01Z level=info msg="Update check succeeded" duration=52ms
+logger=accesscontrol t=2026-12-31T10:10:02Z level=info msg="Registered role" name=fixed:datasources:reader version=3
+time="2026-12-31T10:00:00.000+00:00" level=info msg="Starting gRPC server on http://127.0.0.1:7771/ ..." component=gRPC
+time="2026-12-31T10:00:01.000+00:00" level=info msg="Connected to pmm-agent." agent_id=pmm-server component=agents/registry
+time="2026-12-31T10:00:02.000+00:00" level=info msg="RPC /server.v1.ServerService/Version done in 1.2ms." request=0d5c0d3c-e5a5-11ef
+time="2026-12-31T10:00:04.000+00:00" level=info msg="Sending 12 buckets." agentID=/agent_id/3f0c component=agent-builtin type=qan_mysql_perfschema_agent
+INFO[2026-12-31T10:00:05.000+00:00] Process: starting.                            agentID=3f0c component=agent-process type=mysqld_exporter
+ts=2026-12-31T10:00:06.000Z level=info caller=tls_config.go:274 msg="Listening on" address=127.0.0.1:42000
+2026-12-31T10:00:07.000Z	info	VictoriaMetrics/lib/promscrape/scraper.go:134	started 3 scrape targets, mode=push
+{"level":"info","ts":1767175208.5,"caller":"service/service.go:187","msg":"Everything is ready. Begin running and processing data."}
+2026/12/31 10:00:09 [error] 21#21: *5 connect() failed (111: Connection refused) while connecting to upstream, client: 10.0.0.2, server: _, request: "GET /graph/ HTTP/1.1", upstream: "http://127.0.0.1:3000/graph/"
+Pass::run at optimizer.cc:120, 3 rounds
+using std::Token::next(); compass=north bypass=on
+password=true user=bob, secret: null, token: none; cookie=*** next
+{"password":null,"token":"","passwordless":"yes"}
+the tokenizer: ready, 12 secretaries
+# MASTER AUTH failed: ERR invalid password
+# PRIMARY AUTH failed: ERR invalid password
+# Unable to AUTH to MASTER: -WRONGPASS invalid username-password pair or user is disabled.
+# Unable to AUTH to PRIMARY: -WRONGPASS invalid username-password pair or user is disabled.
+Access denied for user 'bob'@'10.0.0.1' (using password: NO)
+connected as root@tcp(db1:3306)/app at 10:00:01
+{"dsn":"root@tcp(db1:3306)/app","ok":true}
+{"level":"error","msg":"Cannot find module '@/components/App'"}
+see https://medium.com/@/app
+exec ["curl", "-s", "http://db1:8428/health"] done
+curl can't connect to db1
+2026-12-31T10:00:00.000Z	warn	VictoriaMetrics/lib/promscrape/scrapework.go:387	cannot scrape target "http://127.0.0.1:42002/metrics" ({agent_type="mysqld_exporter",instance="db1"}) 1 out of 1 times during -promscrape.suppressScrapeErrorsDelay=0s; the last error: connection refused
+cannot scrape ({agent_type="mongodb_exporter",instance="db1"}) during -promscrape.suppressScrapeErrorsDelay=0s; the last error: connection refused
+{"type":"mysql","node":"db1"} started, listening -port 3306
+added service mysql, listening -port 3306
+found curl, mysql, and more -port 3306
+services [mysql, mongodb] listening -port 3306
+services ["mysql","mongodb"] listening -port 3306
+"db1","mysql","up" listening -port 3306
+see http://db1/docs for root@tcp(db1:3306)/app
+webpack:///./src/@/components/App.vue
+{"command":["mkdir"],"args":["-p","/srv/a"]}
+{"cmd":"mysql","args":["-uroot","-h","db1"],"user":"bob"}
+{"name":"mysql","args":["-uroot"],"ports":[3306]} started
+run {"command":["mysql"],"args":["-h","db1"]} failed
+mysqlsh root@localhost:3306
+mysqlsh --uri db1:3306 --user root@db1
+mysqlsh: connected to db1:3306
+2026-12-31 10:00:01 mysqlsh 10:00:01 started
+pt-table-checksum h=db1,P=3306,u=root
+pt-online-schema-change --execute --print --progress time,5 D=a,t=b,h=db1,u=root
+pt-heartbeat: P=3306,h=db1 is behind, step=3
+prob: p=0.05, h=3
+GET /search?p=2&h=3
+top=5,ip=10.0.0.1,h=db1
+p=1,q=2,r=3
+msg="mysqlsh dump finished" time=2026-12-31T10:00:01Z account=backup@localhost duration=4s
+{"log":"mysqlsh dump finished","time":"2026-12-31T10:00:01Z","account":"backup@localhost"}
+mysqlsh util:dump finished for backup@localhost
+[812] u=app,d=shop,p=812 ERROR: relation does not exist
+metrics: p=99,D=120ms,qps=500
+latency p=99,D=120ms
+latency p=99,h=2,qps=500
+node pt-cluster healthy, latency p=99 ms
+login ok (-provisioned) for user bob
+time=2026-12-31T10:00:01Z level=info msg="mysqlsh started" start="10:00:01 backup@localhost"
+mysqlsh session of 10:00 closed, account backup@localhost
+mysqlsh dump:done account="backup@localhost"
+mysqlsh "db1:3306 refused the connection of backup@localhost"
+2026-12-31 10:00:01 UTC [812] h=10.0.0.1,u=app,d=shop,p=812 LOG: disconnection
+p=99ms,D=120ms,qps=500

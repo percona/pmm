@@ -74,6 +74,7 @@ import (
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
 	managementv1 "github.com/percona/pmm/api/management/v1"
 	omv1 "github.com/percona/pmm/api/om/v1"
+	otelv1 "github.com/percona/pmm/api/otel/v1"
 	rtav1 "github.com/percona/pmm/api/realtimeanalytics/v1"
 	serverv1 "github.com/percona/pmm/api/server/v1"
 	userv1 "github.com/percona/pmm/api/user/v1"
@@ -97,6 +98,7 @@ import (
 	"github.com/percona/pmm/managed/services/minio"
 	"github.com/percona/pmm/managed/services/nomad"
 	"github.com/percona/pmm/managed/services/om"
+	"github.com/percona/pmm/managed/services/otel"
 	"github.com/percona/pmm/managed/services/qan"
 	"github.com/percona/pmm/managed/services/realtimeanalytics"
 	"github.com/percona/pmm/managed/services/scheduler"
@@ -110,6 +112,7 @@ import (
 	"github.com/percona/pmm/managed/utils/clean"
 	"github.com/percona/pmm/managed/utils/distribution"
 	"github.com/percona/pmm/managed/utils/encryption"
+	"github.com/percona/pmm/managed/utils/env"
 	"github.com/percona/pmm/managed/utils/envvars"
 	"github.com/percona/pmm/managed/utils/interceptors"
 	platformClient "github.com/percona/pmm/managed/utils/platform"
@@ -145,6 +148,13 @@ const (
 
 	clickhouseMaxIdleConns = 5
 	clickhouseMaxOpenConns = 10
+
+	// Named in the supervisord program of the collector.
+	otelCollectorConfigPath = "/etc/otel-collector/config.yaml"
+	otelQueueDir            = "/srv/otelcol/server-queue"
+
+	otelWriterDefaultPassword = "otel_writer" //nolint:gosec
+	otelReaderDefaultPassword = "otel_reader" //nolint:gosec
 
 	distributionInfoFilePath = "/srv/pmm-distribution"
 	osInfoFilePath           = "/proc/version"
@@ -244,6 +254,7 @@ type gRPCServerDeps struct {
 	protectedNodePrefixes     []string
 
 	omService *om.Service
+	otelAPI   *otel.API
 }
 
 // parseNodeNamePrefixes splits a comma-separated list of Node name prefixes.
@@ -353,6 +364,8 @@ func runGRPCServer(ctx context.Context, deps *gRPCServerDeps) {
 	userv1.RegisterUserServiceServer(gRPCServer, user.NewUserService(deps.db, deps.grafanaClient))
 
 	hav1.RegisterHAServiceServer(gRPCServer, ha.NewHAServer(deps.ha))
+
+	otelv1.RegisterOtelServiceServer(gRPCServer, deps.otelAPI)
 
 	omv1.RegisterOmServiceServer(gRPCServer, deps.omService)
 
@@ -475,6 +488,8 @@ func runHTTP1Server(ctx context.Context, deps *http1ServerDeps) {
 		userv1.RegisterUserServiceHandler,
 
 		hav1.RegisterHAServiceHandler,
+
+		otelv1.RegisterOtelServiceHandler,
 	} {
 		err := r(ctx, proxyMux, sharedConn)
 		if err != nil {
@@ -852,6 +867,13 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	clickhouseUsernameF := kingpin.Flag("clickhouse-username", "Clickhouse database user").Default("default").Envar("PMM_CLICKHOUSE_USER").String()
 	clickhousePasswordF := kingpin.Flag("clickhouse-password", "Clickhouse database user password; read from "+secrets.Dir+" when unset").
 		Envar("PMM_CLICKHOUSE_PASSWORD").String()
+	clickhouseOtelDatabaseF := kingpin.Flag("clickhouse-otel-name", "Clickhouse database name for OpenTelemetry data").
+		Default("otel").Envar("PMM_CLICKHOUSE_OTEL_DATABASE").String()
+	clickhouseOtelWriterUsernameF := kingpin.Flag("clickhouse-otel-writer-username", "Clickhouse user that stores OpenTelemetry data").
+		Default("otel_writer").Envar("PMM_CLICKHOUSE_OTEL_WRITER_USER").String()
+
+	clickhouseDatasourceUsernameF := kingpin.Flag("clickhouse-datasource-username", "Clickhouse user of the Grafana data source").
+		Default("grafana").Envar("PMM_CLICKHOUSE_DATASOURCE_USER").String()
 
 	// Nomad garbage collection flags
 	nomadGCIntervalF := kingpin.Flag("nomad-gc-interval", "Interval at which Nomad attempts to garbage collect terminal allocation directories.").
@@ -914,6 +936,11 @@ func main() { //nolint:gocognit,maintidx,cyclop
 
 	*postgresDBPasswordF = readCredential(l, *postgresDBPasswordF, secrets.PostgresPassword, "pmm-managed")
 	*clickhousePasswordF = readCredential(l, *clickhousePasswordF, secrets.ClickHousePassword, "clickhouse")
+	otelWriterPassword := readCredential(l, "", secrets.ClickHouseOtelWriterPassword, otelWriterDefaultPassword)
+	otelReaderPassword := readCredential(l, "", secrets.ClickHouseOtelReaderPassword, otelReaderDefaultPassword)
+	clickhouseDatasourcePassword := readCredential(l, os.Getenv("PMM_CLICKHOUSE_DATASOURCE_PASSWORD"), secrets.ClickHouseDatasourcePassword, "grafana")
+	otelExternalDefaultPasswords := env.GetBool("PMM_DISABLE_BUILTIN_CLICKHOUSE") &&
+		(otelWriterPassword == otelWriterDefaultPassword || otelReaderPassword == otelReaderDefaultPassword)
 
 	cfg := config.NewService()
 	err := cfg.Load()
@@ -986,6 +1013,8 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		SSLCertPath: *postgresSSLCertPathF,
 		HANodeID:    *haNodeID,
 		HAPeers:     nodes,
+
+		OtelExternalDefaultPasswords: otelExternalDefaultPasswords,
 	}
 
 	sqlDB, err := models.OpenDB(setupParams)
@@ -1183,6 +1212,45 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	omService.WithStateUpdater(agentsStateUpdater)
 	prom.MustRegister(om.NewMetricsCollector(omService))
 
+	otelStorage, err := otel.NewStorage(otel.StorageParams{
+		URL:        chParams.URL(),
+		Nodes:      os.Getenv(env.ClickHouseNodes),
+		Database:   *clickhouseOtelDatabaseF,
+		Writer:     url.UserPassword(*clickhouseOtelWriterUsernameF, otelWriterPassword),
+		Datasource: url.UserPassword(*clickhouseDatasourceUsernameF, clickhouseDatasourcePassword),
+	})
+	if err != nil {
+		l.Fatalf("Could not create the client of the OpenTelemetry database: %s", err)
+	}
+	defer otelStorage.Close() //nolint:errcheck
+
+	otelService := otel.New(otel.Params{
+		DB:           db,
+		Supervisord:  supervisord,
+		StateUpdater: agentsStateUpdater,
+		Storage:      otelStorage,
+		ConfigPath:   otelCollectorConfigPath,
+		ClickHouse: otel.ServerConfigParams{
+			ClickHouseAddr:    *clickhouseAddrF,
+			Database:          *clickhouseOtelDatabaseF,
+			Username:          *clickhouseOtelWriterUsernameF,
+			Password:          otelWriterPassword,
+			ReceiverEndpoint:  "127.0.0.1:4318",
+			TelemetryEndpoint: "127.0.0.1:4319",
+			QueueDir:          otelQueueDir,
+		},
+		ExternalDefaultPasswords: otelExternalDefaultPasswords,
+	})
+	otelCleaner := otel.NewCleaner(db, otelStorage)
+	prom.MustRegister(otelCleaner)
+	otelAPI := otel.NewAPI(otel.APIParams{
+		DB:          db,
+		Service:     otelService,
+		Cleaner:     otelCleaner,
+		Storage:     otelStorage,
+		Supervisord: supervisord,
+	})
+
 	serverParams := &server.Params{
 		DB:                   db,
 		VMDB:                 vmdb,
@@ -1200,6 +1268,8 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		Nomad:                nomad,
 		QANClient:            qanClient,
 		OmService:            omService,
+		Otel:                 otelService,
+		OtelCleaner:          otelCleaner,
 	}
 
 	server, err := server.NewServer(serverParams)
@@ -1289,6 +1359,10 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		externalExporterStatusSvc.Run(ctx)
 	})
 
+	wg.Go(func() {
+		otelService.Run(ctx)
+	})
+
 	haService.AddLeaderService(ha.NewContextService("checks", func(ctx context.Context) error {
 		checksService.Run(ctx)
 		return nil
@@ -1369,6 +1443,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 				versionCache:              versionCache,
 				vmalert:                   vmalert,
 				omService:                 omService,
+				otelAPI:                   otelAPI,
 				vmClient:                  &vmClient,
 				vmdb:                      vmdb,
 			})
@@ -1387,6 +1462,11 @@ func main() { //nolint:gocognit,maintidx,cyclop
 
 	haService.AddLeaderService(ha.NewContextService("cleaner", func(ctx context.Context) error {
 		cleaner.Run(ctx, cleanInterval, cleanOlderThan)
+		return nil
+	}))
+
+	haService.AddLeaderService(ha.NewContextService("otel-cleaner", func(ctx context.Context) error {
+		otelCleaner.Run(ctx)
 		return nil
 	}))
 

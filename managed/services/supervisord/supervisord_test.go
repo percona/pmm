@@ -17,7 +17,9 @@ package supervisord
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -246,11 +248,11 @@ func TestSupervisorctlCancellation(t *testing.T) {
 }
 
 // fakeSupervisorctl returns the path to a script that prints the given `supervisorctl status`
-// output and exits with the given code.
+// output and exits with the given code. It appends its arguments to the file next to it, see supervisorctlCalls.
 func fakeSupervisorctl(t *testing.T, output string, exitCode int) string {
 	t.Helper()
 
-	script := "#!/bin/sh\n"
+	script := "#!/bin/sh\necho \"$*\" >> \"$0.calls\"\n"
 	if output != "" {
 		script += fmt.Sprintf("printf '%%s\\n' '%s'\n", output)
 	}
@@ -259,6 +261,19 @@ func fakeSupervisorctl(t *testing.T, output string, exitCode int) string {
 	path := filepath.Join(t.TempDir(), "supervisorctl")
 	require.NoError(t, os.WriteFile(path, []byte(script), 0o700))
 	return path
+}
+
+// supervisorctlCalls returns the calls that the script of fakeSupervisorctl got since the last time, one per line.
+func supervisorctlCalls(t *testing.T, path string) string {
+	t.Helper()
+
+	b, err := os.ReadFile(path + ".calls")
+	if errors.Is(err, fs.ErrNotExist) {
+		return ""
+	}
+	require.NoError(t, err)
+	require.NoError(t, os.Remove(path+".calls"))
+	return string(b)
 }
 
 // Not parallel: on Linux, exec of a fake script fails with ETXTBSY while another test is writing one.
@@ -290,6 +305,109 @@ func TestProgramRunningStatuses(t *testing.T) {
 			assert.Equal(t, tc.running, s.ProgramRunning(t.Context(), "program"))
 		})
 	}
+}
+
+// Not parallel, as TestProgramRunningStatuses.
+func TestProgramStatus(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		output   string
+		exitCode int
+		status   string
+	}{
+		{"running", "otel-collector                   RUNNING   pid 87, uptime 0:02:44", 0, "RUNNING"},
+		{"backoff", "otel-collector                   BACKOFF   Exited too quickly (process log may have details)", 0, "BACKOFF"},
+		{"stopped", "otel-collector                   STOPPED   Aug 26 06:51 AM", 3, "STOPPED"},
+		{"no output", "", 4, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := &Service{
+				supervisorctlPath: fakeSupervisorctl(t, tc.output, tc.exitCode),
+				l:                 logrus.WithField("component", "supervisord-test"),
+			}
+			assert.Equal(t, tc.status, s.ProgramStatus(t.Context(), "otel-collector"))
+			assert.Equal(t, "status otel-collector\n", supervisorctlCalls(t, s.supervisorctlPath))
+		})
+	}
+}
+
+// Not parallel, as TestProgramRunningStatuses.
+func TestUpdateOtelCollector(t *testing.T) {
+	s := &Service{
+		configDir:         t.TempDir(),
+		supervisorctlPath: fakeSupervisorctl(t, "", 0),
+		l:                 logrus.WithField("component", "supervisord-test"),
+	}
+
+	require.NoError(t, s.UpdateOtelCollector())
+	b, err := os.ReadFile(filepath.Join(s.configDir, "otel-collector.ini"))
+	require.NoError(t, err)
+	assert.Equal(t, "reread\nupdate otel-collector\n", supervisorctlCalls(t, s.supervisorctlPath))
+	// supervisord must never start the collector by itself: only PMM knows whether ClickHouse answers.
+	for _, line := range []string{"autostart = false\n", "autorestart = false\n", "startretries = 0\n"} {
+		assert.Contains(t, string(b), line)
+	}
+
+	require.NoError(t, s.UpdateOtelCollector())
+	assert.Empty(t, supervisorctlCalls(t, s.supervisorctlPath))
+}
+
+// "supervisorctl start all" starts the program too, before ClickHouse answers.
+func TestOtelCollectorNeedsThePermit(t *testing.T) {
+	t.Parallel()
+
+	b, err := renderConfig(templates.Lookup(otelCollector), nil)
+	require.NoError(t, err)
+	_, command, ok := strings.Cut(string(b), "command =\n\t/usr/bin/sh -c '")
+	require.True(t, ok)
+	command, _, ok = strings.Cut(command, "'\n")
+	require.True(t, ok)
+
+	dir := t.TempDir()
+	permit := filepath.Join(dir, "start")
+	collector := filepath.Join(dir, "otelcol")
+	require.NoError(t, os.WriteFile(collector, []byte("#!/bin/sh\necho \"collector $*\"\n"), 0o700))
+	command = strings.NewReplacer("/etc/otel-collector/start", permit, "/usr/local/percona/pmm/tools/otelcol", collector, "sleep 2", "echo waited").
+		Replace(command)
+	run := func() string {
+		out, err := exec.CommandContext(t.Context(), "sh", "-c", command).CombinedOutput()
+		require.NoError(t, err)
+		return string(out)
+	}
+
+	assert.Equal(t, "PMM Server starts the collector when ClickHouse answers.\nwaited\n", run())
+	require.NoError(t, os.WriteFile(permit, nil, 0o600))
+	assert.Equal(t, "collector --config=/etc/otel-collector/config.yaml\n", run())
+	assert.NoFileExists(t, permit)
+	assert.Contains(t, run(), "waited")
+}
+
+// A file that supervisord didn't load must not look like an applied one to the next call.
+// Not parallel, as TestProgramRunningStatuses.
+func TestUpdateOtelCollectorRetriesAfterError(t *testing.T) {
+	s := &Service{
+		configDir:         t.TempDir(),
+		supervisorctlPath: fakeSupervisorctl(t, "", 1),
+		l:                 logrus.WithField("component", "supervisord-test"),
+	}
+	err := s.UpdateOtelCollector()
+	require.EqualError(t, err, s.supervisorctlPath+" update otel-collector failed: exit status 1")
+
+	s.supervisorctlPath = fakeSupervisorctl(t, "", 0)
+	require.NoError(t, s.UpdateOtelCollector())
+	assert.Equal(t, "reread\nupdate otel-collector\n", supervisorctlCalls(t, s.supervisorctlPath))
+}
+
+// Not parallel, as TestProgramRunningStatuses.
+func TestUpdateConfigurationSkipsOtelCollector(t *testing.T) {
+	vmParams, err := models.NewVictoriaMetricsParams(models.BasePrometheusConfigPath, models.VMBaseURL)
+	require.NoError(t, err)
+	s := New(t.TempDir(), &models.Params{VMParams: vmParams, PGParams: &models.PGParams{}, HAParams: &models.HAParams{}})
+	s.supervisorctlPath = fakeSupervisorctl(t, "", 0)
+
+	require.NoError(t, s.UpdateConfiguration(&models.Settings{DataRetention: 30 * 24 * time.Hour}))
+	assert.FileExists(t, filepath.Join(s.configDir, "qan-api2.ini"))
+	assert.NoFileExists(t, filepath.Join(s.configDir, "otel-collector.ini"))
 }
 
 func vmConfigs(t *testing.T, vmURL string, fileExists bool) map[string]string {

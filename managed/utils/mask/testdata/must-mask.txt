@@ -1,0 +1,139 @@
+{"password": "hunter2"}
+{"password":"hunter2","user":"x"}
+root:hunter2@tcp(db1:3306)/app
+user:hunter2@unix(/tmp/mysql.sock)/app
+postgres://u:hunter2@h:5432/db
+mongodb+srv://u:hunter2@h/db
+https://user:hunter2@host/path
+PGPASSWORD=hunter2 psql
+mysql --password=hunter2
+Authorization: Bearer hunter2
+Authorization: Basic hunter2==
+{"Authorization":["Bearer hunter2"]}
+"authorization": [ "Basic hunter2" ]
+map[Accept:[*/*] Authorization:[Basic hunter2]]
+Cookie: grafana_session=hunter2; other=hunter2
+Set-Cookie: grafana_session=hunter2; Path=/
+CREATE USER a IDENTIFIED BY 'hunter2'
+CREATE USER a IDENTIFIED BY "hunter2"
+CREATE USER a IDENTIFIED WITH caching_sha2_password AS 'hunter2'
+CREATE USER a IDENTIFIED BY 'it\'hunter2'
+CREATE USER a IDENTIFIED BY 'it''hunter2'
+ALTER ROLE a PASSWORD 'hunter2'
+CREATE ROLE a ENCRYPTED PASSWORD 'hunter2'
+ALTER ROLE a PASSWORD E'x\'hunter2'
+ALTER ROLE a PASSWORD $$hunter2$$
+ALTER ROLE a PASSWORD $t$hunter2$t$
+SET PASSWORD = 'hunter2'
+SET PASSWORD FOR 'a'@'h' = 'hunter2'
+SET PASSWORD FOR 'a'@'h' = PASSWORD('hunter2')
+CONFIG SET requirepass hunter2
+requirepass "hunter2"
+AUTH hunter2
+AUTH default hunter2
+"AUTH" "default" "hunter2"
+glsa_hunter2
+pmmat_hunter2
+password: "a b hunter2"
+password='a b hunter2'
+password=\"hunter2\"
+{\"password\":\"hunter2\"}
+AWS_SECRET_ACCESS_KEY=hunter2
+--secret-key=hunter2
+password => 'hunter2'
+{"secret_key":"hunter2"}
+"access_key": "hunter2"
+secretAccessKey: hunter2
+--password hunter2
+--secret-key hunter2
+mysql --password "alpha hunter2"
+mysql --password " hunter2" -h db
+mysql --password 'alpha hunter2'
+mysql --password "it\"s hunter2"
+mysql --password "alpha hunter2
+{"cmd":"mysql --password \"hunter2\" -h db"}
+{"cmd":"mysql --password \"alpha hunter2\" -h db"}
+{"cmd":"mysql --password \"it\\\"s hunter2\" -h db"}
+--password \hunter2
+CONFIG SET requirepass "alpha hunter2"
+CONFIG SET requirepass 'alpha hunter2'
+{"cmd":"CONFIG SET requirepass \" hunter2\""}
+AUTH "alpha hunter2"
+AUTH default "alpha hunter2"
+AUTH pa'hunter2
+AUTH default 'it'hunter2
+requirepass pa'hunter2
+"AUTH" "it\"s hunter2"
+{"request":"GET / HTTP/1.1\r\nCookie: session=hunter2\r\nHost: app"}
+{"request":"GET / HTTP/1.1\r\nSet-Cookie:\tsession=hunter2"}
+{"request":"Authorization: hunter2\r\nCookie: session=hunter2"}
+{"sql":"ALTER USER a\nPASSWORD 'hunter2'"}
+{"sql":"ALTER ROLE a\nPASSWORD $$hunter2$$"}
+{"sql":"-- bob\nSET\tPASSWORD\nFOR bob =\n'hunter2'"}
+{"sql":"CREATE USER a\nIDENTIFIED WITH x\nBY\n\t'hunter2'"}
+{"conf":"requirepass hunter2\nmasterauth hunter2\n"}
+{"conf":"port 1\r\n\trequirepass\thunter2\r\nmasterauth 'x hunter2'"}
+{"cmd":"redis-server --requirepass hunter2\n--masterauth hunter2"}
+{"cmd":"redis-cli\nAUTH hunter2\nAUTH hunter2\n"}
+{"cmd":"AUTH default hunter2\nAUTH default hunter2"}
+{"cmd":"AUTH default \\\n  hunter2"}
+{"cmd":"mysql --password \\\n  hunter2"}
+{"cmd":"mysql --password hunter2\nmysql --password\thunter2"}
+{"msg":"the token is\nglsa_hunter2"}
+{"line":"{\"cmd\":\"--requirepass hunter2\\n--masterauth hunter2\\nAUTH hunter2\"}"}
+{"line":"{\"http\":\"GET /\\r\\nCookie: a=hunter2\\r\\n\",\"sql\":\"ALTER USER a\\nPASSWORD\\n'hunter2'\"}"}
+{"msg":"the token is\tpmmat_hunter2"}
+{"conf":"port: 80\ncookie:\n  secret: \"hunter2\""}
+{"conf":"port: 80\ncookie:\n  secret: 'hunter2'"}
+{"conf":"session-cookie: \r\nadmin_password: 'hunter2'"}
+{"msg":"loaded config\ncookie: secret=\"hunter2\""}
+{"request":"Cookie: a=hunter2\r\nrequirepass \"hunter2\"\r\npassword='hunter2'"}
+cookie: secret="hunter2"
+Cookie: a=hunter2; token='hunter2' AUTH "hunter2"
+Cookie: a="hunter2"; b=hunter2
+user bob AUTH failed Cookie: a=hunter2; b=hunter2
+cookie: a=b secret=>"hunter2"
+{"request":"Cookie: a=\"hunter2\"; b=hunter2\r\nHost: app"}
+pmm-admin config --server-url=https://admin:hunter2@pmm:443
+token => hunter2
+password: hunter2
+mysql -u root -phunter2
+{"conf":"password:\n  hunter2"}
+{"a":{"DB_PASS":"hunter2"}}
+{"password":["hunter2"]}
+{"password":{"new":"hunter2","old":["hunter2"]}}
+DB_PASS=hunter2
+smtp_pass: hunter2
+backup --pass=hunter2
+SECRET_KEY_BASE=hunter2
+postgres://admin@myserver:hunter2@host/db
+password: Xy9,hunter2
+password=ab;hunter2
+SET PASSWORD = PASSWORD('hunter2')
+map[X-Api-Key:[hunter2]]
+{"conf":"password => 'hunter2'"}
+curl -u a:hunter2 http://app
+redis-cli -a hunter2 ping
+GET /blob?sv=1&sig=hunter2
+DefaultEndpointsProtocol=https;AccountName=a;AccountKey=hunter2
+{"name":"PGPASSWORD","value":"hunter2"}
+AUTH glsa_abc hunter2
+{"request":"redis-server --requirepass a\n--masterauth hunter2"}
+{"request":"ok\nCookie: a=hunter2"}
+{"request":"ok\tAUTH hunter2"}
+{"headers":{"X-Api-Key":["hunter2"]}}
+{"request":{"token":["hunter2"]}}
+{"headers":{"Cookie":["a=hunter2"]}}
+{"sql":"CREATE USER a IDENTIFIED BY \"hunter2\""}
+{"cookie":" a=hunter2"}
+invalid token: cookie: hunter2
+AUTH failed Cookie: theme; sid=hunter2
+{"a":"password=hunter2","a":"ok"}
+{"a":"ok","a":"password=hunter2"}
+password="none of hunter2"
+password='true hunter2'
+{"msg":"password=\"none of hunter2\""}
+passphrase="null hunter2"
+token='*** hunter2'
+authorization: failed\tBearer hunter2
+--password 'alpha\\'s hunter2'

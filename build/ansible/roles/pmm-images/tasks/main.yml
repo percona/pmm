@@ -177,6 +177,14 @@
     group: root
     mode: 0664
 
+- name: Create a directory for the OpenTelemetry Collector configuration
+  file:
+    path: /etc/otel-collector
+    state: directory
+    owner: pmm
+    group: root
+    mode: 0775
+
 - name: Resolve credentials to files
   command: pmm-managed-init secrets
   become: true
