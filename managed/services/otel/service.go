@@ -23,20 +23,24 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/sirupsen/logrus"
 	"gopkg.in/reform.v1"
+	"gopkg.in/yaml.v3"
 
 	"github.com/percona/pmm/managed/models"
 	"github.com/percona/pmm/managed/utils/dir"
 )
 
 const (
-	collectorProgram  = "otel-collector"
-	startPermit       = "start"
+	collectorProgram = "otel-collector"
+	startPermit      = "start"
+	// This file is there while oldRules is true, for the next pmm-managed.
+	oldRulesMark      = "old-mask-rules"
 	reconcileInterval = 30 * time.Second
 	queueBytes        = 1 << 30
 )
@@ -59,6 +63,8 @@ type Service struct {
 	// restartNeeded is true from a change of the config until the collector runs with it. It is true at first, because
 	// nobody knows with which config the collector runs.
 	restartNeeded bool
+	// oldRules is true from a change of the mask rules until the collector runs with them.
+	oldRules bool
 
 	// lastRun is what the previous reconcile decided; only the loop uses it.
 	lastRun *bool
@@ -190,13 +196,12 @@ func (s *Service) apply(ctx context.Context) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		return false, s.stop(ctx)
+		return false, s.stop(ctx, "it must be off")
 	}
 
 	err = s.run(ctx, settings.Otel)
-	if err != nil && s.restartNeeded {
-		// The old config can miss new mask rules, so nothing is stored with it.
-		err = errors.Join(err, s.stop(ctx))
+	if err != nil && s.oldRules {
+		err = errors.Join(err, s.stop(ctx, "it can't start with the new mask rules yet"))
 	}
 	return err == nil, err
 }
@@ -252,18 +257,26 @@ func (s *Service) start(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("failed to restart the collector: %w", errors.Join(err, os.RemoveAll(permit)))
 	}
-	s.restartNeeded = false
+	s.restartNeeded, s.oldRules = false, false
+	err = os.RemoveAll(s.oldRulesPath())
+	if err != nil {
+		return fmt.Errorf("failed to remove the mark for old mask rules: %w", err)
+	}
 	return nil
 }
 
+func (s *Service) oldRulesPath() string {
+	return filepath.Join(filepath.Dir(s.configPath), oldRulesMark)
+}
+
 // stop stops the collector when it runs.
-func (s *Service) stop(ctx context.Context) error {
+func (s *Service) stop(ctx context.Context, reason string) error {
 	switch s.supervisord.ProgramStatus(ctx, collectorProgram) {
 	case "RUNNING", "STARTING", "BACKOFF":
 	default:
 		return nil
 	}
-	s.l.Info("The OpenTelemetry Collector must be off, stopping it.")
+	s.l.Infof("Stopping the OpenTelemetry Collector: %s.", reason)
 	err := s.supervisord.StopSupervisedService(collectorProgram)
 	if err != nil {
 		return fmt.Errorf("failed to stop the collector: %w", err)
@@ -305,6 +318,10 @@ func (s *Service) writeConfig(settings models.OtelSettings) error {
 	if !current {
 		s.restartNeeded = true
 	}
+	markErr := s.markOldRules(old, cfg)
+	if markErr != nil {
+		return markErr
+	}
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("failed to read the collector config: %w", err)
 	}
@@ -321,4 +338,38 @@ func (s *Service) writeConfig(settings models.OtelSettings) error {
 		return fmt.Errorf("failed to write the collector config: %w", err)
 	}
 	return nil
+}
+
+// markOldRules sets oldRules when the rules differ, or when an earlier pmm-managed left its mark.
+func (s *Service) markOldRules(old, cfg []byte) error {
+	_, err := os.Stat(s.oldRulesPath())
+	if err == nil {
+		s.oldRules = true
+		return nil
+	}
+	if sameMaskRules(old, cfg) {
+		return nil
+	}
+	s.oldRules = true
+	err = os.WriteFile(s.oldRulesPath(), nil, 0o600) //nolint:mnd
+	if err != nil {
+		return fmt.Errorf("failed to mark the old mask rules: %w", err)
+	}
+	return nil
+}
+
+// sameMaskRules returns true if both configs of the collector have the same mask rules.
+func sameMaskRules(a, b []byte) bool {
+	var rules [2]any
+	for i, cfg := range [][]byte{a, b} {
+		var parsed struct {
+			Processors map[string]any `yaml:"processors"`
+		}
+		err := yaml.Unmarshal(cfg, &parsed)
+		if err != nil || parsed.Processors[pmmMask] == nil {
+			return false
+		}
+		rules[i] = parsed.Processors[pmmMask]
+	}
+	return reflect.DeepEqual(rules[0], rules[1])
 }

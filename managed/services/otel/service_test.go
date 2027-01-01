@@ -42,6 +42,9 @@ const (
 	disabledRow = `{"otel":{"collector_enabled":false,"logs_retention_days":7,"traces_retention_days":7,"max_disk_gb":10}}`
 )
 
+// newRules are settings with a mask rule that the config of testService doesn't have.
+const newRules = `{"otel":{"collector_enabled":true,"logs_retention_days":7,"mask_names":["badge_no"]}}`
+
 type testService struct {
 	*Service
 
@@ -133,6 +136,13 @@ func (ts *testService) runs(t *testing.T) {
 
 	ts.writeConfig(t, ts.config(t))
 	ts.restartNeeded = false
+}
+
+// startAgain makes the service one that a new pmm-managed starts.
+func (ts *testService) startAgain() {
+	ts.Service = New(Params{
+		DB: ts.db, Supervisord: ts.supervisord, StateUpdater: ts.state, Storage: ts.storage, ConfigPath: ts.configPath, ClickHouse: ts.clickHouse,
+	})
 }
 
 // config returns the config that the service has to write.
@@ -285,8 +295,6 @@ func TestUpdateConfigurationRestartsForNewMaskRules(t *testing.T) {
 func TestUpdateConfigurationStopsTheOldConfig(t *testing.T) {
 	t.Parallel()
 
-	const newRules = `{"otel":{"collector_enabled":true,"logs_retention_days":7,"mask_names":["badge_no"]}}`
-
 	for name, c := range map[string]struct {
 		fail func(ts *testService)
 		err  string
@@ -339,13 +347,13 @@ func TestUpdateConfigurationStopsTheOldConfig(t *testing.T) {
 
 		ts := newTestService(t)
 		ts.runs(t)
-		require.NoError(t, os.Chmod(filepath.Dir(ts.configPath), 0o500))
-		t.Cleanup(func() { assert.NoError(t, os.Chmod(filepath.Dir(ts.configPath), 0o700)) })
+		// Root can write into a directory whatever its mode is.
+		require.NoError(t, os.RemoveAll(filepath.Dir(ts.configPath)))
 		ts.expectSettings(newRules)
 		ts.expectState("", true)
 		ts.expectStatus("RUNNING")
 		ts.supervisord.On("StopSupervisedService", "otel-collector").Return(nil).Once()
-		require.ErrorIs(t, ts.UpdateConfiguration(t.Context()), fs.ErrPermission)
+		require.ErrorIs(t, ts.UpdateConfiguration(t.Context()), fs.ErrNotExist)
 	})
 
 	t.Run("no answer to the stop", func(t *testing.T) {
@@ -362,6 +370,93 @@ func TestUpdateConfigurationStopsTheOldConfig(t *testing.T) {
 		require.EqualError(t, ts.UpdateConfiguration(t.Context()),
 			"the collector waits for the logs table in ClickHouse: connection refused\nfailed to stop the collector: refused")
 	})
+}
+
+// The rules of the running collector are unknown to a new pmm-managed when the last one couldn't start it with the new ones.
+func TestUpdateConfigurationStopsTheOldConfigAfterARestart(t *testing.T) {
+	t.Parallel()
+
+	ts := newTestService(t)
+	ts.runs(t)
+	ts.expectSettings(newRules)
+	ts.expectState("", true)
+	ts.expectPass("")
+	ts.clickHouseM.ExpectQuery(queryTable).WithArgs("otel").WillReturnError(errors.New("connection refused"))
+	ts.expectStatus("RUNNING")
+	ts.supervisord.On("StopSupervisedService", "otel-collector").Return(errors.New("refused")).Once()
+	require.ErrorContains(t, ts.UpdateConfiguration(t.Context()), "failed to stop the collector: refused")
+
+	ts.startAgain()
+	ts.expectSettings(newRules)
+	ts.expectState("", true)
+	ts.expectPass("")
+	ts.clickHouseM.ExpectQuery(queryTable).WithArgs("otel").WillReturnError(errors.New("connection refused"))
+	ts.expectStatus("RUNNING")
+	ts.supervisord.On("StopSupervisedService", "otel-collector").Return(nil).Once()
+	require.ErrorContains(t, ts.UpdateConfiguration(t.Context()), "connection refused")
+
+	ts.expectSettings(newRules)
+	ts.expectState("", true)
+	ts.expectPass("")
+	ts.expectStart(nil)
+	require.NoError(t, ts.UpdateConfiguration(t.Context()))
+
+	// It runs with the new rules now.
+	ts.startAgain()
+	ts.expectSettings(newRules)
+	ts.expectState("", true)
+	ts.expectPass("")
+	ts.clickHouseM.ExpectQuery(queryTable).WithArgs("otel").WillReturnError(errors.New("connection refused"))
+	require.EqualError(t, ts.UpdateConfiguration(t.Context()), "the collector waits for the logs table in ClickHouse: connection refused")
+}
+
+// A collector with the current mask rules goes on while ClickHouse is away, because it keeps the logs in its queue.
+func TestUpdateConfigurationKeepsACollectorWithTheSameRules(t *testing.T) {
+	t.Parallel()
+
+	for name, settings := range map[string]string{
+		"new pmm-managed": `{"otel":{"collector_enabled":true,"logs_retention_days":7}}`,
+		"new retention":   `{"otel":{"collector_enabled":true,"logs_retention_days":3}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			ts := newTestService(t)
+			ts.runs(t)
+			ts.startAgain()
+			for range 2 {
+				ts.expectSettings(settings)
+				ts.expectState("", true)
+				ts.expectPass("")
+				ts.clickHouseM.ExpectQuery(queryTable).WithArgs("otel").WillReturnError(errors.New("connection refused"))
+				require.EqualError(t, ts.UpdateConfiguration(t.Context()), "the collector waits for the logs table in ClickHouse: connection refused")
+			}
+
+			ts.expectSettings(settings)
+			ts.expectState("", true)
+			ts.expectPass("")
+			ts.expectStart(nil)
+			require.NoError(t, ts.UpdateConfiguration(t.Context()))
+		})
+	}
+}
+
+// A collector whose config nobody can read may run with any rules.
+func TestUpdateConfigurationStopsAnUnknownConfig(t *testing.T) {
+	t.Parallel()
+
+	for _, config := range []string{"stale", "a: [", ""} {
+		ts := newTestService(t)
+		ts.runs(t)
+		ts.writeConfig(t, config)
+		ts.expectSettings(enabledRow)
+		ts.expectState("", true)
+		ts.expectPass("")
+		ts.clickHouseM.ExpectQuery(queryTable).WithArgs("otel").WillReturnError(errors.New("connection refused"))
+		ts.expectStatus("RUNNING")
+		ts.supervisord.On("StopSupervisedService", "otel-collector").Return(nil).Once()
+		require.EqualError(t, ts.UpdateConfiguration(t.Context()), "the collector waits for the logs table in ClickHouse: connection refused")
+	}
 }
 
 func TestUpdateConfigurationRestartsAgainAfterFailedRestart(t *testing.T) {
