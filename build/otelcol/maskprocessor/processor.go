@@ -138,19 +138,18 @@ func (p *maskProcessor) value(v pcommon.Value, depth int) {
 
 func (p *maskProcessor) fields(m pcommon.Map, depth int, own ownFields) {
 	names, texts := make([]string, 0, m.Len()), make([]string, 0, m.Len())
+	// A name can be there twice, so Get isn't enough.
+	values := make([]pcommon.Value, 0, m.Len())
 	for name, v := range m.All() {
 		names = append(names, name)
+		values = append(values, v)
 		texts = append(texts, textOf(v))
 	}
 	secrets := p.masker.SecretFields(names, texts)
-	arguments := p.masker.Arguments(names, func(i int) []string {
-		v, _ := m.Get(names[i])
-		return wordsOf(v)
-	})
-	var i int
-	for name, v := range m.All() {
+	arguments := p.masker.Arguments(names, func(i int) []string { return wordsOf(values[i]) })
+	for i, v := range values {
 		switch {
-		case own.has(name, texts[i]):
+		case own.has(names[i], texts[i]):
 		case !secrets[i] && arguments[i] != nil:
 			p.arguments(v, arguments[i], depth)
 		case !secrets[i]:
@@ -158,7 +157,6 @@ func (p *maskProcessor) fields(m pcommon.Map, depth int, own ownFields) {
 		case v.Type() != pcommon.ValueTypeEmpty && (v.Type() != pcommon.ValueTypeStr || v.Str() != ""):
 			v.SetStr(mask.Mark)
 		}
-		i++
 	}
 }
 

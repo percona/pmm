@@ -241,6 +241,27 @@ func TestSplitCommands(t *testing.T) {
 	assert.Equal(t, map[string]any{"args": []any{[]any{"a"}, "-p" + mask.Mark}, "command": []any{"mysql"}}, got.Body().AsRaw())
 }
 
+// OTLP can have a name twice, which JSON of this test can't.
+func TestRepeatedNames(t *testing.T) {
+	t.Parallel()
+
+	const id = "4f3c1d20-8b1e-4c1a-9d3b-123456789012"
+	ld, err := (&plog.JSONUnmarshaler{}).UnmarshalLogs([]byte(`{"resourceLogs":[{"resource":{"attributes":[
+		{"key":"pmm.node_id","value":{"stringValue":"` + id + `"}},
+		{"key":"command","value":{"stringValue":"mysql"}},
+		{"key":"args","value":{"arrayValue":{"values":[{"stringValue":"-v"},{"stringValue":"-p` + leak + `"}]}}},
+		{"key":"args","value":{"arrayValue":{"values":[{"stringValue":"x"}]}}},
+		{"key":"args","value":{"stringValue":"-p` + leak + `"}}
+	]},"scopeLogs":[{"logRecords":[{"body":{"stringValue":"a"}}]}]}]}`))
+	require.NoError(t, err)
+	attributes := process(t, &Config{}, ld).ResourceLogs().At(0).Resource().Attributes()
+	var got []any
+	for _, v := range attributes.All() {
+		got = append(got, v.AsRaw())
+	}
+	assert.Equal(t, []any{id, "mysql", []any{"-v", "-p" + mask.Mark}, []any{"x"}, "-p" + mask.Mark}, got)
+}
+
 func TestNesting(t *testing.T) {
 	t.Parallel()
 
