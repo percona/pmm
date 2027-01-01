@@ -141,6 +141,9 @@ var samples = []string{
 	`exec {"args":["mysql","-uroot","-pSECRET"]} (pid 4)`, `{"args":["redis-cli","-a","SECRET"]} done`, `cmd=['redis-cli', '-a', 'SECRET'] failed`,
 	`argv: [curl, -s, -u, bob:SECRET] failed`, `argv: ["curl" "-u" "bob:SECRET"] failed`, "argv: [\n  \"mysql\",\n  \"-u\",\n  \"root\",\n  \"-pSECRET\"\n] failed",
 	`argv: ["mysql", "-e", "select a[1]", "-pSECRET"] failed`, `["/usr/bin/mysql","-uroot -pSECRET"] failed`, `[docker, exec, db1, mysql, -pSECRET] failed`,
+	"exec mysql [-pSECRET -uroot]", "mysqlsh [root:SECRETTOKEN@db1]", "mysqldump (-pSECRET)", "docker login [-p SECRET -u bob]",
+	`{"path":"/usr/bin/mysql","command":["-pSECRET"]}`, `{"name":"mysql","command":["-uroot","-pSECRET"]}`,
+	`level=error path=/usr/bin/mysql command="-uroot -pSECRET"`,
 	`run('mysql', '-uroot', '-pSECRET')`, `argv: [redis-cli,-a,SECRET] failed`, `["docker","login","-u","bob","-p","SECRET","registry"] failed`,
 	`argv: ["mysqldump", "--password", "SECRET"] failed`, `argv: ["ACL", "SETUSER", "bob", "on", ">SECRET"] failed`, `argv: ["SENTINEL", "SET", "db1", "auth-pass", "SECRET"] failed`,
 	// The name of the command and its arguments in two fields. TestSplitCommands has them as JSON.
@@ -152,11 +155,13 @@ var samples = []string{
 	"pt-table-checksum h=db1,P=3306,u=root,p=SECRET", "pt-online-schema-change --execute D=a,t=b,h=db1,u=root,p=SECRET", "pt-table-sync --execute h=db1 h=db2,p=SECRET",
 	"pt-table-checksum --recursion-method dsn=h=db1,D=percona,t=dsns,p=SECRET", "pt-archiver --source h=db1,D=a,t=b --dest p=SECRET", "pt-query-digest -pSECRET slow.log",
 	"pt-query-digest --user root -p SECRET", `["pt-table-sync","--execute","h=db1,u=root,p=SECRET"] failed`, "[pt-table-sync, h=db1, -pSECRET] failed",
+	"pt-table-checksum h=[fd00::5],P=3306,p=SECRET", "Cannot connect to h=[fd00::5],P=3306,p=SECRET", "[pt-table-sync,h=db1,p=SECRET] failed",
 	"Cannot connect to P=3306,h=db1,p=SECRET", "DBI connect(h=db1,u=root,p=SECRET) failed",
 	// MySQL Shell takes an address without a scheme.
-	"mysql -pargs=SECRET", "mysqlsh root:SECRET@localhost", "mysqlsh --uri root:SECRET@localhost:3306", "mysqlsh --uri=root:SECRET@localhost", "/usr/bin/mysqlsh --js 'root:SECRET@db1:3306/app'",
-	`mysqlsh -e "shell.connect('root:SECRET@db1')"`, `["mysqlsh","root:SECRET@localhost"] failed`, "[mysqlsh, root:SECRET@localhost] failed",
-	`{"cmd":"mysqlsh","args":["root:SECRET@localhost"]} failed`, "mysqlsh -u root -pSECRET", "mysqlsh -- util dump-instance x --uri app%40a:SECRET@db1",
+	"mysql -pargs=SECRET", "mysqlsh root:SECRETTOKEN@localhost", "mysqlsh --uri root:SECRETTOKEN@localhost:3306", "mysqlsh --uri=root:SECRETTOKEN@localhost",
+	"/usr/bin/mysqlsh --js 'root:SECRETTOKEN@db1:3306/app'",
+	`mysqlsh -e "shell.connect('root:SECRETTOKEN@db1')"`, `["mysqlsh","root:SECRETTOKEN@localhost"] failed`, "[mysqlsh, root:SECRETTOKEN@localhost] failed",
+	`{"cmd":"mysqlsh","args":["root:SECRETTOKEN@localhost"]} failed`, "mysqlsh -u root -pSECRET", "mysqlsh -- util dump-instance x --uri app%40a:SECRETTOKEN@db1",
 	// SQL.
 	"CREATE USER a IDENTIFIED BY 'SECRET'", `create user a identified by "SECRET"`, "ALTER USER a IDENTIFIED WITH caching_sha2_password BY 'SECRET'",
 	"CREATE USER a IDENTIFIED WITH mysql_native_password AS 'SECRET'", "CREATE USER a IDENTIFIED VIA ed25519 USING PASSWORD('SECRET')",
@@ -389,6 +394,10 @@ func TestText(t *testing.T) {
 		"PASSWORD=\"\"":                                          "PASSWORD=\"\"",
 		"mysql -u root -px -h db":                                "mysql -u root -p[REDACTED]",
 		"auth service password=abc at start":                     "auth service password=[REDACTED]",
+		"mysqlsh 'root:pa ss,\"x@h' --js":                        "mysqlsh 'root:[REDACTED]",
+		`mysqlsh root:pa\ ss@h --js`:                             "mysqlsh root:[REDACTED]",
+		"DSN p=abc,h=[fe80::1%eth0]":                             "DSN p=[REDACTED]",
+		"D=a,t=b,p=abc":                                          "D=a,t=b,p=[REDACTED]",
 		"auth service abc":                                       "auth [REDACTED]",
 		"token=abc\nnext line":                                   "token=[REDACTED]",
 		`{"password":"abc","user":"bob"}`:                        `{"password":"[REDACTED]","user":"bob"}`,
@@ -488,6 +497,9 @@ func TestSplitCommands(t *testing.T) {
 		"resource":        {"token-cleaner", []string{"-v", "2"}, []string{"-v", "2"}},
 		"own secret":      {"run", []string{"--token", "hunter2"}, []string{"--token", Mark}},
 		"JSON in a text":  {"mysql", `{"password":"hunter2","a":1}`, `{"password":"[REDACTED]","a":1}`},
+		"two secrets":     {[]string{"curl"}, []string{"-H", "Authorization: Bearer hunter2", "-u", "bob:hunter2", "http://a"}, []string{"-H", "Authorization: " + Mark, "-u", Mark}},
+		"two passwords":   {"mysql", []string{"--password=hunter2", "-phunter2"}, []string{"--password=" + Mark, "-p" + Mark}},
+		"two in a text":   {"curl", "-H 'Cookie: hunter2' -u bob:hunter2", "-H 'Cookie: " + Mark},
 		"nested":          {"mysql", []any{map[string]any{"password": "hunter2"}, "-h"}, []any{map[string]any{"password": Mark}, "-h"}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -505,7 +517,7 @@ func TestSplitCommands(t *testing.T) {
 				{"executable", "argv"},
 				{"z.cmd", "a.command_args"},
 				{"process.executable.path", "process.command_args"},
-				{"name", "commandArgs"},
+				{"process.executable.name", "commandArgs"},
 			} {
 				text := asJSON(t, fields{names[0]: tc.command, names[1]: tc.args, "n": 1})
 				want := asJSON(t, fields{names[0]: command, names[1]: tc.want, "n": 1})
@@ -516,6 +528,32 @@ func TestSplitCommands(t *testing.T) {
 		})
 	}
 	assert.JSONEq(t, `{"cmd":"mysql","params":"-p`+Mark+`","args":["-p`+Mark+`"]}`, m.Text(`{"cmd":"mysql","params":"-phunter2","args":["-phunter2"]}`))
+}
+
+// A name or a file is the command only when nothing else is, and an option follows.
+func TestCommandsWithANameOnly(t *testing.T) {
+	t.Parallel()
+
+	m := newMasker(t, Config{})
+	for text, want := range map[string]string{
+		`{"name":"mysql","args":["-uroot","-phunter2"]}`:                        `{"name":"mysql","args":["-uroot","-p[REDACTED]"]}`,
+		`{"args":"-phunter2","name":"mysql"}`:                                   `{"args":"-p[REDACTED]","name":"mysql"}`,
+		`{"name":"app","command":["mysql"],"args":["app","-phunter2"]}`:         `{"name":"app","command":["mysql"],"args":["app","-p[REDACTED]"]}`,
+		`{"Name":"/db1","Path":"/usr/bin/mysql","Args":["app","-phunter2"]}`:    `{"Name":"/db1","Path":"/usr/bin/mysql","Args":["app","-p[REDACTED]"]}`,
+		`{"name":"mysql","command":["mkdir","-p","/var/lib/mysql/conf.d"]}`:     "",
+		`{"name":"mysqlsh","args":["root:hunter2@db1"]}`:                        `{"name":"mysqlsh","args":["root:[REDACTED]"]}`,
+		`{"name":"curl","args":["https://h/x","-u","bob:hunter2"]}`:             `{"name":"curl","args":["https://h/x","-u","[REDACTED]"]}`,
+		`{"path":"/var/lib/mysql","cmd":"mkdir -p /srv/a"}`:                     "",
+		`run {"name":"mysql","command":["mkdir","-p","/srv/a"]} failed`:         "",
+		`run {"name":"mysql","args":["app","-phunter2"]} failed`:                `run {"name":"mysql","args":["app","-p[REDACTED]`,
+		`run {"name":"mysql","args":["-phunter2"]} failed`:                      `run {"name":"mysql","args":["-p[REDACTED]`,
+		`{\"name\":\"mysql\",\"command\":[\"mkdir\",\"-p\",\"/srv/a\"]} failed`: "",
+	} {
+		if want == "" {
+			want = text
+		}
+		assert.Equal(t, want, m.Text(text))
+	}
 }
 
 func TestIsSecretName(t *testing.T) {

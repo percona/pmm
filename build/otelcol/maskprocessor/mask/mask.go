@@ -87,6 +87,7 @@ func New(cfg Config) (*Masker, error) {
 		m.rules = append(m.rules, rule{words: []string{n.word}, find: n.find})
 	}
 	m.rules = append(m.rules, rule{words: []string{"name", "key"}, find: m.findNamedValue})
+	m.rules = append(m.rules, commandRules...)
 	m.rules = append(m.rules, builtInRules...)
 	m.triggers = newTriggers(m.rules)
 	return m, nil

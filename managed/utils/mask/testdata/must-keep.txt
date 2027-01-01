@@ -118,3 +118,12 @@ prob: p=0.05, h=3
 GET /search?p=2&h=3
 top=5,ip=10.0.0.1,h=db1
 p=1,q=2,r=3
+msg="mysqlsh dump finished" time=2026-12-31T10:00:01Z account=backup@localhost duration=4s
+{"log":"mysqlsh dump finished","time":"2026-12-31T10:00:01Z","account":"backup@localhost"}
+mysqlsh util:dump finished for backup@localhost
+[812] u=app,d=shop,p=812 ERROR: relation does not exist
+metrics: p=99,D=120ms,qps=500
+latency p=99,D=120ms
+latency p=99,h=2,qps=500
+node pt-cluster healthy, latency p=99 ms
+login ok (-provisioned) for user bob

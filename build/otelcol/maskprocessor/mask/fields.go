@@ -74,62 +74,80 @@ func (m *Masker) Arguments(names []string, words func(i int) []string) map[int][
 	// An object that isn't a command can have any number of these names.
 	const maxFields, maxCommandLength = 4, 4096
 
-	var commands, arguments []int
+	// A path or a name can be the one of something else, such as a container.
+	var commands, titles, arguments []int
 	for i, name := range names {
 		if len(name) > maxNameLength {
 			continue
 		}
 		word := fieldWord(name)
 		switch word {
-		case "command", "cmd", "path", "entrypoint", "exe", "exec", "executable", "program", "binary", "comm", "name", "file":
+		case "command", "cmd", "entrypoint", "exe", "exec", "executable", "program", "binary", "comm":
 			commands = append(commands, i)
+		case "path", "name", "file":
+			if strings.HasSuffix(lower(name), "executable.name") {
+				commands = append(commands, i)
+			} else {
+				titles = append(titles, i)
+			}
 		}
 		switch word {
 		case "args", "argv", "arg", "arguments", "commandargs", "cmdargs", "cmdline", "commandline", "command", "cmd", "params", "parameters", "options", "opts", "flags":
 			arguments = append(arguments, i)
 		}
 	}
+	if len(arguments) == 0 {
+		return nil
+	}
+
+	all := slices.Concat(commands, titles)
 	res := make(map[int][]string)
 	for _, a := range arguments[:min(len(arguments), maxFields)] {
-		for _, c := range commands[:min(len(commands), maxFields)] {
-			if a == c {
+		items := words(a)
+		if len(items) == 0 {
+			continue
+		}
+		fields := all
+		if slices.Contains(commands, a) && !strings.HasPrefix(items[0], "-") {
+			// This field has a command of its own.
+			fields = commands
+		}
+		for _, c := range fields[:min(len(fields), maxFields)] {
+			text := strings.Join(words(c), " ")
+			if c == a || text == "" || len(text) > maxCommandLength {
 				continue
 			}
-			command := strings.Join(words(c), " ")
-			items := words(a)
-			if command == "" || len(command) > maxCommandLength || len(items) == 0 {
-				continue
-			}
-			old, ok := res[a]
-			if ok {
-				items = old
-			}
-			cut := m.cutArguments(command, items)
+			cut := m.cutArguments(text, items)
 			if cut != nil {
-				res[a] = cut
+				items, res[a] = cut, cut
 			}
 		}
 	}
 	return res
 }
 
-// cutArguments returns the items up to the secret that they have behind the command, or nil when they have none that they
-// don't have alone too.
+// cutArguments returns the items up to the secret that they have because of the command, or nil when they have none.
 func (m *Masker) cutArguments(command string, items []string) []string {
+	// How far the end of the command reaches: "AUTH" and "ACL" make the next words a secret.
+	const near = 1024
+
 	alone := strings.Join(items, " ")
 	text := command + " " + alone
-	at := m.firstSecret(text)
-	if at == len(text) {
-		return nil
+	start := len(command) + 1
+	end := min(len(text), start+near)
+	at := m.firstSecret(text[:end])
+	if at == end || at >= start+m.firstSecret(text[start:end]) {
+		// Another secret in front doesn't hide the one of an option.
+		at = commandMasker.firstSecret(text)
 	}
-	at -= len(command) + 1
-	if at < 0 {
+	switch {
+	case at == len(text):
+		return nil
+	case at < start:
 		return []string{Mark}
+	default:
+		return cut(items, at-start)
 	}
-	if at >= m.firstSecret(alone) {
-		return nil
-	}
-	return cut(items, at)
 }
 
 // cut masks the items from a place in their text on, in which a blank stands between two items.
