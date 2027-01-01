@@ -192,6 +192,7 @@ PMM can't recognize a secret that nothing marks. The following secrets stay read
 - Secrets with only a space or a tab between the name and the value, such as `password abc`
 - Values in SQL statements that aren't listed here, such as `INSERT INTO users (name, password) VALUES (...)`
 - Arguments of a command in a field before the command, such as `{"args": ["-p..."], "command": "mysql"}`, if text follows the JSON object
+- In MySQL Shell, the `\connect user:...@host` command at its prompt, and a password without quotes that has a space and a word such as `for` in it, such as `mysqlsh root:one for all@db1`
 - Tokens of other services, and AWS secret keys without their name
 - The later lines of a private key, if the sender makes a log line of each
 
