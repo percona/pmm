@@ -458,7 +458,8 @@
                                 "type": "mysql",
                                 "variableName": "service_id"
                             },
-                            "refId": "A"
+                            "refId": "A",
+                            "serviceId": "$service_id"
                         }
                     ],
                     "title": "Service Summary",
@@ -5389,13 +5390,9 @@
                 "useTags": false
             },
             {
-                "current": {
-                    "selected": false,
-                    "text": "/service_id/a9cecc72-2add-4c24-a47c-2dd2dec8f02c",
-                    "value": "/service_id/a9cecc72-2add-4c24-a47c-2dd2dec8f02c"
-                },
+                "current": {},
                 "datasource": "Metrics",
-                "definition": "label_values(mysql_up{service_name=~\"$service_name\"}, service_id)",
+                "definition": "query_result(topk(1, max by (service_id) (tlast_over_time(up{service_name=\"$service_name\"}[1d] @ now()))))",
                 "hide": 2,
                 "includeAll": false,
                 "label": "Service_ID",
@@ -5403,12 +5400,12 @@
                 "name": "service_id",
                 "options": [],
                 "query": {
-                    "query": "label_values(mysql_up{service_name=~\"$service_name\"}, service_id)",
+                    "query": "query_result(topk(1, max by (service_id) (tlast_over_time(up{service_name=\"$service_name\"}[1d] @ now()))))",
                     "refId": "Metrics-service_id-Variable-Query"
                 },
                 "refresh": 2,
-                "regex": "",
-                "skipUrlSync": false,
+                "regex": "/service_id=\"([^\"]+)\"/",
+                "skipUrlSync": true,
                 "sort": 5,
                 "tagValuesQuery": "",
                 "tagsQuery": "",

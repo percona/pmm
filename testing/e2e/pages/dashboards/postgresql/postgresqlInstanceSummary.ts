@@ -46,7 +46,9 @@ export default class PostgresqlInstanceSummary implements DashboardInterface {
   ];
   noDataMetrics: string[] = [];
   serviceSummaryReport = {
+    communityVersion: /^\s*Version\s+: PostgreSQL [\d.]+ on /m,
     databaseRow: (database: string) => new RegExp(`##### --- Databases --- ####[^#]*\\| ${database} +\\|`),
+    perconaServerVersion: /^\s*Version\s+: PostgreSQL [\d.]+ - Percona Server for PostgreSQL /m,
     portAndDataDirectoryHeading: '##### --- Database Port and Data_Directory --- ####',
   };
 }

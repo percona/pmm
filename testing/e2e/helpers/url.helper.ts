@@ -5,6 +5,7 @@ interface BuildUrlParameters {
   schema?: string;
   environment?: string;
   nodeName?: string;
+  serviceId?: string;
   serviceName?: string | string[];
   replicationSet?: string;
   refresh?: string;
@@ -35,6 +36,9 @@ export default class UrlHelper {
           break;
         case 'nodeName':
           queryParams['var-node_name'] = parameters[key];
+          break;
+        case 'serviceId':
+          queryParams['var-service_id'] = parameters[key];
           break;
         case 'serviceName':
           queryParams['var-service_name'] = parameters[key];
