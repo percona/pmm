@@ -125,7 +125,7 @@ SUM(num_queries) AS num_queries,
         SUM({{ $col }}) AS {{ $col }},
     {{ end }}
 {{ end }}
-count(DISTINCT dimension) AS total_rows
+count() OVER () AS total_rows
 FROM metrics
 WHERE period_start >= :period_start_from AND period_start <= :period_start_to
 {{ if .Search }}
@@ -280,6 +280,21 @@ func (r *Reporter) Select(ctx context.Context, periodStartFromSec, periodStartTo
 	err = rows.Err()
 	if err != nil {
 		return nil, fmt.Errorf("DimensionReport rows error: %w", err)
+	}
+
+	switch {
+	case len(results) > 1:
+		total["total_rows"] = results[1]["total_rows"]
+	case offset > 0:
+		// A page past the end has no row that carries the number of groups.
+		firstPage, err := r.Select(ctx, periodStartFromSec, periodStartToSec, dimensions, labels,
+			group, group, search, 0, 1, nil, nil, nil)
+		if err != nil {
+			return nil, err
+		}
+		total["total_rows"] = firstPage[0]["total_rows"]
+	default:
+		total["total_rows"] = uint64(0)
 	}
 	return results, nil
 }
