@@ -23,6 +23,9 @@ import (
 	"fmt"
 	"time"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
 	"github.com/percona/pmm/managed/models"
 )
 
@@ -40,12 +43,28 @@ func refreshRetryWindowOpen(run *extensionsBootstrapRun, now time.Time) bool {
 	return now.Sub(*run.FinishedAt) < bootstrapInventoryRefreshWindow
 }
 
+// unknownRunSecretsWait is how long PMM Extensions answers 404 for a run, tick after tick, before its secrets go.
+const unknownRunSecretsWait = 24 * time.Hour
+
 const (
 	bootstrapMongoDBUsername = "pmm"
 	createAdminUserStep      = "create_admin_user"
+	distributeKeyFileStep    = "distribute_keyfile"
+	createMonitoringUserStep = "create_pmm_monitoring_user"
 )
 
-var errAdminPasswordGone = errors.New("the administrator password is not stored")
+// runSecretSteps hand a run's generated keyFile or monitoring password to its hosts.
+var runSecretSteps = []string{distributeKeyFileStep, createMonitoringUserStep}
+
+var (
+	errAdminPasswordGone = errors.New("the administrator password is not stored")
+	errRunSecretGone     = errors.New("the keyFile and monitoring password are not stored, and a host has already received them")
+)
+
+// secretGone reports whether a step's stored secret is gone for good, so no later tick can dispatch it.
+func secretGone(err error) bool {
+	return errors.Is(err, errAdminPasswordGone) || errors.Is(err, errRunSecretGone)
+}
 
 // Base64-encoded, the keyFile stays within MongoDB's 6-1024 character range.
 const (
@@ -57,6 +76,8 @@ const (
 // Each tick re-reads run state from PMM Extensions, so a new leader after a failover resumes where the last stopped.
 func (s *Service) RunBootstrapStepper(ctx context.Context) {
 	ctx = asService(ctx)
+	// A replica that regains leadership waits out unknown runs from scratch.
+	s.unknownRuns = nil
 	ticker := time.NewTicker(bootstrapPollInterval)
 	defer ticker.Stop()
 
@@ -86,18 +107,91 @@ func (s *Service) stepBootstrapRuns(ctx context.Context) {
 		return
 	}
 
+	stepped := make(map[string]struct{})
+	listed := true
 	for _, runStatus := range [...]string{bootstrapRunRunning, bootstrapRunSucceeded} {
 		runs, err := s.bootstrap.listRuns(ctx, runStatus, 0)
 		if err != nil {
 			s.l.Warnf("failed to list %s bootstrap runs: %s", runStatus, err)
+			listed = false
 			continue
 		}
 		for _, run := range runs {
 			if _, done := registered[run.ID]; done {
 				continue
 			}
+			stepped[run.ID] = struct{}{}
 			s.stepBootstrapRun(ctx, run.ID)
 		}
+	}
+	// A listed run is known to PMM Extensions, so its wait starts over even on a tick that skips the sweep.
+	for runID := range stepped {
+		delete(s.unknownRuns, runID)
+	}
+	// A failed list leaves runs unstepped, so dropLeftoverRunSecrets would fetch each in-flight run on its own.
+	if listed {
+		s.dropLeftoverRunSecrets(ctx, registered, stepped)
+	}
+}
+
+// dropLeftoverRunSecrets deletes the stored secrets of registered, spent or long-unknown runs this tick did not step.
+func (s *Service) dropLeftoverRunSecrets(ctx context.Context, registered, stepped map[string]struct{}) {
+	runIDs, err := models.FindOmBootstrapSecretRunIDs(s.db.Querier)
+	if err != nil {
+		s.l.Warnf("failed to list the bootstrap runs with stored secrets: %s", err)
+		return
+	}
+
+	unknown := make(map[string]time.Time)
+	for _, runID := range runIDs {
+		if _, ok := stepped[runID]; ok {
+			continue
+		}
+		if _, ok := registered[runID]; ok {
+			s.dropRunSecrets(runID)
+			continue
+		}
+		run, err := s.bootstrap.getRun(ctx, runID)
+		if status.Code(err) == codes.NotFound {
+			// Earlier lookups in this sweep can be slow, so the wait is timed from this answer.
+			now := time.Now()
+			since, seen := s.unknownRuns[runID]
+			if !seen {
+				since = now
+				s.l.Warnf("bootstrap run %s: PMM Extensions does not know this run; deleting its stored secrets if it still does not in %.0f hours",
+					runID, unknownRunSecretsWait.Hours())
+			}
+			if now.Sub(since) >= unknownRunSecretsWait {
+				err = models.DeleteOmBootstrapSecret(s.db.Querier, runID)
+				if err == nil {
+					s.l.Infof("bootstrap run %s: PMM Extensions has not known this run for %.0f hours; deleted its stored secrets",
+						runID, unknownRunSecretsWait.Hours())
+					continue
+				}
+				s.l.Warnf("bootstrap run %s: failed to delete its stored secrets: %s", runID, err)
+			}
+			unknown[runID] = since
+			continue
+		}
+		if err != nil {
+			s.l.Debugf("bootstrap run %s: failed to fetch to check its stored secrets: %s", runID, err)
+			if since, seen := s.unknownRuns[runID]; seen {
+				unknown[runID] = since
+			}
+			continue
+		}
+		if runSecretsSpent(*run) {
+			s.dropRunSecrets(runID)
+		}
+	}
+	// Only a 404 or a failed fetch carries a run's wait into the next sweep.
+	s.unknownRuns = unknown
+}
+
+func (s *Service) dropRunSecrets(runID string) {
+	err := models.DeleteOmBootstrapSecret(s.db.Querier, runID)
+	if err != nil {
+		s.l.Warnf("bootstrap run %s: failed to delete its stored secrets: %s", runID, err)
 	}
 }
 
@@ -108,7 +202,9 @@ func (s *Service) stepBootstrapRun(ctx context.Context, runID string) {
 		return
 	}
 
-	if adminPasswordSpent(*run) {
+	if runSecretsSpent(*run) {
+		s.dropRunSecrets(run.ID)
+	} else if adminPasswordSpent(*run) {
 		err = models.ClearOmBootstrapAdminPassword(s.db.Querier, run.ID)
 		if err != nil {
 			s.l.Warnf("bootstrap run %s: failed to clear the administrator password: %s", run.ID, err)
@@ -143,8 +239,13 @@ func (s *Service) advanceRunningRun(ctx context.Context, run *extensionsBootstra
 	}
 
 	for _, host := range run.Hosts {
-		if action := nextHostAction(host); action != nil {
-			s.dispatchHost(ctx, run, host.Host, action.name)
+		action := nextHostAction(host)
+		if action == nil {
+			continue
+		}
+		if s.dispatchHost(ctx, run, host.Host, action.name) {
+			// The snapshot predates the cancel, so nothing else may start on this tick.
+			return
 		}
 	}
 	if action := nextRunStepAction(*run); action != nil {
@@ -159,20 +260,26 @@ func (s *Service) advanceRunningRun(ctx context.Context, run *extensionsBootstra
 	}
 }
 
-func (s *Service) dispatchHost(ctx context.Context, run *extensionsBootstrapRun, host, stepName string) {
-	params, err := s.paramsForStep(ctx, run.ID, stepName)
+// dispatchHost dispatches stepName on host, and reports whether it asked PMM Extensions to cancel the run instead.
+func (s *Service) dispatchHost(ctx context.Context, run *extensionsBootstrapRun, host, stepName string) bool {
+	params, err := s.paramsForStep(ctx, run, stepName)
+	if secretGone(err) {
+		s.abandonRun(ctx, run.ID, err.Error())
+		return true
+	}
 	if err != nil {
 		s.l.Warnf("bootstrap run %s: failed to prepare %s on %s: %s", run.ID, stepName, host, err)
-		return
+		return false
 	}
 	_, err = s.bootstrap.dispatchStep(ctx, run.ID, host, stepName, params)
 	if err != nil {
 		s.l.Warnf("bootstrap run %s: failed to dispatch %s on %s: %s", run.ID, stepName, host, err)
 	}
+	return false
 }
 
 func (s *Service) dispatchFinalize(ctx context.Context, run *extensionsBootstrapRun, host, stepName string) {
-	params, err := s.paramsForStep(ctx, run.ID, stepName)
+	params, err := s.paramsForStep(ctx, run, stepName)
 	if err != nil {
 		s.l.Warnf("bootstrap run %s: failed to prepare finalize step %s on %s: %s", run.ID, stepName, host, err)
 		return
@@ -191,8 +298,8 @@ func (s *Service) dispatchRollback(ctx context.Context, run *extensionsBootstrap
 }
 
 func (s *Service) dispatchRunStep(ctx context.Context, run *extensionsBootstrapRun, stepName string) {
-	params, err := s.paramsForStep(ctx, run.ID, stepName)
-	if errors.Is(err, errAdminPasswordGone) {
+	params, err := s.paramsForStep(ctx, run, stepName)
+	if secretGone(err) {
 		// No later tick can recover it, and the run must not stay up with authorization off.
 		s.abandonRun(ctx, run.ID, err.Error())
 		return
@@ -214,13 +321,20 @@ func (s *Service) finishBootstrapRun(ctx context.Context, run *extensionsBootstr
 	}
 }
 
-// completeSucceededRun registers a succeeded run's hosts with PMM, then marks the run registered once the
-// inventory app shows a service on each host or bootstrapInventoryRefreshWindow has passed.
+// completeSucceededRun blanks a succeeded run's keyFile and registers its hosts with PMM, then marks the run
+// registered once the inventory app shows a service on each host or bootstrapInventoryRefreshWindow has passed.
 func (s *Service) completeSucceededRun(ctx context.Context, run *extensionsBootstrapRun) {
 	secret, err := models.FindOmBootstrapSecretByRunID(s.db.Querier, run.ID)
 	if err != nil {
 		s.l.Warnf("bootstrap run %s: succeeded but has no stored secret to register with: %s", run.ID, err)
 		return
+	}
+	if secret.KeyFile.Reveal() != "" {
+		// No step runs after success, and registration needs only the monitoring user.
+		err = models.ClearOmBootstrapKeyFile(s.db.Querier, run.ID)
+		if err != nil {
+			s.l.Warnf("bootstrap run %s: failed to clear the keyFile: %s", run.ID, err)
+		}
 	}
 	environment, cluster := s.bootstrapRunConfigLabels(run.ID)
 
@@ -267,25 +381,28 @@ func (s *Service) completeSucceededRun(ctx context.Context, run *extensionsBoots
 	err = models.MarkOmBootstrapRunRegistered(s.db.Querier, run.ID)
 	if err != nil {
 		s.l.Warnf("bootstrap run %s: registered every host, but failed to record it: %s", run.ID, err)
+		return
 	}
+	// Nothing reads a registered run's secret; if this delete fails, the next tick's dropLeftoverRunSecrets retries it.
+	s.dropRunSecrets(run.ID)
 }
 
-func (s *Service) paramsForStep(ctx context.Context, runID, stepName string) (map[string]string, error) {
+func (s *Service) paramsForStep(ctx context.Context, run *extensionsBootstrapRun, stepName string) (map[string]string, error) {
 	switch stepName {
-	case "distribute_keyfile":
-		secret, err := s.ensureBootstrapSecret(ctx, runID)
+	case distributeKeyFileStep:
+		secret, err := s.ensureBootstrapSecret(ctx, run)
 		if err != nil {
 			return nil, err
 		}
 		return map[string]string{"key_file_content": secret.KeyFile.Reveal()}, nil
-	case "create_pmm_monitoring_user":
-		secret, err := s.ensureBootstrapSecret(ctx, runID)
+	case createMonitoringUserStep:
+		secret, err := s.ensureBootstrapSecret(ctx, run)
 		if err != nil {
 			return nil, err
 		}
 		return map[string]string{"username": secret.MongoDBUsername.Reveal(), "password": secret.MongoDBPassword.Reveal()}, nil
 	case createAdminUserStep:
-		secret, err := models.FindOmBootstrapSecretByRunID(s.db.Querier, runID)
+		secret, err := models.FindOmBootstrapSecretByRunID(s.db.Querier, run.ID)
 		if errors.Is(err, models.ErrNotFound) {
 			return nil, errAdminPasswordGone
 		}
@@ -301,25 +418,29 @@ func (s *Service) paramsForStep(ctx context.Context, runID, stepName string) (ma
 	}
 }
 
-// ensureBootstrapSecret returns runID's stored secret, generating it on first use.
-// If two ticks race to create it, the losing insert returns the winner's secret.
-func (s *Service) ensureBootstrapSecret(_ context.Context, runID string) (*models.OmBootstrapSecret, error) {
-	secret, err := models.FindOmBootstrapSecretByRunID(s.db.Querier, runID)
+// ensureBootstrapSecret returns run's stored secret, generating it while no host has received one.
+func (s *Service) ensureBootstrapSecret(_ context.Context, run *extensionsBootstrapRun) (*models.OmBootstrapSecret, error) {
+	secret, err := models.FindOmBootstrapSecretByRunID(s.db.Querier, run.ID)
 	if err == nil {
 		return secret, nil
 	}
 	if !errors.Is(err, models.ErrNotFound) {
 		return nil, fmt.Errorf("failed to look up the stored secret: %w", err)
 	}
+	// A new keyFile or password would not match the ones those hosts already hold.
+	if runSecretHandedOut(*run) {
+		return nil, errRunSecretGone
+	}
 
 	created, err := newBootstrapSecret()
 	if err != nil {
 		return nil, err
 	}
-	created.RunID = runID
+	created.RunID = run.ID
 	err = models.CreateOmBootstrapSecret(s.db.Querier, created)
 	if err != nil {
-		existing, findErr := models.FindOmBootstrapSecretByRunID(s.db.Querier, runID)
+		// Two ticks can race to create it; the losing insert returns the winner's secret.
+		existing, findErr := models.FindOmBootstrapSecretByRunID(s.db.Querier, run.ID)
 		if findErr == nil {
 			return existing, nil
 		}

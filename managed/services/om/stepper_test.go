@@ -73,7 +73,7 @@ func TestAdminUserCredentials(t *testing.T) {
 		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
 			WithBootstrapSource(stub.server.URL, "test-token")
 
-		params, err := svc.paramsForStep(asService(t.Context()), "run-abc", createAdminUserStep)
+		params, err := svc.paramsForStep(asService(t.Context()), &extensionsBootstrapRun{ID: "run-abc"}, createAdminUserStep)
 		require.NoError(t, err)
 		assert.Equal(t, map[string]string{"username": "dba", "password": "chosen-secret"}, params)
 
@@ -83,7 +83,7 @@ func TestAdminUserCredentials(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, secret.AdminPassword)
 		assert.Equal(t, "monitoring-secret", secret.MongoDBPassword.Reveal(), "the exporter still needs its own password")
-		_, err = svc.paramsForStep(asService(t.Context()), "run-abc", createAdminUserStep)
+		_, err = svc.paramsForStep(asService(t.Context()), &extensionsBootstrapRun{ID: "run-abc"}, createAdminUserStep)
 		require.ErrorIs(t, err, errAdminPasswordGone)
 	})
 
@@ -365,7 +365,7 @@ func TestCompleteSucceededRun(t *testing.T) {
 		assert.Equal(t, "/api/apps/om_inventory/hosts", stub.calls[0].path)
 	})
 
-	t.Run("registers each host on the run's port and records the run, so the sweep stops revisiting it", func(t *testing.T) {
+	t.Run("registers each host on the run's port, records the run so the sweep stops revisiting it, and deletes its secret", func(t *testing.T) {
 		db := storeTestDB(t)
 		node00, _ := registerTestNode(t, db, "node00")
 		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, &models.OmBootstrapSecret{
@@ -401,6 +401,8 @@ func TestCompleteSucceededRun(t *testing.T) {
 		registered, err := models.FindRegisteredOmBootstrapRunIDs(db.Querier)
 		require.NoError(t, err)
 		assert.Contains(t, registered, "run-abc")
+		_, err = models.FindOmBootstrapSecretByRunID(db.Querier, "run-abc")
+		require.ErrorIs(t, err, models.ErrNotFound, "nothing reads a registered run's secret")
 	})
 
 	t.Run("leaves a run whose host the inventory app has not seen for the next tick", func(t *testing.T) {
