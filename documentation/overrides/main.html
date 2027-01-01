@@ -1,6 +1,10 @@
 {# Import the theme's layout. #}
 {% extends "base.html" %}
 
+{% if page and page.file and page.file.src_uri == "search-results.md" %}
+  {% set _ = page.meta.update({"hide": ["navigation", "toc"], "robots": "noindex"}) %}
+{% endif %}
+
 {% block site_meta %}
   {{ super() }}
   <script>
@@ -51,6 +55,9 @@
                  {% set title = title ~ " - " ~ page.meta.title %}
                  {% elif page and page.title and not page.is_homepage %}
                  {% set title = title ~ " - " ~ page.title %}
+                 {% endif %}
+                 {% if page and page.meta and page.meta.robots %}
+                   <meta name="robots" content="{{ page.meta.robots }}" />
                  {% endif %}
                  <meta property="og:type" content="website" />
                  <meta property="og:title" content="{{ title }}" />
