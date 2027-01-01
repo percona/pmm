@@ -10,7 +10,7 @@ Before you start, make sure you have:
 
 - PMM Server 3.12.0 or later.
 - PMM Client on each host where mongot runs, [connected to PMM Server](../index.md). If mongot runs in a container, run PMM Client next to it, for example as a sidecar.
-- The MongoDB service of each `mongod` that mongot serves, [added to PMM](mongodb.md#step-3-add-mongodb-service-to-pmm).
+- The MongoDB service of each `mongod` that mongot serves, [added to PMM](mongodb.md#step-2-add-mongodb-service-to-pmm).
 
 ## Turn on mongot metrics
 
