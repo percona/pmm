@@ -716,6 +716,52 @@ func TestArguments(t *testing.T) {
 	names[0] = "args"
 	assert.Equal(t, map[int][]string{0: {Mark}}, arguments(names...))
 	assert.Empty(t, arguments(names[:201]...))
+
+	// So are more than a few arguments of a long command.
+	names = []string{"name", "a_args", "b_args", "c_args", "d_args", "e_args"}
+	words = [][]string{{strings.Repeat("a", 401)}, {"a"}, {"b"}, {"c"}, {"d"}, {"e"}}
+	assert.Equal(t, map[int][]string{1: {Mark}, 2: {Mark}, 3: {Mark}, 4: {Mark}, 5: {Mark}}, arguments(names...))
+	assert.Empty(t, arguments(names[:5]...))
+	words[5] = nil
+	assert.Empty(t, arguments(names...))
+	words[0], words[5] = []string{strings.Repeat("a", 400)}, []string{"e"}
+	assert.Empty(t, arguments(names...))
+	// A command that can be arguments too isn't read with itself.
+	names[0], words[0] = "command", []string{strings.Repeat("a", 3000)}
+	assert.Empty(t, arguments(names[:5]...))
+	assert.Len(t, arguments(names...), 6)
+}
+
+// The rules read a command together with each field of its arguments, which must not cost more for each one.
+func TestLongArguments(t *testing.T) {
+	t.Parallel()
+
+	const lineLength, limit = longLine / 4, 5 * time.Second
+	m := newMasker(t, Config{})
+	// Many short objects, and one that is as long as the line.
+	for _, length := range []int{100, 400, 1000, 4000, lineLength} {
+		for _, fields := range []int{4, 5, 20, 200} {
+			for _, word := range []string{"password ", "a:b@tcp secret ", "mysql -x "} {
+				t.Run(fmt.Sprintf("%s%d %d", word, length, fields), func(t *testing.T) {
+					t.Parallel()
+
+					command := strings.Repeat(word, min(length, lineLength)/len(word))
+					for _, object := range []string{
+						`{"name":"` + command + `"` + strings.Repeat(`,"k_options":"x"`, fields) + `},`,
+						`{"n":1` + strings.Repeat(`,"cmd":"`+command[:len(command)/fields]+`"`, fields) + `},`,
+					} {
+						text := "[" + strings.TrimSuffix(strings.Repeat(object, max(lineLength/len(object), 1)), ",") + "]"
+						start := time.Now()
+						m.Text(text)
+						assert.Less(t, time.Since(start), limit)
+					}
+				})
+			}
+		}
+	}
+	start := time.Now()
+	m.Text(`{"n":1` + strings.Repeat(`,"cmd":"a"`, longLine/10) + `}`)
+	assert.Less(t, time.Since(start), limit)
 }
 
 func TestList(t *testing.T) {

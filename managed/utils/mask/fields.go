@@ -61,39 +61,54 @@ var (
 // shows only with the command in another field: {"command": ["mysql"], "args": ["-px"]}. The function returns the words of a
 // field: one for a text, and none for a value that is neither a text nor a list.
 func (m *Masker) Arguments(names []string, words func(i int) []string) map[int][]string {
-	// An object that isn't a command can have any number of these names. Its arguments are hidden then.
-	const maxPairs = 200
+	// An object that isn't a command can have any number of these names, and the commands are read again with each field of
+	// arguments. The arguments are hidden when there are too many pairs, or when long commands are read more than a few times.
+	const maxPairs, maxTimes, maxRead = 200, 4, 2000
 
 	var commands, arguments []int
+	// How long the commands are, how many fields of arguments have a text, and what they have of the commands themselves.
+	var length, filled, own int
+	texts := make([]string, len(names))
 	for i, name := range names {
 		name = fieldSigns.Replace(name)
-		if commandField.MatchString(name) {
-			commands = append(commands, i)
+		isCommand, isArgument := commandField.MatchString(name), argumentField.MatchString(name)
+		if isCommand || isArgument {
+			texts[i] = strings.Join(words(i), " ")
 		}
-		if argumentField.MatchString(name) {
+		if isCommand {
+			commands = append(commands, i)
+			length += len(texts[i])
+		}
+		if isArgument {
 			arguments = append(arguments, i)
+			if texts[i] != "" {
+				filled++
+			}
+			if isCommand {
+				own += len(texts[i])
+			}
 		}
 	}
+	hide := len(commands)*len(arguments) > maxPairs || filled*length-own > max(maxTimes*length, maxRead)
+
 	res := make(map[int][]string)
 	for _, i := range arguments {
-		items := words(i)
-		text := strings.Join(items, " ")
-		if text == "" {
+		if texts[i] == "" {
 			continue
 		}
-		if len(commands)*len(arguments) > maxPairs {
+		if hide {
 			res[i] = []string{Mark}
 			continue
 		}
-		var command []string
+		var command strings.Builder
 		for _, c := range commands {
 			if c != i {
-				command = append(command, words(c)...)
+				command.WriteString(texts[c] + " ")
 			}
 		}
-		end := m.argumentStart(strings.Join(command, " ")+" ", text)
-		if end < len(text) {
-			res[i] = cut(items, end)
+		end := m.argumentStart(command.String(), texts[i])
+		if end < len(texts[i]) {
+			res[i] = cut(words(i), end)
 		}
 	}
 	return res
