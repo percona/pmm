@@ -7,6 +7,7 @@ import { Severity } from 'types/severity.types';
 import { ManagedServiceType, ServiceType } from 'types/services.types';
 
 export const PMM_TITLE = 'Percona Monitoring and Management';
+export const MONO_FONT = 'Roboto Mono, monospace';
 // todo: remove completely in a follow up to reduce current scope
 export const PMM_NEW_NAV_PATH = '';
 export { GRAFANA_SUB_PATH };

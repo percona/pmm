@@ -28,7 +28,7 @@ import {
   useSaveAdvisorSchedule,
   useSendTestAdvisorNotification,
 } from 'hooks/api/useAdvisors';
-import { ADVISOR_TECHNOLOGY, SEVERITY } from 'lib/constants';
+import { ADVISOR_TECHNOLOGY, MONO_FONT, SEVERITY } from 'lib/constants';
 import { enqueueSnackbar } from 'notistack';
 import { ADVISOR_SEVERITY_OPTIONS } from 'pages/settings/components/advisors/Advisors.constants';
 import {
@@ -46,7 +46,7 @@ import {
   AdvisorScheduleEmailMode,
   type AdvisorTargetService,
 } from 'types/advisors.types';
-import { MONO_FONT, TechnologyLabel } from '../AdvisorScheduler.components';
+import { TechnologyLabel } from '../AdvisorScheduler.components';
 import {
   daysPhrase,
   EVERY_DAY,

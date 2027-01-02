@@ -9,16 +9,29 @@ export interface MaskingRulesFormValues {
   maskPatterns: string;
 }
 
+const escapeLineBreak = (c: string) => (c === '\r' ? '\\r' : '\\n');
+
 const RULE_ERROR_PREFIX = 'Invalid argument: otel mask rules: ';
+
+/** The pattern on one line: each line break becomes its escape sequence, which means itself between \Q and \E. */
+const toOneLine = (pattern: string) =>
+  pattern.replace(
+    /\\Q([^]*?)(\\E|$)|\\?([\r\n])|\\[^]/g,
+    (match, quoted?: string, end?: string, lineBreak?: string) => {
+      if (lineBreak) {
+        return escapeLineBreak(lineBreak);
+      }
+      return quoted === undefined
+        ? match
+        : `\\Q${quoted.replace(/[\r\n]/g, (c) => `\\E${escapeLineBreak(c)}\\Q`)}${end}`;
+    }
+  );
 
 export const toFormValues = (
   otel?: Partial<Pick<OtelSettings, 'maskNames' | 'maskPatterns'>>
 ): MaskingRulesFormValues => ({
   maskNames: (otel?.maskNames ?? []).join('\n'),
-  // a line break inside a pattern means the same as its escape sequence
-  maskPatterns: (otel?.maskPatterns ?? [])
-    .map((p) => p.replace(/\r/g, '\\r').replace(/\n/g, '\\n'))
-    .join('\n'),
+  maskPatterns: (otel?.maskPatterns ?? []).map(toOneLine).join('\n'),
 });
 
 const toList = (lines: string[]) => ({

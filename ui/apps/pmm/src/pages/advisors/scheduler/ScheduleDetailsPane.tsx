@@ -18,7 +18,7 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { useRuns } from 'hooks/api/useAdvisors';
-import { SEVERITY } from 'lib/constants';
+import { MONO_FONT, SEVERITY } from 'lib/constants';
 import { type FC, type ReactNode } from 'react';
 import {
   type AdvisorCheck,
@@ -29,7 +29,6 @@ import {
   type AdvisorTargetService,
 } from 'types/advisors.types';
 import {
-  MONO_FONT,
   StatusDot,
   Swatch,
   TechnologyLabel,

@@ -145,7 +145,7 @@ message OtelSettings {
   bool disk_pause_enabled = 5;
   // Names of log fields whose whole value PMM Server masks, besides the built-in names.
   repeated string mask_names = 6;
-  // Regular expressions for secrets in logs. PMM Server masks a match and everything behind it, besides the built-in rules.
+  // Regular expressions for secrets in logs. PMM Server masks only the match, besides the built-in rules.
   repeated string mask_patterns = 7;
 }
 
@@ -254,7 +254,7 @@ message ChangeOtelSettings {
   // Names of log fields whose whole value is masked, in any case: 2 to 64 letters, digits, '_', '-' or '.'.
   // Replaces the stored names; an empty list removes them. The built-in names always apply.
   optional common.StringArray mask_names = 6;
-  // Regular expressions (Go syntax, up to 500 characters). A match is masked with everything behind it.
+  // Regular expressions (Go syntax, up to 500 characters). PMM Server masks only the match.
   // Replaces the stored patterns; an empty list removes them. At most 50 names and patterns together.
   optional common.StringArray mask_patterns = 7;
 }

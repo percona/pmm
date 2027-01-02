@@ -44323,7 +44323,7 @@
                           "x-order": 5
                         },
                         "mask_patterns": {
-                          "description": "Regular expressions for secrets in logs. PMM Server masks a match and everything behind it, besides the built-in rules.",
+                          "description": "Regular expressions for secrets in logs. PMM Server masks only the match, besides the built-in rules.",
                           "type": "array",
                           "items": {
                             "type": "string"
@@ -44820,7 +44820,7 @@
                           "x-order": 5
                         },
                         "mask_patterns": {
-                          "description": "Regular expressions for secrets in logs. PMM Server masks a match and everything behind it, besides the built-in rules.",
+                          "description": "Regular expressions for secrets in logs. PMM Server masks only the match, besides the built-in rules.",
                           "type": "array",
                           "items": {
                             "type": "string"

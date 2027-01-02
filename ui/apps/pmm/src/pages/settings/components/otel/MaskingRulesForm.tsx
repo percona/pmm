@@ -6,7 +6,7 @@ import { FC, useEffect, useRef, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { enqueueSnackbar } from 'notistack';
 import { useUpdateOtelSettings } from 'hooks/api/useOtel';
-import { PMM_DOCS_MASKING_RULES_URL } from 'lib/constants';
+import { MONO_FONT, PMM_DOCS_MASKING_RULES_URL } from 'lib/constants';
 import { MaskingRules } from 'types/otel.types';
 import { Messages } from '../../Settings.messages';
 import { SettingsFieldLabel } from '../settings-field-label';
@@ -15,6 +15,7 @@ import { createMaskingRulesSchema } from './MaskingRulesForm.schema';
 import {
   getChangedRules,
   getRuleError,
+  isStillRefused,
   MaskingRulesFormValues,
   Refusal,
   showErrorSnackbar,
@@ -22,7 +23,6 @@ import {
   toRules,
 } from './MaskingRulesForm.utils';
 import { MaskingTest } from './MaskingTest';
-import { MONO_FONT } from './Otel.constants';
 import { OtelSettingsProps } from './Otel.types';
 
 const m = Messages.otel;
@@ -92,6 +92,15 @@ export const MaskingRulesForm: FC<OtelSettingsProps> = ({ settings }) => {
     void trigger();
   };
 
+  // a test that ends late must not hide why the rules in the form can't be saved
+  const onTestError = (error: Error, rules: Required<MaskingRules>) => {
+    const isRefused =
+      refusal.current && isStillRefused(refusal.current, getValues());
+    if (!isRefused || !getRuleError(error)) {
+      onError(error, rules, rules);
+    }
+  };
+
   const onSubmit = async (values: MaskingRulesFormValues) => {
     // a list replaces the stored one, so an unchanged list is not sent
     const changed = getChangedRules(values, stored.current);
@@ -153,7 +162,7 @@ export const MaskingRulesForm: FC<OtelSettingsProps> = ({ settings }) => {
             )
           )}
         </Stack>
-        <MaskingTest onError={onError} />
+        <MaskingTest onError={onTestError} />
         <SettingsSubmitButton testId="masking-rules-button" />
       </Stack>
     </FormProvider>

@@ -1016,7 +1016,7 @@ type GetSettingsOKBodySettingsOtel struct {
 	// Names of log fields whose whole value PMM Server masks, besides the built-in names.
 	MaskNames []string `json:"mask_names"`
 
-	// Regular expressions for secrets in logs. PMM Server masks a match and everything behind it, besides the built-in rules.
+	// Regular expressions for secrets in logs. PMM Server masks only the match, besides the built-in rules.
 	MaskPatterns []string `json:"mask_patterns"`
 }
 

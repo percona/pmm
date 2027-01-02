@@ -5,8 +5,6 @@ import { ADVISOR_TECHNOLOGY } from 'lib/constants';
 import { type FC, type ReactNode } from 'react';
 import { AdvisorTechnology } from 'types/advisors.types';
 
-export const MONO_FONT = 'Roboto Mono, monospace';
-
 export const TECHNOLOGY_COLOR: Record<AdvisorTechnology, string> = {
   [AdvisorTechnology.mysql]: '#E65A15',
   [AdvisorTechnology.postgresql]: '#2486FF',

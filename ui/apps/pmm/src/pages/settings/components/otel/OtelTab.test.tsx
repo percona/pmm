@@ -82,6 +82,14 @@ describe('OtelTab', () => {
     expect(screen.getByTestId('otel-storage-off')).toBeInTheDocument();
   });
 
+  it('says that a pattern has to cover the whole secret', () => {
+    renderTab();
+
+    expect(patterns()).toHaveAccessibleDescription(
+      'One regular expression (Go syntax) per line. PMM masks only the match, so a pattern has to cover the whole secret. Never enter a secret itself.'
+    );
+  });
+
   it('keeps browser spelling services away from the texts', () => {
     renderTab();
 
@@ -326,6 +334,42 @@ describe('OtelTab', () => {
       ).toBeInTheDocument();
       expect(patterns()).toBeInvalid();
       expect(result()).not.toBeInTheDocument();
+    });
+
+    it('keeps the refusal of the save when a test is refused later', async () => {
+      let refuse = (_: Error) => {};
+      testMock.mockReturnValue(
+        new Promise((_, reject) => {
+          refuse = reject;
+        })
+      );
+      updateMock.mockRejectedValue(
+        refusal(
+          "Invalid argument: otel mask rules: pattern 'EMP-(': missing closing )."
+        )
+      );
+      renderTab();
+
+      type(patterns(), 'x*');
+      type(sample(), 'text');
+      await click(testButton());
+      await waitFor(() => expect(testMock).toHaveBeenCalled());
+      type(patterns(), 'EMP-(');
+      await click(applyButton());
+      await screen.findByText("pattern 'EMP-(': missing closing )");
+
+      refuse(
+        refusal(
+          "Invalid argument: otel mask rules: pattern 'x*': should not match an empty text."
+        )
+      );
+
+      await waitFor(() => expect(testButton()).toHaveTextContent('Test rules'));
+      expect(
+        screen.getByText("pattern 'EMP-(': missing closing )")
+      ).toBeInTheDocument();
+      expect(patterns()).toBeInvalid();
+      expect(applyButton()).toBeDisabled();
     });
 
     it('ignores a late refusal of a text that is corrected meanwhile', async () => {

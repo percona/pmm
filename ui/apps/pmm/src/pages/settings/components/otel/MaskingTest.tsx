@@ -6,20 +6,16 @@ import Typography from '@mui/material/Typography';
 import { FC, useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { useTestMasking } from 'hooks/api/useOtel';
+import { MONO_FONT } from 'lib/constants';
 import { MaskingRules } from 'types/otel.types';
 import { Messages } from '../../Settings.messages';
 import { SettingsFieldLabel } from '../settings-field-label';
 import { MaskingRulesFormValues, toRules } from './MaskingRulesForm.utils';
-import { MONO_FONT } from './Otel.constants';
 
 const m = Messages.otel;
 
 interface Props {
-  onError: (
-    error: Error,
-    sent: MaskingRules,
-    rules: Required<MaskingRules>
-  ) => void;
+  onError: (error: Error, rules: Required<MaskingRules>) => void;
 }
 
 export const MaskingTest: FC<Props> = ({ onError }) => {
@@ -37,7 +33,7 @@ export const MaskingTest: FC<Props> = ({ onError }) => {
 
   const onTest = () =>
     testMasking(request, {
-      onError: (error) => onError(error, rules, rules),
+      onError: (error) => onError(error, rules),
     });
 
   return (

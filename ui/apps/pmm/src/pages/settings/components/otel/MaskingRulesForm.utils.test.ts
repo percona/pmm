@@ -36,6 +36,16 @@ describe('toFormValues', () => {
       String.raw`a\r\nb`
     );
   });
+
+  it.each([
+    ['inside a quoted text', '\\Qa.\nb\\E+', String.raw`\Qa.\E\n\Qb\E+`],
+    ['in a quoted text without an end', '\\Qa\n', String.raw`\Qa\E\n\Q`],
+    ['behind a quoted text', '\\Qa\\E\nb', String.raw`\Qa\E\nb`],
+    ['behind a backslash', 'a\\\nb', String.raw`a\nb`],
+    ['behind a literal backslash and Q', '\\\\Qa\nb', String.raw`\\Qa\nb`],
+  ])('keeps the meaning of a line break %s', (_, pattern, shown) => {
+    expect(toFormValues({ maskPatterns: [pattern] }).maskPatterns).toBe(shown);
+  });
 });
 
 describe('toRules', () => {

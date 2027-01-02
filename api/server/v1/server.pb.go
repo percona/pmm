@@ -928,7 +928,7 @@ type OtelSettings struct {
 	DiskPauseEnabled bool `protobuf:"varint,5,opt,name=disk_pause_enabled,json=diskPauseEnabled,proto3" json:"disk_pause_enabled,omitempty"`
 	// Names of log fields whose whole value PMM Server masks, besides the built-in names.
 	MaskNames []string `protobuf:"bytes,6,rep,name=mask_names,json=maskNames,proto3" json:"mask_names,omitempty"`
-	// Regular expressions for secrets in logs. PMM Server masks a match and everything behind it, besides the built-in rules.
+	// Regular expressions for secrets in logs. PMM Server masks only the match, besides the built-in rules.
 	MaskPatterns  []string `protobuf:"bytes,7,rep,name=mask_patterns,json=maskPatterns,proto3" json:"mask_patterns,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1570,7 +1570,7 @@ type ChangeOtelSettings struct {
 	// Names of log fields whose whole value is masked, in any case: 2 to 64 letters, digits, '_', '-' or '.'.
 	// Replaces the stored names; an empty list removes them. The built-in names always apply.
 	MaskNames *common.StringArray `protobuf:"bytes,6,opt,name=mask_names,json=maskNames,proto3,oneof" json:"mask_names,omitempty"`
-	// Regular expressions (Go syntax, up to 500 characters). A match is masked with everything behind it.
+	// Regular expressions (Go syntax, up to 500 characters). PMM Server masks only the match.
 	// Replaces the stored patterns; an empty list removes them. At most 50 names and patterns together.
 	MaskPatterns  *common.StringArray `protobuf:"bytes,7,opt,name=mask_patterns,json=maskPatterns,proto3,oneof" json:"mask_patterns,omitempty"`
 	unknownFields protoimpl.UnknownFields

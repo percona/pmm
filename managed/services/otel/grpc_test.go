@@ -19,6 +19,7 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -543,6 +544,20 @@ func TestTestMasking(t *testing.T) {
 			assert.Equal(t, tc.want, res.Text)
 		})
 	}
+
+	t.Run("repeated rules count once", func(t *testing.T) {
+		t.Parallel()
+
+		ta := newTestAPI(t)
+		ta.pg.ExpectQuery("SELECT settings FROM settings").WillReturnRows(row(stored))
+		res, err := ta.TestMasking(t.Context(), &otelv1.TestMaskingRequest{
+			Text:         "a X-9 desk=7",
+			MaskNames:    &common.StringArray{Values: slices.Repeat([]string{"desk"}, 30)},
+			MaskPatterns: &common.StringArray{Values: slices.Repeat([]string{"X-[0-9]"}, 30)},
+		})
+		require.NoError(t, err)
+		assert.Equal(t, "a [REDACTED] desk=[REDACTED]", res.Text)
+	})
 
 	t.Run("broken pattern", func(t *testing.T) {
 		t.Parallel()

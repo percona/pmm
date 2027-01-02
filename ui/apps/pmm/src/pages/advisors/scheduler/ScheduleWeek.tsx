@@ -3,9 +3,9 @@ import ButtonBase from '@mui/material/ButtonBase';
 import { alpha, type Theme } from '@mui/material/styles';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
+import { MONO_FONT } from 'lib/constants';
 import { type FC } from 'react';
 import { type AdvisorSchedule } from 'types/advisors.types';
-import { MONO_FONT } from './AdvisorScheduler.components';
 import { Messages } from './AdvisorScheduler.messages';
 import {
   assignLanes,

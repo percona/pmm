@@ -19,6 +19,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -244,6 +245,9 @@ func (a *API) TestMasking(ctx context.Context, req *otelv1.TestMaskingRequest) (
 	if req.MaskPatterns != nil {
 		cfg.Patterns = req.MaskPatterns.Values
 	}
+	// Repeated rules count once, as when they are saved.
+	cfg.Names = slices.Compact(slices.Sorted(slices.Values(cfg.Names)))
+	cfg.Patterns = slices.Compact(slices.Sorted(slices.Values(cfg.Patterns)))
 	masker, err := mask.New(cfg)
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "Invalid argument: otel mask rules: %s.", err)

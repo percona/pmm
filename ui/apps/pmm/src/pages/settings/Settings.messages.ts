@@ -131,13 +131,13 @@ export const Messages = {
     namesHelper: 'One name per line. PMM masks the whole value.',
     patternsLabel: 'Patterns',
     patternsHelper:
-      'One regular expression (Go syntax) per line. Never enter a secret itself.',
+      'One regular expression (Go syntax) per line. PMM masks only the match, so a pattern has to cover the whole secret. Never enter a secret itself.',
     testLabel: 'Test the rules',
     testDescription:
       'See how PMM would store a log line with the rules above, unsaved changes included. PMM saves neither the text nor the rules.',
     sampleLabel: 'Sample text',
     sampleHelper:
-      'The text of one log record. PMM also masks what follows a match in it.',
+      'The text of one log record. PMM also masks what follows a name in it.',
     test: 'Test rules',
     testPending: 'Testing…',
     storedAs: 'Stored as:',
