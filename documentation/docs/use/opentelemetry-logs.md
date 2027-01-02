@@ -9,7 +9,7 @@ PMM doesn't collect logs yet. Only a process inside PMM Server can send logs to 
 
 ## Turn log storage on or off
 
-Log storage is on by default, on new installations and after an upgrade. The idle collector uses about 50 MB of memory. With an external ClickHouse, log storage is off. To use it, [prepare the database and its users](../reference/third-party/clickhouse.md#prepare-the-otel-database-and-its-users), and then turn log storage on.
+Log storage is on by default, on new installations and after an upgrade. The idle collector uses about 50 MB of memory. With an external ClickHouse, [prepare the database and its users](../reference/third-party/clickhouse.md#prepare-the-otel-database-and-its-users) first. Log storage is on if the passwords of both users are set when PMM Server starts for the first time after the installation or the upgrade. Otherwise it is off: set both passwords, and then turn log storage on.
 
 To turn log storage off, use one of these options:
 
@@ -23,7 +23,7 @@ To turn log storage off, use one of these options:
       -d '{"otel": {"collector_enabled": false}}'
     ```
 
-To turn it on, use `true` instead of `false`. PMM Server first checks the space on the ClickHouse disks, and starts the collector within about a minute. If PMM can't read the space on any disk, the collector doesn't start, and the [status](#check-the-status) shows the reason.
+To turn it on, use `true` instead of `false`. PMM Server first checks the space on the ClickHouse disks, and starts the collector within about a minute. While the [disk usage limit](#disk-usage-limit) is on, the collector doesn't start if PMM can't read the space on any disk, and the [status](#check-the-status) shows the reason.
 
 While log storage is off, PMM keeps the stored logs and doesn't delete old ones.
 
