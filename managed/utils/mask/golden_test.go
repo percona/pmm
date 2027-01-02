@@ -22,6 +22,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -105,7 +106,7 @@ func TestGolden(t *testing.T) {
 	m := newMasker(t, Config{})
 	var want []golden
 	seen := make(map[string]bool)
-	for _, name := range []string{"must-mask.txt", "must-keep.txt", "known-gaps.txt"} {
+	for _, name := range []string{"must-mask.txt", "tokens.txt", "must-keep.txt", "cut-anyway.txt", "known-gaps.txt"} {
 		for _, line := range lines(t, name) {
 			if !seen[line] {
 				seen[line] = true
@@ -173,4 +174,60 @@ func readAccepted(tb testing.TB, dir string) map[string]string {
 	}
 	require.NoError(tb, s.Err())
 	return res
+}
+
+// secretForms are 140 forms of a secret with signs that could end it, or make it look like something else.
+func secretForms() []string {
+	res := []string{
+		"hunter2", "ab hunter2", "12 hunter2", "12hunter2", "a:hunter2", "a=hunter2", "true hunter2", "null hunter2", "x.go:12hunter2", "\u00e9 hunter2", "\u0130hunter2",
+		"a\thunter2", "//hunter2", "::hunter2", "3306/hunter2", "10:20:30hunter2",
+	}
+	for sign := range strings.FieldsSeq("/ \\ \" ' { } < > ! : ; , @ # $ & ( ) = | ` [ ] % * ? ^ ~ . + -") {
+		res = append(res, sign+"hunter2", "ab"+sign+"hunter2", "1"+sign+"hunter2", sign+sign+"hunter2")
+	}
+	return res
+}
+
+// TestGenerated puts each form of a secret into each line that must be masked, with other texts around it. The lines of
+// tokens.txt aren't here: a token ends at the first sign that it can't have, and the text behind it stays.
+func TestGenerated(t *testing.T) {
+	t.Parallel()
+
+	m := newMasker(t, Config{})
+	forms := secretForms()
+	require.Len(t, forms, 140)
+	around := [][2]string{
+		{"", ""},
+		{"2026-12-31T10:00:01Z [Note] ", ""},
+		{"\u0130 ", " from 10.0.0.1:3306"},
+		{"user=bob ", " db=app"},
+		{"see http://h:80/x ", " then ok@h"},
+		{"at main.go:12] ", " (using password: YES)"},
+	}
+	for _, line := range lines(t, "must-mask.txt") {
+		t.Run(line, func(t *testing.T) {
+			t.Parallel()
+
+			for _, form := range forms {
+				for _, a := range around[:min(len(around), rounds)] {
+					text := a[0] + strings.ReplaceAll(line, "hunter2", form) + a[1]
+					assert.NotContains(t, m.Text(text), "hunter2", text)
+				}
+			}
+		})
+	}
+}
+
+// TestOneRuleLess proves that no rule shows what another one hides.
+func TestOneRuleLess(t *testing.T) {
+	t.Parallel()
+
+	all := newMasker(t, Config{})
+	texts := readGolden(t, "testdata")
+	for i, r := range builtInRules {
+		less := &Masker{rules: slices.Delete(slices.Clone(builtInRules), i, i+1), fields: all.fields}
+		for _, text := range texts {
+			assert.True(t, hidesAtLeast(text.Stored, less.Text(text.Line)), "the rule '%s' shows more of: %s", r.name, text.Line)
+		}
+	}
 }

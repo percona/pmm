@@ -1,0 +1,29 @@
+using std::Token::next(); compass=north bypass=on
+password=true user=bob, secret: null, token: none; cookie=*** next
+{"password":null,"token":"","passwordless":"yes"}
+the tokenizer: ready, 12 secretaries
+see https://medium.com/@/app
+{"type":"mysql","node":"db1"} started, listening -port 3306
+added service mysql, listening -port 3306
+found curl, mysql, and more -port 3306
+services [mysql, mongodb] listening -port 3306
+services ["mysql","mongodb"] listening -port 3306
+"db1","mysql","up" listening -port 3306
+see http://db1/docs for root@tcp(db1:3306)/app
+webpack:///./src/@/components/App.vue
+mysqlsh --uri db1:3306 --user root@db1
+prob: p=0.05, h=3
+p=1,q=2,r=3
+msg="mysqlsh dump finished" time=2026-12-31T10:00:01Z account=backup@localhost duration=4s
+mysqlsh util:dump finished for backup@localhost
+[812] u=app,d=shop,p=812 ERROR: relation does not exist
+metrics: p=99,D=120ms,qps=500
+latency p=99,D=120ms
+latency p=99,h=2,qps=500
+node pt-cluster healthy, latency p=99 ms
+login ok (-provisioned) for user bob
+mysqlsh dump:done account="backup@localhost"
+mysqlsh "db1:3306 refused the connection of backup@localhost"
+2026-12-31 10:00:01 UTC [812] h=10.0.0.1,u=app,d=shop,p=812 LOG: disconnection
+p=99ms,D=120ms,qps=500
+{"log":"mysqlsh dump finished","time":"2026-12-31T10:00:01Z","account":"backup@localhost"}

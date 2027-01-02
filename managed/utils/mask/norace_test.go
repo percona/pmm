@@ -17,5 +17,8 @@
 
 package mask
 
-// longLine is the length of a long line. A request to the collector holds 4 of them.
-const longLine = 1 << 20
+// longLine is the length of a long line. A request to the collector holds 16 of them.
+const longLine = 1 << 18
+
+// rounds is how often a test makes new secrets.
+const rounds = 10

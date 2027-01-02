@@ -151,8 +151,8 @@ func TestValues(t *testing.T) {
 		"nothing":            {map[string]any{"password": "", "token": nil}, map[string]any{"password": "", "token": nil}},
 		"no secret":          {map[string]any{"a": []any{int64(1), 2.5, "x", nil}, "b": false}, map[string]any{"a": []any{int64(1), 2.5, "x", nil}, "b": false}},
 		"name of the admin":  {map[string]any{"Badge_No": int64(4711)}, map[string]any{"Badge_No": mask.Mark}},
-		"pattern, in a text": {"used ACME-12 twice", "used " + mask.Mark},
-		"pattern, a number":  {int64(987654321), mask.Mark},
+		"pattern, in a text": {"used ACME-12 twice", "used " + mask.Mark + " twice"},
+		"pattern, a number":  {int64(987654321), mask.Mark + "4321"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

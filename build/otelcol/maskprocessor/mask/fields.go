@@ -28,19 +28,7 @@ const maxDepth = 32
 // IsSecretName returns true if the whole value of a field with this name is a secret.
 func (m *Masker) IsSecretName(name string) bool {
 	low := lower(name)
-	for _, n := range m.names {
-		for i := 0; ; i++ {
-			j := strings.Index(low[i:], n.word)
-			if j < 0 {
-				break
-			}
-			i += j
-			if n.matches(name, low, i, i+len(n.word)) {
-				return true
-			}
-		}
-	}
-	return false
+	return slices.ContainsFunc(m.fields, func(r rule) bool { return has(low, r.words) && r.re.MatchString(name) })
 }
 
 // SecretFields returns which fields of a map have a secret as their value. Texts are the values that are a text.
@@ -61,109 +49,68 @@ func (m *Masker) SecretFields(names, texts []string) []bool {
 	return res
 }
 
-var fieldSigns = strings.NewReplacer("_", "", "-", "")
-
-// fieldWord returns the last part of a field's name without signs: process.command_args is commandargs.
-func fieldWord(name string) string {
-	return fieldSigns.Replace(lower(name[strings.LastIndexByte(name, '.')+1:]))
-}
+var (
+	// Fields that can have the name of a command, and those with its arguments.
+	commandField  = regexp.MustCompile(`(?i:command|cmd|entrypoint|exe|exec|executable|program|binary|comm|path|name|file)$`)
+	argumentField = regexp.MustCompile(`(?i:args?|argv|arguments?|cmdline|commandline|command|cmd|params|parameters|options|opts|flags)$`)
+)
 
 // Arguments returns the new words of the fields with the arguments of a command, such as "args", when they have a secret that
 // shows only with the command in another field: {"command": ["mysql"], "args": ["-px"]}. The function returns the words of a
 // field: one for a text, and none for a value that is neither a text nor a list.
 func (m *Masker) Arguments(names []string, words func(i int) []string) map[int][]string {
-	// An object that isn't a command can have any number of these names.
-	const maxFields, maxCommandLength = 4, 4096
-
-	// A path or a name can be the one of something else, such as a container.
-	var commands, titles, arguments []int
+	// How many fields have the command, and how many end with an option that has its value in the next one.
+	found := make([]int, len(commands))
+	var open int
+	type field struct {
+		found []bool
+		open  bool
+	}
+	fields := make(map[int]field)
+	var arguments []int
 	for i, name := range names {
-		if len(name) > maxNameLength {
-			continue
-		}
-		word := fieldWord(name)
-		switch word {
-		case "command", "cmd", "entrypoint", "exe", "exec", "executable", "program", "binary", "comm":
-			commands = append(commands, i)
-		case "path", "name", "file":
-			if strings.HasSuffix(lower(name), "executable.name") {
-				commands = append(commands, i)
-			} else {
-				titles = append(titles, i)
-			}
-		}
-		switch word {
-		case "args", "argv", "arg", "arguments", "commandargs", "cmdargs", "cmdline", "commandline", "command", "cmd", "params", "parameters", "options", "opts", "flags":
+		if argumentField.MatchString(name) {
 			arguments = append(arguments, i)
 		}
-	}
-	if len(arguments) == 0 {
-		return nil
-	}
-
-	all := slices.Concat(commands, titles)
-	res := make(map[int][]string)
-	for _, a := range arguments[:min(len(arguments), maxFields)] {
-		items := words(a)
-		if len(items) == 0 {
+		if !commandField.MatchString(name) {
 			continue
 		}
-		fields := all
-		if slices.Contains(commands, a) && !strings.HasPrefix(items[0], "-") {
-			// This field has a command of its own.
-			fields = commands
+		text := strings.Join(words(i), " ")
+		f := field{found: make([]bool, len(commands))}
+		for j, c := range commands {
+			if c.name.MatchString(text) {
+				f.found[j] = true
+				found[j]++
+			}
 		}
-		for _, c := range fields[:min(len(fields), maxFields)] {
-			text := strings.Join(words(c), " ")
-			if c == a || text == "" || len(text) > maxCommandLength {
-				continue
+		next := m.line(text + " x")
+		if min(next.markedStart(), next.optionStart()) == len(text)+1 {
+			f.open = true
+			open++
+		}
+		fields[i] = f
+	}
+
+	res := make(map[int][]string)
+	for _, i := range arguments {
+		// The field itself can be one with a command.
+		own := fields[i]
+		items := words(i)
+		text := strings.Join(items, " ")
+		end := len(text)
+		if open > 1 || open == 1 && !own.open {
+			end = 0
+		}
+		for j, c := range commands {
+			if found[j] > 1 || found[j] == 1 && (own.found == nil || !own.found[j]) {
+				end = min(end, c.secretStart(text))
 			}
-			cut := m.cutArguments(text, items)
-			if cut != nil {
-				items, res[a] = cut, cut
-			}
+		}
+		if end < len(text) {
+			res[i] = cut(items, end)
 		}
 	}
 	return res
-}
-
-// accountArgument matches an argument such as root:x@db1 or --uri=root:x@db1.
-var accountArgument = regexp.MustCompile(`^(?:--?[\w-]{1,64}=)?[\w.%+-]{1,64}:[^\s@/][^@\n]{0,512}@`)
-
-// firstArgument returns where the first secret is that only a command shows in a text of these items. A password with blanks
-// gets other signs for this, because it is one argument.
-func firstArgument(command string, items []string) int {
-	res := append([]string{command}, items...)
-	for i, item := range res[1:] {
-		if accountArgument.MatchString(item) {
-			res[i+1] = strings.ReplaceAll(item, " ", "_")
-		}
-	}
-	return commandMasker.firstSecret(strings.Join(res, " "))
-}
-
-// cutArguments returns the items up to the secret that they have because of the command, or nil when they have none.
-func (m *Masker) cutArguments(command string, items []string) []string {
-	// How far the end of the command reaches: "AUTH" and "ACL" make the next words a secret.
-	const near = 1024
-
-	alone := strings.Join(items, " ")
-	text := command + " " + alone
-	start := len(command) + 1
-	end := min(len(text), start+near)
-	at := m.firstSecret(text[:end])
-	if at == end || at >= start+m.firstSecret(text[start:end]) {
-		// Another secret in front doesn't hide the one of an option.
-		at = firstArgument(command, items)
-	}
-	switch {
-	case at == len(text):
-		return nil
-	case at < start:
-		return []string{Mark}
-	default:
-		return cut(items, at-start)
-	}
 }
 
 // cut masks the items from a place in their text on, in which a blank stands between two items.
@@ -187,22 +134,31 @@ func (m *Masker) List(items []string) []string {
 func (m *Masker) list(items []string, depth int) []string {
 	named := len(items)
 	for i, item := range items {
-		if i+1 < len(items) && len(item) <= maxNameLength && !strings.ContainsAny(item, " =:") && m.IsSecretName(item) {
+		if i+1 < len(items) && !strings.ContainsAny(item, " =:") && m.IsSecretName(item) {
 			named = i + 1
 			break
 		}
 	}
 	res := make([]string, named, len(items))
+	// An item with a secret of its own and a JSON text aren't a part of a command.
+	text, other := make([]string, named), make([]string, named)
 	for i := range named {
 		res[i] = m.text(items[i], depth)
+		text[i], other[i] = res[i], res[i]
+		isJSON := jsonStart(res[i]) < len(res[i])
+		if isJSON {
+			text[i] = strings.Repeat("\x00", len(res[i]))
+		}
+		if isJSON || strings.Contains(res[i], Mark) {
+			other[i] = strings.Repeat("\x00", len(res[i]))
+		}
 	}
 
-	// A command with an item for each word.
 	if named > 1 {
-		command := strings.Join(res, " ")
-		at := min(m.firstSecret(command), firstArgument(res[0], res[1:]))
-		if at < len(command) {
-			return cut(res, at)
+		command := m.line(strings.Join(text, " "))
+		end := min(m.line(strings.Join(other, " ")).markedStart(), command.optionStart())
+		if end < len(command.s) {
+			return cut(res, end)
 		}
 	}
 	if named < len(items) {
@@ -219,9 +175,6 @@ type jsonText struct {
 	out  strings.Builder
 	done int
 }
-
-// span is where a value starts and ends.
-type span struct{ start, end int }
 
 func (m *Masker) json(s string, depth int) string {
 	j := &jsonText{m: m, s: s}

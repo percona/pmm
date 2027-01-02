@@ -32,8 +32,6 @@ requirepass "hunter2"
 AUTH hunter2
 AUTH default hunter2
 "AUTH" "default" "hunter2"
-glsa_hunter2
-pmmat_hunter2
 password: "a b hunter2"
 password='a b hunter2'
 password=\"hunter2\"
@@ -79,10 +77,8 @@ requirepass pa'hunter2
 {"cmd":"AUTH default \\\n  hunter2"}
 {"cmd":"mysql --password \\\n  hunter2"}
 {"cmd":"mysql --password hunter2\nmysql --password\thunter2"}
-{"msg":"the token is\nglsa_hunter2"}
 {"line":"{\"cmd\":\"--requirepass hunter2\\n--masterauth hunter2\\nAUTH hunter2\"}"}
 {"line":"{\"http\":\"GET /\\r\\nCookie: a=hunter2\\r\\n\",\"sql\":\"ALTER USER a\\nPASSWORD\\n'hunter2'\"}"}
-{"msg":"the token is\tpmmat_hunter2"}
 {"conf":"port: 80\ncookie:\n  secret: \"hunter2\""}
 {"conf":"port: 80\ncookie:\n  secret: 'hunter2'"}
 {"conf":"session-cookie: \r\nadmin_password: 'hunter2'"}
@@ -149,3 +145,17 @@ PASSWORD=hunter2 İstanbul
 postgres://app:pa@ss hunter2@db1/x
 amqp://app:;hunter2 z@q/v
 user:hunter2/@/db
+primaryauth hunter2
+xtrabackup --encrypt-key=hunter2
+redis-cli -h h auth hunter2
+127.0.0.1:6379> auth hunter2
+{"cmd":"mysql","params":["a"],"options":["b"],"flags":["c"],"opts":["d"],"args":["-phunter2"]}
+mysqlsh backup.py:1234;hunter2@db1
+mysqlsh root.rs:5432-hunter2@db1
+sudo: bob : TTY=pts/0 ; PWD=/root ; USER=root ; COMMAND=/bin/mysql -phunter2
+secret.go:194] password=hunter2
+password: none hunter2
+passphrase: null hunter2
+token: *** hunter2
+mysqlsh> \connect root:hunter2@localhost
+mysqlsh root:one for hunter2@localhost

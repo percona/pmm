@@ -437,7 +437,7 @@ func TestContractMaskAndSchema(t *testing.T) {
 		}
 		return lines
 	}
-	mustMask := section("must-mask")
+	mustMask := append(section("must-mask"), section("tokens")...)
 	mustKeep := append(section("must-keep"), section("known-gaps")...)
 	want = append(want, mustKeep...)
 
@@ -464,7 +464,7 @@ func TestContractMaskAndSchema(t *testing.T) {
 	var masked int
 	var leaks []string
 	for _, column := range []string{"Body", "LogAttributes['line']", "ResourceAttributes['line']"} {
-		lines := strs(t, db, "SELECT "+column+" FROM "+table+" WHERE LogAttributes['section'] = 'must-mask'")
+		lines := strs(t, db, "SELECT "+column+" FROM "+table+" WHERE LogAttributes['section'] IN ('must-mask', 'tokens')")
 		masked += len(lines)
 		for _, line := range lines {
 			if strings.Contains(line, "hunter2") || !strings.Contains(line, "[REDACTED]") {
@@ -508,7 +508,7 @@ func TestContractMaskRulesOfTheAdmin(t *testing.T) {
 		record{body: id + " seen EMP-123456 again", time: time.Now()},
 		record{body: id + " password=hunter2", time: time.Now()},
 		record{body: map[string]any{"badge_no": "4711", "id": id}, time: time.Now()},
-		record{body: id + " paid\nCARD-4711", time: time.Now()},
+		record{body: id + " paid\nCARD-4711 at gate 4", time: time.Now()},
 	))
 	requireStored(t, db, []string{
 		id + " badge_no=[REDACTED]",
@@ -516,7 +516,7 @@ func TestContractMaskRulesOfTheAdmin(t *testing.T) {
 		id + " seen EMP-123456 again",
 		id + " password=[REDACTED]",
 		`{"badge_no":"[REDACTED]","id":"` + id + `"}`,
-		id + " paid[REDACTED]",
+		id + " paid[REDACTED] at gate 4",
 	}, 30*time.Second)
 }
 
@@ -535,7 +535,7 @@ func TestContractAttributesOfPMM(t *testing.T) {
 	r.attributes = map[string]any{"log.file.record_number": "1234567", "n": "1234567"}
 	require.Equal(t, http.StatusOK, c.postLogs(t, r))
 	requireStored(t, db, []string{"a log of a service"}, 30*time.Second)
-	assert.Equal(t, []string{node + " " + service + " " + service + " 1234567 [REDACTED] 4f3c1d20-8b1e-4c1a-9d3b-[REDACTED]"}, strs(t, db,
+	assert.Equal(t, []string{node + " " + service + " " + service + " 1234567 [REDACTED] 4f3c1d20-8b1e-4c1a-9d3b-[REDACTED]89012"}, strs(t, db,
 		"SELECT concat(PmmNodeId, ' ', PmmServiceId, ' ', PmmLogSourceId, ' ', toString(RecordNumber), ' ', LogAttributes['n'], ' ', "+
 			"ResourceAttributes['host.id']) FROM "+db.Database+".logs"))
 }

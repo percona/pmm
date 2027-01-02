@@ -2,9 +2,9 @@
 {"line":"{\"password\":\"hunter2\",\"user\":\"x\"}","stored":"{\"password\":\"[REDACTED]\",\"user\":\"x\"}"}
 {"line":"root:hunter2@tcp(db1:3306)/app","stored":"root:[REDACTED]"}
 {"line":"user:hunter2@unix(/tmp/mysql.sock)/app","stored":"user:[REDACTED]"}
-{"line":"postgres://u:hunter2@h:5432/db","stored":"postgres://[REDACTED]"}
-{"line":"mongodb+srv://u:hunter2@h/db","stored":"mongodb+srv://[REDACTED]"}
-{"line":"https://user:hunter2@host/path","stored":"https://[REDACTED]"}
+{"line":"postgres://u:hunter2@h:5432/db","stored":"postgres://[REDACTED]@h:5432/db"}
+{"line":"mongodb+srv://u:hunter2@h/db","stored":"mongodb+srv://[REDACTED]@h/db"}
+{"line":"https://user:hunter2@host/path","stored":"https://[REDACTED]@host/path"}
 {"line":"PGPASSWORD=hunter2 psql","stored":"PGPASSWORD=[REDACTED]"}
 {"line":"mysql --password=hunter2","stored":"mysql --password=[REDACTED]"}
 {"line":"Authorization: Bearer hunter2","stored":"Authorization: [REDACTED]"}
@@ -32,8 +32,6 @@
 {"line":"AUTH hunter2","stored":"AUTH [REDACTED]"}
 {"line":"AUTH default hunter2","stored":"AUTH [REDACTED]"}
 {"line":"\"AUTH\" \"default\" \"hunter2\"","stored":"\"AUTH\" [REDACTED]"}
-{"line":"glsa_hunter2","stored":"[REDACTED]"}
-{"line":"pmmat_hunter2","stored":"[REDACTED]"}
 {"line":"password: \"a b hunter2\"","stored":"password: [REDACTED]"}
 {"line":"password='a b hunter2'","stored":"password=[REDACTED]"}
 {"line":"password=\\\"hunter2\\\"","stored":"password=[REDACTED]"}
@@ -77,12 +75,10 @@
 {"line":"{\"cmd\":\"redis-cli\\nAUTH hunter2\\nAUTH hunter2\\n\"}","stored":"{\"cmd\":\"redis-cli\\nAUTH [REDACTED]\"}"}
 {"line":"{\"cmd\":\"AUTH default hunter2\\nAUTH default hunter2\"}","stored":"{\"cmd\":\"AUTH [REDACTED]\"}"}
 {"line":"{\"cmd\":\"AUTH default \\\\\\n  hunter2\"}","stored":"{\"cmd\":\"AUTH [REDACTED]\"}"}
-{"line":"{\"cmd\":\"mysql --password \\\\\\n  hunter2\"}","stored":"{\"cmd\":\"mysql --password \\\\\\n  [REDACTED]\"}"}
+{"line":"{\"cmd\":\"mysql --password \\\\\\n  hunter2\"}","stored":"{\"cmd\":\"mysql --password [REDACTED]\"}"}
 {"line":"{\"cmd\":\"mysql --password hunter2\\nmysql --password\\thunter2\"}","stored":"{\"cmd\":\"mysql --password [REDACTED]\"}"}
-{"line":"{\"msg\":\"the token is\\nglsa_hunter2\"}","stored":"{\"msg\":\"the token is\\n[REDACTED]\"}"}
 {"line":"{\"line\":\"{\\\"cmd\\\":\\\"--requirepass hunter2\\\\n--masterauth hunter2\\\\nAUTH hunter2\\\"}\"}","stored":"{\"line\":\"{\\\"cmd\\\":\\\"--requirepass [REDACTED]\\\"}\"}"}
 {"line":"{\"line\":\"{\\\"http\\\":\\\"GET /\\\\r\\\\nCookie: a=hunter2\\\\r\\\\n\\\",\\\"sql\\\":\\\"ALTER USER a\\\\nPASSWORD\\\\n'hunter2'\\\"}\"}","stored":"{\"line\":\"{\\\"http\\\":\\\"GET /\\\\r\\\\nCookie: [REDACTED]\\\",\\\"sql\\\":\\\"ALTER USER a\\\\nPASSWORD\\\\n[REDACTED]\\\"}\"}"}
-{"line":"{\"msg\":\"the token is\\tpmmat_hunter2\"}","stored":"{\"msg\":\"the token is\\t[REDACTED]\"}"}
 {"line":"{\"conf\":\"port: 80\\ncookie:\\n  secret: \\\"hunter2\\\"\"}","stored":"{\"conf\":\"port: 80\\ncookie:\\n  [REDACTED]\"}"}
 {"line":"{\"conf\":\"port: 80\\ncookie:\\n  secret: 'hunter2'\"}","stored":"{\"conf\":\"port: 80\\ncookie:\\n  [REDACTED]\"}"}
 {"line":"{\"conf\":\"session-cookie: \\r\\nadmin_password: 'hunter2'\"}","stored":"{\"conf\":\"session-cookie: \\r\\n[REDACTED]\"}"}
@@ -94,7 +90,7 @@
 {"line":"user bob AUTH failed Cookie: a=hunter2; b=hunter2","stored":"user bob AUTH [REDACTED]"}
 {"line":"cookie: a=b secret=>\"hunter2\"","stored":"cookie: [REDACTED]"}
 {"line":"{\"request\":\"Cookie: a=\\\"hunter2\\\"; b=hunter2\\r\\nHost: app\"}","stored":"{\"request\":\"Cookie: [REDACTED]\"}"}
-{"line":"pmm-admin config --server-url=https://admin:hunter2@pmm:443","stored":"pmm-admin config --server-url=https://[REDACTED]"}
+{"line":"pmm-admin config --server-url=https://admin:hunter2@pmm:443","stored":"pmm-admin config --server-url=https://[REDACTED]@pmm:443"}
 {"line":"token => hunter2","stored":"token => [REDACTED]"}
 {"line":"password: hunter2","stored":"password: [REDACTED]"}
 {"line":"mysql -u root -phunter2","stored":"mysql -u root -p[REDACTED]"}
@@ -103,10 +99,10 @@
 {"line":"{\"password\":[\"hunter2\"]}","stored":"{\"password\":\"[REDACTED]\"}"}
 {"line":"{\"password\":{\"new\":\"hunter2\",\"old\":[\"hunter2\"]}}","stored":"{\"password\":\"[REDACTED]\"}"}
 {"line":"DB_PASS=hunter2","stored":"DB_PASS=[REDACTED]"}
-{"line":"smtp_pass: hunter2","stored":"smtp_pass: [REDACTED]"}
+{"line":"smtp_pass: hunter2","stored":"smtp_pass:[REDACTED]"}
 {"line":"backup --pass=hunter2","stored":"backup --pass=[REDACTED]"}
 {"line":"SECRET_KEY_BASE=hunter2","stored":"SECRET_KEY_BASE=[REDACTED]"}
-{"line":"postgres://admin@myserver:hunter2@host/db","stored":"postgres://[REDACTED]"}
+{"line":"postgres://admin@myserver:hunter2@host/db","stored":"postgres://[REDACTED]@host/db"}
 {"line":"password: Xy9,hunter2","stored":"password: [REDACTED]"}
 {"line":"password=ab;hunter2","stored":"password=[REDACTED]"}
 {"line":"SET PASSWORD = PASSWORD('hunter2')","stored":"SET PASSWORD = [REDACTED]"}
@@ -149,6 +145,24 @@
 {"line":"postgres://app:pa@ss hunter2@db1/x","stored":"postgres://[REDACTED]"}
 {"line":"amqp://app:;hunter2 z@q/v","stored":"amqp://[REDACTED]"}
 {"line":"user:hunter2/@/db","stored":"user:[REDACTED]"}
+{"line":"primaryauth hunter2","stored":"primaryauth [REDACTED]"}
+{"line":"xtrabackup --encrypt-key=hunter2","stored":"xtrabackup --encrypt-key=[REDACTED]"}
+{"line":"redis-cli -h h auth hunter2","stored":"redis-cli -h h auth [REDACTED]"}
+{"line":"127.0.0.1:6379> auth hunter2","stored":"127.0.0.1:6379> auth [REDACTED]"}
+{"line":"{\"cmd\":\"mysql\",\"params\":[\"a\"],\"options\":[\"b\"],\"flags\":[\"c\"],\"opts\":[\"d\"],\"args\":[\"-phunter2\"]}","stored":"{\"cmd\":\"mysql\",\"params\":[\"a\"],\"options\":[\"b\"],\"flags\":[\"c\"],\"opts\":[\"d\"],\"args\":[\"-p[REDACTED]\"]}"}
+{"line":"mysqlsh backup.py:1234;hunter2@db1","stored":"mysqlsh backup.py:[REDACTED]"}
+{"line":"mysqlsh root.rs:5432-hunter2@db1","stored":"mysqlsh root.rs:[REDACTED]"}
+{"line":"sudo: bob : TTY=pts/0 ; PWD=/root ; USER=root ; COMMAND=/bin/mysql -phunter2","stored":"sudo: bob : TTY=pts/0 ; PWD=/root ; USER=root ; COMMAND=/bin/mysql -p[REDACTED]"}
+{"line":"secret.go:194] password=hunter2","stored":"secret.go:194] password=[REDACTED]"}
+{"line":"password: none hunter2","stored":"password: [REDACTED]"}
+{"line":"passphrase: null hunter2","stored":"passphrase: [REDACTED]"}
+{"line":"token: *** hunter2","stored":"token: [REDACTED]"}
+{"line":"mysqlsh> \\connect root:hunter2@localhost","stored":"mysqlsh> \\connect root:[REDACTED]"}
+{"line":"mysqlsh root:one for hunter2@localhost","stored":"mysqlsh root:[REDACTED]"}
+{"line":"glsa_hunter2","stored":"[REDACTED]"}
+{"line":"pmmat_hunter2","stored":"[REDACTED]"}
+{"line":"{\"msg\":\"the token is\\nglsa_hunter2\"}","stored":"{\"msg\":\"the token is\\n[REDACTED]\"}"}
+{"line":"{\"msg\":\"the token is\\tpmmat_hunter2\"}","stored":"{\"msg\":\"the token is\\t[REDACTED]\"}"}
 {"line":"Access denied for user 'u'@'h' (using password: YES)","stored":"Access denied for user 'u'@'h' (using password: YES)"}
 {"line":"Access denied for user 'u'@'h' (using password: NO)","stored":"Access denied for user 'u'@'h' (using password: NO)"}
 {"line":"checkpoint complete: wrote 12 buffers","stored":"checkpoint complete: wrote 12 buffers"}
@@ -229,10 +243,6 @@
 {"line":"{\"level\":\"info\",\"ts\":1767175208.5,\"caller\":\"service/service.go:187\",\"msg\":\"Everything is ready. Begin running and processing data.\"}","stored":"{\"level\":\"info\",\"ts\":1767175208.5,\"caller\":\"service/service.go:187\",\"msg\":\"Everything is ready. Begin running and processing data.\"}"}
 {"line":"2026/12/31 10:00:09 [error] 21#21: *5 connect() failed (111: Connection refused) while connecting to upstream, client: 10.0.0.2, server: _, request: \"GET /graph/ HTTP/1.1\", upstream: \"http://127.0.0.1:3000/graph/\"","stored":"2026/12/31 10:00:09 [error] 21#21: *5 connect() failed (111: Connection refused) while connecting to upstream, client: 10.0.0.2, server: _, request: \"GET /graph/ HTTP/1.1\", upstream: \"http://127.0.0.1:3000/graph/\""}
 {"line":"Pass::run at optimizer.cc:120, 3 rounds","stored":"Pass::run at optimizer.cc:120, 3 rounds"}
-{"line":"using std::Token::next(); compass=north bypass=on","stored":"using std::Token::next(); compass=north bypass=on"}
-{"line":"password=true user=bob, secret: null, token: none; cookie=*** next","stored":"password=true user=bob, secret: null, token: none; cookie=*** next"}
-{"line":"{\"password\":null,\"token\":\"\",\"passwordless\":\"yes\"}","stored":"{\"password\":null,\"token\":\"\",\"passwordless\":\"yes\"}"}
-{"line":"the tokenizer: ready, 12 secretaries","stored":"the tokenizer: ready, 12 secretaries"}
 {"line":"# MASTER AUTH failed: ERR invalid password","stored":"# MASTER AUTH failed: ERR invalid password"}
 {"line":"# PRIMARY AUTH failed: ERR invalid password","stored":"# PRIMARY AUTH failed: ERR invalid password"}
 {"line":"# Unable to AUTH to MASTER: -WRONGPASS invalid username-password pair or user is disabled.","stored":"# Unable to AUTH to MASTER: -WRONGPASS invalid username-password pair or user is disabled."}
@@ -241,57 +251,68 @@
 {"line":"connected as root@tcp(db1:3306)/app at 10:00:01","stored":"connected as root@tcp(db1:3306)/app at 10:00:01"}
 {"line":"{\"dsn\":\"root@tcp(db1:3306)/app\",\"ok\":true}","stored":"{\"dsn\":\"root@tcp(db1:3306)/app\",\"ok\":true}"}
 {"line":"{\"level\":\"error\",\"msg\":\"Cannot find module '@/components/App'\"}","stored":"{\"level\":\"error\",\"msg\":\"Cannot find module '@/components/App'\"}"}
-{"line":"see https://medium.com/@/app","stored":"see https://medium.com/@/app"}
 {"line":"exec [\"curl\", \"-s\", \"http://db1:8428/health\"] done","stored":"exec [\"curl\", \"-s\", \"http://db1:8428/health\"] done"}
 {"line":"curl can't connect to db1","stored":"curl can't connect to db1"}
 {"line":"2026-12-31T10:00:00.000Z\twarn\tVictoriaMetrics/lib/promscrape/scrapework.go:387\tcannot scrape target \"http://127.0.0.1:42002/metrics\" ({agent_type=\"mysqld_exporter\",instance=\"db1\"}) 1 out of 1 times during -promscrape.suppressScrapeErrorsDelay=0s; the last error: connection refused","stored":"2026-12-31T10:00:00.000Z\twarn\tVictoriaMetrics/lib/promscrape/scrapework.go:387\tcannot scrape target \"http://127.0.0.1:42002/metrics\" ({agent_type=\"mysqld_exporter\",instance=\"db1\"}) 1 out of 1 times during -promscrape.suppressScrapeErrorsDelay=0s; the last error: connection refused"}
 {"line":"cannot scrape ({agent_type=\"mongodb_exporter\",instance=\"db1\"}) during -promscrape.suppressScrapeErrorsDelay=0s; the last error: connection refused","stored":"cannot scrape ({agent_type=\"mongodb_exporter\",instance=\"db1\"}) during -promscrape.suppressScrapeErrorsDelay=0s; the last error: connection refused"}
-{"line":"{\"type\":\"mysql\",\"node\":\"db1\"} started, listening -port 3306","stored":"{\"type\":\"mysql\",\"node\":\"db1\"} started, listening -port 3306"}
-{"line":"added service mysql, listening -port 3306","stored":"added service mysql, listening -port 3306"}
-{"line":"found curl, mysql, and more -port 3306","stored":"found curl, mysql, and more -port 3306"}
-{"line":"services [mysql, mongodb] listening -port 3306","stored":"services [mysql, mongodb] listening -port 3306"}
-{"line":"services [\"mysql\",\"mongodb\"] listening -port 3306","stored":"services [\"mysql\",\"mongodb\"] listening -port 3306"}
-{"line":"\"db1\",\"mysql\",\"up\" listening -port 3306","stored":"\"db1\",\"mysql\",\"up\" listening -port 3306"}
-{"line":"see http://db1/docs for root@tcp(db1:3306)/app","stored":"see http://db1/docs for root@tcp(db1:3306)/app"}
-{"line":"webpack:///./src/@/components/App.vue","stored":"webpack:///./src/@/components/App.vue"}
 {"line":"{\"command\":[\"mkdir\"],\"args\":[\"-p\",\"/srv/a\"]}","stored":"{\"command\":[\"mkdir\"],\"args\":[\"-p\",\"/srv/a\"]}"}
 {"line":"{\"cmd\":\"mysql\",\"args\":[\"-uroot\",\"-h\",\"db1\"],\"user\":\"bob\"}","stored":"{\"cmd\":\"mysql\",\"args\":[\"-uroot\",\"-h\",\"db1\"],\"user\":\"bob\"}"}
 {"line":"{\"name\":\"mysql\",\"args\":[\"-uroot\"],\"ports\":[3306]} started","stored":"{\"name\":\"mysql\",\"args\":[\"-uroot\"],\"ports\":[3306]} started"}
 {"line":"run {\"command\":[\"mysql\"],\"args\":[\"-h\",\"db1\"]} failed","stored":"run {\"command\":[\"mysql\"],\"args\":[\"-h\",\"db1\"]} failed"}
 {"line":"mysqlsh root@localhost:3306","stored":"mysqlsh root@localhost:3306"}
-{"line":"mysqlsh --uri db1:3306 --user root@db1","stored":"mysqlsh --uri db1:3306 --user root@db1"}
 {"line":"mysqlsh: connected to db1:3306","stored":"mysqlsh: connected to db1:3306"}
 {"line":"2026-12-31 10:00:01 mysqlsh 10:00:01 started","stored":"2026-12-31 10:00:01 mysqlsh 10:00:01 started"}
 {"line":"pt-table-checksum h=db1,P=3306,u=root","stored":"pt-table-checksum h=db1,P=3306,u=root"}
 {"line":"pt-online-schema-change --execute --print --progress time,5 D=a,t=b,h=db1,u=root","stored":"pt-online-schema-change --execute --print --progress time,5 D=a,t=b,h=db1,u=root"}
 {"line":"pt-heartbeat: P=3306,h=db1 is behind, step=3","stored":"pt-heartbeat: P=3306,h=db1 is behind, step=3"}
-{"line":"prob: p=0.05, h=3","stored":"prob: p=0.05, h=3"}
 {"line":"GET /search?p=2&h=3","stored":"GET /search?p=2&h=3"}
 {"line":"top=5,ip=10.0.0.1,h=db1","stored":"top=5,ip=10.0.0.1,h=db1"}
-{"line":"p=1,q=2,r=3","stored":"p=1,q=2,r=3"}
-{"line":"msg=\"mysqlsh dump finished\" time=2026-12-31T10:00:01Z account=backup@localhost duration=4s","stored":"msg=\"mysqlsh dump finished\" time=2026-12-31T10:00:01Z account=backup@localhost duration=4s"}
-{"line":"{\"log\":\"mysqlsh dump finished\",\"time\":\"2026-12-31T10:00:01Z\",\"account\":\"backup@localhost\"}","stored":"{\"log\":\"mysqlsh dump finished\",\"time\":\"2026-12-31T10:00:01Z\",\"account\":\"backup@localhost\"}"}
-{"line":"mysqlsh util:dump finished for backup@localhost","stored":"mysqlsh util:dump finished for backup@localhost"}
-{"line":"[812] u=app,d=shop,p=812 ERROR: relation does not exist","stored":"[812] u=app,d=shop,p=812 ERROR: relation does not exist"}
-{"line":"metrics: p=99,D=120ms,qps=500","stored":"metrics: p=99,D=120ms,qps=500"}
-{"line":"latency p=99,D=120ms","stored":"latency p=99,D=120ms"}
-{"line":"latency p=99,h=2,qps=500","stored":"latency p=99,h=2,qps=500"}
-{"line":"node pt-cluster healthy, latency p=99 ms","stored":"node pt-cluster healthy, latency p=99 ms"}
-{"line":"login ok (-provisioned) for user bob","stored":"login ok (-provisioned) for user bob"}
 {"line":"time=2026-12-31T10:00:01Z level=info msg=\"mysqlsh started\" start=\"10:00:01 backup@localhost\"","stored":"time=2026-12-31T10:00:01Z level=info msg=\"mysqlsh started\" start=\"10:00:01 backup@localhost\""}
 {"line":"mysqlsh session of 10:00 closed, account backup@localhost","stored":"mysqlsh session of 10:00 closed, account backup@localhost"}
-{"line":"mysqlsh dump:done account=\"backup@localhost\"","stored":"mysqlsh dump:done account=\"backup@localhost\""}
-{"line":"mysqlsh \"db1:3306 refused the connection of backup@localhost\"","stored":"mysqlsh \"db1:3306 refused the connection of backup@localhost\""}
-{"line":"2026-12-31 10:00:01 UTC [812] h=10.0.0.1,u=app,d=shop,p=812 LOG: disconnection","stored":"2026-12-31 10:00:01 UTC [812] h=10.0.0.1,u=app,d=shop,p=812 LOG: disconnection"}
-{"line":"p=99ms,D=120ms,qps=500","stored":"p=99ms,D=120ms,qps=500"}
+{"line":"sudo:  bob : TTY=pts/0 ; PWD=/root ; USER=mysql ; COMMAND=/bin/ls /etc","stored":"sudo:  bob : TTY=pts/0 ; PWD=/root ; USER=mysql ; COMMAND=/bin/ls /etc"}
+{"line":"sudo:  bob : TTY=pts/0 ; PWD=/root ; OLDPWD=/tmp ; USER=mysql ; COMMAND=/bin/ls /etc","stored":"sudo:  bob : TTY=pts/0 ; PWD=/root ; OLDPWD=/tmp ; USER=mysql ; COMMAND=/bin/ls /etc"}
+{"line":"I1231 10:00:00.000000 1 secret.go:194] Setting up volume mount","stored":"I1231 10:00:00.000000 1 secret.go:194] Setting up volume mount"}
+{"line":"ts=2026-12-31T10:00:00Z caller=auth/token.go:55 msg=refreshed","stored":"ts=2026-12-31T10:00:00Z caller=auth/token.go:55 msg=refreshed"}
+{"line":"mysql://db1:3306: Error 1045 (28000): Access denied for user 'pmm'@'10.0.0.1'","stored":"mysql://db1:3306: Error 1045 (28000): Access denied for user 'pmm'@'10.0.0.1'"}
+{"line":"{\"t\":{\"$date\":\"2026-12-31T10:00:09.000+00:00\"},\"s\":\"I\",\"c\":\"ACCESS\",\"id\":5286202,\"ctx\":\"conn8\",\"msg\":\"Auth metrics report\",\"attr\":{\"metric\":\"acquireUser\",\"micros\":120}}","stored":"{\"t\":{\"$date\":\"2026-12-31T10:00:09.000+00:00\"},\"s\":\"I\",\"c\":\"ACCESS\",\"id\":5286202,\"ctx\":\"conn8\",\"msg\":\"Auth metrics report\",\"attr\":{\"metric\":\"acquireUser\",\"micros\":120}}"}
+{"line":"[Warning] [MY-013360] [Server] Plugin mysql_native_password reported: ''mysql_native_password' is deprecated and will be removed in a future release. Please use caching_sha2_password instead'","stored":"[Warning] [MY-013360] [Server] Plugin mysql_native_password reported: ''mysql_native_password' is deprecated and will be removed in a future release. Please use caching_sha2_password instead'"}
+{"line":"{\"level\":\"error\",\"msg\":\"login failed\",\"error\":\"Error 1045 (28000): Access denied for user 'pmm'@'10.0.0.1' (using password: YES)\"}","stored":"{\"level\":\"error\",\"msg\":\"login failed\",\"error\":\"Error 1045 (28000): Access denied for user 'pmm'@'10.0.0.1' (using password: YES)\"}"}
+{"line":"using std::Token::next(); compass=north bypass=on","stored":"using std::Token:[REDACTED]"}
+{"line":"password=true user=bob, secret: null, token: none; cookie=*** next","stored":"password=[REDACTED]"}
+{"line":"{\"password\":null,\"token\":\"\",\"passwordless\":\"yes\"}","stored":"{\"password\":null,\"token\":\"\",\"passwordless\":\"[REDACTED]\"}"}
+{"line":"the tokenizer: ready, 12 secretaries","stored":"the tokenizer: [REDACTED]"}
+{"line":"see https://medium.com/@/app","stored":"see https://[REDACTED]@/app"}
+{"line":"{\"type\":\"mysql\",\"node\":\"db1\"} started, listening -port 3306","stored":"{\"type\":\"mysql\",\"node\":\"db1\"} started, listening -p[REDACTED]"}
+{"line":"added service mysql, listening -port 3306","stored":"added service mysql, listening -p[REDACTED]"}
+{"line":"found curl, mysql, and more -port 3306","stored":"found curl, mysql, and more -p[REDACTED]"}
+{"line":"services [mysql, mongodb] listening -port 3306","stored":"services [mysql, mongodb] listening -p[REDACTED]"}
+{"line":"services [\"mysql\",\"mongodb\"] listening -port 3306","stored":"services [\"mysql\",\"mongodb\"] listening -p[REDACTED]"}
+{"line":"\"db1\",\"mysql\",\"up\" listening -port 3306","stored":"\"db1\",\"mysql\",\"up\" listening -p[REDACTED]"}
+{"line":"see http://db1/docs for root@tcp(db1:3306)/app","stored":"see http://[REDACTED]"}
+{"line":"webpack:///./src/@/components/App.vue","stored":"webpack://[REDACTED]@/components/App.vue"}
+{"line":"mysqlsh --uri db1:3306 --user root@db1","stored":"mysqlsh --uri db1:[REDACTED]"}
+{"line":"prob: p=0.05, h=3","stored":"prob: p=[REDACTED]"}
+{"line":"p=1,q=2,r=3","stored":"p=[REDACTED]"}
+{"line":"msg=\"mysqlsh dump finished\" time=2026-12-31T10:00:01Z account=backup@localhost duration=4s","stored":"msg=\"mysqlsh dump finished\" time=2026-12-31T10:[REDACTED]"}
+{"line":"mysqlsh util:dump finished for backup@localhost","stored":"mysqlsh util:[REDACTED]"}
+{"line":"[812] u=app,d=shop,p=812 ERROR: relation does not exist","stored":"[812] u=app,d=shop,p=[REDACTED]"}
+{"line":"metrics: p=99,D=120ms,qps=500","stored":"metrics: p=[REDACTED]"}
+{"line":"latency p=99,D=120ms","stored":"latency p=[REDACTED]"}
+{"line":"latency p=99,h=2,qps=500","stored":"latency p=[REDACTED]"}
+{"line":"node pt-cluster healthy, latency p=99 ms","stored":"node pt-cluster healthy, latency p=[REDACTED]"}
+{"line":"login ok (-provisioned) for user bob","stored":"login ok (-p[REDACTED]"}
+{"line":"mysqlsh dump:done account=\"backup@localhost\"","stored":"mysqlsh dump:[REDACTED]"}
+{"line":"mysqlsh \"db1:3306 refused the connection of backup@localhost\"","stored":"mysqlsh \"db1:[REDACTED]"}
+{"line":"2026-12-31 10:00:01 UTC [812] h=10.0.0.1,u=app,d=shop,p=812 LOG: disconnection","stored":"2026-12-31 10:00:01 UTC [812] h=10.0.0.1,u=app,d=shop,p=[REDACTED]"}
+{"line":"p=99ms,D=120ms,qps=500","stored":"p=[REDACTED]"}
+{"line":"{\"log\":\"mysqlsh dump finished\",\"time\":\"2026-12-31T10:00:01Z\",\"account\":\"backup@localhost\"}","stored":"{\"log\":\"mysqlsh dump finished\",\"time\":\"2026-12-31T10:00:01Z\",\"account\":\"backup@localhost\"}"}
 {"line":"the password is hunter2","stored":"the password is hunter2"}
 {"line":"INSERT INTO users (name, password) VALUES ('bob', 'hunter2')","stored":"INSERT INTO users (name, password) VALUES ('bob', 'hunter2')"}
 {"line":"SELECT * FROM customers WHERE email = 'bob@example.com'","stored":"SELECT * FROM customers WHERE email = 'bob@example.com'"}
 {"line":"card 4111 1111 1111 1111 was declined","stored":"card 4111 1111 1111 1111 was declined"}
-{"line":"password: none hunter2","stored":"password: none hunter2"}
-{"line":"passphrase: null hunter2","stored":"passphrase: null hunter2"}
-{"line":"token: *** hunter2","stored":"token: *** hunter2"}
 {"line":"hunter2 is the token","stored":"hunter2 is the token"}
 {"line":"run {\"args\":[\"-phunter2\"],\"command\":[\"mysql\"]} failed","stored":"run {\"args\":[\"-phunter2\"],\"command\":[\"mysql\"]} failed"}
-{"line":"mysqlsh> \\connect root:hunter2@localhost","stored":"mysqlsh> \\connect root:hunter2@localhost"}
-{"line":"mysqlsh root:one for hunter2@localhost","stored":"mysqlsh root:one for hunter2@localhost"}
+{"line":"password is secret.go:1 hunter2","stored":"password is secret.go:1 hunter2"}
+{"line":"Auth hunter2","stored":"Auth hunter2"}
+{"line":"postgres://app:12;hunter2 x@db1/x","stored":"postgres://app:12;hunter2 x@db1/x"}
+{"line":"postgres://app:1:ab hunter2@db1","stored":"postgres://app:1:ab hunter2@db1"}

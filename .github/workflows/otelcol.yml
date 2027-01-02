@@ -53,6 +53,9 @@ jobs:
           git add -N build/otelcol
           git diff --exit-code build/otelcol
 
+      - name: Test the masking rules
+        run: go test ./managed/utils/mask/
+
       # Until the base branch has the file, the commit of this branch that added it is the base.
       - name: Check that the masking rules show nothing that the base branch hides
         if: github.event_name == 'pull_request'

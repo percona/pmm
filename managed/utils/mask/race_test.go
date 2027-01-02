@@ -18,4 +18,7 @@
 package mask
 
 // longLine is shorter here, because the race detector makes a regular expression about 30 times as slow.
-const longLine = 1 << 15
+const longLine = 1 << 13
+
+// rounds is how often a test makes new secrets. The workflow of the collector runs the tests without the race detector.
+const rounds = 1

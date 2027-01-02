@@ -41,17 +41,16 @@ var ruleName = regexp.MustCompile(`^[A-Za-z0-9_.-]{2,64}$`)
 type Config struct {
 	// Names of fields whose whole value is a secret, in any case.
 	Names []string
-	// Patterns are regular expressions of Go. A match is masked with everything behind it.
+	// Patterns are regular expressions of Go. Only the match is masked.
 	Patterns []string
 }
 
 // Masker masks secrets. It's safe for concurrent use.
 type Masker struct {
-	names    []name
-	rules    []rule
-	triggers triggers
-	// All patterns of the admin in one, nil without any.
-	custom *regexp.Regexp
+	rules  []rule
+	fields []rule
+	// The patterns of the admin.
+	patterns []*regexp.Regexp
 }
 
 // New returns a Masker with the built-in rules and those of cfg.
@@ -59,37 +58,28 @@ func New(cfg Config) (*Masker, error) {
 	if len(cfg.Names)+len(cfg.Patterns) > maxRules {
 		return nil, fmt.Errorf("should be at most %d names and patterns together", maxRules)
 	}
-	m := &Masker{names: builtInNames}
-	for _, n := range cfg.Names {
+	m := &Masker{rules: builtInRules, fields: []rule{secretField}}
+	names := make([]string, len(cfg.Names))
+	for i, n := range cfg.Names {
 		if !ruleName.MatchString(n) {
 			return nil, fmt.Errorf("name '%s': should be 2 to 64 letters, digits, '_', '-' or '.'", short(n))
 		}
-		m.names = append(slices.Clip(m.names), name{word: lower(n), matches: isWholeName})
+		names[i] = regexp.QuoteMeta(n)
+	}
+	if len(names) > 0 {
+		words := lower(strings.Join(cfg.Names, "|"))
+		name := `(?i:` + strings.Join(names, "|") + `)`
+		m.rules = slices.Concat(m.rules, adminRules(words, name))
+		m.fields = append(m.fields[:1:1], part("name of the admin", words, `(?:^|\W)`+name+`$`))
 	}
 
-	patterns := make([]string, len(cfg.Patterns))
-	for i, p := range cfg.Patterns {
-		expr, err := parsePattern(p)
+	for _, p := range cfg.Patterns {
+		re, err := compile(p)
 		if err != nil {
 			return nil, fmt.Errorf("pattern '%s': %w", short(p), err)
 		}
-		patterns[i] = "(?:" + expr + ")"
+		m.patterns = append(m.patterns, re)
 	}
-	if len(patterns) > 0 {
-		re, err := regexp.Compile(strings.Join(patterns, "|"))
-		if err != nil {
-			return nil, fmt.Errorf("patterns together: %w", err)
-		}
-		m.custom = re
-	}
-
-	for _, n := range m.names {
-		m.rules = append(m.rules, rule{words: []string{n.word}, find: n.find})
-	}
-	m.rules = append(m.rules, rule{words: []string{"name", "key"}, find: m.findNamedValue})
-	m.rules = append(m.rules, commandRules...)
-	m.rules = append(m.rules, builtInRules...)
-	m.triggers = newTriggers(m.rules)
 	return m, nil
 }
 
@@ -102,61 +92,48 @@ func short(s string) string {
 	return s
 }
 
-// parsePattern returns p in the notation of the regexp package, which can stand next to other patterns.
-func parsePattern(p string) (string, error) {
-	if utf8.RuneCountInString(p) > maxPatternLength {
-		return "", fmt.Errorf("should be up to %d characters", maxPatternLength)
+// compile returns the expression of a pattern, or an error that an admin can read.
+func compile(pattern string) (*regexp.Regexp, error) {
+	if utf8.RuneCountInString(pattern) > maxPatternLength {
+		return nil, fmt.Errorf("should be up to %d characters", maxPatternLength)
 	}
-	parsed, err := syntax.Parse(p, syntax.Perl)
+	re, err := regexp.Compile(pattern)
 	if err != nil {
 		var syntaxErr *syntax.Error
 		if errors.As(err, &syntaxErr) && syntaxErr.Code != syntax.ErrMissingParen {
-			return "", fmt.Errorf("%s: `%s`", syntaxErr.Code, syntaxErr.Expr)
+			return nil, fmt.Errorf("%s: `%s`", syntaxErr.Code, syntaxErr.Expr)
 		}
-		return "", errors.New(string(syntax.ErrMissingParen))
-	}
-	re, err := regexp.Compile(p)
-	if err != nil {
-		return "", err
+		return nil, errors.New(string(syntax.ErrMissingParen))
 	}
 	if re.MatchString("") {
-		return "", errors.New("should not match an empty text")
+		return nil, errors.New("should not match an empty text")
 	}
-	removeNames(parsed)
-	return parsed.String(), nil
+	return re, nil
 }
 
-// removeNames removes the names of groups, because two patterns can use the same one.
-func removeNames(re *syntax.Regexp) {
-	re.Name = ""
-	for _, sub := range re.Sub {
-		removeNames(sub)
-	}
-}
-
-// Text returns s without secrets. Fields of a JSON text stay, but in free text everything behind the first secret goes.
+// Text returns s without secrets. The fields of a JSON text stay.
 func (m *Masker) Text(s string) string {
 	return m.text(s, 0)
 }
 
 func (m *Masker) text(s string, depth int) string {
-	if s == "" || !m.canHoldSecret(s) {
+	if s == "" {
+		return s
+	}
+	l := m.line(s)
+	// JSON can have words with escapes, such as "p\u0061ssword" or ":\/\/".
+	if len(l.rules) == 0 && len(l.commands) == 0 && len(m.patterns) == 0 && !strings.Contains(s, `\u`) && !strings.Contains(s, `\/`) {
 		return s
 	}
 	object := jsonStart(s)
 	if object == 0 {
 		return m.json(s, depth)
 	}
-
-	at := m.firstSecret(s)
-	switch {
-	case at > object:
-		return s[:object] + m.json(s[object:], depth)
-	case s[at:] == "" || s[at:] == Mark:
-		return s
-	default:
-		return s[:at] + Mark
+	end := min(l.markedStart(), l.optionStart())
+	if end > object {
+		return m.line(s[:object]).hide(m.patterns, object) + m.json(s[object:], depth)
 	}
+	return l.hide(m.patterns, end)
 }
 
 // jsonStart returns where the JSON text starts that s ends with, or the length of s when there is none.
@@ -175,124 +152,145 @@ func jsonStart(s string) int {
 	return start
 }
 
-// canHoldSecret returns false only for a text without any trigger word.
-func (m *Masker) canHoldSecret(s string) bool {
-	// JSON can have a name with escapes such as "p\u0061ssword".
-	if m.custom != nil || strings.Contains(s, `\u`) {
-		return true
-	}
-	for i := 0; i+1 < len(s); i++ {
-		for _, t := range m.triggers.at(s, i) {
-			if t.matches(s, i) {
-				return true
-			}
-		}
-	}
-	return false
+// line is a free text with the rules that can match it.
+type line struct {
+	s string
+	// What the rules read: a fixed text has other characters of the same length here.
+	readable string
+	rules    []rule
+	commands []command
 }
 
-// firstSecret returns where the first secret of a free text starts, or its length when there is none.
-func (m *Masker) firstSecret(s string) int {
-	end := len(s)
-	if m.custom != nil {
-		loc := m.custom.FindStringIndex(s)
+func (m *Masker) line(s string) line {
+	low := lower(s)
+	l := line{s: s, readable: s}
+	for _, r := range m.rules {
+		if has(low, r.words) {
+			l.rules = append(l.rules, r)
+		}
+	}
+	for _, c := range commands {
+		if has(low, c.words) {
+			l.commands = append(l.commands, c)
+		}
+	}
+	if len(l.rules) == 0 {
+		return l
+	}
+	for _, r := range fixedTexts {
+		if !has(low, r.words) {
+			continue
+		}
+		text := []byte(l.readable)
+		for _, loc := range r.re.FindAllStringSubmatchIndex(l.readable, -1) {
+			fixed := group(loc)
+			clear(text[fixed.start:fixed.end])
+		}
+		l.readable = string(text)
+	}
+	return l
+}
+
+// has returns true if one of the words is in a text in lower case.
+func has(low string, words []string) bool {
+	return slices.ContainsFunc(words, func(word string) bool { return strings.Contains(low, word) })
+}
+
+// span is where a part of a text starts and ends.
+type span struct{ start, end int }
+
+// group returns the first group of a match, or the whole match when it has none.
+func group(loc []int) span {
+	for i := 2; i < len(loc); i += 2 {
+		if loc[i] >= 0 {
+			return span{loc[i], loc[i+1]}
+		}
+	}
+	return span{loc[0], loc[1]}
+}
+
+// markedStart returns where the first part starts that a rule hides up to the end, or the length of the line.
+func (l line) markedStart() int {
+	end := len(l.s)
+	for _, r := range l.rules {
+		if !r.rest {
+			continue
+		}
+		loc := r.re.FindStringSubmatchIndex(l.readable)
 		if loc != nil {
-			end = loc[0]
+			end = min(end, group(loc).start)
 		}
 	}
+	return withText(l.s, end)
+}
 
-	var low string
-	// Where each trigger looks for its word again.
-	var next []int
-	for i := 0; i+1 < len(s); i++ {
-		for _, t := range m.triggers.at(s, i) {
-			if i >= end && (!t.inFront || i > end+maxDSNLength) || !t.matches(s, i) {
-				continue
-			}
-			if next == nil {
-				low, next = lower(s), make([]int, m.triggers.count)
-			}
-			if i < next[t.index] {
-				continue
-			}
-			var at int
-			at, next[t.index] = t.find(s, low, i)
-			if at >= 0 && at < end && !isKept(s, at) {
-				end = at
-			}
+// optionStart returns where the first secret of a command starts, or the length of the line. An account such as x.go:1;x@db1
+// can look like a fixed text, so commands read the original line.
+func (l line) optionStart() int {
+	end := len(l.s)
+	for _, c := range l.commands {
+		loc := c.name.FindStringSubmatchIndex(l.s)
+		if loc != nil {
+			name := group(loc)
+			end = min(end, name.end+c.secretStart(l.s[name.end:]))
 		}
 	}
-	return end
+	return withText(l.s, end)
 }
 
-// trigger is one trigger word of a rule.
-type trigger struct {
-	word    string
-	index   int
-	find    finder
-	inFront bool
+// secretStart returns where the secret of the first option starts in the arguments of the command, or their length.
+func (c command) secretStart(arguments string) int {
+	loc := c.option.FindStringSubmatchIndex(arguments)
+	if loc == nil {
+		return len(arguments)
+	}
+	return group(loc).start
 }
 
-func (t *trigger) matches(s string, i int) bool {
-	return len(s)-i >= len(t.word) && strings.EqualFold(s[i:i+len(t.word)], t.word)
+// withText returns the length of s when nothing but quotes and brackets follows at i, as in "wrong password:".
+func withText(s string, i int) int {
+	if strings.Trim(s[i:], " \t\r\n\"'})]\\") == "" {
+		return len(s)
+	}
+	return i
 }
 
-// triggers find all trigger words of a text in one go, by the first two characters of a word.
-type triggers struct {
-	count int
-	// The index of a list for each pair of characters, 0 for a pair that starts no word.
-	pairs [1 << 12]uint16
-	lists [][]trigger
-}
-
-func newTriggers(rules []rule) triggers {
-	res := triggers{lists: make([][]trigger, 1)}
-	for _, r := range rules {
-		for i, word := range r.words {
-			// A rule that looks in front reads the line once for all its words.
-			if i == 0 || !r.inFront {
-				res.count++
-			}
-			t := trigger{word: word, index: res.count - 1, find: r.find, inFront: r.inFront}
-			for _, first := range []byte{word[0], upper(word[0])} {
-				for _, second := range []byte{word[1], upper(word[1])} {
-					res.add(pair(first, second), t)
-				}
-			}
+// hide returns the line without the complete secrets in it, and without everything behind end.
+func (l line) hide(patterns []*regexp.Regexp, end int) string {
+	var hidden []span
+	for _, r := range l.rules {
+		if r.rest {
+			continue
+		}
+		for _, loc := range r.re.FindAllStringSubmatchIndex(l.readable, -1) {
+			hidden = append(hidden, group(loc))
 		}
 	}
-	return res
-}
-
-func (t *triggers) add(p int, trig trigger) {
-	if t.pairs[p] == 0 {
-		t.pairs[p] = uint16(len(t.lists)) //nolint:gosec
-		t.lists = append(t.lists, nil)
+	for _, re := range patterns {
+		for _, loc := range re.FindAllStringIndex(l.s, -1) {
+			hidden = append(hidden, span{loc[0], loc[1]})
+		}
 	}
-	list := &t.lists[t.pairs[p]]
-	// A sign has no upper case, so its pair comes twice.
-	last := len(*list) - 1
-	if last < 0 || (*list)[last].index != trig.index || (*list)[last].word != trig.word {
-		*list = append(*list, trig)
+	if end < len(l.s) {
+		hidden = append(hidden, span{end, len(l.s)})
 	}
-}
+	slices.SortFunc(hidden, func(a, b span) int { return a.start - b.start })
 
-func pair(a, b byte) int {
-	const bits = 6
-
-	return int(a%(1<<bits))<<bits | int(b%(1<<bits))
-}
-
-func upper(c byte) byte {
-	if isLower(c) {
-		return c - 'a' + 'A'
+	var b strings.Builder
+	done := 0
+	for i := 0; i < len(hidden); {
+		next := hidden[i]
+		for i++; i < len(hidden) && hidden[i].start <= next.end; i++ {
+			next.end = max(next.end, hidden[i].end)
+		}
+		if next.start == next.end {
+			continue
+		}
+		b.WriteString(l.s[done:next.start])
+		b.WriteString(Mark)
+		done = next.end
 	}
-	return c
-}
-
-// at returns the triggers whose word can start at i.
-func (t *triggers) at(s string, i int) []trigger {
-	return t.lists[t.pairs[pair(s[i], s[i+1])]]
+	return b.String() + l.s[done:]
 }
 
 // lower returns s with the ASCII letters in lower case, so that its length stays the same.

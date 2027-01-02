@@ -1,0 +1,5 @@
+Only the login of an address is hidden	postgres://u:hunter2@h:5432/db
+Only the login of an address is hidden	mongodb+srv://u:hunter2@h/db
+Only the login of an address is hidden	https://user:hunter2@host/path
+Only the login of an address is hidden	pmm-admin config --server-url=https://admin:hunter2@pmm:443
+Only the login of an address is hidden	postgres://admin@myserver:hunter2@host/db

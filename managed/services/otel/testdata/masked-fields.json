@@ -43,8 +43,13 @@
   },
   {
     "name": "ordinary keys",
-    "attributes": {"bypass": "yes", "compass": "north", "passive": true, "count": 5},
-    "stored": {"bypass": "yes", "compass": "north", "passive": "true", "count": "5"}
+    "attributes": {"passport": "yes", "passive": true, "count": 5},
+    "stored": {"passport": "yes", "passive": "true", "count": "5"}
+  },
+  {
+    "name": "longer words with a secret name in them",
+    "attributes": {"bypass": "yes", "tokenizer": "standard"},
+    "stored": {"bypass": "[REDACTED]", "tokenizer": "[REDACTED]"}
   },
   {
     "name": "values that are no text",

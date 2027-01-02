@@ -527,7 +527,7 @@ func TestTestMasking(t *testing.T) {
 		{"new name", "a desk=7", &common.StringArray{Values: []string{"desk"}}, nil, "a desk=[REDACTED]"},
 		{"new name replaces the stored one", "a badge_no=7", &common.StringArray{Values: []string{"desk"}}, nil, "a badge_no=7"},
 		{"stored pattern next to a new name", "a EMP-1", &common.StringArray{Values: []string{"desk"}}, nil, "a [REDACTED]"},
-		{"new pattern", "a X-9 b", nil, &common.StringArray{Values: []string{"X-[0-9]"}}, "a [REDACTED]"},
+		{"new pattern", "a X-9 b", nil, &common.StringArray{Values: []string{"X-[0-9]"}}, "a [REDACTED] b"},
 		{"no pattern", "a EMP-1", nil, &common.StringArray{}, "a EMP-1"},
 		{"built-in without stored rules", "password=hunter2", &common.StringArray{}, &common.StringArray{}, "password=[REDACTED]"},
 		{"fields", `{"badge_no":7,"user":"bob"}`, nil, nil, `{"badge_no":"[REDACTED]","user":"bob"}`},

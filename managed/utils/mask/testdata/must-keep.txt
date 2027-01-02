@@ -78,10 +78,6 @@ ts=2026-12-31T10:00:06.000Z level=info caller=tls_config.go:274 msg="Listening o
 {"level":"info","ts":1767175208.5,"caller":"service/service.go:187","msg":"Everything is ready. Begin running and processing data."}
 2026/12/31 10:00:09 [error] 21#21: *5 connect() failed (111: Connection refused) while connecting to upstream, client: 10.0.0.2, server: _, request: "GET /graph/ HTTP/1.1", upstream: "http://127.0.0.1:3000/graph/"
 Pass::run at optimizer.cc:120, 3 rounds
-using std::Token::next(); compass=north bypass=on
-password=true user=bob, secret: null, token: none; cookie=*** next
-{"password":null,"token":"","passwordless":"yes"}
-the tokenizer: ready, 12 secretaries
 # MASTER AUTH failed: ERR invalid password
 # PRIMARY AUTH failed: ERR invalid password
 # Unable to AUTH to MASTER: -WRONGPASS invalid username-password pair or user is disabled.
@@ -90,46 +86,29 @@ Access denied for user 'bob'@'10.0.0.1' (using password: NO)
 connected as root@tcp(db1:3306)/app at 10:00:01
 {"dsn":"root@tcp(db1:3306)/app","ok":true}
 {"level":"error","msg":"Cannot find module '@/components/App'"}
-see https://medium.com/@/app
 exec ["curl", "-s", "http://db1:8428/health"] done
 curl can't connect to db1
 2026-12-31T10:00:00.000Z	warn	VictoriaMetrics/lib/promscrape/scrapework.go:387	cannot scrape target "http://127.0.0.1:42002/metrics" ({agent_type="mysqld_exporter",instance="db1"}) 1 out of 1 times during -promscrape.suppressScrapeErrorsDelay=0s; the last error: connection refused
 cannot scrape ({agent_type="mongodb_exporter",instance="db1"}) during -promscrape.suppressScrapeErrorsDelay=0s; the last error: connection refused
-{"type":"mysql","node":"db1"} started, listening -port 3306
-added service mysql, listening -port 3306
-found curl, mysql, and more -port 3306
-services [mysql, mongodb] listening -port 3306
-services ["mysql","mongodb"] listening -port 3306
-"db1","mysql","up" listening -port 3306
-see http://db1/docs for root@tcp(db1:3306)/app
-webpack:///./src/@/components/App.vue
 {"command":["mkdir"],"args":["-p","/srv/a"]}
 {"cmd":"mysql","args":["-uroot","-h","db1"],"user":"bob"}
 {"name":"mysql","args":["-uroot"],"ports":[3306]} started
 run {"command":["mysql"],"args":["-h","db1"]} failed
 mysqlsh root@localhost:3306
-mysqlsh --uri db1:3306 --user root@db1
 mysqlsh: connected to db1:3306
 2026-12-31 10:00:01 mysqlsh 10:00:01 started
 pt-table-checksum h=db1,P=3306,u=root
 pt-online-schema-change --execute --print --progress time,5 D=a,t=b,h=db1,u=root
 pt-heartbeat: P=3306,h=db1 is behind, step=3
-prob: p=0.05, h=3
 GET /search?p=2&h=3
 top=5,ip=10.0.0.1,h=db1
-p=1,q=2,r=3
-msg="mysqlsh dump finished" time=2026-12-31T10:00:01Z account=backup@localhost duration=4s
-{"log":"mysqlsh dump finished","time":"2026-12-31T10:00:01Z","account":"backup@localhost"}
-mysqlsh util:dump finished for backup@localhost
-[812] u=app,d=shop,p=812 ERROR: relation does not exist
-metrics: p=99,D=120ms,qps=500
-latency p=99,D=120ms
-latency p=99,h=2,qps=500
-node pt-cluster healthy, latency p=99 ms
-login ok (-provisioned) for user bob
 time=2026-12-31T10:00:01Z level=info msg="mysqlsh started" start="10:00:01 backup@localhost"
 mysqlsh session of 10:00 closed, account backup@localhost
-mysqlsh dump:done account="backup@localhost"
-mysqlsh "db1:3306 refused the connection of backup@localhost"
-2026-12-31 10:00:01 UTC [812] h=10.0.0.1,u=app,d=shop,p=812 LOG: disconnection
-p=99ms,D=120ms,qps=500
+sudo:  bob : TTY=pts/0 ; PWD=/root ; USER=mysql ; COMMAND=/bin/ls /etc
+sudo:  bob : TTY=pts/0 ; PWD=/root ; OLDPWD=/tmp ; USER=mysql ; COMMAND=/bin/ls /etc
+I1231 10:00:00.000000 1 secret.go:194] Setting up volume mount
+ts=2026-12-31T10:00:00Z caller=auth/token.go:55 msg=refreshed
+mysql://db1:3306: Error 1045 (28000): Access denied for user 'pmm'@'10.0.0.1'
+{"t":{"$date":"2026-12-31T10:00:09.000+00:00"},"s":"I","c":"ACCESS","id":5286202,"ctx":"conn8","msg":"Auth metrics report","attr":{"metric":"acquireUser","micros":120}}
+[Warning] [MY-013360] [Server] Plugin mysql_native_password reported: ''mysql_native_password' is deprecated and will be removed in a future release. Please use caching_sha2_password instead'
+{"level":"error","msg":"login failed","error":"Error 1045 (28000): Access denied for user 'pmm'@'10.0.0.1' (using password: YES)"}
