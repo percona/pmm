@@ -390,6 +390,46 @@ func TestUpdateConfigurationStopsTheOldConfig(t *testing.T) {
 	})
 }
 
+// The settings are stored already when the client goes away, so the collector must not go on with the old rules.
+func TestUpdateConfigurationStopsTheOldConfigAfterACancelledRequest(t *testing.T) {
+	t.Parallel()
+
+	stillValid := mock.MatchedBy(func(ctx context.Context) bool {
+		_, limited := ctx.Deadline()
+		return ctx.Err() == nil && limited
+	})
+	for name, c := range map[string]struct {
+		cancelBefore bool
+		update       func(*Service, context.Context) error
+		err          string
+	}{
+		"before the update": {cancelBefore: true, update: (*Service).UpdateConfiguration, err: "no answer"},
+		"during the update": {update: (*Service).UpdateConfiguration, err: "no answer"},
+		"PMM Server stops":  {update: (*Service).reconcile, err: "context canceled"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			if c.cancelBefore {
+				cancel()
+			}
+			ts := newTestService(t)
+			ts.runs(t)
+			ts.expectSettings(newRules)
+			ts.expectState("", true)
+			ts.supervisord.On("UpdateOtelCollector").Return(nil).Once().Run(func(mock.Arguments) { cancel() })
+			if c.err == "no answer" {
+				ts.clickHouseM.ExpectQuery(queryTable).WithArgs("otel").WillReturnError(errors.New("no answer"))
+			}
+			ts.supervisord.On("ProgramStatus", stillValid, "otel-collector").Return("RUNNING").Once()
+			ts.supervisord.On("StopSupervisedService", "otel-collector").Return(nil).Once()
+			require.EqualError(t, c.update(ts.Service, ctx), "the collector waits for the logs table in ClickHouse: "+c.err)
+		})
+	}
+}
+
 // The rules of the running collector are unknown to a new pmm-managed when the last one couldn't start it with the new ones.
 func TestUpdateConfigurationStopsTheOldConfigAfterARestart(t *testing.T) {
 	t.Parallel()
@@ -511,7 +551,7 @@ func TestUpdateConfigurationRestartsAgainAfterFailedRestart(t *testing.T) {
 	ts.expectState("", true)
 	ts.expectPass("")
 	ts.expectStart(errors.New("no supervisord"))
-	ts.expectStatus("")
+	ts.expectStatus("STOPPED")
 	require.EqualError(t, ts.UpdateConfiguration(t.Context()), "failed to restart the collector: no supervisord")
 	assert.True(t, ts.permitted)
 	assert.False(t, ts.hasPermit())
@@ -555,7 +595,9 @@ func TestUpdateConfigurationDisabled(t *testing.T) {
 
 	for status, stops := range map[string]bool{
 		"RUNNING": true, "STARTING": true, "BACKOFF": true,
-		"STOPPING": false, "STOPPED": false, "EXITED": false, "FATAL": false, "UNKNOWN": false,
+		"STOPPING": false, "STOPPED": false, "EXITED": false, "FATAL": false,
+		// The answer to a program that supervisord doesn't know.
+		"ERROR": false,
 	} {
 		t.Run(status, func(t *testing.T) {
 			t.Parallel()
@@ -568,6 +610,19 @@ func TestUpdateConfigurationDisabled(t *testing.T) {
 			}
 			require.NoError(t, ts.UpdateConfiguration(t.Context()))
 			assert.NoFileExists(t, ts.configPath)
+		})
+	}
+
+	// Without supervisord, supervisorctl prints "unix:///run/supervisor.sock no such file".
+	for _, status := range []string{"", "UNKNOWN", "no"} {
+		t.Run("no state "+status, func(t *testing.T) {
+			t.Parallel()
+
+			ts := newTestService(t)
+			ts.expectSettings(disabledRow)
+			ts.expectPass("")
+			ts.expectStatus(status)
+			require.EqualError(t, ts.UpdateConfiguration(t.Context()), "failed to read the state of the collector, which must be off: '"+status+"'")
 		})
 	}
 
@@ -635,7 +690,7 @@ func TestUpdateConfigurationRecordsError(t *testing.T) {
 	ts.expectSettings(enabledRow)
 	ts.expectState("", true)
 	ts.supervisord.On("UpdateOtelCollector").Return(errors.New("no supervisord")).Once()
-	ts.expectStatus("")
+	ts.expectStatus("STOPPED")
 	ts.expectPass("")
 	ts.expectStart(nil)
 
@@ -726,6 +781,39 @@ func TestUpdatesReadTheSettingsUnderTheLock(t *testing.T) {
 			assert.NoFileExists(t, ts.configPath)
 		})
 	}
+}
+
+func TestUpdateConfigurationReportsACollectorThatEnds(t *testing.T) {
+	t.Parallel()
+
+	ts := newTestService(t)
+	ts.runs(t)
+	logger, hook := logtest.NewNullLogger()
+	ts.l = logrus.NewEntry(logger)
+	pass := func(statuses ...string) []string {
+		hook.Reset()
+		for _, status := range statuses {
+			ts.expectSettings(enabledRow)
+			ts.expectState("", true)
+			ts.expectPass(status)
+			if status != "RUNNING" {
+				ts.expectStart(nil)
+			}
+			require.NoError(t, ts.UpdateConfiguration(t.Context()))
+		}
+		messages := make([]string, 0, 1)
+		for _, e := range hook.AllEntries() {
+			messages = append(messages, e.Level.String()+": "+e.Message)
+		}
+		return messages
+	}
+	warning := []string{"warning: The OpenTelemetry Collector ended by itself at 3 checks in a row, see /srv/logs/otel-collector.log."}
+
+	assert.Empty(t, pass("EXITED", "EXITED", "RUNNING", "EXITED", "FATAL"))
+	assert.Equal(t, warning, pass("EXITED"))
+	assert.Empty(t, pass("EXITED", "FATAL", "EXITED", "EXITED"))
+	assert.Empty(t, pass("RUNNING", "FATAL", "FATAL"))
+	assert.Equal(t, warning, pass("FATAL"))
 }
 
 func TestRunLogsAFailureOnce(t *testing.T) {

@@ -43,6 +43,9 @@ const (
 	oldRulesMark      = "old-mask-rules"
 	reconcileInterval = 30 * time.Second
 	queueBytes        = 1 << 30
+	stateTimeout      = 10 * time.Second
+	// The number of checks in a row after which an ended collector is reported.
+	endedLimit = 3
 )
 
 // Service runs the collector of this PMM Server while OTEL is on and ingest isn't paused.
@@ -65,6 +68,8 @@ type Service struct {
 	restartNeeded bool
 	// oldRules is true from a change of the mask rules until the collector runs with them.
 	oldRules bool
+	// ended counts the checks in a row that found the collector ended by itself.
+	ended int
 
 	// lastRun is what the previous reconcile decided; only the loop uses it.
 	lastRun *bool
@@ -143,9 +148,9 @@ func (s *Service) reconcile(ctx context.Context) error {
 }
 
 // UpdateConfiguration applies the stored settings: it writes the config of the collector and starts, restarts or stops it
-// as needed.
+// as needed. It goes on when the client of the request is gone, because the settings are stored already.
 func (s *Service) UpdateConfiguration(ctx context.Context) error {
-	_, err := s.update(ctx)
+	_, err := s.update(context.WithoutCancel(ctx))
 	return err
 }
 
@@ -232,7 +237,15 @@ func (s *Service) updateProgram() error {
 func (s *Service) start(ctx context.Context) error {
 	if !s.restartNeeded {
 		switch s.supervisord.ProgramStatus(ctx, collectorProgram) {
-		case "STOPPED", "EXITED", "FATAL":
+		case "STOPPED":
+		case "EXITED", "FATAL":
+			s.ended++
+			if s.ended == endedLimit {
+				s.l.Warnf("The OpenTelemetry Collector ended by itself at %d checks in a row, see /srv/logs/otel-collector.log.", s.ended)
+			}
+		case "RUNNING":
+			s.ended = 0
+			return nil
 		default:
 			return nil
 		}
@@ -269,12 +282,17 @@ func (s *Service) oldRulesPath() string {
 	return filepath.Join(filepath.Dir(s.configPath), oldRulesMark)
 }
 
-// stop stops the collector when it runs.
+// stop stops the collector when it runs, also when ctx is done.
 func (s *Service) stop(ctx context.Context, reason string) error {
-	switch s.supervisord.ProgramStatus(ctx, collectorProgram) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), stateTimeout)
+	defer cancel()
+	switch status := s.supervisord.ProgramStatus(ctx, collectorProgram); status {
 	case "RUNNING", "STARTING", "BACKOFF":
-	default:
+	case "STOPPING", "STOPPED", "EXITED", "FATAL", "ERROR":
+		// supervisorctl says ERROR for a program that isn't there.
 		return nil
+	default:
+		return fmt.Errorf("failed to read the state of the collector, which must be off: '%s'", status)
 	}
 	s.l.Infof("Stopping the OpenTelemetry Collector: %s.", reason)
 	err := s.supervisord.StopSupervisedService(collectorProgram)
