@@ -9,7 +9,7 @@ PMM doesn't collect logs yet. Only a process inside PMM Server can send logs to 
 
 ## Turn log storage on or off
 
-Log storage is on by default, on new installations and after an upgrade. The idle collector uses about 50 MB of memory. With an [external ClickHouse](../reference/third-party/clickhouse.md#prepare-the-otel-database-and-its-users), log storage stays off until you prepare the database and its users.
+Log storage is on by default, on new installations and after an upgrade. The idle collector uses about 50 MB of memory. With an external ClickHouse, log storage is off. To use it, [prepare the database and its users](../reference/third-party/clickhouse.md#prepare-the-otel-database-and-its-users), and then turn log storage on.
 
 To turn log storage off, use one of these options:
 
@@ -23,7 +23,7 @@ To turn log storage off, use one of these options:
       -d '{"otel": {"collector_enabled": false}}'
     ```
 
-To turn it on again, use `true` instead of `false`. PMM Server first checks the space on the ClickHouse disks, and starts the collector within about a minute.
+To turn it on, use `true` instead of `false`. PMM Server first checks the space on the ClickHouse disks, and starts the collector within about a minute. If PMM can't read the space on any disk, the collector doesn't start, and the [status](#check-the-status) shows the reason.
 
 While log storage is off, PMM keeps the stored logs and doesn't delete old ones.
 
@@ -50,6 +50,8 @@ Set `max_disk_gb` to a value that fits the volume, and leave space for metrics a
 When a disk that stores the logs is 80% full, PMM stops the collector. The collector starts again when the usage is below 75%. In a PMM HA Cluster, it starts again only when all ClickHouse replicas answer. The limit counts all data on the disk, not only logs.
 
 If the logs take at least half of the used space, PMM also deletes the oldest days until the usage is below 75%. It never deletes the logs of today for this.
+
+If ClickHouse stores the logs on several disks, the fullest disk counts. When it is 80% full, PMM stops the collector and can delete old days from this disk, also when another disk has space. To prevent this, use disks with enough space for the logs, or set the age and size limits lower.
 
 If you set `disk_pause_enabled` to `false`, PMM doesn't check the disk, and logs can fill it.
 
@@ -107,7 +109,14 @@ The collector replaces passwords, tokens and other secrets with `[REDACTED]` bef
 !!! caution "Masking doesn't find every secret"
     Treat the stored logs as confidential.
 
-In free text, PMM keeps what is before the first secret, and stores nothing after it. This way, no part of a secret with spaces or quotes stays. For example, PMM stores `login failed for bob password=hunter2 from 10.0.0.5` as `login failed for bob password=[REDACTED]`.
+In free text, PMM hides more or less of the line, depending on what it finds:
+
+| What PMM finds | What it hides | Example |
+|----------------|---------------|---------|
+| A secret after a name or an option, such as `password=` or `--token` | Everything after the name, because nothing shows where the secret ends | `login failed for bob password=hunter2 from 10.0.0.5` becomes `login failed for bob password=[REDACTED]` |
+| A complete token, such as `ghp_...`, or a match of your own pattern | Only the token or the match | `pushed with ghp_... to main` becomes `pushed with [REDACTED] to main` |
+
+An AWS key ID is an exception: PMM hides the rest of the text too, because the secret key often comes next.
 
 In a field with a secret name, such as the attribute `db.password`, PMM masks the whole value, also when it is a number, a list or an object. The other fields stay. PMM reads a JSON object in the text, or at the end of the text, as fields too. For example, `{"user": "bob", "password": "hunter2"}` becomes `{"user": "bob", "password": "[REDACTED]"}`.
 
@@ -125,8 +134,8 @@ If your logs contain secrets that PMM doesn't know, such as badge numbers or the
 
 | List | API field | What it holds | What PMM masks |
 |------|-----------|---------------|----------------|
-| **Names of fields** | `mask_names` | Names of fields, 2 to 64 letters, digits, `_`, `-` or `.`. Upper and lower case are the same. | The value after the name. The name `badge_no` also applies to `user.badge_no`, but not to `badge_no2`. |
-| **Patterns** | `mask_patterns` | Regular expressions in [Go syntax](https://pkg.go.dev/regexp/syntax), up to 500 characters | The match and, in free text, everything after it |
+| **Names of fields** | `mask_names` | Names of fields, 2 to 64 letters, digits, `_`, `-` or `.`. Upper and lower case are the same. | In a field, the value. In free text, everything after the name. The name `badge_no` also applies to `user.badge_no`, but not to `badge_no2`. |
+| **Patterns** | `mask_patterns` | Regular expressions in [Go syntax](https://pkg.go.dev/regexp/syntax), up to 500 characters | Only the match |
 
 You can add up to 50 names and patterns together.
 
@@ -140,9 +149,10 @@ To add rules, log in as a user with the Admin role and follow these steps:
 
 1. Go to **Configuration > Settings > OTEL**.
 2. In **Names of fields** and **Patterns**, enter one rule per line.
-3. In **Sample text**, enter the text of a log line with a made-up secret, and select **Test rules**. PMM shows the text as it would store it, and saves nothing. For example, with the pattern `EMP-[0-9]{6}`, PMM stores `checked in EMP-123456` as `checked in [REDACTED]`.
-4. Test a few ordinary lines too. A pattern that matches too much, such as `.`, hides every line.
-5. Select **Apply changes**. If PMM can't use a rule, it shows the reason under the field and saves nothing.
+3. In **Sample text**, enter the text of a log line with a made-up secret, and select **Test rules**. PMM shows the text as it would store it, and saves nothing. For example, with the pattern `EMP-[0-9]{6}`, PMM stores `checked in EMP-123456 at gate 4` as `checked in [REDACTED] at gate 4`.
+4. Check that no part of the secret is left. PMM hides only the match of a pattern, so the pattern must cover the whole secret. For example, `EMP-[0-9]{4}` leaves the last two digits of `EMP-123456`.
+5. Test a few ordinary lines too. A pattern that matches too much, such as `.`, hides every line.
+6. Select **Apply changes**. If PMM can't use a rule, it shows the reason under the field and saves nothing.
 
 The collector restarts with the new rules within a minute, on every PMM Server of a PMM HA Cluster. If ClickHouse is unavailable, the collector stops and starts with the new rules when ClickHouse answers, so PMM accepts no logs with the old rules. The rules apply to the lines that it receives from then on, and don't change the stored logs. To remove those, [delete all logs](#delete-all-logs).
 
@@ -189,26 +199,38 @@ curl -X PUT https://<pmm-server-address>/v1/server/settings \
 PMM can't recognize a secret that nothing marks. The following secrets stay readable, unless one of your rules matches them:
 
 - Secrets in a sentence, such as `the password is ...`, or before their name, such as `... is the token`
+- Secrets after a complete token or a match of your pattern, such as `hunter2` in `ghp_... hunter2`
 - Secrets with only a space or a tab between the name and the value, such as `password abc`
 - Values in SQL statements that aren't listed here, such as `INSERT INTO users (name, password) VALUES (...)`
 - Arguments of a command in a field before the command, such as `{"args": ["-p..."], "command": "mysql"}`, if text follows the JSON object
-- In MySQL Shell, the `\connect user:...@host` command at its prompt, and a password without quotes that has a space and a word such as `for` in it, such as `mysqlsh root:one for all@db1`
+- The `\connect user:...@host` command at the prompt of MySQL Shell
 - Tokens of other services, and AWS secret keys without their name
 - The later lines of a private key, if the sender makes a log line of each
 
 The following data also stays readable:
 
-- Text before the first secret, and the names of fields
+- The names of fields
 - Binary data that isn't text, which PMM stores as Base64
 - Personal data, such as email addresses and card numbers
 
-In free text, PMM keeps `true`, `false`, `null`, `none` and `***` after a secret name, and what follows them, because they are rarely secrets. For the same reason, it keeps `(using password: YES)` in MySQL errors.
+### Ordinary text that PMM masks
 
-PMM can also mask too much. For example, it stores `the option --password is required` as `the option --password [REDACTED]`.
+PMM can also mask too much. When an ordinary line looks as if it has a secret, PMM hides the end of it:
+
+| Log line | What PMM stores |
+|----------|-----------------|
+| `the option --password is required` | `the option --password [REDACTED]` |
+| `password=true user=bob` | `password=[REDACTED]` |
+| `latency p=99,D=120ms` | `latency p=[REDACTED]` |
+| `docker run --name mongo -p 27017:27017 image` | `docker run --name mongo -p [REDACTED]` |
+
+PMM keeps `(using password: YES)` in MySQL errors.
 
 ## Delivery
 
 The collector keeps up to 1 GB of accepted logs in a queue on disk, in `/srv/otelcol/server-queue`. The queue survives a restart of PMM Server. The collector sends the logs to ClickHouse in batches of at least 1 MB, or after 5 seconds. If ClickHouse is unavailable, the collector retries until ClickHouse accepts the logs. When the queue is full, the collector refuses new logs.
+
+Set your OpenTelemetry clients to send many lines in one request. The collector writes each request to the disk before it accepts it, so the number of requests limits the speed, not the number of lines. On a test server, the collector kept up with 100 requests per second. With 150 requests per second, the queue grew.
 
 PMM starts the collector only when ClickHouse answers and its `otel_writer` user can see the logs table. PMM checks this every 30 seconds. Until then, for example after a restart of PMM Server or a change of your [masking rules](#add-your-own-rules), the collector accepts no logs, so set your OpenTelemetry clients to retry.
 

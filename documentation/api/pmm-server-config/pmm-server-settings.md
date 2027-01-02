@@ -81,7 +81,7 @@ Use this field to control how PMM Server stores logs and traces from OpenTelemet
 | `max_disk_gb` | `100` | Maximum size of the stored logs and traces, in GB. The minimum is 1. When they are larger, PMM Server deletes the oldest days. |
 | `disk_pause_enabled` | `true` | Stops the collector when the ClickHouse disk is 80% full, until the usage is below 75% |
 | `mask_names` | Empty | Names of log fields whose value PMM Server masks, besides the built-in names. A name has 2 to 64 letters, digits, `_`, `-` or `.`, and matches in upper and lower case. |
-| `mask_patterns` | Empty | Regular expressions in Go syntax, up to 500 characters each. In log text, PMM Server masks a match and everything after it, besides the built-in rules. In a JSON log line, it compares a pattern with each value alone: to mask the value of a field, use `mask_names`. |
+| `mask_patterns` | Empty | Regular expressions in Go syntax, up to 500 characters each. PMM Server masks only the match, so a pattern must cover the whole secret. In a JSON log line, it compares a pattern with each value alone: to mask the value of a field, use `mask_names`. |
 
 `mask_names` and `mask_patterns` are objects with a `values` list. A list replaces the stored one, an empty list removes your rules, and a field that you don't send stays as it is. You can store up to 50 names and patterns together. PMM Server refuses a broken pattern, and one that matches an empty text, with the HTTP status `400` and the reason:
 
