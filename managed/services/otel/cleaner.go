@@ -191,8 +191,9 @@ func (c *Cleaner) pass(ctx context.Context) (bool, error) {
 			return false, nil
 		}
 		// What the last check found can be wrong when OTEL is on again.
+		checkedBefore := state.EvaluatedAt
 		state.EvaluatedAt = nil
-		return false, models.SaveOtelState(q, state)
+		return false, models.SaveOtelState(q, state, checkedBefore)
 	}
 
 	var errs []error
@@ -226,10 +227,11 @@ func (c *Cleaner) pass(ctx context.Context) (bool, error) {
 	}
 	c.setPauseReason(state, reason)
 	// The collector waits for a check that knows how full the disks are.
-	if disksRead || state.EvaluatedAt != nil || !settings.IsOtelDiskPauseEnabled() {
+	checkedBefore := state.EvaluatedAt
+	if disksRead || checkedBefore != nil || !settings.IsOtelDiskPauseEnabled() {
 		state.EvaluatedAt = new(c.now())
 	}
-	err = models.SaveOtelState(q, state)
+	err = models.SaveOtelState(q, state, checkedBefore)
 	if err != nil {
 		return false, errors.Join(append(errs, err)...)
 	}

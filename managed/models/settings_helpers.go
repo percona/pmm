@@ -374,10 +374,13 @@ func GetOtelState(q reform.DBTX) (*OtelState, error) {
 	return &s, nil
 }
 
-// SaveOtelState stores what a check of the stored OpenTelemetry data found.
-func SaveOtelState(q reform.DBTX, s *OtelState) error {
-	_, err := q.Exec("UPDATE otel_state SET pause_reason = $1, disk_paused = $2, disk_used_percent = $3, evaluated_at = $4",
-		s.PauseReason, s.DiskPaused, s.DiskUsedPercent, s.EvaluatedAt)
+// SaveOtelState stores what a check of the stored OpenTelemetry data found. EvaluatedAt stays nil when OTEL was turned on again
+// since the check read checkedBefore: the collector waits for a new check then.
+func SaveOtelState(q reform.DBTX, s *OtelState, checkedBefore *time.Time) error {
+	err := q.QueryRow("UPDATE otel_state SET pause_reason = $1, disk_paused = $2, disk_used_percent = $3, "+
+		"evaluated_at = CASE WHEN evaluated_at IS NOT DISTINCT FROM $5::timestamp THEN $4::timestamp END RETURNING evaluated_at",
+		s.PauseReason, s.DiskPaused, s.DiskUsedPercent, s.EvaluatedAt, checkedBefore).
+		Scan(&s.EvaluatedAt)
 	if err != nil {
 		return fmt.Errorf("failed to update the OTEL state: %w", err)
 	}

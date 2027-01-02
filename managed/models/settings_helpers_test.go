@@ -510,7 +510,7 @@ func TestSettings(t *testing.T) {
 			DiskUsedPercent: 81,
 			EvaluatedAt:     new(time.Date(2026, 10, 10, 1, 2, 3, 0, time.UTC)),
 		}
-		require.NoError(t, models.SaveOtelState(sqlDB, want))
+		require.NoError(t, models.SaveOtelState(sqlDB, want, nil))
 		state, err = models.GetOtelState(sqlDB)
 		require.NoError(t, err)
 		assert.WithinDuration(t, *want.EvaluatedAt, *state.EvaluatedAt, 0)
@@ -529,7 +529,15 @@ func TestSettings(t *testing.T) {
 			return state.EvaluatedAt != nil
 		}
 		set(sqlDB, true)
-		require.NoError(t, models.SaveOtelState(sqlDB, &models.OtelState{DiskUsedPercent: 42, EvaluatedAt: new(models.Now())}))
+		save := func(checkedBefore *time.Time) *time.Time {
+			state := &models.OtelState{DiskUsedPercent: 42, EvaluatedAt: new(models.Now())}
+			require.NoError(t, models.SaveOtelState(sqlDB, state, checkedBefore))
+			return state.EvaluatedAt
+		}
+		before, err := models.GetOtelState(sqlDB)
+		require.NoError(t, err)
+		first := save(before.EvaluatedAt)
+		require.NotNil(t, first)
 
 		// PMM Server sets it again at each start when the variable for it is there.
 		set(sqlDB, true)
@@ -548,5 +556,13 @@ func TestSettings(t *testing.T) {
 		state, err := models.GetOtelState(sqlDB)
 		require.NoError(t, err)
 		assert.Equal(t, &models.OtelState{DiskUsedPercent: 42}, state)
+
+		// A check that began before doesn't count.
+		assert.Nil(t, save(first))
+		assert.False(t, checked(sqlDB))
+		second := save(nil)
+		require.NotNil(t, second)
+		assert.NotNil(t, save(second))
+		assert.True(t, checked(sqlDB))
 	})
 }

@@ -45,7 +45,8 @@ const (
 	queryDisks = "SELECT name, free_space, total_space FROM system.disks WHERE name IN (" +
 		"SELECT arrayJoin(disks) FROM system.storage_policies WHERE policy_name IN (" +
 		"SELECT storage_policy FROM system.tables WHERE database = ? AND name IN ('logs')))"
-	updateState = "UPDATE otel_state SET pause_reason = $1, disk_paused = $2, disk_used_percent = $3, evaluated_at = $4"
+	updateState = "UPDATE otel_state SET pause_reason = $1, disk_paused = $2, disk_used_percent = $3, " +
+		"evaluated_at = CASE WHEN evaluated_at IS NOT DISTINCT FROM $5::timestamp THEN $4::timestamp END RETURNING evaluated_at"
 
 	pauseOffRow = `{"otel":{"collector_enabled":true,"logs_retention_days":7,"traces_retention_days":7,"max_disk_gb":10,"disk_pause_enabled":false}}`
 )
@@ -62,6 +63,8 @@ type testCleaner struct {
 
 	storage *testStorage
 	pg      sqlmock.Sqlmock
+	// What the last expectStart returned as the time of the check before.
+	checkedBefore any
 }
 
 func newTestCleaner(t *testing.T, hosts int) *testCleaner {
@@ -92,6 +95,7 @@ func (tc *testCleaner) expectStartWithDisk(settings, pauseReason string, diskPau
 	if evaluated {
 		evaluatedAt = testNow
 	}
+	tc.checkedBefore = evaluatedAt
 	tc.pg.ExpectQuery("SELECT settings FROM settings").WillReturnRows(row(settings))
 	tc.pg.ExpectQuery("SELECT pause_reason, disk_paused, disk_used_percent, evaluated_at FROM otel_state").
 		WillReturnRows(row(pauseReason, diskPaused, 42, evaluatedAt))
@@ -139,7 +143,11 @@ func (tc *testCleaner) expectState(pauseReason string, usedPercent int) {
 }
 
 func (tc *testCleaner) expectStateWithDisk(pauseReason string, diskPaused bool, usedPercent int) {
-	tc.pg.ExpectExec(updateState).WithArgs(pauseReason, diskPaused, usedPercent, testNow).WillReturnResult(sqlmock.NewResult(0, 1))
+	tc.expectSave(pauseReason, diskPaused, usedPercent, testNow).WillReturnRows(row(testNow))
+}
+
+func (tc *testCleaner) expectSave(pauseReason string, diskPaused bool, usedPercent int, evaluatedAt any) *sqlmock.ExpectedQuery {
+	return tc.pg.ExpectQuery(updateState).WithArgs(pauseReason, diskPaused, usedPercent, evaluatedAt, tc.checkedBefore)
 }
 
 func (tc *testCleaner) dropped(reason string) float64 {
@@ -666,7 +674,7 @@ func TestCleanerIdleWhileOtelOff(t *testing.T) {
 	tc.unreachable.Set(1)
 	// The collector must wait for a new check when OTEL is on again.
 	tc.expectStartWithDisk(disabledRow, models.OtelPausedByDatasource, true, true)
-	tc.pg.ExpectExec(updateState).WithArgs(models.OtelPausedByDatasource, true, 42, nil).WillReturnResult(sqlmock.NewResult(0, 1))
+	tc.expectSave(models.OtelPausedByDatasource, true, 42, nil).WillReturnRows(row(nil))
 	evaluated, err := tc.pass(t.Context())
 	require.NoError(t, err)
 	assert.False(t, evaluated)
@@ -681,9 +689,24 @@ func TestCleanerIdleWhileOtelOff(t *testing.T) {
 	require.NoError(t, err)
 
 	tc.expectStart(disabledRow, "", true)
-	tc.pg.ExpectExec(updateState).WithArgs("", false, 42, nil).WillReturnError(errors.New("connection refused"))
+	tc.expectSave("", false, 42, nil).WillReturnError(errors.New("connection refused"))
 	_, err = tc.pass(t.Context())
 	require.ErrorContains(t, err, "connection refused")
+}
+
+// OTEL is turned off and on while a pass runs. Its check doesn't count, and the next one comes soon.
+func TestCleanerChecksAgainWhenOtelIsTurnedOnDuringAPass(t *testing.T) {
+	t.Parallel()
+
+	tc := newTestCleaner(t, 1)
+	tc.expectStart(enabledRow, "", true)
+	tc.expectRead(errNoRight)
+	tc.expectHost(0, 50)
+	tc.expectToday()
+	tc.expectSave("", false, 50, testNow).WillReturnRows(row(nil))
+	evaluated, err := tc.pass(t.Context())
+	require.NoError(t, err)
+	assert.False(t, evaluated)
 }
 
 // The collector can't run there, and the database can hold the data of somebody else.
@@ -693,7 +716,7 @@ func TestCleanerLeavesAnExternalClickHouseWithDefaultPasswordsAlone(t *testing.T
 	tc := newTestCleanerWithPasswords(t, 1, true)
 	tc.expectStart(enabledRow, "", true)
 	// The mocks of ClickHouse refuse every statement.
-	tc.pg.ExpectExec(updateState).WithArgs("", false, 42, nil).WillReturnResult(sqlmock.NewResult(0, 1))
+	tc.expectSave("", false, 42, nil).WillReturnRows(row(nil))
 	evaluated, err := tc.pass(t.Context())
 	require.NoError(t, err)
 	assert.False(t, evaluated)
@@ -776,7 +799,7 @@ func TestCleanerWaitsForTheFirstCheckOfTheDisks(t *testing.T) {
 			if c.evaluated {
 				evaluatedAt = testNow
 			}
-			tc.pg.ExpectExec(updateState).WithArgs(c.reason, false, c.used, evaluatedAt).WillReturnResult(sqlmock.NewResult(0, 1))
+			tc.expectSave(c.reason, false, c.used, evaluatedAt).WillReturnRows(row(evaluatedAt))
 			evaluated, err := tc.pass(t.Context())
 			assert.Equal(t, c.evaluated, evaluated)
 			if c.err == "" {
@@ -916,18 +939,15 @@ func TestCleanerLogsAFailureOnce(t *testing.T) {
 		logger, hook := logtest.NewNullLogger()
 		tc.l = logrus.NewEntry(logger)
 		for _, text := range []string{"port 1", "port 2", "", "port 3"} {
-			e := tc.pg.ExpectQuery("SELECT settings FROM settings")
 			if text == "" {
-				e.WillReturnRows(row(enabledRow))
-				tc.pg.ExpectQuery("SELECT pause_reason, disk_paused, disk_used_percent, evaluated_at FROM otel_state").
-					WillReturnRows(row("", false, 42, testNow))
+				tc.expectStart(enabledRow, "", true)
 				tc.expectRead(errNoRight)
 				tc.expectHost(0, 10, part{id: "20261010", size: 1})
 				tc.expectToday()
 				tc.expectState("", 10)
 				continue
 			}
-			e.WillReturnError(errors.New(text))
+			tc.pg.ExpectQuery("SELECT settings FROM settings").WillReturnError(errors.New(text))
 		}
 
 		ctx, cancel := context.WithCancel(t.Context())
@@ -998,7 +1018,7 @@ func TestCleanerLeavesNoGoroutines(t *testing.T) { //nolint:paralleltest
 		pgMock.ExpectQuery("SELECT settings FROM settings").WillReturnRows(row(enabledRow))
 		pgMock.ExpectQuery("SELECT pause_reason, disk_paused, disk_used_percent, evaluated_at FROM otel_state").
 			WillReturnRows(row("", false, 0, testNow))
-		pgMock.ExpectExec(updateState).WithArgs("", false, 0, sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))
+		pgMock.ExpectQuery(updateState).WithArgs("", false, 0, sqlmock.AnyArg(), testNow).WillReturnRows(row(testNow))
 		_, err := c.pass(t.Context())
 		require.Error(t, err)
 	}
