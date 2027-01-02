@@ -700,6 +700,22 @@ func TestArguments(t *testing.T) {
 	assert.Empty(t, arguments("args", "user", "command"))
 	assert.Empty(t, arguments("n", "command", "args"))
 	assert.Equal(t, []string{"-uroot", "-phunter2", "-v"}, words[0])
+
+	// A secret in front of the one of an option doesn't hide it, and a command with a secret of its own hides its arguments.
+	words = [][]string{{"token=hunter2", "-phunter2"}, {"mysql"}}
+	assert.Equal(t, map[int][]string{0: {"token=hunter2", "-p" + Mark}}, arguments("args", "command"))
+	words = [][]string{{"on", ">hunter2"}, {"ACL", "SETUSER", "app"}}
+	assert.Equal(t, map[int][]string{0: {Mark}}, arguments("args", "command"))
+
+	// The arguments of too many commands are hidden, so that the time stays short.
+	names := make([]string, 202)
+	words = make([][]string, len(names))
+	for i := range names {
+		names[i], words[i] = "name", []string{"a"}
+	}
+	names[0] = "args"
+	assert.Equal(t, map[int][]string{0: {Mark}}, arguments(names...))
+	assert.Empty(t, arguments(names[:201]...))
 }
 
 func TestList(t *testing.T) {
@@ -715,22 +731,23 @@ func TestList(t *testing.T) {
 func TestTriggerWords(t *testing.T) {
 	t.Parallel()
 
-	texts := append(lines(t, "must-mask.txt"), lines(t, "tokens.txt")...)
-	for _, name := range append(secretNames(), "primaryauth", "bindpw", "REGISTRY_AUTH", "auth") {
-		texts = append(texts, name+"=SECRET", "--"+name+" SECRET", `"`+name+`", "SECRET"`, `'`+name+`', 'SECRET'`)
+	// The check against the base branch sees only the golden file, so it has a line for each word.
+	stored := readGolden(t, "testdata")
+	texts := make([]string, len(stored))
+	for i, g := range stored {
+		texts[i] = g.Line
 	}
-	texts = append(texts, samples...)
+	others := slices.Clone(samples)
 	for _, token := range tokens() {
-		texts = append(texts, token)
+		others = append(others, token)
 	}
-	texts = append(texts, triggerSamples...)
 	check := func(words []string, re *regexp.Regexp) {
 		for _, word := range words {
 			assert.Equal(t, strings.ToLower(word), word)
 			assert.True(t, slices.ContainsFunc(texts, func(text string) bool { return has(lower(text), []string{word}) && re.MatchString(text) }),
 				"no text for the trigger word '%s' of '%s'", word, re)
 		}
-		for _, text := range texts {
+		for _, text := range append(others, texts...) {
 			assert.True(t, has(lower(text), words) || !re.MatchString(text), "no trigger word of '%s' in: %s", re, text)
 		}
 	}
@@ -915,13 +932,4 @@ func BenchmarkText(b *testing.B) {
 			m.Text(text)
 		}
 	})
-}
-
-// triggerSamples have the trigger words that no other list has.
-var triggerSamples = []string{
-	"gl" + "cbt-abcdefghijklmnop1234", "gl" + "ptt-abcdefghijklmnop1234", "gl" + "ft-abcdefghijklmnop1234", "gl" + "soat-abcdefghijklmnop1234",
-	"gl" + "imt-abcdefghijklmnop1234", "gl" + "agent-abcdefghijklmnop1234", "xo" + "xa-1234567", "xo" + "xe-1234567", "xo" + "xe.1234567", "xo" + "xo-1234567",
-	"xo" + "xr-1234567", "xo" + "xs-1234567", "sk" + "_test_abcdefghijklmnop", "rk" + "_live_abcdefghijklmnop", "hv" + "b.abcdefghijklmnopqrstuvwx",
-	"hv" + "r.abcdefghijklmnopqrstuvwx", "$1$abc$def", "SCRAM-SHA-1$4096:abc", "sentinel sentinel-pass abc", "tls-key-file-pass abc",
-	`postgres:\/\/bob:a b@db1`, "redis-benchmark -a abc", "'auth': 'abc'", "valkey-benchmark -a abc", "mariabackup -pabc", "key: DB_PASSWORD, value: abc", "SELECT PASSWORD'abc'",
 }

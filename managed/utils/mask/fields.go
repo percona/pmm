@@ -50,67 +50,74 @@ func (m *Masker) SecretFields(names, texts []string) []bool {
 }
 
 var (
+	// A name without them, such as command_line and commandLine, is read by the next ones.
+	fieldSigns = strings.NewReplacer("_", "", "-", "")
 	// Fields that can have the name of a command, and those with its arguments.
 	commandField  = regexp.MustCompile(`(?i:command|cmd|entrypoint|exe|exec|executable|program|binary|comm|path|name|file)$`)
-	argumentField = regexp.MustCompile(`(?i:args?|argv|arguments?|cmdline|commandline|command|cmd|params|parameters|options|opts|flags)$`)
+	argumentField = regexp.MustCompile(argumentName + `$`)
 )
 
 // Arguments returns the new words of the fields with the arguments of a command, such as "args", when they have a secret that
 // shows only with the command in another field: {"command": ["mysql"], "args": ["-px"]}. The function returns the words of a
 // field: one for a text, and none for a value that is neither a text nor a list.
 func (m *Masker) Arguments(names []string, words func(i int) []string) map[int][]string {
-	// How many fields have the command, and how many end with an option that has its value in the next one.
-	found := make([]int, len(commands))
-	var open int
-	type field struct {
-		found []bool
-		open  bool
-	}
-	fields := make(map[int]field)
-	var arguments []int
+	// An object that isn't a command can have any number of these names. Its arguments are hidden then.
+	const maxPairs = 200
+
+	var commands, arguments []int
 	for i, name := range names {
+		name = fieldSigns.Replace(name)
+		if commandField.MatchString(name) {
+			commands = append(commands, i)
+		}
 		if argumentField.MatchString(name) {
 			arguments = append(arguments, i)
 		}
-		if !commandField.MatchString(name) {
-			continue
-		}
-		text := strings.Join(words(i), " ")
-		f := field{found: make([]bool, len(commands))}
-		for j, c := range commands {
-			if c.name.MatchString(text) {
-				f.found[j] = true
-				found[j]++
-			}
-		}
-		next := m.line(text + " x")
-		if min(next.markedStart(), next.optionStart()) == len(text)+1 {
-			f.open = true
-			open++
-		}
-		fields[i] = f
 	}
-
 	res := make(map[int][]string)
 	for _, i := range arguments {
-		// The field itself can be one with a command.
-		own := fields[i]
 		items := words(i)
 		text := strings.Join(items, " ")
-		end := len(text)
-		if open > 1 || open == 1 && !own.open {
-			end = 0
+		if text == "" {
+			continue
 		}
-		for j, c := range commands {
-			if found[j] > 1 || found[j] == 1 && (own.found == nil || !own.found[j]) {
-				end = min(end, c.secretStart(text))
+		if len(commands)*len(arguments) > maxPairs {
+			res[i] = []string{Mark}
+			continue
+		}
+		var command []string
+		for _, c := range commands {
+			if c != i {
+				command = append(command, words(c)...)
 			}
 		}
+		end := m.argumentStart(strings.Join(command, " ")+" ", text)
 		if end < len(text) {
 			res[i] = cut(items, end)
 		}
 	}
 	return res
+}
+
+// argumentStart returns where the secret starts that the arguments of a command have because of it, or their length.
+func (m *Masker) argumentStart(command, arguments string) int {
+	l := m.line(command + arguments)
+	marked := max(l.markedStart()-len(command), 0)
+	if marked >= m.line(arguments).markedStart() {
+		// The arguments show this secret without the command.
+		marked = len(arguments)
+	}
+	option := l.optionStart() - len(command)
+	if option < 0 {
+		// The secret of an option ends with the text that has it, but the arguments can have one too.
+		option = len(arguments)
+		for _, c := range l.commands {
+			if c.name.MatchString(command) {
+				option = min(option, c.secretStart(arguments))
+			}
+		}
+	}
+	return min(marked, option)
 }
 
 // cut masks the items from a place in their text on, in which a blank stands between two items.

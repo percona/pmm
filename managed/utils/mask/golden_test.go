@@ -106,7 +106,7 @@ func TestGolden(t *testing.T) {
 	m := newMasker(t, Config{})
 	var want []golden
 	seen := make(map[string]bool)
-	for _, name := range []string{"must-mask.txt", "tokens.txt", "must-keep.txt", "cut-anyway.txt", "known-gaps.txt"} {
+	for _, name := range []string{"must-mask.txt", "tokens.txt", "formats.txt", "must-keep.txt", "cut-anyway.txt", "known-gaps.txt"} {
 		for _, line := range lines(t, name) {
 			if !seen[line] {
 				seen[line] = true
@@ -124,6 +124,18 @@ func TestGolden(t *testing.T) {
 		require.NoError(t, os.WriteFile(filepath.Join("testdata", "golden.jsonl"), b.Bytes(), 0o600))
 	}
 	assert.Equal(t, want, readGolden(t, "testdata"), "run go test ./managed/utils/mask/ -run TestGolden -update")
+}
+
+// Each line of formats.txt has a name, a command or a token that a rule looks for, so that the golden file has all of them.
+func TestFormats(t *testing.T) {
+	t.Parallel()
+
+	m := newMasker(t, Config{})
+	for _, line := range lines(t, "formats.txt") {
+		stored := m.Text(line)
+		assert.Contains(t, stored, Mark, line)
+		assert.NotContains(t, stored, "hunter2", line)
+	}
 }
 
 // TestGoldenOfBase fails for a line that shows more than with the rules of the base branch, or that is gone.
@@ -218,16 +230,144 @@ func TestGenerated(t *testing.T) {
 	}
 }
 
-// TestOneRuleLess proves that no rule shows what another one hides.
+// TestSigns puts each sign in front of each line that must be masked: a log can have any of them there.
+func TestSigns(t *testing.T) {
+	t.Parallel()
+
+	m := newMasker(t, Config{})
+	signs := []string{" ", "\t", "\n", `\n`, `\t`, `\"`, `\u0026`, "%3D", "\x1b[31m", `\u001b[0m`}
+	for sign := range strings.FieldsSeq("! \" # $ % & ' ( ) * + , - . / : ; < = > ? @ [ ] ^ ` { | } ~") {
+		signs = append(signs, sign, "a "+sign, "a"+sign)
+	}
+	for _, line := range lines(t, "must-mask.txt") {
+		for _, sign := range signs {
+			assert.NotContains(t, m.Text(sign+line), "hunter2", "'%s' in front", sign)
+			assert.NotContains(t, m.Text("x\n"+sign+line+" x"), "hunter2", "'%s' in front", sign)
+		}
+	}
+}
+
+// TestFamilies checks commands, names and statements in the forms that logs have them in.
+func TestFamilies(t *testing.T) {
+	t.Parallel()
+
+	hidden := func(t *testing.T, m *Masker, text string) {
+		t.Helper()
+		assert.NotContains(t, m.Text(text), "hunter2")
+	}
+	m := newMasker(t, Config{Names: []string{"badge_no"}})
+
+	t.Run("commands", func(t *testing.T) {
+		t.Parallel()
+
+		for command := range strings.FieldsSeq("mysql mysqldump mysqladmin mysqlbackup mysqloptimize mysqlanalyze mysqlrepair mysqld_safe mysql_upgrade mysqlsh mysql-9.1 " +
+			"mariadb mariadb-dump mariadb-backup mariadb_upgrade mariabackup xtrabackup mongo mongosh mongofiles mongoreplay mongodump sshpass pt-kill") {
+			for _, form := range []string{
+				"%s -phunter2", "%s -u root -p hunter2 app", "/usr/bin/%s -uroot -phunter2", `sh -c "%s -phunter2"`, "`%s -phunter2`", "$(%s -phunter2)", "cmd=%s -phunter2",
+				"{%s -phunter2}", "a;%s -phunter2", "!%s -phunter2", "x-%s -phunter2", "\x1b[1m%s\x1b[0m -phunter2", "%s.exe -phunter2", `C:\bin\%s.exe -phunter2`, "%s \\\n -phunter2",
+				`["%s","-uroot","-phunter2"]`, `["/usr/bin/%s", "-p", "hunter2"]`, "run ['%s', '-phunter2']", "[%s -phunter2]", "[%s, -phunter2]", `["%s" "-phunter2"]`,
+				`{"cmd":"%s","args":["-phunter2"]}`, `{"entry_point":"%s","command_line":"-uroot -phunter2"}`, `{"Entrypoint":["%s"],"commandLine":["-p","hunter2"]}`,
+				`{"args":["-phunter2"],"exe_path":"/bin/%s"}`, `x {"cmd":"%s","args":["-phunter2"]} y`, `{exe="%s", args=["-phunter2"]}`, `{cmd:[%s] args:[-phunter2]}`,
+			} {
+				hidden(t, m, strings.ReplaceAll(form, "%s", command))
+			}
+		}
+	})
+
+	t.Run("names", func(t *testing.T) {
+		t.Parallel()
+
+		behind := []string{"", "[0]", "[x]", "['a']", "()", "(x)", "<x>", "{x}", "/x", ":x", "#1", ".value", ".0", ".x[0]", "*", "?"}
+		for _, name := range []string{"password", "pass", "PWD", "userPw", "api_key", "TLS_KEY", "badge_no", "user.badge_no"} {
+			for _, front := range []string{"", "x.", "x-", "x/", "x:", "$", "@"} {
+				for _, b := range behind {
+					hidden(t, m, asJSON(t, map[string]string{front + name + b: "hunter2"}))
+					hidden(t, m, asJSON(t, map[string]string{"name": front + name + b, "value": "hunter2"}))
+				}
+				for _, text := range []string{"log[" + front + name + "]", "user['" + front + name + "']", "f(" + front + name + ")"} {
+					hidden(t, m, asJSON(t, map[string]string{text: "hunter2"}))
+					hidden(t, m, text+"=hunter2")
+					hidden(t, m, text+": hunter2")
+					hidden(t, m, text+":: hunter2")
+				}
+			}
+		}
+		for _, text := range []string{"badge_no.value=hunter2", "badge_no.value: hunter2", `"badge_no.value":"hunter2`, "--badge_no.value hunter2", `["badge_no.value","hunter2"] x`} {
+			hidden(t, m, text)
+		}
+		assert.Equal(t, "badge_no2=1 badge_no_x=1 badge_no-x=1", m.Text("badge_no2=1 badge_no_x=1 badge_no-x=1"))
+		for _, name := range []string{"badge_no2", "badge_no_x", "badge_no-x", "compassion", "passenger", "author", "authors[0]", "keys"} {
+			assert.False(t, m.IsSecretName(name), name)
+		}
+	})
+
+	t.Run("statements", func(t *testing.T) {
+		t.Parallel()
+
+		for _, statement := range []string{
+			"CREATE USER a identified by 'hunter2'", "CREATE USER a IDENTIFIED WITH x AS 'hunter2'", "ALTER ROLE a PASSWORD 'hunter2'", "SET PASSWORD FOR a = 'hunter2'",
+			"ACL SETUSER app on >hunter2", "CONFIG SET requirepass hunter2", "AUTH app hunter2", "sentinel auth-pass m hunter2",
+		} {
+			for _, blank := range []string{"\t", "\n", "\r\n", `\n`, `\t`, " \\\n", "\\\n ", `\ `} {
+				hidden(t, m, strings.ReplaceAll(statement, " ", blank))
+			}
+			words := strings.Fields(statement)
+			for i := 1; i < len(words); i++ {
+				command, arguments := words[:i], words[i:]
+				hidden(t, m, asJSON(t, map[string]any{"command": command, "args": arguments}))
+				hidden(t, m, asJSON(t, map[string]any{"command": strings.Join(command, " "), "args": strings.Join(arguments, " ")}))
+			}
+		}
+	})
+
+	t.Run("addresses", func(t *testing.T) {
+		t.Parallel()
+
+		for _, user := range []string{"root", "1app", "9", "a.b", "a$b", "app@10.0.0.1", "app@'%'", "(app)", `DOM\app`, ""} {
+			for _, front := range []string{
+				"", " ", "&{DSN:", "{DataSource:", "{", "`", "<", "|", ";", "$", "=>", "->", ":=", "%3D", `\u003d`, "\x1b[32m", `\u001b[0m`, "--dsn=", "2026-12-31 10:00:01 ", "2026-12-31T10:00:01.123Z ",
+			} {
+				for _, host := range []string{"tcp(db1:3306)/app", "TCP(db1)/", "unix(/tmp/x.sock)/", "udp(h)/", "tcp6([::1]:3306)/x", "cloudsql(p:r:i)/", "(db1:3306)/app", "/app"} {
+					hidden(t, m, front+user+":hunter2@"+host)
+					hidden(t, m, front+user+":ab:hunter2 x@"+host)
+				}
+			}
+		}
+		for _, text := range []string{"redis://a: hunter2@db1", "redis://a:a b hunter2@db1", `redis://a:a"hunter2@db1`, `redis://a:" hunter2@db1`, "redis://a[1:a hunter2@db1", "redis://a:33061 hunter2@db1", "redis://a@'%': hunter2@db1"} {
+			hidden(t, m, text)
+		}
+	})
+}
+
+// TestOneRuleLess proves that no rule shows what another one hides, and that the golden file has a line for each rule: the
+// check against the base branch sees only what is in that file.
 func TestOneRuleLess(t *testing.T) {
 	t.Parallel()
 
-	all := newMasker(t, Config{})
 	texts := readGolden(t, "testdata")
-	for i, r := range builtInRules {
-		less := &Masker{rules: slices.Delete(slices.Clone(builtInRules), i, i+1), fields: all.fields}
+	check := func(name string, mayShow bool, remove func(m *Masker)) {
+		less := newMasker(t, Config{})
+		remove(less)
+		var changed bool
 		for _, text := range texts {
-			assert.True(t, hidesAtLeast(text.Stored, less.Text(text.Line)), "the rule '%s' shows more of: %s", r.name, text.Line)
+			stored := less.Text(text.Line)
+			// Without a fixed text, more is hidden, and without a rule, more is shown.
+			changed = changed || mayShow && stored != text.Stored || !hidesAtLeast(stored, text.Stored)
+			if !mayShow {
+				assert.True(t, hidesAtLeast(text.Stored, stored), "the rule '%s' shows more of: %s", name, text.Line)
+			}
 		}
+		assert.True(t, changed, "no line of the golden file needs '%s'", name)
 	}
+	for i, r := range builtInRules {
+		check(r.name, false, func(m *Masker) { m.rules = slices.Delete(slices.Clone(m.rules), i, i+1) })
+	}
+	for i, c := range commands {
+		check(c.words[0], false, func(m *Masker) { m.commands = slices.Delete(slices.Clone(m.commands), i, i+1) })
+	}
+	for i, r := range fixedTexts {
+		check(r.name, true, func(m *Masker) { m.fixed = slices.Delete(slices.Clone(m.fixed), i, i+1) })
+	}
+	// A field can have a value that isn't a text, which only its name marks.
+	check("field", true, func(m *Masker) { m.fields = nil })
 }

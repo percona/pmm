@@ -112,3 +112,6 @@ mysql://db1:3306: Error 1045 (28000): Access denied for user 'pmm'@'10.0.0.1'
 {"t":{"$date":"2026-12-31T10:00:09.000+00:00"},"s":"I","c":"ACCESS","id":5286202,"ctx":"conn8","msg":"Auth metrics report","attr":{"metric":"acquireUser","micros":120}}
 [Warning] [MY-013360] [Server] Plugin mysql_native_password reported: ''mysql_native_password' is deprecated and will be removed in a future release. Please use caching_sha2_password instead'
 {"level":"error","msg":"login failed","error":"Error 1045 (28000): Access denied for user 'pmm'@'10.0.0.1' (using password: YES)"}
+2026-12-31T10:00:00.000Z	warn	scrapework.go:431	cannot scrape ({agent_type="mysqld_exporter",service_name="mysql84",service_type="mysql"}) 1 out of 1 times during -promscrape.suppressScrapeErrorsDelay=0s
+12. DB::QueryTreePassManager::run(std::shared_ptr<DB::IQueryTreeNode>)
+added service mysql, listening -port 3306

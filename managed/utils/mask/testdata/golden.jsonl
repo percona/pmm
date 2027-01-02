@@ -75,7 +75,7 @@
 {"line":"{\"cmd\":\"redis-cli\\nAUTH hunter2\\nAUTH hunter2\\n\"}","stored":"{\"cmd\":\"redis-cli\\nAUTH [REDACTED]\"}"}
 {"line":"{\"cmd\":\"AUTH default hunter2\\nAUTH default hunter2\"}","stored":"{\"cmd\":\"AUTH [REDACTED]\"}"}
 {"line":"{\"cmd\":\"AUTH default \\\\\\n  hunter2\"}","stored":"{\"cmd\":\"AUTH [REDACTED]\"}"}
-{"line":"{\"cmd\":\"mysql --password \\\\\\n  hunter2\"}","stored":"{\"cmd\":\"mysql --password [REDACTED]\"}"}
+{"line":"{\"cmd\":\"mysql --password \\\\\\n  hunter2\"}","stored":"{\"cmd\":\"mysql --password \\\\\\n  [REDACTED]\"}"}
 {"line":"{\"cmd\":\"mysql --password hunter2\\nmysql --password\\thunter2\"}","stored":"{\"cmd\":\"mysql --password [REDACTED]\"}"}
 {"line":"{\"line\":\"{\\\"cmd\\\":\\\"--requirepass hunter2\\\\n--masterauth hunter2\\\\nAUTH hunter2\\\"}\"}","stored":"{\"line\":\"{\\\"cmd\\\":\\\"--requirepass [REDACTED]\\\"}\"}"}
 {"line":"{\"line\":\"{\\\"http\\\":\\\"GET /\\\\r\\\\nCookie: a=hunter2\\\\r\\\\n\\\",\\\"sql\\\":\\\"ALTER USER a\\\\nPASSWORD\\\\n'hunter2'\\\"}\"}","stored":"{\"line\":\"{\\\"http\\\":\\\"GET /\\\\r\\\\nCookie: [REDACTED]\\\",\\\"sql\\\":\\\"ALTER USER a\\\\nPASSWORD\\\\n[REDACTED]\\\"}\"}"}
@@ -99,7 +99,7 @@
 {"line":"{\"password\":[\"hunter2\"]}","stored":"{\"password\":\"[REDACTED]\"}"}
 {"line":"{\"password\":{\"new\":\"hunter2\",\"old\":[\"hunter2\"]}}","stored":"{\"password\":\"[REDACTED]\"}"}
 {"line":"DB_PASS=hunter2","stored":"DB_PASS=[REDACTED]"}
-{"line":"smtp_pass: hunter2","stored":"smtp_pass:[REDACTED]"}
+{"line":"smtp_pass: hunter2","stored":"smtp_pass: [REDACTED]"}
 {"line":"backup --pass=hunter2","stored":"backup --pass=[REDACTED]"}
 {"line":"SECRET_KEY_BASE=hunter2","stored":"SECRET_KEY_BASE=[REDACTED]"}
 {"line":"postgres://admin@myserver:hunter2@host/db","stored":"postgres://[REDACTED]@host/db"}
@@ -159,10 +159,171 @@
 {"line":"token: *** hunter2","stored":"token: [REDACTED]"}
 {"line":"mysqlsh> \\connect root:hunter2@localhost","stored":"mysqlsh> \\connect root:[REDACTED]"}
 {"line":"mysqlsh root:one for hunter2@localhost","stored":"mysqlsh root:[REDACTED]"}
+{"line":"config &{DSN:root:hunter2@tcp(db1:3306)/app Timeout:5s}","stored":"config &{DSN:[REDACTED]"}
+{"line":"Config{DataSource:app:hunter2@tcp(db1:3306)/app}","stored":"Config{DataSource:[REDACTED]"}
+{"line":"opened `root:hunter2@tcp(db1:3306)/app`","stored":"opened `root:[REDACTED]"}
+{"line":"opened \\u001b[32mroot:hunter2@tcp(db1:3306)/app","stored":"opened \\u001b[32mroot:[REDACTED]"}
+{"line":"opened 1app:hunter2@tcp(db1:3306)/app","stored":"opened 1app:[REDACTED]"}
+{"line":"opened dsn;app:hunter2@unix(/tmp/mysql.sock)/app","stored":"opened dsn;app:[REDACTED]"}
+{"line":"mongofiles -u admin -p hunter2 list","stored":"mongofiles -u admin -p [REDACTED]"}
+{"line":"mysqlbackup -uroot -phunter2","stored":"mysqlbackup -uroot -p[REDACTED]"}
+{"line":"mysqloptimize -uroot -phunter2 app","stored":"mysqloptimize -uroot -p[REDACTED]"}
+{"line":"mysqlanalyze -uroot -phunter2 app","stored":"mysqlanalyze -uroot -p[REDACTED]"}
+{"line":"mysqlrepair -uroot -phunter2 app","stored":"mysqlrepair -uroot -p[REDACTED]"}
+{"line":"mysqld_safe -uroot -phunter2","stored":"mysqld_safe -uroot -p[REDACTED]"}
+{"line":"mysql-9.1 -uroot -phunter2","stored":"mysql-9.1 -uroot -p[REDACTED]"}
+{"line":"mongoreplay -p hunter2","stored":"mongoreplay -p [REDACTED]"}
+{"line":"[\"mysqlbackup\",\"-uroot\",\"-phunter2\"]","stored":"[\"mysqlbackup\",\"-uroot\",\"-p[REDACTED]\"]"}
+{"line":"kubectl-mysql -uroot -phunter2","stored":"kubectl-mysql -uroot -p[REDACTED]"}
+{"line":"{\"log[pwd]\":\"hunter2\"}","stored":"{\"log[pwd]\":\"[REDACTED]\"}"}
+{"line":"{\"user[pass]\":\"hunter2\"}","stored":"{\"user[pass]\":\"[REDACTED]\"}"}
+{"line":"{\"user.pw()\":\"hunter2\"}","stored":"{\"user.pw()\":\"[REDACTED]\"}"}
+{"line":"{\"exe\":\"mysql\",\"command_line\":\"-uroot -phunter2\"}","stored":"{\"exe\":\"mysql\",\"command_line\":\"-uroot -p[REDACTED]\"}"}
+{"line":"{\"exe\":\"mysqlbackup\",\"args\":[\"-uroot\",\"-phunter2\"]}","stored":"{\"exe\":\"mysqlbackup\",\"args\":[\"-uroot\",\"-p[REDACTED]\"]}"}
+{"line":"{\"entry_point\":\"mysql\",\"args\":[\"-phunter2\"]}","stored":"{\"entry_point\":\"mysql\",\"args\":[\"-p[REDACTED]\"]}"}
+{"line":"{\"entry-point\":[\"mysql\"],\"command-line\":\"-phunter2\"}","stored":"{\"entry-point\":[\"mysql\"],\"command-line\":\"-p[REDACTED]\"}"}
+{"line":"{\"command\":\"ACL\",\"args\":[\"SETUSER\",\"app\",\"on\",\">hunter2\"]}","stored":"{\"command\":\"ACL\",\"args\":[\"SETUSER\",\"[REDACTED]\"]}"}
+{"line":"{\"command\":[\"redis-cli\",\"ACL\"],\"args\":[\"SETUSER\",\"app\",\"on\",\">hunter2\"]}","stored":"{\"command\":[\"redis-cli\",\"ACL\"],\"args\":[\"SETUSER\",\"[REDACTED]\"]}"}
+{"line":"{\"sql\":\"CREATE USER a IDENTIFIED BY \\\\\\n'hunter2'\"}","stored":"{\"sql\":\"CREATE USER a IDENTIFIED BY \\\\\\n[REDACTED]\"}"}
+{"line":"{\"sql\":\"SET PASSWORD \\\\\\n FOR a = 'hunter2'\"}","stored":"{\"sql\":\"SET PASSWORD \\\\\\n FOR a = [REDACTED]\"}"}
+{"line":"redis://app: hunter2@db1:6379","stored":"redis://[REDACTED]"}
+{"line":"opened mysql://hunter2@unix(/tmp/mysql.sock)/app","stored":"opened mysql://[REDACTED]"}
+{"line":"opened mysql://hunter2@udp(db1:3306)/app","stored":"opened mysql://[REDACTED]"}
+{"line":"opened mysql://hunter2@cloudsql(p:r:i)/app","stored":"opened mysql://[REDACTED]"}
 {"line":"glsa_hunter2","stored":"[REDACTED]"}
 {"line":"pmmat_hunter2","stored":"[REDACTED]"}
 {"line":"{\"msg\":\"the token is\\nglsa_hunter2\"}","stored":"{\"msg\":\"the token is\\n[REDACTED]\"}"}
 {"line":"{\"msg\":\"the token is\\tpmmat_hunter2\"}","stored":"{\"msg\":\"the token is\\t[REDACTED]\"}"}
+{"line":"passwd=hunter2","stored":"passwd=[REDACTED]"}
+{"line":"passphrase=hunter2","stored":"passphrase=[REDACTED]"}
+{"line":"passcode=hunter2","stored":"passcode=[REDACTED]"}
+{"line":"credentials=hunter2","stored":"credentials=[REDACTED]"}
+{"line":"authorization=hunter2","stored":"authorization=[REDACTED]"}
+{"line":"signature=hunter2","stored":"signature=[REDACTED]"}
+{"line":"masterauth=hunter2","stored":"masterauth=[REDACTED]"}
+{"line":"primaryauth=hunter2","stored":"primaryauth=[REDACTED]"}
+{"line":"private_key=hunter2","stored":"private_key=[REDACTED]"}
+{"line":"user_pw=hunter2","stored":"user_pw=[REDACTED]"}
+{"line":"userPw=hunter2","stored":"userPw=[REDACTED]"}
+{"line":"TLS_KEY=hunter2","stored":"TLS_KEY=[REDACTED]"}
+{"line":"REGISTRY_AUTH: hunter2","stored":"REGISTRY_AUTH: [REDACTED]"}
+{"line":"{\"auths\":{\"h\":{\"auth\":\"hunter2\"}}} ok","stored":"{\"auths\":{\"h\":{\"auth\":[REDACTED]"}
+{"line":"'auth': 'hunter2'","stored":"'auth': [REDACTED]"}
+{"line":"['password', 'hunter2'] ok","stored":"['password', [REDACTED]"}
+{"line":"run --password hunter2","stored":"run --password [REDACTED]"}
+{"line":"['passwd', 'hunter2'] ok","stored":"['passwd', [REDACTED]"}
+{"line":"run --passwd hunter2","stored":"run --passwd [REDACTED]"}
+{"line":"['passphrase', 'hunter2'] ok","stored":"['passphrase', [REDACTED]"}
+{"line":"run --passphrase hunter2","stored":"run --passphrase [REDACTED]"}
+{"line":"['passcode', 'hunter2'] ok","stored":"['passcode', [REDACTED]"}
+{"line":"run --passcode hunter2","stored":"run --passcode [REDACTED]"}
+{"line":"['client_secret', 'hunter2'] ok","stored":"['client_secret', [REDACTED]"}
+{"line":"run --client_secret hunter2","stored":"run --client_secret [REDACTED]"}
+{"line":"['token', 'hunter2'] ok","stored":"['token', [REDACTED]"}
+{"line":"run --token hunter2","stored":"run --token [REDACTED]"}
+{"line":"['credential', 'hunter2'] ok","stored":"['credential', [REDACTED]"}
+{"line":"run --credential hunter2","stored":"run --credential [REDACTED]"}
+{"line":"['authorization', 'hunter2'] ok","stored":"['authorization', [REDACTED]"}
+{"line":"run --authorization hunter2","stored":"run --authorization [REDACTED]"}
+{"line":"['cookie', 'hunter2'] ok","stored":"['cookie', [REDACTED]"}
+{"line":"run --cookie hunter2","stored":"run --cookie [REDACTED]"}
+{"line":"['signature', 'hunter2'] ok","stored":"['signature', [REDACTED]"}
+{"line":"run --signature hunter2","stored":"run --signature [REDACTED]"}
+{"line":"['requirepass', 'hunter2'] ok","stored":"['requirepass', [REDACTED]"}
+{"line":"run --requirepass hunter2","stored":"run --requirepass [REDACTED]"}
+{"line":"['masterauth', 'hunter2'] ok","stored":"['masterauth', [REDACTED]"}
+{"line":"run --masterauth hunter2","stored":"run --masterauth [REDACTED]"}
+{"line":"['primaryauth', 'hunter2'] ok","stored":"['primaryauth', [REDACTED]"}
+{"line":"run --primaryauth hunter2","stored":"run --primaryauth [REDACTED]"}
+{"line":"['api_key', 'hunter2'] ok","stored":"['api_key', [REDACTED]"}
+{"line":"run --api_key hunter2","stored":"run --api_key [REDACTED]"}
+{"line":"['DB_PASS', 'hunter2'] ok","stored":"['DB_PASS', [REDACTED]"}
+{"line":"run --DB_PASS hunter2","stored":"run --DB_PASS [REDACTED]"}
+{"line":"['DB_PWD', 'hunter2'] ok","stored":"['DB_PWD', [REDACTED]"}
+{"line":"run --DB_PWD hunter2","stored":"run --DB_PWD [REDACTED]"}
+{"line":"['bindpw', 'hunter2'] ok","stored":"['bindpw', [REDACTED]"}
+{"line":"run --bindpw hunter2","stored":"run --bindpw [REDACTED]"}
+{"line":"['sig', 'hunter2'] ok","stored":"['sig', [REDACTED]"}
+{"line":"run --sig hunter2","stored":"run --sig [REDACTED]"}
+{"line":"['auth', 'hunter2'] ok","stored":"['auth', [REDACTED]"}
+{"line":"run --auth hunter2","stored":"run --auth [REDACTED]"}
+{"line":"- name: DB_PASSWORD\\n  value: hunter2","stored":"- name: DB_PASSWORD\\n  value: [REDACTED]"}
+{"line":"env {\"name\":\"PGPASSWORD\",\"value\":\"hunter2\"} ok","stored":"env {\"name\":\"PGPASSWORD\",[REDACTED]"}
+{"line":"ALTER ROLE a PASSWORD'hunter2'","stored":"ALTER ROLE a PASSWORD[REDACTED]"}
+{"line":"A temporary password is generated for root@localhost: hunter2","stored":"A temporary password is generated for root@localhost: [REDACTED]"}
+{"line":"sentinel auth-pass mymaster hunter2","stored":"sentinel auth-pass [REDACTED]"}
+{"line":"sentinel sentinel-pass hunter2","stored":"sentinel sentinel-pass [REDACTED]"}
+{"line":"valkey-server --tls-key-file-pass hunter2","stored":"valkey-server --tls-key-file-pass [REDACTED]"}
+{"line":"masterauth hunter2","stored":"masterauth [REDACTED]"}
+{"line":"ACL SETUSER app on >hunter2","stored":"ACL SETUSER [REDACTED]"}
+{"line":"2026-12-31 10:00:01 app:hunter2@tcp(h)/a","stored":"2026-12-31 10:00:01 app:[REDACTED]"}
+{"line":"2026-12-31 10:00:01 app:hunter2@udp(h)/a","stored":"2026-12-31 10:00:01 app:[REDACTED]"}
+{"line":"2026-12-31 10:00:01 app:hunter2@unix(/s)/a","stored":"2026-12-31 10:00:01 app:[REDACTED]"}
+{"line":"2026-12-31 10:00:01 app:hunter2@cloudsql(p:r:i)/a","stored":"2026-12-31 10:00:01 app:[REDACTED]"}
+{"line":"2026-12-31 10:00:01 app:hunter2@(h)/a","stored":"2026-12-31 10:00:01 app:[REDACTED]"}
+{"line":"2026-12-31 10:00:01 app:hunter2@/a","stored":"2026-12-31 10:00:01 app:[REDACTED]"}
+{"line":"h=db1,u=app,p=hunter2","stored":"h=db1,u=app,p=[REDACTED]"}
+{"line":"http:\\/\\/app:hunter2@h","stored":"http:\\/\\/[REDACTED]@h"}
+{"line":"http:\\/\\/app:a hunter2@h","stored":"http:\\/\\/[REDACTED]"}
+{"line":"wget --user a:hunter2","stored":"wget --user [REDACTED]"}
+{"line":"valkey-cli -a hunter2","stored":"valkey-cli -a [REDACTED]"}
+{"line":"mariadb -phunter2","stored":"mariadb -p[REDACTED]"}
+{"line":"mongosh -p hunter2","stored":"mongosh -p [REDACTED]"}
+{"line":"sshpass -phunter2 ssh h","stored":"sshpass -p[REDACTED]"}
+{"line":"mariabackup -phunter2","stored":"mariabackup -p[REDACTED]"}
+{"line":"docker login -p hunter2","stored":"docker login -p [REDACTED]"}
+{"line":"pt-archiver -u app -p hunter2","stored":"pt-archiver -u app -p [REDACTED]"}
+{"line":"ASIAIOSFODNN7EXAMPLE hunter2","stored":"[REDACTED]"}
+{"line":"bearer hunter2","stored":"bearer [REDACTED]"}
+{"line":"$A$005$hunter2","stored":"[REDACTED]"}
+{"line":"used ghp_hunter2hunter2hu ok","stored":"used [REDACTED] ok"}
+{"line":"used gho_hunter2hunter2hu ok","stored":"used [REDACTED] ok"}
+{"line":"used ghu_hunter2hunter2hu ok","stored":"used [REDACTED] ok"}
+{"line":"used ghs_hunter2hunter2hu ok","stored":"used [REDACTED] ok"}
+{"line":"used ghr_hunter2hunter2hu ok","stored":"used [REDACTED] ok"}
+{"line":"used github_pat_hunter2hunter2hu ok","stored":"used [REDACTED] ok"}
+{"line":"used glpat-hunter2hunter2hu ok","stored":"used [REDACTED] ok"}
+{"line":"used gldt-hunter2hunter2hu ok","stored":"used [REDACTED] ok"}
+{"line":"used glrt-hunter2hunter2hu ok","stored":"used [REDACTED] ok"}
+{"line":"used glcbt-hunter2hunter2hu ok","stored":"used [REDACTED] ok"}
+{"line":"used glptt-hunter2hunter2hu ok","stored":"used [REDACTED] ok"}
+{"line":"used glft-hunter2hunter2hu ok","stored":"used [REDACTED] ok"}
+{"line":"used glsoat-hunter2hunter2hu ok","stored":"used [REDACTED] ok"}
+{"line":"used glimt-hunter2hunter2hu ok","stored":"used [REDACTED] ok"}
+{"line":"used glagent-hunter2hunter2hu ok","stored":"used [REDACTED] ok"}
+{"line":"used xoxb-hunter2 ok","stored":"used [REDACTED] ok"}
+{"line":"used xapp-hunter2 ok","stored":"used [REDACTED] ok"}
+{"line":"https://hooks.slack.com/services/hunter2 ok","stored":"https://hooks.slack.com/[REDACTED] ok"}
+{"line":"used glc_hunter2 ok","stored":"used [REDACTED] ok"}
+{"line":"used eyJhunter2h.hunter2.hunter2 ok","stored":"used [REDACTED] ok"}
+{"line":"used eyAhunter2h.hunter2.hunter2 ok","stored":"used [REDACTED] ok"}
+{"line":"used ew0hunter2h.hunter2.hunter2 ok","stored":"used [REDACTED] ok"}
+{"line":"used ewohunter2h.hunter2.hunter2 ok","stored":"used [REDACTED] ok"}
+{"line":"-----BEGIN PRIVATE KEY----- hunter2 -----END PRIVATE KEY----- ok","stored":"[REDACTED] ok"}
+{"line":"used sk_live_hunter2hunter2hu ok","stored":"used [REDACTED] ok"}
+{"line":"used sk_test_hunter2hunter2hu ok","stored":"used [REDACTED] ok"}
+{"line":"used rk_live_hunter2hunter2hu ok","stored":"used [REDACTED] ok"}
+{"line":"used rk_test_hunter2hunter2hu ok","stored":"used [REDACTED] ok"}
+{"line":"used sk-hunter2hunter2hunter ok","stored":"used [REDACTED] ok"}
+{"line":"used AIzahunter2hunter2hunter2hunter2hu ok","stored":"used [REDACTED] ok"}
+{"line":"used GOCSPX-hunter2hunter2hunter ok","stored":"used [REDACTED] ok"}
+{"line":"used ya29.hunter2hunter2hunter ok","stored":"used [REDACTED] ok"}
+{"line":"used npm_hunter2hunter2hunter2hunter2hu ok","stored":"used [REDACTED] ok"}
+{"line":"used hvs.hunter2hunter2hunter ok","stored":"used [REDACTED] ok"}
+{"line":"used hvb.hunter2hunter2hunter ok","stored":"used [REDACTED] ok"}
+{"line":"used hvr.hunter2hunter2hunter ok","stored":"used [REDACTED] ok"}
+{"line":"used s.hunter2hunter2hunter2hun ok","stored":"used [REDACTED] ok"}
+{"line":"used SG.hunter2hunter2hu ok","stored":"used [REDACTED] ok"}
+{"line":"used $2y$10$hunter2 ok","stored":"used [REDACTED] ok"}
+{"line":"used $argon2id$v=19$hunter2 ok","stored":"used [REDACTED] ok"}
+{"line":"used $1$salt$hunter2 ok","stored":"used [REDACTED] ok"}
+{"line":"used $5$salt$hunter2 ok","stored":"used [REDACTED] ok"}
+{"line":"used $6$salt$hunter2 ok","stored":"used [REDACTED] ok"}
+{"line":"used $y$salt$hunter2 ok","stored":"used [REDACTED] ok"}
+{"line":"used $apr1$salt$hunter2 ok","stored":"used [REDACTED] ok"}
+{"line":"used *0123456789ABCDEF0123456789ABCDEF01234567 ok","stored":"used [REDACTED] ok"}
+{"line":"used SCRAM-SHA-256$4096:hunter2 ok","stored":"used [REDACTED] ok"}
+{"line":"used md50123456789abcdef0123456789abcdef ok","stored":"used [REDACTED] ok"}
 {"line":"Access denied for user 'u'@'h' (using password: YES)","stored":"Access denied for user 'u'@'h' (using password: YES)"}
 {"line":"Access denied for user 'u'@'h' (using password: NO)","stored":"Access denied for user 'u'@'h' (using password: NO)"}
 {"line":"checkpoint complete: wrote 12 buffers","stored":"checkpoint complete: wrote 12 buffers"}
@@ -277,13 +438,14 @@
 {"line":"{\"t\":{\"$date\":\"2026-12-31T10:00:09.000+00:00\"},\"s\":\"I\",\"c\":\"ACCESS\",\"id\":5286202,\"ctx\":\"conn8\",\"msg\":\"Auth metrics report\",\"attr\":{\"metric\":\"acquireUser\",\"micros\":120}}","stored":"{\"t\":{\"$date\":\"2026-12-31T10:00:09.000+00:00\"},\"s\":\"I\",\"c\":\"ACCESS\",\"id\":5286202,\"ctx\":\"conn8\",\"msg\":\"Auth metrics report\",\"attr\":{\"metric\":\"acquireUser\",\"micros\":120}}"}
 {"line":"[Warning] [MY-013360] [Server] Plugin mysql_native_password reported: ''mysql_native_password' is deprecated and will be removed in a future release. Please use caching_sha2_password instead'","stored":"[Warning] [MY-013360] [Server] Plugin mysql_native_password reported: ''mysql_native_password' is deprecated and will be removed in a future release. Please use caching_sha2_password instead'"}
 {"line":"{\"level\":\"error\",\"msg\":\"login failed\",\"error\":\"Error 1045 (28000): Access denied for user 'pmm'@'10.0.0.1' (using password: YES)\"}","stored":"{\"level\":\"error\",\"msg\":\"login failed\",\"error\":\"Error 1045 (28000): Access denied for user 'pmm'@'10.0.0.1' (using password: YES)\"}"}
+{"line":"2026-12-31T10:00:00.000Z\twarn\tscrapework.go:431\tcannot scrape ({agent_type=\"mysqld_exporter\",service_name=\"mysql84\",service_type=\"mysql\"}) 1 out of 1 times during -promscrape.suppressScrapeErrorsDelay=0s","stored":"2026-12-31T10:00:00.000Z\twarn\tscrapework.go:431\tcannot scrape ({agent_type=\"mysqld_exporter\",service_name=\"mysql84\",service_type=\"mysql\"}) 1 out of 1 times during -promscrape.suppressScrapeErrorsDelay=0s"}
+{"line":"12. DB::QueryTreePassManager::run(std::shared_ptr<DB::IQueryTreeNode>)","stored":"12. DB::QueryTreePassManager::run(std::shared_ptr<DB::IQueryTreeNode>)"}
+{"line":"added service mysql, listening -port 3306","stored":"added service mysql, listening -port 3306"}
 {"line":"using std::Token::next(); compass=north bypass=on","stored":"using std::Token:[REDACTED]"}
 {"line":"password=true user=bob, secret: null, token: none; cookie=*** next","stored":"password=[REDACTED]"}
 {"line":"{\"password\":null,\"token\":\"\",\"passwordless\":\"yes\"}","stored":"{\"password\":null,\"token\":\"\",\"passwordless\":\"[REDACTED]\"}"}
 {"line":"the tokenizer: ready, 12 secretaries","stored":"the tokenizer: [REDACTED]"}
 {"line":"see https://medium.com/@/app","stored":"see https://[REDACTED]@/app"}
-{"line":"{\"type\":\"mysql\",\"node\":\"db1\"} started, listening -port 3306","stored":"{\"type\":\"mysql\",\"node\":\"db1\"} started, listening -p[REDACTED]"}
-{"line":"added service mysql, listening -port 3306","stored":"added service mysql, listening -p[REDACTED]"}
 {"line":"found curl, mysql, and more -port 3306","stored":"found curl, mysql, and more -p[REDACTED]"}
 {"line":"services [mysql, mongodb] listening -port 3306","stored":"services [mysql, mongodb] listening -p[REDACTED]"}
 {"line":"services [\"mysql\",\"mongodb\"] listening -port 3306","stored":"services [\"mysql\",\"mongodb\"] listening -p[REDACTED]"}
@@ -306,6 +468,7 @@
 {"line":"2026-12-31 10:00:01 UTC [812] h=10.0.0.1,u=app,d=shop,p=812 LOG: disconnection","stored":"2026-12-31 10:00:01 UTC [812] h=10.0.0.1,u=app,d=shop,p=[REDACTED]"}
 {"line":"p=99ms,D=120ms,qps=500","stored":"p=[REDACTED]"}
 {"line":"{\"log\":\"mysqlsh dump finished\",\"time\":\"2026-12-31T10:00:01Z\",\"account\":\"backup@localhost\"}","stored":"{\"log\":\"mysqlsh dump finished\",\"time\":\"2026-12-31T10:00:01Z\",\"account\":\"backup@localhost\"}"}
+{"line":"{\"type\":\"mysql\",\"node\":\"db1\"} started, listening -port 3306","stored":"{\"type\":\"mysql\",\"node\":\"db1\"} started, listening -p[REDACTED]"}
 {"line":"the password is hunter2","stored":"the password is hunter2"}
 {"line":"INSERT INTO users (name, password) VALUES ('bob', 'hunter2')","stored":"INSERT INTO users (name, password) VALUES ('bob', 'hunter2')"}
 {"line":"SELECT * FROM customers WHERE email = 'bob@example.com'","stored":"SELECT * FROM customers WHERE email = 'bob@example.com'"}

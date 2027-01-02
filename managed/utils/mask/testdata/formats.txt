@@ -1,0 +1,130 @@
+passwd=hunter2
+passphrase=hunter2
+passcode=hunter2
+credentials=hunter2
+authorization=hunter2
+signature=hunter2
+masterauth=hunter2
+primaryauth=hunter2
+private_key=hunter2
+user_pw=hunter2
+userPw=hunter2
+TLS_KEY=hunter2
+REGISTRY_AUTH: hunter2
+{"auths":{"h":{"auth":"hunter2"}}} ok
+'auth': 'hunter2'
+['password', 'hunter2'] ok
+run --password hunter2
+['passwd', 'hunter2'] ok
+run --passwd hunter2
+['passphrase', 'hunter2'] ok
+run --passphrase hunter2
+['passcode', 'hunter2'] ok
+run --passcode hunter2
+['client_secret', 'hunter2'] ok
+run --client_secret hunter2
+['token', 'hunter2'] ok
+run --token hunter2
+['credential', 'hunter2'] ok
+run --credential hunter2
+['authorization', 'hunter2'] ok
+run --authorization hunter2
+['cookie', 'hunter2'] ok
+run --cookie hunter2
+['signature', 'hunter2'] ok
+run --signature hunter2
+['requirepass', 'hunter2'] ok
+run --requirepass hunter2
+['masterauth', 'hunter2'] ok
+run --masterauth hunter2
+['primaryauth', 'hunter2'] ok
+run --primaryauth hunter2
+['api_key', 'hunter2'] ok
+run --api_key hunter2
+['DB_PASS', 'hunter2'] ok
+run --DB_PASS hunter2
+['DB_PWD', 'hunter2'] ok
+run --DB_PWD hunter2
+['bindpw', 'hunter2'] ok
+run --bindpw hunter2
+['sig', 'hunter2'] ok
+run --sig hunter2
+['auth', 'hunter2'] ok
+run --auth hunter2
+- name: DB_PASSWORD\n  value: hunter2
+env {"name":"PGPASSWORD","value":"hunter2"} ok
+ALTER ROLE a PASSWORD'hunter2'
+A temporary password is generated for root@localhost: hunter2
+sentinel auth-pass mymaster hunter2
+sentinel sentinel-pass hunter2
+valkey-server --tls-key-file-pass hunter2
+masterauth hunter2
+ACL SETUSER app on >hunter2
+2026-12-31 10:00:01 app:hunter2@tcp(h)/a
+2026-12-31 10:00:01 app:hunter2@udp(h)/a
+2026-12-31 10:00:01 app:hunter2@unix(/s)/a
+2026-12-31 10:00:01 app:hunter2@cloudsql(p:r:i)/a
+2026-12-31 10:00:01 app:hunter2@(h)/a
+2026-12-31 10:00:01 app:hunter2@/a
+h=db1,u=app,p=hunter2
+http:\/\/app:hunter2@h
+http:\/\/app:a hunter2@h
+wget --user a:hunter2
+valkey-cli -a hunter2
+mariadb -phunter2
+mongosh -p hunter2
+sshpass -phunter2 ssh h
+mariabackup -phunter2
+docker login -p hunter2
+pt-archiver -u app -p hunter2
+ASIAIOSFODNN7EXAMPLE hunter2
+bearer hunter2
+$A$005$hunter2
+used ghp_hunter2hunter2hu ok
+used gho_hunter2hunter2hu ok
+used ghu_hunter2hunter2hu ok
+used ghs_hunter2hunter2hu ok
+used ghr_hunter2hunter2hu ok
+used github_pat_hunter2hunter2hu ok
+used glpat-hunter2hunter2hu ok
+used gldt-hunter2hunter2hu ok
+used glrt-hunter2hunter2hu ok
+used glcbt-hunter2hunter2hu ok
+used glptt-hunter2hunter2hu ok
+used glft-hunter2hunter2hu ok
+used glsoat-hunter2hunter2hu ok
+used glimt-hunter2hunter2hu ok
+used glagent-hunter2hunter2hu ok
+used xoxb-hunter2 ok
+used xapp-hunter2 ok
+https://hooks.slack.com/services/hunter2 ok
+used glc_hunter2 ok
+used eyJhunter2h.hunter2.hunter2 ok
+used eyAhunter2h.hunter2.hunter2 ok
+used ew0hunter2h.hunter2.hunter2 ok
+used ewohunter2h.hunter2.hunter2 ok
+-----BEGIN PRIVATE KEY----- hunter2 -----END PRIVATE KEY----- ok
+used sk_live_hunter2hunter2hu ok
+used sk_test_hunter2hunter2hu ok
+used rk_live_hunter2hunter2hu ok
+used rk_test_hunter2hunter2hu ok
+used sk-hunter2hunter2hunter ok
+used AIzahunter2hunter2hunter2hunter2hu ok
+used GOCSPX-hunter2hunter2hunter ok
+used ya29.hunter2hunter2hunter ok
+used npm_hunter2hunter2hunter2hunter2hu ok
+used hvs.hunter2hunter2hunter ok
+used hvb.hunter2hunter2hunter ok
+used hvr.hunter2hunter2hunter ok
+used s.hunter2hunter2hunter2hun ok
+used SG.hunter2hunter2hu ok
+used $2y$10$hunter2 ok
+used $argon2id$v=19$hunter2 ok
+used $1$salt$hunter2 ok
+used $5$salt$hunter2 ok
+used $6$salt$hunter2 ok
+used $y$salt$hunter2 ok
+used $apr1$salt$hunter2 ok
+used *0123456789ABCDEF0123456789ABCDEF01234567 ok
+used SCRAM-SHA-256$4096:hunter2 ok
+used md50123456789abcdef0123456789abcdef ok

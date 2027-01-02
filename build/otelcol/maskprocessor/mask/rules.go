@@ -46,17 +46,23 @@ const (
 	here = `()`
 
 	// A blank or a line break, which a text inside another one has as an escape.
-	space = `(?:\s|\\+[nrt])`
+	space = `(?:\s|\\+[nrt\s])`
 	// A color of a terminal.
 	color = `(?:\x1b|\\+u001[bB]|\\+x1[bB]|\\+033|\\+e)\[[0-9;]*m`
+	// The colon in front of a password in an address. Behind a name in quotes, it's one of JSON.
+	behindUser   = `[^\s"'\\=(,\[]:`
+	behindNoUser = `(?:^|[\s"'\\=(,\[]):`
+
 	// The start of a word, also behind an escape such as \n, \u0026 or %3D, or behind a color.
 	start = `(?:^|[^A-Za-z]|\\[nrt]|[0-9][a-fA-F]|[0-9;\[]m)`
+	// What stands in front of a whole name.
+	before = `(?:^|\W|\\[nrt]|[%u0-9][0-9a-fA-F]{2}|[0-9;\[]m)`
 	// What stands in front of an argument.
 	front = `(?:^|[\s"'` + "`" + `\[,(={]|\\[nrt]|[0-9;\[]m)`
 	// The end of a word and what stands between it and the next one, also in a list such as ["requirepass", "x"].
 	next = `\\*["']?(?:` + space + `|,)+`
 	// What stands between a name and its value: closing quotes and brackets, colors, blanks and a sign.
-	closing = `(?:\\*["'` + "`" + `*]|\[\d*\]|[\])]|` + color + `){0,4}` + space + `*`
+	closing = `(?:\\*["'` + "`" + `*]|\[\d*\]|[\]()]|` + color + `){0,4}` + space + `*`
 	equals  = `=>|->|:=|=|>|-?\\+u003[aAdDeE]|%3[aAdD]`
 	blanks  = `(?:\s|` + color + `)*`
 
@@ -72,15 +78,18 @@ const (
 	shortWords = "pass|pwd|pw|sig"
 )
 
-// secretField matches the name of a field whose whole value is a secret.
-var secretField = part("field", longWords+"|"+shortWords+"|auth", longWord+`|`+shortWord+`$|`+variable+`$|^(?i:auth)$`)
+// secretField matches the name of a field whose whole value is a secret, such as password, user[pwd] or TLS_KEY.
+var secretField = part("field", longWords+"|"+shortWords+"|auth", longWord+`|`+shortWord+`(?:[^A-Za-z]|$)|`+variable+`(?:[^\w-]|$)|(?:^|["'])(?i:auth)(?:["'\\]|$)`)
 
 // fixedTexts are complete texts without a place for a secret, which the rules don't read. Each one can show a secret that a rule
 // would hide, so it has to be a whole phrase of a known program.
 var fixedTexts = []rule{
 	part("place in source code", ".go:|.cc:|.cpp:|.c:|.h:|.py:|.rs:|.js:|.ts:|.java:|.rb:", `([\w/-]+\.(?:go|cc|cpp|c|h|py|rs|js|ts|java|rb):\d{1,6})(?:[\])\s,:]|$)`),
+	// The colons of a time don't stand behind the user of an address.
+	part("time", "@tcp|@udp|@unix|@cloudsql|@(|@/", `(?:^|[\s"'=(\[]|\\[nrt]|\dT)(\d\d:\d\d(?::\d\d)?(?:[.,]\d+)?(?:Z|[+-]\d\d:?\d\d)?)(?:[\s"'\]),;|\\]|$)`),
+	part("type of C++", "::", `(?:Pass|Pwd|Sig)(?:[A-Z]\w*)?::[A-Za-z_]\w*`),
 	part("error of MySQL", "(using password: ", `\(using password: (?:YES|NO)\)`),
-	part("replication of Valkey", "auth failed: |unable to auth to ", `\b(?:MASTER|PRIMARY) AUTH failed: |Unable to AUTH to (?:MASTER|PRIMARY): `),
+	part("replication of Valkey", "auth failed: |unable to auth to ", `\b(?:MASTER|PRIMARY) AUTH failed: |Unable to AUTH to (?:MASTER|PRIMARY): (?:-WRONGPASS )?`),
 	part("start of a sudo line", " ; pwd=/", `TTY=\S+ ; PWD=/[^\s;]* ; (?:OLDPWD=/[^\s;]* ; )?USER=`),
 }
 
@@ -89,28 +98,28 @@ func namedRules(words, name string) []rule {
 	return []rule{
 		rest("item behind a name", words, `["']`+name+`\\*["']\s*,\s*`+here),
 		rest("field behind a name", "value", `(?i:name|key)\\*["']?\s*[:=]\s*\\*["']?`+name+`[\s\S]{0,300}?(?i:value)\\*["']?\s*[:=]\s*`+here),
-		rest("option", words, front+`--?`+name+`(?:=|`+next+`)`+here),
+		rest("option", words, before+`--?`+name+`(?:=|`+next+`)`+here),
 	}
 }
 
 // adminRules returns the rules for the names of an admin: badge_no also finds user.badge_no, but not badge_no2.
 func adminRules(words, name string) []rule {
-	const before = `(?:^|\W|\\[nrt]|[%u0-9][0-9a-fA-F]{2}|[0-9;\[]m)`
-	value := rest("name of the admin", words, before+name+closing+`(?:`+equals+`|:)`+blanks+here)
-	return append(namedRules(words, `(?:[\w.-]*\W)?`+name), value)
+	const behind = `(?:\.[\w.-]*)?`
+	value := rest("name of the admin", words, before+name+behind+closing+`(?:`+equals+`|:)`+blanks+here)
+	return append(namedRules(words, `(?:[\w.-]*\W)?`+name+behind), value)
 }
 
 // builtInRules find secrets in a free text.
-var builtInRules = slices.Concat(namedRules(longWords+"|"+shortWords+"|auth", `[\w.-]*(?:`+longWord+`[\w.-]*|`+shortWord+`|`+variable+`|(?i:auth|sig))`), []rule{
+var builtInRules = slices.Concat(namedRules(longWords+"|"+shortWords+"|auth",
+	`[\w.-]*(?:`+longWord+`[\w.-]*|`+shortWord+`|`+variable+`|(?i:auth|sig(?:[_.\d-][\w.-]*)?))`), []rule{
 	// Names with a value behind them.
 	rest("name", longWords, longWord+`[\w.-]*`+closing+`(?:`+equals+`|:)`+blanks+here),
-	// A short word can also be the name of a type in C++ or Rust, such as Pass::run.
-	rest("short name", shortWords, shortWord+closing+`(?:(?:`+equals+`)`+blanks+here+`|:`+here+`(?:[^:]|$))`),
-	rest("variable", "_key|_auth|\"auth|'auth", `(?:`+variable+`|["']auth)`+closing+`(?:`+equals+`|:)`+blanks+here),
+	rest("short name", shortWords, shortWord+closing+`(?:`+equals+`|:)`+blanks+here),
+	rest("variable", "_key|_auth|\"auth|'auth", `(?:`+variable+`|["'](?i:auth))`+closing+`(?:`+equals+`|:)`+blanks+here),
 
 	// SQL.
 	rest("SQL password", "password", `(?i:password)(?:`+space+`+|`+space+`*\(`+space+`*)[Ee]?`+here+`\\*["'$]`),
-	rest("SQL password without a blank", "password", `(?:^|[^"'\w])(?i:password)`+here+`\\*["'$][^\s,.;:)\]}]`),
+	rest("SQL password without a blank", "password", `(?:^|[^"'])(?i:password)`+here+`\\*["'$][^\s,.;:)\]}]`),
 	rest("SQL set password", "password", `(?i:set`+space+`+password`+space+`+for`+space+`)[^=]*=[ \t]*`+here),
 	rest("SQL identified", "identified", `(?:`+
 		`(?i:identified`+space+`+(?:(?:with|via)`+space+`+\S+`+space+`+)?(?:by|as|using)`+space+`*)`+here+`(?:\\*["'`+"`"+`$]|0x|(?i:password))|`+
@@ -122,15 +131,16 @@ var builtInRules = slices.Concat(namedRules(longWords+"|"+shortWords+"|auth", `[
 		`(?:(?i:requirepass|masterauth|primaryauth)\\*["']?`+space+`+|(?i:auth-pass|sentinel-pass|key-file-pass)`+next+`)`+here),
 	rest("AUTH", "auth", `(?:`+start+`AUTH2?`+next+`|"(?i:auth)\\*"(?:`+space+`|,)+|`+
 		`\.(?i:auth)\(|(?:>|\\+u003[eE])\s*(?i:auth)\s+|(?i:hello)\s+\d\s+(?i:auth)\s+|(?m:^)[ \t]*auth[ \t]+)`+here),
-	rest("ACL SETUSER", "setuser", `(?i:acl`+next+`\\*["']?setuser`+next+`)`+here),
+	rest("ACL SETUSER", "setuser", `(?is:acl\W.{0,40}?setuser)`+next+here),
 
 	// Addresses.
-	rest("DSN", "@tcp|@udp|@unix|@cloudsql|@(|@/", `(?:^|[\s"'=(,\[/]|\\[nrt])(?:[A-Za-z_][\w.%+-]*(?:@[\w.-]+)?:`+
-		`(?:`+here+`(?:[^\s/]|/[^\s/])[^\n]*@(?:(?:tcp[46]?|udp|unix|cloudsql)?\(|/)|\\*/\\*/`+here+`[^\s/][^\n]*@(?:tcp[46]?|udp|unix|cloudsql)\()|`+
-		`:`+here+`[^\s/"'\\][^\n]*@(?:(?:tcp[46]?|udp|unix|cloudsql)?\(|/))`),
+	rest("DSN", "@tcp|@udp|@unix|@cloudsql|@(|@/", `(?:`+behindUser+here+`(?:[^\s/]|/[^\s/])|`+behindNoUser+here+`(?:[^\s/"'\\]|/[^\s/]))`+
+		`[^\n]*@(?:(?i:tcp[46]?|udp|unix|cloudsql)?\(|/)`),
+	rest("DSN behind a scheme", "@tcp|@udp|@unix|@cloudsql", `:\\*/\\*/`+here+`[^\s/][^\n]*@(?i:tcp[46]?|udp|unix|cloudsql)\(`),
 	rest("DSN of Percona Toolkit", "p=", `(?:^|[\s"'=,:({\[])p=`+here+`[^\s,]`),
-	rest("URL with an open password", "//|/\\", `:\\*/\\*/`+here+`[^\s/:\["']*:`+
-		`(?:(?:[^\s\d"'<>{}@/]|\d+[^\s\d"'<>{}@/:,;.)\]])[^\s"'<>{}]*[\s"'<>{}][^\n]*@|\d*["'<>{}]\S[^\n]*@|\d+ [^\s@]+@)`),
+	// Without the "@" of an address, what stands behind the colon is a port.
+	rest("URL with an open password", "//|/\\", `:\\*/\\*/`+here+`(?:[^\s/:\["'][^\s/:"']*(?:@["'][^\s"']*["'])?)?:`+
+		`(?:(?:(?:[^\s\d"]|\d{1,5}(?:[^\d/?#\s"'),;:\]}\\.]|\.\S)|\d{6})[^\s"]*(?:[^\S\n]|")|[^\S\n]|\d*(?:"|['<>{}]\S))[^\n]*@|\d+ [^\s@]+@)`),
 	part("URL", "//|/\\", `:\\*/\\*/([^\s"]*)@`),
 
 	// Tokens and hashes that show by themselves what they are. The secret key stands behind the ID of an AWS key.
@@ -169,7 +179,10 @@ type command struct {
 func options(words, name, option string) command {
 	return command{
 		strings.Split(words, "|"),
-		regexp.MustCompile(`(?:^|[^\w.-]|\\[nrt]|%[0-9a-fA-F]{2}|[0-9;\[]m)(?i:` + name + `)(?:\.exe)?` + here + `(?:\\*["']?(?:` + space + `|[\],>]|\\+u003[eE])|$)`),
+		// In front of a comma, the name is a command in a list, in JSON and with a field for arguments, but not in service_name="mysql".
+		regexp.MustCompile(before + `(?i:` + name + `)[\w.-]*` + here + `(?:\\*["']?(?:` + space + `|` + color + `|[\]>]|\\+u003[eE])|$|` +
+			`\\*["']?,[^\n]*?` + argumentName + `\\*["']?\s*[:=])|` +
+			`(?:^|[\[({,:])` + space + `*\\*["']?[\w./-]*?(?i:` + name + `)[\w.-]*` + here + `\\*["']?,`),
 		regexp.MustCompile(front + `(?:` + option + `)`),
 	}
 }
@@ -177,15 +190,17 @@ func options(words, name, option string) command {
 const (
 	// What can stand between an option and its value. Behind the letter of a short option, nothing has to.
 	behindShort = `(?:\\*["'](?:` + space + `|,)+|(?:` + space + `|[=,])*)` + here
-	behindLong  = `(?:` + next + `|=)` + here
+	behindLong  = `(?:` + next + `|\\*["']?\]|=)` + here
 )
+
+// argumentName is the end of the name of a field with arguments, such as command_line and commandLine.
+const argumentName = `(?i:args?|argv|arguments?|(?:cmd|command)[_-]?line|command|cmd|params|parameters|options|opts|flags)`
 
 var commands = []command{
 	options("curl|wget", `curl|wget`, `-[a-zA-Z]{0,6}[ubU]`+behindShort+`|--(?:user|proxy-user|cookie|oauth2-bearer)`+behindLong),
 	options("redis|valkey", `(?:redis|valkey)-(?:cli|benchmark)`, `(?:-a|(?i:auth))`+next+here),
-	options("mysql|mariadb|mongo|sshpass|backup|login", `mysql(?:dump|admin|import|show|check|slap|pump|binlog|_upgrade|sh)?|mariadb(?:-\w+)?|`+
-		`mongo(?:sh|dump|restore|export|import|stat|top)?|sshpass|xtrabackup|mariabackup|login`, `-p`+behindShort),
-	options("pt-", `pt-[a-z][a-z-]+`, `(?:-p|(?:[^\s]*,)?p=)`+behindShort),
+	options("mysql|mariadb|mongo|sshpass|backup|login", `mysql|mariadb|mongo|sshpass|xtrabackup|mariabackup|login`, `-p`+behindShort),
+	options("pt-", `pt-[a-z]`, `(?:-p|(?:[^\s]*,)?p=)`+behindShort),
 	// MySQL Shell takes an account without a scheme, such as root:x@db1.
 	options("mysqlsh", `mysqlsh`, `(?:--?[\w-]+=)?\\*["']?[\w.%+=-]*[A-Za-z][\w.%+-]*:`+here+`[^\n]*@`),
 }

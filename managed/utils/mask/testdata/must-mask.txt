@@ -159,3 +159,34 @@ passphrase: null hunter2
 token: *** hunter2
 mysqlsh> \connect root:hunter2@localhost
 mysqlsh root:one for hunter2@localhost
+config &{DSN:root:hunter2@tcp(db1:3306)/app Timeout:5s}
+Config{DataSource:app:hunter2@tcp(db1:3306)/app}
+opened `root:hunter2@tcp(db1:3306)/app`
+opened \u001b[32mroot:hunter2@tcp(db1:3306)/app
+opened 1app:hunter2@tcp(db1:3306)/app
+opened dsn;app:hunter2@unix(/tmp/mysql.sock)/app
+mongofiles -u admin -p hunter2 list
+mysqlbackup -uroot -phunter2
+mysqloptimize -uroot -phunter2 app
+mysqlanalyze -uroot -phunter2 app
+mysqlrepair -uroot -phunter2 app
+mysqld_safe -uroot -phunter2
+mysql-9.1 -uroot -phunter2
+mongoreplay -p hunter2
+["mysqlbackup","-uroot","-phunter2"]
+kubectl-mysql -uroot -phunter2
+{"log[pwd]":"hunter2"}
+{"user[pass]":"hunter2"}
+{"user.pw()":"hunter2"}
+{"exe":"mysql","command_line":"-uroot -phunter2"}
+{"exe":"mysqlbackup","args":["-uroot","-phunter2"]}
+{"entry_point":"mysql","args":["-phunter2"]}
+{"entry-point":["mysql"],"command-line":"-phunter2"}
+{"command":"ACL","args":["SETUSER","app","on",">hunter2"]}
+{"command":["redis-cli","ACL"],"args":["SETUSER","app","on",">hunter2"]}
+{"sql":"CREATE USER a IDENTIFIED BY \\\n'hunter2'"}
+{"sql":"SET PASSWORD \\\n FOR a = 'hunter2'"}
+redis://app: hunter2@db1:6379
+opened mysql://hunter2@unix(/tmp/mysql.sock)/app
+opened mysql://hunter2@udp(db1:3306)/app
+opened mysql://hunter2@cloudsql(p:r:i)/app

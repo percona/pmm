@@ -47,8 +47,10 @@ type Config struct {
 
 // Masker masks secrets. It's safe for concurrent use.
 type Masker struct {
-	rules  []rule
-	fields []rule
+	rules    []rule
+	fields   []rule
+	fixed    []rule
+	commands []command
 	// The patterns of the admin.
 	patterns []*regexp.Regexp
 }
@@ -58,7 +60,7 @@ func New(cfg Config) (*Masker, error) {
 	if len(cfg.Names)+len(cfg.Patterns) > maxRules {
 		return nil, fmt.Errorf("should be at most %d names and patterns together", maxRules)
 	}
-	m := &Masker{rules: builtInRules, fields: []rule{secretField}}
+	m := &Masker{rules: builtInRules, fields: []rule{secretField}, fixed: fixedTexts, commands: commands}
 	names := make([]string, len(cfg.Names))
 	for i, n := range cfg.Names {
 		if !ruleName.MatchString(n) {
@@ -70,7 +72,7 @@ func New(cfg Config) (*Masker, error) {
 		words := lower(strings.Join(cfg.Names, "|"))
 		name := `(?i:` + strings.Join(names, "|") + `)`
 		m.rules = slices.Concat(m.rules, adminRules(words, name))
-		m.fields = append(m.fields[:1:1], part("name of the admin", words, `(?:^|\W)`+name+`$`))
+		m.fields = append(m.fields[:1:1], part("name of the admin", words, before+name+`(?:[^\w-]|$)`))
 	}
 
 	for _, p := range cfg.Patterns {
@@ -169,7 +171,7 @@ func (m *Masker) line(s string) line {
 			l.rules = append(l.rules, r)
 		}
 	}
-	for _, c := range commands {
+	for _, c := range m.commands {
 		if has(low, c.words) {
 			l.commands = append(l.commands, c)
 		}
@@ -177,7 +179,7 @@ func (m *Masker) line(s string) line {
 	if len(l.rules) == 0 {
 		return l
 	}
-	for _, r := range fixedTexts {
+	for _, r := range m.fixed {
 		if !has(low, r.words) {
 			continue
 		}
@@ -229,6 +231,10 @@ func (l line) markedStart() int {
 func (l line) optionStart() int {
 	end := len(l.s)
 	for _, c := range l.commands {
+		// Few lines with the name of a command have one of its options, and this is quicker to see.
+		if !c.option.MatchString(l.s) {
+			continue
+		}
 		loc := c.name.FindStringSubmatchIndex(l.s)
 		if loc != nil {
 			name := group(loc)
