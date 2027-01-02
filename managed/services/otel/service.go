@@ -44,8 +44,8 @@ const (
 	reconcileInterval = 30 * time.Second
 	queueBytes        = 1 << 30
 	stateTimeout      = 10 * time.Second
-	// The number of checks in a row after which an ended collector is reported.
-	endedLimit = 3
+	// An ended collector is reported once in this time.
+	endedInterval = time.Hour
 )
 
 // Service runs the collector of this PMM Server while OTEL is on and ingest isn't paused.
@@ -68,8 +68,10 @@ type Service struct {
 	restartNeeded bool
 	// oldRules is true from a change of the mask rules until the collector runs with them.
 	oldRules bool
-	// ended counts the checks in a row that found the collector ended by itself.
-	ended int
+	// started is true from a start of the collector until PMM stops it.
+	started bool
+	// endReported is when the log last said that the collector ended by itself.
+	endReported time.Time
 
 	// lastRun is what the previous reconcile decided; only the loop uses it.
 	lastRun *bool
@@ -239,12 +241,12 @@ func (s *Service) start(ctx context.Context) error {
 		switch s.supervisord.ProgramStatus(ctx, collectorProgram) {
 		case "STOPPED":
 		case "EXITED", "FATAL":
-			s.ended++
-			if s.ended == endedLimit {
-				s.l.Warnf("The OpenTelemetry Collector ended by itself at %d checks in a row, see /srv/logs/otel-collector.log.", s.ended)
+			if s.started && time.Since(s.endReported) >= endedInterval {
+				s.l.Warn("The OpenTelemetry Collector ended by itself and starts again, see /srv/logs/otel-collector.log.")
+				s.endReported = time.Now()
 			}
 		case "RUNNING":
-			s.ended = 0
+			s.started = true
 			return nil
 		default:
 			return nil
@@ -270,7 +272,7 @@ func (s *Service) start(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("failed to restart the collector: %w", errors.Join(err, os.RemoveAll(permit)))
 	}
-	s.restartNeeded, s.oldRules = false, false
+	s.started, s.restartNeeded, s.oldRules = true, false, false
 	err = os.RemoveAll(s.oldRulesPath())
 	if err != nil {
 		return fmt.Errorf("failed to remove the mark for old mask rules: %w", err)
@@ -295,6 +297,7 @@ func (s *Service) stop(ctx context.Context, reason string) error {
 		return fmt.Errorf("failed to read the state of the collector, which must be off: '%s'", status)
 	}
 	s.l.Infof("Stopping the OpenTelemetry Collector: %s.", reason)
+	s.started = false
 	err := s.supervisord.StopSupervisedService(collectorProgram)
 	if err != nil {
 		return fmt.Errorf("failed to stop the collector: %w", err)

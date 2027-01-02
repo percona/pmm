@@ -786,34 +786,51 @@ func TestUpdatesReadTheSettingsUnderTheLock(t *testing.T) {
 func TestUpdateConfigurationReportsACollectorThatEnds(t *testing.T) {
 	t.Parallel()
 
-	ts := newTestService(t)
-	ts.runs(t)
-	logger, hook := logtest.NewNullLogger()
-	ts.l = logrus.NewEntry(logger)
-	pass := func(statuses ...string) []string {
-		hook.Reset()
-		for _, status := range statuses {
-			ts.expectSettings(enabledRow)
-			ts.expectState("", true)
-			ts.expectPass(status)
-			if status != "RUNNING" {
-				ts.expectStart(nil)
+	synctest.Test(t, func(t *testing.T) {
+		ts := newTestService(t)
+		ts.runs(t)
+		logger, hook := logtest.NewNullLogger()
+		ts.l = logrus.NewEntry(logger)
+		// The loop finds the collector in each of these states, one after another.
+		pass := func(statuses ...string) []string {
+			hook.Reset()
+			for _, status := range statuses {
+				time.Sleep(reconcileInterval)
+				ts.expectSettings(enabledRow)
+				ts.expectState("", true)
+				ts.expectPass(status)
+				if status != "RUNNING" {
+					ts.expectStart(nil)
+				}
+				require.NoError(t, ts.UpdateConfiguration(t.Context()))
 			}
-			require.NoError(t, ts.UpdateConfiguration(t.Context()))
+			messages := make([]string, 0, 1)
+			for _, e := range hook.AllEntries() {
+				messages = append(messages, e.Level.String()+": "+e.Message)
+			}
+			return messages
 		}
-		messages := make([]string, 0, 1)
-		for _, e := range hook.AllEntries() {
-			messages = append(messages, e.Level.String()+": "+e.Message)
-		}
-		return messages
-	}
-	warning := []string{"warning: The OpenTelemetry Collector ended by itself at 3 checks in a row, see /srv/logs/otel-collector.log."}
+		warning := []string{"warning: The OpenTelemetry Collector ended by itself and starts again, see /srv/logs/otel-collector.log."}
 
-	assert.Empty(t, pass("EXITED", "EXITED", "RUNNING", "EXITED", "FATAL"))
-	assert.Equal(t, warning, pass("EXITED"))
-	assert.Empty(t, pass("EXITED", "FATAL", "EXITED", "EXITED"))
-	assert.Empty(t, pass("RUNNING", "FATAL", "FATAL"))
-	assert.Equal(t, warning, pass("FATAL"))
+		// Supervisord starts the program without a permit, and it ends at once.
+		assert.Empty(t, pass("EXITED", "RUNNING", "RUNNING"))
+		assert.Equal(t, warning, pass("EXITED"), "it ran and ended")
+		assert.Empty(t, pass("RUNNING", "EXITED", "EXITED", "FATAL", "EXITED", "RUNNING", "FATAL"), "the same again")
+
+		time.Sleep(endedInterval)
+		assert.Empty(t, pass("RUNNING", "RUNNING"))
+		assert.Equal(t, warning, pass("FATAL"), "an hour later")
+
+		time.Sleep(endedInterval)
+		assert.Equal(t, warning, pass("EXITED", "EXITED", "EXITED"), "it never runs")
+
+		time.Sleep(endedInterval)
+		ts.expectSettings(disabledRow)
+		ts.expectPass("RUNNING")
+		ts.supervisord.On("StopSupervisedService", "otel-collector").Return(nil).Once()
+		require.NoError(t, ts.UpdateConfiguration(t.Context()))
+		assert.Empty(t, pass("EXITED"), "PMM stopped it")
+	})
 }
 
 func TestRunLogsAFailureOnce(t *testing.T) {
