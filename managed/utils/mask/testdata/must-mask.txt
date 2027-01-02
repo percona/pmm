@@ -137,3 +137,15 @@ passphrase="null hunter2"
 token='*** hunter2'
 authorization: failed\tBearer hunter2
 --password 'alpha\\'s hunter2'
+MYSQL_PWD=/hunter2
+PWD=/hunter2;UID=sa
+AKIAIOSFODNN7EXAMPLE:hunter2
+aws configure AKIAIOSFODNN7EXAMPLE hunter2
+Bearer abcdef!hunter2
+postgres://app:pa"hunter2@db1
+mongodb://app:{hunter2 y@db1
+root:/hunter2@tcp(db1:3306)/app
+PASSWORD=hunter2 İstanbul
+postgres://app:pa@ss hunter2@db1/x
+amqp://app:;hunter2 z@q/v
+user:hunter2/@/db

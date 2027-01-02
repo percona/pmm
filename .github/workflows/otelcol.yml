@@ -53,6 +53,21 @@ jobs:
           git add -N build/otelcol
           git diff --exit-code build/otelcol
 
+      # Until the base branch has the file, the commit of this branch that added it is the base.
+      - name: Check that the masking rules show nothing that the base branch hides
+        if: github.event_name == 'pull_request'
+        run: |
+          testdata=managed/utils/mask/testdata
+          git fetch --quiet --unshallow --filter=blob:none origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/base"
+          base=origin/base
+          if ! git cat-file -e "${base}:${testdata}/golden.jsonl" 2> /dev/null; then
+            base=$(git log --diff-filter=A --format=%H "${base}..HEAD" -- "${testdata}/golden.jsonl" | tail -n 1)
+          fi
+          echo "Base: ${base}"
+          mkdir "${RUNNER_TEMP}/base"
+          git archive "${base}" "${testdata}" | tar -x -C "${RUNNER_TEMP}/base"
+          PMM_TEST_MASK_BASE="${RUNNER_TEMP}/base/${testdata}" go test -count=1 -v -run '^TestGoldenOfBase$' ./managed/utils/mask/
+
       - name: Test the masking processor
         run: go -C build/otelcol/maskprocessor test -race ./...
 
