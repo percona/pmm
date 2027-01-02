@@ -23,6 +23,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/managed/models"
 	"github.com/percona/pmm/managed/pi/common"
@@ -515,5 +516,37 @@ func TestSettings(t *testing.T) {
 		assert.WithinDuration(t, *want.EvaluatedAt, *state.EvaluatedAt, 0)
 		state.EvaluatedAt = want.EvaluatedAt
 		assert.Equal(t, want, state)
+	})
+
+	t.Run("otel on needs a new check", func(t *testing.T) {
+		set := func(q reform.DBTX, on bool) {
+			_, err := models.UpdateSettings(q, &models.ChangeSettingsParams{Otel: &models.ChangeOtelParams{CollectorEnabled: new(on)}})
+			require.NoError(t, err)
+		}
+		checked := func(q reform.DBTX) bool {
+			state, err := models.GetOtelState(q)
+			require.NoError(t, err)
+			return state.EvaluatedAt != nil
+		}
+		set(sqlDB, true)
+		require.NoError(t, models.SaveOtelState(sqlDB, &models.OtelState{DiskUsedPercent: 42, EvaluatedAt: new(models.Now())}))
+
+		// PMM Server sets it again at each start when the variable for it is there.
+		set(sqlDB, true)
+		assert.True(t, checked(sqlDB))
+		set(sqlDB, false)
+		assert.True(t, checked(sqlDB))
+
+		tx, err := sqlDB.BeginTx(t.Context(), nil)
+		require.NoError(t, err)
+		set(tx, true)
+		assert.False(t, checked(tx))
+		require.NoError(t, tx.Rollback())
+		assert.True(t, checked(sqlDB))
+
+		set(sqlDB, true)
+		state, err := models.GetOtelState(sqlDB)
+		require.NoError(t, err)
+		assert.Equal(t, &models.OtelState{DiskUsedPercent: 42}, state)
 	})
 }

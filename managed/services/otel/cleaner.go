@@ -41,9 +41,11 @@ const (
 type Cleaner struct {
 	db      *reform.DB
 	storage *Storage
-	now     func() time.Time
-	trigger chan struct{}
-	l       *logrus.Entry
+	// externalDefaultPasswords means that the collector can't run, see Params.
+	externalDefaultPasswords bool
+	now                      func() time.Time
+	trigger                  chan struct{}
+	l                        *logrus.Entry
 
 	lastError atomic.Pointer[string]
 
@@ -54,13 +56,14 @@ type Cleaner struct {
 }
 
 // NewCleaner returns a new cleaner.
-func NewCleaner(db *reform.DB, storage *Storage) *Cleaner {
+func NewCleaner(db *reform.DB, storage *Storage, externalDefaultPasswords bool) *Cleaner {
 	c := &Cleaner{
-		db:      db,
-		storage: storage,
-		now:     time.Now,
-		trigger: make(chan struct{}, 1),
-		l:       logrus.WithField("component", "otel-cleaner"),
+		db:                       db,
+		storage:                  storage,
+		externalDefaultPasswords: externalDefaultPasswords,
+		now:                      time.Now,
+		trigger:                  make(chan struct{}, 1),
+		l:                        logrus.WithField("component", "otel-cleaner"),
 		overCap: prom.NewGauge(prom.GaugeOpts{
 			Name: "pmm_managed_otel_over_cap",
 			Help: "1 if the OpenTelemetry data of today alone is larger than max_disk_gb.",
@@ -181,7 +184,7 @@ func (c *Cleaner) pass(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if !settings.IsOtelCollectorEnabled() {
+	if !settings.IsOtelCollectorEnabled() || c.externalDefaultPasswords {
 		// Another PMM Server may use the same database, so nothing is deleted.
 		c.clearGauges()
 		if state.EvaluatedAt == nil {
@@ -204,9 +207,10 @@ func (c *Cleaner) pass(ctx context.Context) (bool, error) {
 	}
 
 	state.DiskPaused = state.DiskPaused && settings.IsOtelDiskPauseEnabled()
+	disksRead := false
 	foreign, err := c.foreignTable(ctx, state)
 	if !foreign {
-		err = c.clean(ctx, settings, state)
+		disksRead, err = c.clean(ctx, settings, state)
 		foreign = errors.Is(err, errAnotherTable)
 	}
 	errs = append(errs, err)
@@ -221,12 +225,15 @@ func (c *Cleaner) pass(ctx context.Context) (bool, error) {
 		reason = models.OtelPausedByDisk
 	}
 	c.setPauseReason(state, reason)
-	state.EvaluatedAt = new(c.now())
+	// The collector waits for a check that knows how full the disks are.
+	if disksRead || state.EvaluatedAt != nil || !settings.IsOtelDiskPauseEnabled() {
+		state.EvaluatedAt = new(c.now())
+	}
 	err = models.SaveOtelState(q, state)
 	if err != nil {
 		return false, errors.Join(append(errs, err)...)
 	}
-	return true, errors.Join(errs...)
+	return state.EvaluatedAt != nil, errors.Join(errs...)
 }
 
 // foreignTable returns true with the reason while the logs table isn't PMM's. Without an answer, the last one counts.
@@ -260,8 +267,9 @@ func (c *Cleaner) setPauseReason(state *models.OtelState, reason string) {
 	state.PauseReason = reason
 }
 
-// clean drops what has to go, and updates in state how full the disks are and whether that pauses ingest.
-func (c *Cleaner) clean(ctx context.Context, settings *models.Settings, state *models.OtelState) error {
+// clean drops what has to go, and updates in state how full the disks are and whether that pauses ingest. It returns
+// whether it read the disks of a replica.
+func (c *Cleaner) clean(ctx context.Context, settings *models.Settings, state *models.OtelState) (bool, error) {
 	hosts, readErr := c.storage.stored(ctx)
 	unanswered := len(c.storage.hosts) - len(hosts)
 	c.unreachable.Set(float64(unanswered))
@@ -269,11 +277,11 @@ func (c *Cleaner) clean(ctx context.Context, settings *models.Settings, state *m
 		readErr = fmt.Errorf("failed to read the stored partitions: %w", readErr)
 	}
 	if len(hosts) == 0 {
-		return readErr
+		return false, readErr
 	}
 	today, err := c.storage.today(ctx)
 	if err != nil {
-		return errors.Join(readErr, fmt.Errorf("failed to read the day from ClickHouse: %w", err))
+		return false, errors.Join(readErr, fmt.Errorf("failed to read the day from ClickHouse: %w", err))
 	}
 
 	plan := PlanCleanup(CleanupInput{
@@ -302,7 +310,8 @@ func (c *Cleaner) clean(ctx context.Context, settings *models.Settings, state *m
 	}
 	// A replica without a result can be the one with the full disk.
 	keep := state.DiskPaused && missing > 0
-	if !keep && missing < len(c.storage.hosts) {
+	disksRead := missing < len(c.storage.hosts)
+	if !keep && disksRead {
 		state.DiskUsedPercent = 0
 	}
 	for _, d := range disks {
@@ -317,7 +326,7 @@ func (c *Cleaner) clean(ctx context.Context, settings *models.Settings, state *m
 	if keep && unanswered > 0 {
 		keepErr = fmt.Errorf("ingest stays paused until all ClickHouse replicas answer: %d of %d did not", unanswered, len(c.storage.hosts))
 	}
-	return errors.Join(readErr, dropErr, disksErr, keepErr)
+	return disksRead, errors.Join(readErr, dropErr, disksErr, keepErr)
 }
 
 // drop drops the partitions and updates hosts. A partition that ClickHouse refuses to drop doesn't stop the others.

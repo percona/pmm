@@ -67,9 +67,15 @@ type testCleaner struct {
 func newTestCleaner(t *testing.T, hosts int) *testCleaner {
 	t.Helper()
 
+	return newTestCleanerWithPasswords(t, hosts, false)
+}
+
+func newTestCleanerWithPasswords(t *testing.T, hosts int, externalDefaultPasswords bool) *testCleaner {
+	t.Helper()
+
 	pg, pgMock := newMockDB(t)
 	tc := &testCleaner{storage: newTestStorage(t, "otel", hosts), pg: pgMock}
-	tc.Cleaner = NewCleaner(reform.NewDB(pg, postgresql.Dialect, reform.NewPrintfLogger(t.Logf)), tc.storage.Storage)
+	tc.Cleaner = NewCleaner(reform.NewDB(pg, postgresql.Dialect, reform.NewPrintfLogger(t.Logf)), tc.storage.Storage, externalDefaultPasswords)
 	tc.now = func() time.Time { return testNow }
 	return tc
 }
@@ -680,6 +686,108 @@ func TestCleanerIdleWhileOtelOff(t *testing.T) {
 	require.ErrorContains(t, err, "connection refused")
 }
 
+// The collector can't run there, and the database can hold the data of somebody else.
+func TestCleanerLeavesAnExternalClickHouseWithDefaultPasswordsAlone(t *testing.T) {
+	t.Parallel()
+
+	tc := newTestCleanerWithPasswords(t, 1, true)
+	tc.expectStart(enabledRow, "", true)
+	// The mocks of ClickHouse refuse every statement.
+	tc.pg.ExpectExec(updateState).WithArgs("", false, 42, nil).WillReturnResult(sqlmock.NewResult(0, 1))
+	evaluated, err := tc.pass(t.Context())
+	require.NoError(t, err)
+	assert.False(t, evaluated)
+}
+
+func TestCleanerWaitsForTheFirstCheckOfTheDisks(t *testing.T) {
+	t.Parallel()
+
+	noAnswer := errors.New("connection refused")
+	noParts := func() *sqlmock.Rows { return sqlmock.NewRows([]string{"table", "id", "disk", "active", "size"}) }
+	noDisks := func(tc *testCleaner) {
+		expectTable(tc.storage.hosts[0])
+		tc.storage.hosts[0].ExpectQuery(queryParts).WithArgs("otel").WillReturnRows(noParts())
+		tc.storage.hosts[0].ExpectQuery(queryDisks).WithArgs("otel").WillReturnError(noAnswer)
+		tc.storage.hosts[1].ExpectQuery(queryParts).WithArgs("otel").WillReturnError(noAnswer)
+		tc.expectToday()
+	}
+	noReplica := func(tc *testCleaner) {
+		expectTable(tc.storage.hosts[0])
+		for _, h := range tc.storage.hosts {
+			h.ExpectQuery(queryParts).WithArgs("otel").WillReturnError(noAnswer)
+		}
+	}
+	for name, c := range map[string]struct {
+		settings  string
+		expect    func(tc *testCleaner)
+		reason    string
+		used      int
+		evaluated bool
+		err       string
+	}{
+		"NoDisks": {settings: enabledRow, expect: noDisks, used: 42, err: "failed to read the disks: connection refused"},
+		"NoReplica": {
+			settings: enabledRow, expect: noReplica, used: 42,
+			err: "failed to read the stored partitions: connection refused",
+		},
+		"NoDay": {
+			settings: enabledRow,
+			expect: func(tc *testCleaner) {
+				tc.expectHost(0, 90)
+				tc.expectHost(1, 90)
+				tc.storage.hosts[0].ExpectQuery("SELECT today()").WillReturnError(noAnswer)
+			},
+			used: 42, err: "failed to read the day from ClickHouse: connection refused",
+		},
+		"AnotherTable": {
+			settings: enabledRow,
+			expect: func(tc *testCleaner) {
+				tc.storage.hosts[0].ExpectQuery(queryTable).WithArgs("otel").WillReturnRows(row(2, 0))
+			},
+			reason: models.OtelPausedByForeignTable, used: 42,
+			err: "the table otel.logs in ClickHouse is not PMM's: set PMM_CLICKHOUSE_OTEL_DATABASE to the name of another database",
+		},
+		"OneReplica": {
+			settings: enabledRow,
+			expect: func(tc *testCleaner) {
+				tc.expectHost(0, 10)
+				tc.storage.hosts[1].ExpectQuery(queryParts).WithArgs("otel").WillReturnError(noAnswer)
+				tc.expectToday()
+			},
+			used: 10, evaluated: true,
+		},
+		"SwitchOff": {
+			settings: pauseOffRow, expect: noDisks, used: 42, evaluated: true,
+			err: "failed to read the disks: connection refused",
+		},
+		"SwitchOffNoReplica": {
+			settings: pauseOffRow, expect: noReplica, used: 42, evaluated: true,
+			err: "failed to read the stored partitions: connection refused",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			tc := newTestCleaner(t, 2)
+			tc.expectStart(c.settings, "", false)
+			tc.expectRead(errNoRight)
+			c.expect(tc)
+			var evaluatedAt any
+			if c.evaluated {
+				evaluatedAt = testNow
+			}
+			tc.pg.ExpectExec(updateState).WithArgs(c.reason, false, c.used, evaluatedAt).WillReturnResult(sqlmock.NewResult(0, 1))
+			evaluated, err := tc.pass(t.Context())
+			assert.Equal(t, c.evaluated, evaluated)
+			if c.err == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.EqualError(t, err, c.err)
+		})
+	}
+}
+
 // In HA, the replica that turns OTEL on can't trigger the cleaner of the leader.
 func TestCleanerNoticesSoonThatOtelIsOn(t *testing.T) {
 	t.Parallel()
@@ -884,7 +992,7 @@ func TestCleanerLeavesNoGoroutines(t *testing.T) { //nolint:paralleltest
 		Datasource: url.User("grafana"),
 	})
 	require.NoError(t, err)
-	c := NewCleaner(reform.NewDB(pg, postgresql.Dialect, reform.NewPrintfLogger(t.Logf)), storage)
+	c := NewCleaner(reform.NewDB(pg, postgresql.Dialect, reform.NewPrintfLogger(t.Logf)), storage, false)
 
 	pass := func() {
 		pgMock.ExpectQuery("SELECT settings FROM settings").WillReturnRows(row(enabledRow))

@@ -259,6 +259,7 @@ func UpdateSettings(q reform.DBTX, params *ChangeSettingsParams) (*Settings, err
 	}
 
 	if params.Otel != nil {
+		wasOn := settings.IsOtelCollectorEnabled()
 		err = changeOtelSettings(&settings.Otel, params.Otel)
 		if err != nil {
 			return nil, err
@@ -266,6 +267,12 @@ func UpdateSettings(q reform.DBTX, params *ChangeSettingsParams) (*Settings, err
 		err = saveOtelSettingsCopy(q, settings.Otel)
 		if err != nil {
 			return nil, err
+		}
+		if !wasOn && settings.IsOtelCollectorEnabled() {
+			err = resetOtelCheck(q)
+			if err != nil {
+				return nil, err
+			}
 		}
 	}
 
@@ -343,6 +350,15 @@ func saveOtelSettingsCopy(q reform.DBTX, s OtelSettings) error {
 	_, err = q.Exec("UPDATE otel_state SET settings = $1", b)
 	if err != nil {
 		return fmt.Errorf("failed to update the copy of the OTEL settings: %w", err)
+	}
+	return nil
+}
+
+// resetOtelCheck makes the collector wait for a new check of the stored data.
+func resetOtelCheck(q reform.DBTX) error {
+	_, err := q.Exec("UPDATE otel_state SET evaluated_at = NULL")
+	if err != nil {
+		return fmt.Errorf("failed to reset the check of the OTEL data: %w", err)
 	}
 	return nil
 }

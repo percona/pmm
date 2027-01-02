@@ -226,7 +226,7 @@ func TestContractCleaner(t *testing.T) {
 	require.ErrorContains(t, err, "was not dropped")
 
 	pg, pgMock := newMockDB(t)
-	c := NewCleaner(reform.NewDB(pg, postgresql.Dialect, reform.NewPrintfLogger(t.Logf)), s)
+	c := NewCleaner(reform.NewDB(pg, postgresql.Dialect, reform.NewPrintfLogger(t.Logf)), s, false)
 	pass := func() {
 		pgMock.ExpectQuery("SELECT settings FROM settings").WillReturnRows(row(
 			`{"otel":{"collector_enabled":true,"logs_retention_days":1,"traces_retention_days":7,"max_disk_gb":10,"disk_pause_enabled":false}}`))
@@ -275,7 +275,7 @@ func TestContractCleanerLeavesAnotherTableAlone(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, reads)
 	pg, pgMock := newMockDB(t)
-	c := NewCleaner(reform.NewDB(pg, postgresql.Dialect, reform.NewPrintfLogger(t.Logf)), s)
+	c := NewCleaner(reform.NewDB(pg, postgresql.Dialect, reform.NewPrintfLogger(t.Logf)), s, false)
 	pgMock.ExpectQuery("SELECT settings FROM settings").WillReturnRows(row(enabledRow))
 	pgMock.ExpectQuery("SELECT pause_reason, disk_paused, disk_used_percent, evaluated_at FROM otel_state").WillReturnRows(row("", false, 0, testNow))
 	pgMock.ExpectExec(updateState).WithArgs(models.OtelPausedByForeignTable, false, 0, sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))

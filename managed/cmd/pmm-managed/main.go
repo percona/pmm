@@ -1241,7 +1241,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		},
 		ExternalDefaultPasswords: otelExternalDefaultPasswords,
 	})
-	otelCleaner := otel.NewCleaner(db, otelStorage)
+	otelCleaner := otel.NewCleaner(db, otelStorage, otelExternalDefaultPasswords)
 	prom.MustRegister(otelCleaner)
 	otelAPI := otel.NewAPI(otel.APIParams{
 		DB:          db,

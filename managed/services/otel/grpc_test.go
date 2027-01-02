@@ -127,7 +127,7 @@ func newTestAPI(t *testing.T) *testAPI {
 	pg, pgMock := newMockDB(t)
 	ta := &testAPI{storage: newTestStorage(t, "otel", 1), supervisord: newMockSupervisordService(t), pg: pgMock}
 	ta.service = New(Params{})
-	ta.cleaner = NewCleaner(nil, nil)
+	ta.cleaner = NewCleaner(nil, nil, false)
 	ta.API = NewAPI(APIParams{
 		Cleaner:     ta.cleaner,
 		DB:          reform.NewDB(pg, postgresql.Dialect, reform.NewPrintfLogger(t.Logf)),
